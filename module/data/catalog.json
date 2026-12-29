@@ -94,6 +94,37 @@
    "rev": "cd8b0f1ab0"
   },
   {
+   "slug": "airship",
+   "name": "Airship",
+   "also": [],
+   "books": [
+    "System Reference Document 5.2"
+   ],
+   "adventures": [
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Prisoner 13",
+    "Storm King's Thunder"
+   ],
+   "type": "vehicle",
+   "size": "lg",
+   "cr": null,
+   "squares": 6,
+   "width": 3,
+   "height": 6,
+   "srd": {
+    "pack": "dnd5e.actors24",
+    "name": "Airship"
+   },
+   "scale": 1,
+   "lock": false,
+   "files": {
+    "webm": "art/airship-39d2ef1378.webm",
+    "png": "art/airship-e788036833.png"
+   },
+   "thumb": "thumbs/airship.webp",
+   "rev": "39d2ef1378"
+  },
+  {
    "slug": "allip",
    "name": "Allip",
    "also": [],
@@ -180,6 +211,33 @@
    },
    "thumb": "thumbs/ankheg.webp",
    "rev": "2652cbaf33"
+  },
+  {
+   "slug": "apparatus-of-the-crab",
+   "name": "Apparatus of the Crab",
+   "also": [],
+   "books": [
+    "System Reference Document 5.2"
+   ],
+   "adventures": [],
+   "type": "vehicle",
+   "size": "lg",
+   "cr": null,
+   "squares": 2,
+   "width": 2,
+   "height": 2,
+   "srd": {
+    "pack": "dnd5e.actors24",
+    "name": "Apparatus of the Crab"
+   },
+   "scale": 1.2,
+   "lock": false,
+   "files": {
+    "webm": "art/apparatus-of-the-crab-255536dee8.webm",
+    "png": "art/apparatus-of-the-crab-50aee7ba22.png"
+   },
+   "thumb": "thumbs/apparatus-of-the-crab.webp",
+   "rev": "255536dee8"
   },
   {
    "slug": "ash-zombie",
@@ -1222,6 +1280,42 @@
    "rev": "c9bb01def8"
   },
   {
+   "slug": "galley",
+   "name": "Galley",
+   "also": [],
+   "books": [
+    "System Reference Document 5.2"
+   ],
+   "adventures": [
+    "Divine Contention",
+    "Dragons of Stormwreck Isle",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Sleeping Dragon's Wake",
+    "Spelljammer Academy",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "vehicle",
+   "size": "lg",
+   "cr": null,
+   "squares": 5,
+   "width": 3,
+   "height": 5,
+   "srd": {
+    "pack": "dnd5e.actors24",
+    "name": "Galley"
+   },
+   "scale": 1,
+   "lock": false,
+   "files": {
+    "webm": "art/galley-25f9b4dc85.webm",
+    "png": "art/galley-531264027f.png"
+   },
+   "thumb": "thumbs/galley.webp",
+   "rev": "25f9b4dc85"
+  },
+  {
    "slug": "gelatinous-cube",
    "name": "Gelatinous Cube",
    "also": [],
@@ -2102,6 +2196,38 @@
    "rev": "3e0e2d7013"
   },
   {
+   "slug": "keelboat",
+   "name": "Keelboat",
+   "also": [],
+   "books": [
+    "System Reference Document 5.2"
+   ],
+   "adventures": [
+    "Descent into the Lost Caverns of Tsojcanth",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Out of the Abyss",
+    "Storm King's Thunder"
+   ],
+   "type": "vehicle",
+   "size": "lg",
+   "cr": null,
+   "squares": 5,
+   "width": 2,
+   "height": 5,
+   "srd": {
+    "pack": "dnd5e.actors24",
+    "name": "Keelboat"
+   },
+   "scale": 1,
+   "lock": false,
+   "files": {
+    "webm": "art/keelboat-8b21c0c7f9.webm",
+    "png": "art/keelboat-b0cd5f089c.png"
+   },
+   "thumb": "thumbs/keelboat.webp",
+   "rev": "8b21c0c7f9"
+  },
+  {
    "slug": "king-grol",
    "name": "King Grol",
    "also": [],
@@ -2427,6 +2553,39 @@
    },
    "thumb": "thumbs/lizardfolk.webp",
    "rev": "b1f9ba089a"
+  },
+  {
+   "slug": "longship",
+   "name": "Longship",
+   "also": [],
+   "books": [
+    "System Reference Document 5.2"
+   ],
+   "adventures": [
+    "Divine Contention",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Storm King's Thunder",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "vehicle",
+   "size": "lg",
+   "cr": null,
+   "squares": 3,
+   "width": 2,
+   "height": 3,
+   "srd": {
+    "pack": "dnd5e.actors24",
+    "name": "Longship"
+   },
+   "scale": 1,
+   "lock": false,
+   "files": {
+    "webm": "art/longship-0d74284f20.webm",
+    "png": "art/longship-7c2a49e18a.png"
+   },
+   "thumb": "thumbs/longship.webp",
+   "rev": "0d74284f20"
   },
   {
    "slug": "mage",
@@ -3486,6 +3645,46 @@
    "rev": "8a9b932bd4"
   },
   {
+   "slug": "rowboat",
+   "name": "Rowboat",
+   "also": [],
+   "books": [
+    "System Reference Document 5.2"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Divine Contention",
+    "Dragon of Icespire Peak",
+    "Dragons of Stormwreck Isle",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Intro to Stormwreck Isle",
+    "Out of the Abyss",
+    "Sleeping Dragon's Wake",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "The Wild Beyond the Witchlight",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "vehicle",
+   "size": "lg",
+   "cr": null,
+   "squares": 2,
+   "width": 2,
+   "height": 2,
+   "srd": {
+    "pack": "dnd5e.actors24",
+    "name": "Rowboat"
+   },
+   "scale": 1,
+   "lock": false,
+   "files": {
+    "webm": "art/rowboat-3af0a7e557.webm",
+    "png": "art/rowboat-5748e6c681.png"
+   },
+   "thumb": "thumbs/rowboat.webp",
+   "rev": "3af0a7e557"
+  },
+  {
    "slug": "ruxithid",
    "name": "Ruxithid the Chosen",
    "also": [],
@@ -3554,6 +3753,40 @@
    },
    "thumb": "thumbs/sahuagin-priestess.webp",
    "rev": "3193503234"
+  },
+  {
+   "slug": "sailing-ship",
+   "name": "Sailing Ship",
+   "also": [],
+   "books": [
+    "System Reference Document 5.2"
+   ],
+   "adventures": [
+    "Frozen Sick",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Prisoner 13",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Tyranny of Dragons"
+   ],
+   "type": "vehicle",
+   "size": "lg",
+   "cr": null,
+   "squares": 6,
+   "width": 3,
+   "height": 6,
+   "srd": {
+    "pack": "dnd5e.actors24",
+    "name": "Sailing Ship"
+   },
+   "scale": 1,
+   "lock": false,
+   "files": {
+    "webm": "art/sailing-ship-d9271598a3.webm",
+    "png": "art/sailing-ship-606eb0292b.png"
+   },
+   "thumb": "thumbs/sailing-ship.webp",
+   "rev": "d9271598a3"
   },
   {
    "slug": "scout",
@@ -4269,6 +4502,37 @@
    },
    "thumb": "thumbs/vyerith.webp",
    "rev": "7141e95bc3"
+  },
+  {
+   "slug": "warship",
+   "name": "Warship",
+   "also": [],
+   "books": [
+    "System Reference Document 5.2"
+   ],
+   "adventures": [
+    "Divine Contention",
+    "Storm King's Thunder",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "vehicle",
+   "size": "lg",
+   "cr": null,
+   "squares": 6,
+   "width": 3.5,
+   "height": 6,
+   "srd": {
+    "pack": "dnd5e.actors24",
+    "name": "Warship"
+   },
+   "scale": 1,
+   "lock": false,
+   "files": {
+    "webm": "art/warship-7560214323.webm",
+    "png": "art/warship-503bc30523.png"
+   },
+   "thumb": "thumbs/warship.webp",
+   "rev": "7560214323"
   },
   {
    "slug": "wight",
