@@ -92,11 +92,12 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       ${c.books?.length ? `<p class="hint">${esc(L("Detail.Books"))}: ${esc(c.books.join(", "))}</p>` : ""}
       ${c.adventures?.length ? `<p class="hint">${esc(L("Detail.Adventures"))}: ${esc(c.adventures.join(", "))}</p>` : ""}
       <div class="ddt-vault-actions">
-        <button type="button" data-action="copy"><i class="fa-solid fa-link" inert></i> ${esc(L("Detail.Copy"))}</button>
+        <button type="button" data-action="copy" ${s.busy ? "disabled" : ""} title="${esc(L("Detail.CopyHint"))}"><i class="fa-solid fa-link" inert></i> ${esc(L("Detail.Copy"))}</button>
         ${c.srd ? `<button type="button" data-action="import" ${s.busy ? "disabled" : ""}><i class="fa-solid fa-file-import" inert></i> ${esc(L("Detail.Import"))}</button>` : ""}
         ${got ? `<span class="ddt-vault-ok"><i class="fa-solid fa-circle-check" inert></i> ${esc(L("Detail.Downloaded"))}</span>`
     : `<button type="button" data-action="download" ${s.busy ? "disabled" : ""}><i class="fa-solid fa-download" inert></i> ${esc(L("Detail.Download"))}</button>`}
       </div>
+      ${got ? `<label class="ddt-vault-path">${esc(L("Detail.Path"))}<input type="text" readonly data-path value="${esc(linkOf(c, have))}"></label>` : ""}
       <h3>${esc(L("Apply.Title"))}</h3>
       <p class="hint">${esc(L("Apply.Hint"))}</p>
       <input type="search" data-actor-search data-focus="actor" value="${esc(s.actorText)}" placeholder="${esc(L("Apply.Search"))}" aria-label="${esc(L("Apply.Search"))}">
@@ -129,6 +130,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     root.addEventListener("click", (e) => this.#click(e));
     root.addEventListener("input", (e) => this.#input(e));
     root.addEventListener("change", (e) => this.#input(e));
+    root.addEventListener("focusin", (e) => { if (e.target.matches?.("input[data-path]")) e.target.select(); });
   }
 
   #input(e) {
@@ -168,12 +170,13 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       });
     }
     if (!c) return;
-    if (b.dataset.action === "copy") {
-      const link = linkOf(c, await downloaded());
-      await game.clipboard.copyPlainText(link);
-      return ui.notifications.info(L("Detail.Copied", { name: c.name }));
-    }
     await this.#busy(async () => {
+      if (b.dataset.action === "copy") {
+        // Download first, so the copied link is a path in the GM's own data folder that keeps working offline.
+        if (!isDownloaded(c, await downloaded())) await download(c);
+        await game.clipboard.copyPlainText(linkOf(c, await downloaded()));
+        return ui.notifications.info(L("Detail.Copied", { name: c.name }));
+      }
       if (b.dataset.action === "download") {
         await download(c);
         ui.notifications.info(L("Detail.DownloadedNamed", { name: c.name }));
@@ -221,6 +224,8 @@ const STYLE = `
 .ddt-vault-grid span { font-size:0.8em; line-height:1.15; text-align:center; }
 .ddt-vault-stale { border:1px solid var(--color-warm-2, #c9593f); border-radius:4px; padding:6px; font-size:0.85em; }
 .ddt-vault-stale p { margin:0 0 4px; }
+.ddt-vault-path { display:flex; flex-direction:column; gap:2px; font-size:0.8em; margin-top:6px; }
+.ddt-vault-path input { font-family:monospace; font-size:0.95em; }
 .ddt-vault-have { position:absolute; top:4px; right:4px; color:#4caf50; }
 .ddt-vault-detail { overflow:auto; }
 .ddt-vault-detail video { width:100%; aspect-ratio:1; object-fit:contain; background:rgba(0,0,0,0.35); border-radius:4px; }

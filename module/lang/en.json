@@ -39,12 +39,14 @@
       "Books": "Books",
       "Adventures": "Adventures",
       "Copy": "Copy link",
-      "Copied": "Link to {name}'s token copied: paste it into a token's image field.",
+      "Copied": "{name}'s token is in your data folder; its path is copied: paste it into a token's or actor's image field.",
       "Download": "Download",
       "Downloaded": "In your data folder",
       "DownloadedNamed": "{name}'s token is now in your data folder.",
       "Import": "Import with our art",
-      "Imported": "{actor} is in your Actors tab (folder Diamond Dice Tavern Vault), wearing our token. Its statistics come from your dnd5e system."
+      "Imported": "{actor} is in your Actors tab (folder Diamond Dice Tavern Vault), wearing our token. Its statistics come from your dnd5e system.",
+      "CopyHint": "Downloads the token into your data folder (if it isn't there yet), then copies its path for any token's or actor's image field.",
+      "Path": "Path in your data folder (click to select)"
     },
     "Apply": {
       "Title": "Put it on your actors",

@@ -3,7 +3,7 @@
 Free animated token art for official D&D monsters and SRD vehicles, for Foundry VTT v14 and dnd5e.
 
 - **Browse** the tokens by book, adventure, creature type and size, and watch each one move.
-- **Copy a link** to paste into any token's image field.
+- **Copy link** downloads the token into your data folder, then copies its path to paste into any token's or actor's image field.
 - **Download** a token into your own data folder, where it stays even if you update or remove the Vault.
 - **Put it on your actors:** actors with the creature's name come first, or search your Actors tab for any other. The old art is kept, so you can put it back.
 - **Vehicles:** the SRD ships and the Apparatus of the Crab as long, animated top-down tokens (oars rowing, sails stirring). **Import with our art** copies the vehicle from your own dnd5e compendium into your world wearing our token, ready for riders when Rideable is installed.
