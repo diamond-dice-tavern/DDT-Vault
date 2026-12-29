@@ -1,11 +1,10 @@
 /**
  * The Vault's catalog and art. The module ships the catalog (names, book and adventure tags, type, size, CR: never a
- * stat block) and small thumbnails. The full token files live in this repository and are fetched from
- * raw.githubusercontent.com, which allows cross-origin reads (GitHub's release downloads do not). "Download" copies
- * them into the GM's own data folder, so tokens keep working after a module update or uninstall.
+ * stat block) and small thumbnails. The full token files are fetched from our Cloudflare R2 bucket, which allows
+ * cross-origin reads. "Download" copies them into the GM's own data folder, so tokens keep working after a module
+ * update or uninstall.
  */
 export const ID = "ddt-vault";
-export const REPO = "diamond-dice-tavern/DDT-Vault";
 
 export const fold = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -46,14 +45,12 @@ export function facets(list) {
 }
 
 /**
- * Where the full art is read from. A release reads its own tag, so a GM's files never change under them; a local
- * test install (manifest flag "localArt") reads the copy inside the module.
+ * Where the full art is read from: our Cloudflare R2 bucket, whose files are named by their content, so a GM's links
+ * never change under them. A local test install (manifest flag "localArt") reads the copy inside the module.
  */
+export const ART_HOST = "https://vault.woodlandwilds.com/";
 export function artBase(module = game.modules.get(ID)) {
-  if (module?.flags?.localArt) return `modules/${ID}/`;
-  const v = module?.version ?? "";
-  const ref = /^\d+\.\d+\.\d+(-[\w.]+)?$/.test(v) && !/local/.test(v) && v !== "0.0.0" ? `v${v}` : "main";
-  return `https://raw.githubusercontent.com/${REPO}/${ref}/`;
+  return module?.flags?.localArt ? `modules/${ID}/` : ART_HOST;
 }
 export const remoteUrl = (c, kind, base = artBase()) => `${base}${c.files[kind]}`;
 

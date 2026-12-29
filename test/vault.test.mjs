@@ -67,26 +67,24 @@ test("filters: text over every name, book, adventure, type, size, and only creat
   assert.deepEqual(cat.facets(list).sizes, ["lg", "sm"]);
 });
 
-test("art addresses: a release reads its own tag, a test install the module, anything else main", () => {
-  assert.equal(cat.artBase({ version: "0.1.0" }), "https://raw.githubusercontent.com/diamond-dice-tavern/DDT-Vault/v0.1.0/");
-  assert.equal(cat.artBase({ version: "0.1.0-rc1" }), "https://raw.githubusercontent.com/diamond-dice-tavern/DDT-Vault/v0.1.0-rc1/");
+test("art addresses: releases read the R2 bucket, a test install the module; links prefer the downloaded copy", () => {
+  assert.equal(cat.artBase({ version: "0.1.0" }), "https://vault.woodlandwilds.com/");
   assert.equal(cat.artBase({ version: "0.0.1-local", flags: { localArt: true } }), "modules/ddt-vault/");
-  assert.equal(cat.artBase({ version: "0.0.1-local" }), "https://raw.githubusercontent.com/diamond-dice-tavern/DDT-Vault/main/");
-  const c = { files: { webm: "art/owlbear-token.webm", png: "art/owlbear-token.png" } };
-  assert.equal(cat.linkOf(c, new Set()), "https://raw.githubusercontent.com/diamond-dice-tavern/DDT-Vault/v0.1.0/art/owlbear-token.webm");
-  assert.equal(cat.linkOf(c, new Set(["owlbear-token.webm", "owlbear-token.png"])), "ddt-vault/tokens/owlbear-token.webm");
-  assert.equal(cat.isDownloaded(c, new Set(["owlbear-token.webm"])), false, "both files are needed");
+  const c = { files: { webm: "art/owlbear-1a2b3c4d5e.webm", png: "art/owlbear-6f7a8b9c0d.png" } };
+  assert.equal(cat.linkOf(c, new Set()), "https://vault.woodlandwilds.com/art/owlbear-1a2b3c4d5e.webm");
+  assert.equal(cat.linkOf(c, new Set(["owlbear-1a2b3c4d5e.webm", "owlbear-6f7a8b9c0d.png"])), "ddt-vault/tokens/owlbear-1a2b3c4d5e.webm");
+  assert.equal(cat.isDownloaded(c, new Set(["owlbear-1a2b3c4d5e.webm"])), false, "both files are needed");
 });
 
 test("apply and restore: our art on the actor and its placed tokens, the old art kept and put back", async () => {
-  const c = { slug: "owlbear", rev: "abc", scale: 1.4, lock: false, files: { webm: "art/owlbear-token.webm", png: "art/owlbear-token.png" } };
+  const c = { slug: "owlbear", rev: "abc", scale: 1.4, lock: false, files: { webm: "art/owlbear-1a2b3c4d5e.webm", png: "art/owlbear-6f7a8b9c0d.png" } };
   const updates = [], scene = { tokens: [{ id: "t1", actorId: "A" }, { id: "t2", actorId: "B" }], updateEmbeddedDocuments: async (_t, u) => updates.push(...u) };
   const actor = { id: "A", img: "icons/svg/mystery-man.svg", flags: {}, prototypeToken: { texture: { src: "icons/svg/mystery-man.svg", scaleX: 1, scaleY: 1 }, lockRotation: true, ring: { enabled: true } },
     async update(d) { this.last = d; if (d["flags.ddt-vault.previous"]) this.flags = { "ddt-vault": { previous: d["flags.ddt-vault.previous"] } }; } };
-  const have = new Set(["owlbear-token.webm", "owlbear-token.png"]);
+  const have = new Set(["owlbear-1a2b3c4d5e.webm", "owlbear-6f7a8b9c0d.png"]);
   assert.equal(await cat.applyArt(c, actor, [scene], have), 1);
-  assert.equal(actor.last["prototypeToken.texture.src"], "ddt-vault/tokens/owlbear-token.webm");
-  assert.equal(actor.last.img, "ddt-vault/tokens/owlbear-token.png");
+  assert.equal(actor.last["prototypeToken.texture.src"], "ddt-vault/tokens/owlbear-1a2b3c4d5e.webm");
+  assert.equal(actor.last.img, "ddt-vault/tokens/owlbear-6f7a8b9c0d.png");
   assert.deepEqual(actor.last["flags.ddt-vault.previous"], { img: "icons/svg/mystery-man.svg", src: "icons/svg/mystery-man.svg", scaleX: 1, scaleY: 1, lock: true, ring: true });
   assert.deepEqual(updates.map((u) => u._id), ["t1"]);
   // A second application keeps the first previous art, not ours.

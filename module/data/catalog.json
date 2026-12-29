@@ -16,11 +16,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/agatha-token.webm",
-    "png": "art/agatha-token.png"
+    "webm": "art/agatha-c286553a0c.webm",
+    "png": "art/agatha-5079124280.png"
    },
    "thumb": "thumbs/agatha.webp",
-   "rev": "6d0ba5b3"
+   "rev": "c286553a0c"
   },
   {
    "slug": "air-elemental",
@@ -37,11 +37,11 @@
    "scale": 1.5,
    "lock": true,
    "files": {
-    "webm": "art/air-elemental-token.webm",
-    "png": "art/air-elemental-token.png"
+    "webm": "art/air-elemental-cd8b0f1ab0.webm",
+    "png": "art/air-elemental-525d629caf.png"
    },
    "thumb": "thumbs/air-elemental.webp",
-   "rev": "e2d3fb55"
+   "rev": "cd8b0f1ab0"
   },
   {
    "slug": "allip",
@@ -58,11 +58,11 @@
    "scale": 1.4,
    "lock": true,
    "files": {
-    "webm": "art/allip-token.webm",
-    "png": "art/allip-token.png"
+    "webm": "art/allip-71c7109611.webm",
+    "png": "art/allip-3be9d29d06.png"
    },
    "thumb": "thumbs/allip.webp",
-   "rev": "ae0d7ec4"
+   "rev": "71c7109611"
   },
   {
    "slug": "animated-armor",
@@ -79,11 +79,11 @@
    "scale": 1.3,
    "lock": true,
    "files": {
-    "webm": "art/animated-armor-token.webm",
-    "png": "art/animated-armor-token.png"
+    "webm": "art/animated-armor-9535795036.webm",
+    "png": "art/animated-armor-370059cd0b.png"
    },
    "thumb": "thumbs/animated-armor.webp",
-   "rev": "4b731408"
+   "rev": "9535795036"
   },
   {
    "slug": "ankheg",
@@ -100,11 +100,11 @@
    "scale": 1.6,
    "lock": false,
    "files": {
-    "webm": "art/ankheg-token.webm",
-    "png": "art/ankheg-token.png"
+    "webm": "art/ankheg-2652cbaf33.webm",
+    "png": "art/ankheg-b485ec4ac8.png"
    },
    "thumb": "thumbs/ankheg.webp",
-   "rev": "2f9d2176"
+   "rev": "2652cbaf33"
   },
   {
    "slug": "ash-zombie",
@@ -121,11 +121,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/ash-zombie-token.webm",
-    "png": "art/ash-zombie-token.png"
+    "webm": "art/ash-zombie-f32fae2e51.webm",
+    "png": "art/ash-zombie-427300cf97.png"
    },
    "thumb": "thumbs/ash-zombie.webp",
-   "rev": "62a51fd1"
+   "rev": "f32fae2e51"
   },
   {
    "slug": "balor",
@@ -142,11 +142,11 @@
    "scale": 1.6,
    "lock": true,
    "files": {
-    "webm": "art/balor-token.webm",
-    "png": "art/balor-token.png"
+    "webm": "art/balor-25e160521d.webm",
+    "png": "art/balor-3cf7bb1862.png"
    },
    "thumb": "thumbs/balor.webp",
-   "rev": "d1295201"
+   "rev": "25e160521d"
   },
   {
    "slug": "boneclaw",
@@ -163,11 +163,11 @@
    "scale": 1.8,
    "lock": true,
    "files": {
-    "webm": "art/boneclaw-token.webm",
-    "png": "art/boneclaw-token.png"
+    "webm": "art/boneclaw-c7f72ec785.webm",
+    "png": "art/boneclaw-a9a654afd5.png"
    },
    "thumb": "thumbs/boneclaw.webp",
-   "rev": "e1f0b5e4"
+   "rev": "c7f72ec785"
   },
   {
    "slug": "brughor-axe-biter",
@@ -184,11 +184,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/brughor-axe-biter-token.webm",
-    "png": "art/brughor-axe-biter-token.png"
+    "webm": "art/brughor-axe-biter-7476be7d54.webm",
+    "png": "art/brughor-axe-biter-7a61327642.png"
    },
    "thumb": "thumbs/brughor-axe-biter.webp",
-   "rev": "808adfe4"
+   "rev": "7476be7d54"
   },
   {
    "slug": "bugbear-stalker",
@@ -207,11 +207,11 @@
    "scale": 1.4,
    "lock": true,
    "files": {
-    "webm": "art/bugbear-stalker-token.webm",
-    "png": "art/bugbear-stalker-token.png"
+    "webm": "art/bugbear-stalker-1631db978a.webm",
+    "png": "art/bugbear-stalker-6eba4b27d9.png"
    },
    "thumb": "thumbs/bugbear-stalker.webp",
-   "rev": "0f881163"
+   "rev": "1631db978a"
   },
   {
    "slug": "bugbear-warrior",
@@ -230,11 +230,11 @@
    "scale": 1.35,
    "lock": true,
    "files": {
-    "webm": "art/bugbear-warrior-token.webm",
-    "png": "art/bugbear-warrior-token.png"
+    "webm": "art/bugbear-warrior-21548a8ebc.webm",
+    "png": "art/bugbear-warrior-2688261fa9.png"
    },
    "thumb": "thumbs/bugbear-warrior.webp",
-   "rev": "371d075d"
+   "rev": "21548a8ebc"
   },
   {
    "slug": "carp-alderleaf",
@@ -251,11 +251,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/carp-alderleaf-token.webm",
-    "png": "art/carp-alderleaf-token.png"
+    "webm": "art/carp-alderleaf-58cbf62f5c.webm",
+    "png": "art/carp-alderleaf-28b97866e5.png"
    },
    "thumb": "thumbs/carp-alderleaf.webp",
-   "rev": "384169b9"
+   "rev": "58cbf62f5c"
   },
   {
    "slug": "chimera",
@@ -274,11 +274,11 @@
    "scale": 1.75,
    "lock": false,
    "files": {
-    "webm": "art/chimera-token.webm",
-    "png": "art/chimera-token.png"
+    "webm": "art/chimera-7db9801db8.webm",
+    "png": "art/chimera-c009ef1a3c.png"
    },
    "thumb": "thumbs/chimera.webp",
-   "rev": "87231390"
+   "rev": "7db9801db8"
   },
   {
    "slug": "chuul",
@@ -295,11 +295,11 @@
    "scale": 1.6,
    "lock": false,
    "files": {
-    "webm": "art/chuul-token.webm",
-    "png": "art/chuul-token.png"
+    "webm": "art/chuul-571a461e9e.webm",
+    "png": "art/chuul-5c607b1ebd.png"
    },
    "thumb": "thumbs/chuul.webp",
-   "rev": "d6a3ec33"
+   "rev": "571a461e9e"
   },
   {
    "slug": "cultist",
@@ -318,11 +318,11 @@
    "scale": 1.3,
    "lock": true,
    "files": {
-    "webm": "art/cultist-token.webm",
-    "png": "art/cultist-token.png"
+    "webm": "art/cultist-800ff36610.webm",
+    "png": "art/cultist-99371b8be0.png"
    },
    "thumb": "thumbs/cultist.webp",
-   "rev": "7d67f3ca"
+   "rev": "800ff36610"
   },
   {
    "slug": "daran-edermath-lmop",
@@ -339,11 +339,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/daran-edermath-lmop-token.webm",
-    "png": "art/daran-edermath-lmop-token.png"
+    "webm": "art/daran-edermath-lmop-1824401d9e.webm",
+    "png": "art/daran-edermath-lmop-3b2059baa6.png"
    },
    "thumb": "thumbs/daran-edermath-lmop.webp",
-   "rev": "7332a42d"
+   "rev": "1824401d9e"
   },
   {
    "slug": "doppelganger",
@@ -362,11 +362,11 @@
    "scale": 1.3,
    "lock": true,
    "files": {
-    "webm": "art/doppelganger-token.webm",
-    "png": "art/doppelganger-token.png"
+    "webm": "art/doppelganger-95c93b241b.webm",
+    "png": "art/doppelganger-d525de28e7.png"
    },
    "thumb": "thumbs/doppelganger.webp",
-   "rev": "bc51a0f6"
+   "rev": "95c93b241b"
   },
   {
    "slug": "dragon-turtle",
@@ -383,11 +383,11 @@
    "scale": 1.5,
    "lock": false,
    "files": {
-    "webm": "art/dragon-turtle-token.webm",
-    "png": "art/dragon-turtle-token.png"
+    "webm": "art/dragon-turtle-c40e4117e2.webm",
+    "png": "art/dragon-turtle-67e823df15.png"
    },
    "thumb": "thumbs/dragon-turtle.webp",
-   "rev": "42e5eda7"
+   "rev": "c40e4117e2"
   },
   {
    "slug": "drider",
@@ -404,11 +404,11 @@
    "scale": 1.6,
    "lock": true,
    "files": {
-    "webm": "art/drider-token.webm",
-    "png": "art/drider-token.png"
+    "webm": "art/drider-f5efe5fe76.webm",
+    "png": "art/drider-ab7ea01a48.png"
    },
    "thumb": "thumbs/drider.webp",
-   "rev": "b172a475"
+   "rev": "f5efe5fe76"
   },
   {
    "slug": "droop",
@@ -425,11 +425,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/droop-token.webm",
-    "png": "art/droop-token.png"
+    "webm": "art/droop-144c1548db.webm",
+    "png": "art/droop-bf595adfe2.png"
    },
    "thumb": "thumbs/droop.webp",
-   "rev": "6ca1692f"
+   "rev": "144c1548db"
   },
   {
    "slug": "drow-house-captain",
@@ -446,11 +446,11 @@
    "scale": 1.35,
    "lock": true,
    "files": {
-    "webm": "art/drow-house-captain-token.webm",
-    "png": "art/drow-house-captain-token.png"
+    "webm": "art/drow-house-captain-5c97a2e373.webm",
+    "png": "art/drow-house-captain-eadea94f6b.png"
    },
    "thumb": "thumbs/drow-house-captain.webp",
-   "rev": "84131346"
+   "rev": "5c97a2e373"
   },
   {
    "slug": "dwarf-skeleton",
@@ -467,11 +467,11 @@
    "scale": 1.3,
    "lock": true,
    "files": {
-    "webm": "art/dwarf-skeleton-token.webm",
-    "png": "art/dwarf-skeleton-token.png"
+    "webm": "art/dwarf-skeleton-8583ee00b6.webm",
+    "png": "art/dwarf-skeleton-20e244c46d.png"
    },
    "thumb": "thumbs/dwarf-skeleton.webp",
-   "rev": "7fb75753"
+   "rev": "8583ee00b6"
   },
   {
    "slug": "ebondeath",
@@ -488,11 +488,11 @@
    "scale": 2.25,
    "lock": false,
    "files": {
-    "webm": "art/ebondeath-token.webm",
-    "png": "art/ebondeath-token.png"
+    "webm": "art/ebondeath-2f098d4f75.webm",
+    "png": "art/ebondeath-276e6d7995.png"
    },
    "thumb": "thumbs/ebondeath.webp",
-   "rev": "0d8dae74"
+   "rev": "2f098d4f75"
   },
   {
    "slug": "elder-brain",
@@ -509,11 +509,11 @@
    "scale": 1.9,
    "lock": true,
    "files": {
-    "webm": "art/elder-brain-token.webm",
-    "png": "art/elder-brain-token.png"
+    "webm": "art/elder-brain-5cc14f9333.webm",
+    "png": "art/elder-brain-f66b8942f5.png"
    },
    "thumb": "thumbs/elder-brain.webp",
-   "rev": "ee2b7e93"
+   "rev": "5cc14f9333"
   },
   {
    "slug": "elmar-barthen",
@@ -530,11 +530,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/elmar-barthen-token.webm",
-    "png": "art/elmar-barthen-token.png"
+    "webm": "art/elmar-barthen-7ef2bd2904.webm",
+    "png": "art/elmar-barthen-b893cdfe1a.png"
    },
    "thumb": "thumbs/elmar-barthen.webp",
-   "rev": "4966bcb3"
+   "rev": "7ef2bd2904"
   },
   {
    "slug": "elsa",
@@ -551,11 +551,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/elsa-token.webm",
-    "png": "art/elsa-token.png"
+    "webm": "art/elsa-ec7e097b23.webm",
+    "png": "art/elsa-1b9cdddaf8.png"
    },
    "thumb": "thumbs/elsa.webp",
-   "rev": "569badb4"
+   "rev": "ec7e097b23"
   },
   {
    "slug": "favric",
@@ -572,11 +572,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/favric-token.webm",
-    "png": "art/favric-token.png"
+    "webm": "art/favric-27bf8c5539.webm",
+    "png": "art/favric-dffaa4fed2.png"
    },
    "thumb": "thumbs/favric.webp",
-   "rev": "3a5e2b22"
+   "rev": "27bf8c5539"
   },
   {
    "slug": "flameskull",
@@ -595,11 +595,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/flameskull-token.webm",
-    "png": "art/flameskull-token.png"
+    "webm": "art/flameskull-e0ec0f7dac.webm",
+    "png": "art/flameskull-3b4f79d414.png"
    },
    "thumb": "thumbs/flameskull.webp",
-   "rev": "b1de11cd"
+   "rev": "e0ec0f7dac"
   },
   {
    "slug": "freda",
@@ -616,11 +616,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/freda-token.webm",
-    "png": "art/freda-token.png"
+    "webm": "art/freda-b6d02a43dd.webm",
+    "png": "art/freda-81e95f406d.png"
    },
    "thumb": "thumbs/freda.webp",
-   "rev": "496df815"
+   "rev": "b6d02a43dd"
   },
   {
    "slug": "gelatinous-cube",
@@ -637,11 +637,11 @@
    "scale": 1.85,
    "lock": true,
    "files": {
-    "webm": "art/gelatinous-cube-token.webm",
-    "png": "art/gelatinous-cube-token.png"
+    "webm": "art/gelatinous-cube-fcde1edf21.webm",
+    "png": "art/gelatinous-cube-317755bf49.png"
    },
    "thumb": "thumbs/gelatinous-cube.webp",
-   "rev": "b2c115c2"
+   "rev": "fcde1edf21"
   },
   {
    "slug": "ghast",
@@ -658,11 +658,11 @@
    "scale": 1.3,
    "lock": false,
    "files": {
-    "webm": "art/ghast-token.webm",
-    "png": "art/ghast-token.png"
+    "webm": "art/ghast-40d6dbdbc8.webm",
+    "png": "art/ghast-838e13ebd7.png"
    },
    "thumb": "thumbs/ghast.webp",
-   "rev": "535be081"
+   "rev": "40d6dbdbc8"
   },
   {
    "slug": "ghost",
@@ -679,11 +679,11 @@
    "scale": 1.4,
    "lock": true,
    "files": {
-    "webm": "art/ghost-token.webm",
-    "png": "art/ghost-token.png"
+    "webm": "art/ghost-76e262c23e.webm",
+    "png": "art/ghost-9b6a92101c.png"
    },
    "thumb": "thumbs/ghost.webp",
-   "rev": "fd6f8d87"
+   "rev": "76e262c23e"
   },
   {
    "slug": "ghoul",
@@ -702,11 +702,11 @@
    "scale": 1.3,
    "lock": true,
    "files": {
-    "webm": "art/ghoul-token.webm",
-    "png": "art/ghoul-token.png"
+    "webm": "art/ghoul-fc25e8adb2.webm",
+    "png": "art/ghoul-042e1cc367.png"
    },
    "thumb": "thumbs/ghoul.webp",
-   "rev": "474d2409"
+   "rev": "fc25e8adb2"
   },
   {
    "slug": "giant-rat",
@@ -725,11 +725,11 @@
    "scale": 1.2,
    "lock": false,
    "files": {
-    "webm": "art/giant-rat-token.webm",
-    "png": "art/giant-rat-token.png"
+    "webm": "art/giant-rat-73736c35d2.webm",
+    "png": "art/giant-rat-ba48e70617.png"
    },
    "thumb": "thumbs/giant-rat.webp",
-   "rev": "5e2c6a28"
+   "rev": "73736c35d2"
   },
   {
    "slug": "giant-shark-skeleton",
@@ -746,11 +746,11 @@
    "scale": 1.5,
    "lock": false,
    "files": {
-    "webm": "art/giant-shark-skeleton-token.webm",
-    "png": "art/giant-shark-skeleton-token.png"
+    "webm": "art/giant-shark-skeleton-32047189b4.webm",
+    "png": "art/giant-shark-skeleton-0f44b9ccb1.png"
    },
    "thumb": "thumbs/giant-shark-skeleton.webp",
-   "rev": "df45214e"
+   "rev": "32047189b4"
   },
   {
    "slug": "giant-spider",
@@ -769,11 +769,11 @@
    "scale": 1.6,
    "lock": false,
    "files": {
-    "webm": "art/giant-spider-token.webm",
-    "png": "art/giant-spider-token.png"
+    "webm": "art/giant-spider-e4768e0504.webm",
+    "png": "art/giant-spider-1f897de9a0.png"
    },
    "thumb": "thumbs/giant-spider.webp",
-   "rev": "c29f0084"
+   "rev": "e4768e0504"
   },
   {
    "slug": "glasstaff",
@@ -797,11 +797,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/glasstaff-token.webm",
-    "png": "art/glasstaff-token.png"
+    "webm": "art/glasstaff-85b9072c58.webm",
+    "png": "art/glasstaff-56e54ade14.png"
    },
    "thumb": "thumbs/glasstaff.webp",
-   "rev": "a1e613da"
+   "rev": "85b9072c58"
   },
   {
    "slug": "goblin-boss",
@@ -820,11 +820,11 @@
    "scale": 1.2,
    "lock": true,
    "files": {
-    "webm": "art/goblin-boss-token.webm",
-    "png": "art/goblin-boss-token.png"
+    "webm": "art/goblin-boss-c9bcdcae8c.webm",
+    "png": "art/goblin-boss-ac8750b88e.png"
    },
    "thumb": "thumbs/goblin-boss.webp",
-   "rev": "59625641"
+   "rev": "c9bcdcae8c"
   },
   {
    "slug": "goblin-warrior",
@@ -843,11 +843,11 @@
    "scale": 1.15,
    "lock": true,
    "files": {
-    "webm": "art/goblin-warrior-token.webm",
-    "png": "art/goblin-warrior-token.png"
+    "webm": "art/goblin-warrior-c4f3421d4e.webm",
+    "png": "art/goblin-warrior-3ff3ca0f8f.png"
    },
    "thumb": "thumbs/goblin-warrior.webp",
-   "rev": "ff201e71"
+   "rev": "c4f3421d4e"
   },
   {
    "slug": "gorthok",
@@ -864,11 +864,11 @@
    "scale": 1.6,
    "lock": true,
    "files": {
-    "webm": "art/gorthok-token.webm",
-    "png": "art/gorthok-token.png"
+    "webm": "art/gorthok-142c76b29d.webm",
+    "png": "art/gorthok-d14c611a7b.png"
    },
    "thumb": "thumbs/gorthok.webp",
-   "rev": "4866ec93"
+   "rev": "142c76b29d"
   },
   {
    "slug": "greater-zombie",
@@ -885,11 +885,11 @@
    "scale": 1.35,
    "lock": true,
    "files": {
-    "webm": "art/greater-zombie-token.webm",
-    "png": "art/greater-zombie-token.png"
+    "webm": "art/greater-zombie-c77d0a1836.webm",
+    "png": "art/greater-zombie-a1d2f0473b.png"
    },
    "thumb": "thumbs/greater-zombie.webp",
-   "rev": "5c5b9c86"
+   "rev": "c77d0a1836"
   },
   {
    "slug": "grell",
@@ -906,11 +906,11 @@
    "scale": 1.4,
    "lock": true,
    "files": {
-    "webm": "art/grell-token.webm",
-    "png": "art/grell-token.png"
+    "webm": "art/grell-d3be97827d.webm",
+    "png": "art/grell-8bf27aef42.png"
    },
    "thumb": "thumbs/grell.webp",
-   "rev": "a46d4490"
+   "rev": "d3be97827d"
   },
   {
    "slug": "grick",
@@ -929,11 +929,11 @@
    "scale": 1.3,
    "lock": true,
    "files": {
-    "webm": "art/grick-token.webm",
-    "png": "art/grick-token.png"
+    "webm": "art/grick-68b28ae893.webm",
+    "png": "art/grick-d78ef51e30.png"
    },
    "thumb": "thumbs/grick.webp",
-   "rev": "411adc87"
+   "rev": "68b28ae893"
   },
   {
    "slug": "grick-alpha",
@@ -950,11 +950,11 @@
    "scale": 1.6,
    "lock": true,
    "files": {
-    "webm": "art/grick-alpha-token.webm",
-    "png": "art/grick-alpha-token.png"
+    "webm": "art/grick-alpha-9929ca5f44.webm",
+    "png": "art/grick-alpha-5955068cdc.png"
    },
    "thumb": "thumbs/grick-alpha.webp",
-   "rev": "a6cc4054"
+   "rev": "9929ca5f44"
   },
   {
    "slug": "grimlock",
@@ -971,11 +971,11 @@
    "scale": 1.3,
    "lock": true,
    "files": {
-    "webm": "art/grimlock-token.webm",
-    "png": "art/grimlock-token.png"
+    "webm": "art/grimlock-b2c0303f3b.webm",
+    "png": "art/grimlock-4bb3e3a0d5.png"
    },
    "thumb": "thumbs/grimlock.webp",
-   "rev": "ffa62ed0"
+   "rev": "b2c0303f3b"
   },
   {
    "slug": "grista",
@@ -992,11 +992,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/grista-token.webm",
-    "png": "art/grista-token.png"
+    "webm": "art/grista-2146e101e2.webm",
+    "png": "art/grista-677cf1002b.png"
    },
    "thumb": "thumbs/grista.webp",
-   "rev": "36bb3d4f"
+   "rev": "2146e101e2"
   },
   {
    "slug": "gundren-rockseeker",
@@ -1013,11 +1013,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/gundren-rockseeker-token.webm",
-    "png": "art/gundren-rockseeker-token.png"
+    "webm": "art/gundren-rockseeker-329aabda27.webm",
+    "png": "art/gundren-rockseeker-ba6db40bda.png"
    },
    "thumb": "thumbs/gundren-rockseeker.webp",
-   "rev": "d09812de"
+   "rev": "329aabda27"
   },
   {
    "slug": "half-dragon",
@@ -1034,11 +1034,11 @@
    "scale": 1.35,
    "lock": true,
    "files": {
-    "webm": "art/half-dragon-token.webm",
-    "png": "art/half-dragon-token.png"
+    "webm": "art/half-dragon-3a2daf735c.webm",
+    "png": "art/half-dragon-18b09d0f00.png"
    },
    "thumb": "thumbs/half-dragon.webp",
-   "rev": "14b4e39e"
+   "rev": "3a2daf735c"
   },
   {
    "slug": "halia-thornton",
@@ -1055,11 +1055,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/halia-thornton-token.webm",
-    "png": "art/halia-thornton-token.png"
+    "webm": "art/halia-thornton-98d735d52e.webm",
+    "png": "art/halia-thornton-a5bff4587b.png"
    },
    "thumb": "thumbs/halia-thornton.webp",
-   "rev": "ff68f8e8"
+   "rev": "98d735d52e"
   },
   {
    "slug": "hamun-kost",
@@ -1076,11 +1076,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/hamun-kost-token.webm",
-    "png": "art/hamun-kost-token.png"
+    "webm": "art/hamun-kost-d5ccb733a4.webm",
+    "png": "art/hamun-kost-d850b3c3fe.png"
    },
    "thumb": "thumbs/hamun-kost.webp",
-   "rev": "6f729c14"
+   "rev": "d5ccb733a4"
   },
   {
    "slug": "harbin-wester",
@@ -1097,11 +1097,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/harbin-wester-token.webm",
-    "png": "art/harbin-wester-token.png"
+    "webm": "art/harbin-wester-21f98d49ae.webm",
+    "png": "art/harbin-wester-c480b496a8.png"
    },
    "thumb": "thumbs/harbin-wester.webp",
-   "rev": "f58402c4"
+   "rev": "21f98d49ae"
   },
   {
    "slug": "hobgoblin-captain",
@@ -1120,11 +1120,11 @@
    "scale": 1.35,
    "lock": true,
    "files": {
-    "webm": "art/hobgoblin-captain-token.webm",
-    "png": "art/hobgoblin-captain-token.png"
+    "webm": "art/hobgoblin-captain-b7fb8123ef.webm",
+    "png": "art/hobgoblin-captain-21342311b0.png"
    },
    "thumb": "thumbs/hobgoblin-captain.webp",
-   "rev": "fa95b080"
+   "rev": "b7fb8123ef"
   },
   {
    "slug": "hobgoblin-warrior",
@@ -1143,11 +1143,11 @@
    "scale": 1.3,
    "lock": true,
    "files": {
-    "webm": "art/hobgoblin-warrior-token.webm",
-    "png": "art/hobgoblin-warrior-token.png"
+    "webm": "art/hobgoblin-warrior-2194cbab4f.webm",
+    "png": "art/hobgoblin-warrior-756793d24c.png"
    },
    "thumb": "thumbs/hobgoblin-warrior.webp",
-   "rev": "c67ebe3f"
+   "rev": "2194cbab4f"
   },
   {
    "slug": "hook-horror",
@@ -1164,11 +1164,11 @@
    "scale": 1.5,
    "lock": true,
    "files": {
-    "webm": "art/hook-horror-token.webm",
-    "png": "art/hook-horror-token.png"
+    "webm": "art/hook-horror-4e44958b6c.webm",
+    "png": "art/hook-horror-a887379277.png"
    },
    "thumb": "thumbs/hook-horror.webp",
-   "rev": "50e418c1"
+   "rev": "4e44958b6c"
   },
   {
    "slug": "ilvaash-refraction",
@@ -1185,11 +1185,11 @@
    "scale": 1.6,
    "lock": false,
    "files": {
-    "webm": "art/ilvaash-refraction-token.webm",
-    "png": "art/ilvaash-refraction-token.png"
+    "webm": "art/ilvaash-refraction-7c293467fe.webm",
+    "png": "art/ilvaash-refraction-c269debb70.png"
    },
    "thumb": "thumbs/ilvaash-refraction.webp",
-   "rev": "bfb0bc71"
+   "rev": "7c293467fe"
   },
   {
    "slug": "imp",
@@ -1206,11 +1206,11 @@
    "scale": 1.5,
    "lock": true,
    "files": {
-    "webm": "art/imp-token.webm",
-    "png": "art/imp-token.png"
+    "webm": "art/imp-fe35e46e81.webm",
+    "png": "art/imp-40a2cc98bd.png"
    },
    "thumb": "thumbs/imp.webp",
-   "rev": "4d54b8f5"
+   "rev": "fe35e46e81"
   },
   {
    "slug": "intellect-devourer",
@@ -1227,11 +1227,11 @@
    "scale": 1.1,
    "lock": true,
    "files": {
-    "webm": "art/intellect-devourer-token.webm",
-    "png": "art/intellect-devourer-token.png"
+    "webm": "art/intellect-devourer-3e0e2d7013.webm",
+    "png": "art/intellect-devourer-3580615dff.png"
    },
    "thumb": "thumbs/intellect-devourer.webp",
-   "rev": "1f8f86a0"
+   "rev": "3e0e2d7013"
   },
   {
    "slug": "king-grol",
@@ -1248,11 +1248,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/king-grol-token.webm",
-    "png": "art/king-grol-token.png"
+    "webm": "art/king-grol-8fc231b2d8.webm",
+    "png": "art/king-grol-89971f519a.png"
    },
    "thumb": "thumbs/king-grol.webp",
-   "rev": "14af7802"
+   "rev": "8fc231b2d8"
   },
   {
    "slug": "klarg-lmop",
@@ -1269,11 +1269,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/klarg-lmop-token.webm",
-    "png": "art/klarg-lmop-token.png"
+    "webm": "art/klarg-lmop-cff7be43b6.webm",
+    "png": "art/klarg-lmop-af073acf7b.png"
    },
    "thumb": "thumbs/klarg-lmop.webp",
-   "rev": "34017b35"
+   "rev": "cff7be43b6"
   },
   {
    "slug": "kobold-dragonshield",
@@ -1290,11 +1290,11 @@
    "scale": 1.15,
    "lock": true,
    "files": {
-    "webm": "art/kobold-dragonshield-token.webm",
-    "png": "art/kobold-dragonshield-token.png"
+    "webm": "art/kobold-dragonshield-8e7aeb4908.webm",
+    "png": "art/kobold-dragonshield-46a04588eb.png"
    },
    "thumb": "thumbs/kobold-dragonshield.webp",
-   "rev": "1e197905"
+   "rev": "8e7aeb4908"
   },
   {
    "slug": "kobold-sorcerer",
@@ -1311,11 +1311,11 @@
    "scale": 1.15,
    "lock": true,
    "files": {
-    "webm": "art/kobold-sorcerer-token.webm",
-    "png": "art/kobold-sorcerer-token.png"
+    "webm": "art/kobold-sorcerer-ced85b30e8.webm",
+    "png": "art/kobold-sorcerer-354c0f2130.png"
    },
    "thumb": "thumbs/kobold-sorcerer.webp",
-   "rev": "d7c7a71c"
+   "rev": "ced85b30e8"
   },
   {
    "slug": "lanar",
@@ -1332,11 +1332,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/lanar-token.webm",
-    "png": "art/lanar-token.png"
+    "webm": "art/lanar-59b0d205a2.webm",
+    "png": "art/lanar-55b94f39a0.png"
    },
    "thumb": "thumbs/lanar.webp",
-   "rev": "e30a6e98"
+   "rev": "59b0d205a2"
   },
   {
    "slug": "lhammaruntosz",
@@ -1353,11 +1353,11 @@
    "scale": 2.5,
    "lock": false,
    "files": {
-    "webm": "art/lhammaruntosz-token.webm",
-    "png": "art/lhammaruntosz-token.png"
+    "webm": "art/lhammaruntosz-4e291aa86e.webm",
+    "png": "art/lhammaruntosz-70ac539fb8.png"
    },
    "thumb": "thumbs/lhammaruntosz.webp",
-   "rev": "be197279"
+   "rev": "4e291aa86e"
   },
   {
    "slug": "lhupo",
@@ -1374,11 +1374,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/lhupo-token.webm",
-    "png": "art/lhupo-token.png"
+    "webm": "art/lhupo-1a8267609a.webm",
+    "png": "art/lhupo-8586e0c884.png"
    },
    "thumb": "thumbs/lhupo.webp",
-   "rev": "140951b7"
+   "rev": "1a8267609a"
   },
   {
    "slug": "linene-graywind",
@@ -1395,11 +1395,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/linene-graywind-token.webm",
-    "png": "art/linene-graywind-token.png"
+    "webm": "art/linene-graywind-f6892e71e2.webm",
+    "png": "art/linene-graywind-02b65275d7.png"
    },
    "thumb": "thumbs/linene-graywind.webp",
-   "rev": "9ed6426e"
+   "rev": "f6892e71e2"
   },
   {
    "slug": "mangler",
@@ -1416,11 +1416,11 @@
    "scale": 1.4,
    "lock": true,
    "files": {
-    "webm": "art/mangler-token.webm",
-    "png": "art/mangler-token.png"
+    "webm": "art/mangler-874f66e9d3.webm",
+    "png": "art/mangler-e8fbdd6cde.png"
    },
    "thumb": "thumbs/mangler.webp",
-   "rev": "dd6966f6"
+   "rev": "874f66e9d3"
   },
   {
    "slug": "manticore",
@@ -1437,11 +1437,11 @@
    "scale": 1.7,
    "lock": true,
    "files": {
-    "webm": "art/manticore-token.webm",
-    "png": "art/manticore-token.png"
+    "webm": "art/manticore-919f2f053b.webm",
+    "png": "art/manticore-ceb51df768.png"
    },
    "thumb": "thumbs/manticore.webp",
-   "rev": "386a3185"
+   "rev": "919f2f053b"
   },
   {
    "slug": "mind-flayer",
@@ -1458,11 +1458,11 @@
    "scale": 1.3,
    "lock": true,
    "files": {
-    "webm": "art/mind-flayer-token.webm",
-    "png": "art/mind-flayer-token.png"
+    "webm": "art/mind-flayer-165d753c9f.webm",
+    "png": "art/mind-flayer-6001b3b7c9.png"
    },
    "thumb": "thumbs/mind-flayer.webp",
-   "rev": "7a39a2f6"
+   "rev": "165d753c9f"
   },
   {
    "slug": "mind-flayer-arcanist",
@@ -1479,11 +1479,11 @@
    "scale": 1.35,
    "lock": true,
    "files": {
-    "webm": "art/mind-flayer-arcanist-token.webm",
-    "png": "art/mind-flayer-arcanist-token.png"
+    "webm": "art/mind-flayer-arcanist-3b3a2f5fa5.webm",
+    "png": "art/mind-flayer-arcanist-746143e14b.png"
    },
    "thumb": "thumbs/mind-flayer-arcanist.webp",
-   "rev": "9c01b51c"
+   "rev": "3b3a2f5fa5"
   },
   {
    "slug": "mirna-dendrar",
@@ -1500,11 +1500,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/mirna-dendrar-token.webm",
-    "png": "art/mirna-dendrar-token.png"
+    "webm": "art/mirna-dendrar-117d23ccaf.webm",
+    "png": "art/mirna-dendrar-676e6f00a5.png"
    },
    "thumb": "thumbs/mirna-dendrar.webp",
-   "rev": "d8b205ef"
+   "rev": "117d23ccaf"
   },
   {
    "slug": "mormesk",
@@ -1523,11 +1523,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/mormesk-token.webm",
-    "png": "art/mormesk-token.png"
+    "webm": "art/mormesk-85325220e5.webm",
+    "png": "art/mormesk-90429ed361.png"
    },
    "thumb": "thumbs/mormesk.webp",
-   "rev": "f404321c"
+   "rev": "85325220e5"
   },
   {
    "slug": "mummy",
@@ -1544,11 +1544,11 @@
    "scale": 1.3,
    "lock": false,
    "files": {
-    "webm": "art/mummy-token.webm",
-    "png": "art/mummy-token.png"
+    "webm": "art/mummy-892fda1fef.webm",
+    "png": "art/mummy-cc01b31ce9.png"
    },
    "thumb": "thumbs/mummy.webp",
-   "rev": "2c5f3d26"
+   "rev": "892fda1fef"
   },
   {
    "slug": "narth",
@@ -1565,11 +1565,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/narth-token.webm",
-    "png": "art/narth-token.png"
+    "webm": "art/narth-70951868f2.webm",
+    "png": "art/narth-19e6e770e9.png"
    },
    "thumb": "thumbs/narth.webp",
-   "rev": "5ea9cc35"
+   "rev": "70951868f2"
   },
   {
    "slug": "nezznar",
@@ -1590,11 +1590,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/nezznar-token.webm",
-    "png": "art/nezznar-token.png"
+    "webm": "art/nezznar-c003c919ed.webm",
+    "png": "art/nezznar-3c76692efa.png"
    },
    "thumb": "thumbs/nezznar.webp",
-   "rev": "7da5d987"
+   "rev": "c003c919ed"
   },
   {
    "slug": "nothic",
@@ -1613,11 +1613,11 @@
    "scale": 1.3,
    "lock": true,
    "files": {
-    "webm": "art/nothic-token.webm",
-    "png": "art/nothic-token.png"
+    "webm": "art/nothic-ed78fcaa28.webm",
+    "png": "art/nothic-9d8b107140.png"
    },
    "thumb": "thumbs/nothic.webp",
-   "rev": "5236143d"
+   "rev": "ed78fcaa28"
   },
   {
    "slug": "nundro-rockseeker",
@@ -1634,11 +1634,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/nundro-rockseeker-token.webm",
-    "png": "art/nundro-rockseeker-token.png"
+    "webm": "art/nundro-rockseeker-cddc0b6a90.webm",
+    "png": "art/nundro-rockseeker-96dd0f3f32.png"
    },
    "thumb": "thumbs/nundro-rockseeker.webp",
-   "rev": "a2da3553"
+   "rev": "cddc0b6a90"
   },
   {
    "slug": "ochre-jelly",
@@ -1657,11 +1657,11 @@
    "scale": 1.4,
    "lock": true,
    "files": {
-    "webm": "art/ochre-jelly-token.webm",
-    "png": "art/ochre-jelly-token.png"
+    "webm": "art/ochre-jelly-62e1c39a41.webm",
+    "png": "art/ochre-jelly-99ac25293a.png"
    },
    "thumb": "thumbs/ochre-jelly.webp",
-   "rev": "068a56ab"
+   "rev": "62e1c39a41"
   },
   {
    "slug": "ogre",
@@ -1680,11 +1680,11 @@
    "scale": 1.5,
    "lock": true,
    "files": {
-    "webm": "art/ogre-token.webm",
-    "png": "art/ogre-token.png"
+    "webm": "art/ogre-1e36f213d5.webm",
+    "png": "art/ogre-ab85b132d6.png"
    },
    "thumb": "thumbs/ogre.webp",
-   "rev": "d0c230cc"
+   "rev": "1e36f213d5"
   },
   {
    "slug": "ogre-zombie",
@@ -1701,11 +1701,11 @@
    "scale": 1.5,
    "lock": true,
    "files": {
-    "webm": "art/ogre-zombie-token.webm",
-    "png": "art/ogre-zombie-token.png"
+    "webm": "art/ogre-zombie-3ad8ccbfdd.webm",
+    "png": "art/ogre-zombie-8ec8fb76a5.png"
    },
    "thumb": "thumbs/ogre-zombie.webp",
-   "rev": "04631278"
+   "rev": "3ad8ccbfdd"
   },
   {
    "slug": "orc-raider",
@@ -1722,11 +1722,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/orc-raider-token.webm",
-    "png": "art/orc-raider-token.png"
+    "webm": "art/orc-raider-216c349400.webm",
+    "png": "art/orc-raider-bcedfb1c5a.png"
    },
    "thumb": "thumbs/orc-raider.webp",
-   "rev": "2c13413d"
+   "rev": "216c349400"
   },
   {
    "slug": "orc-war-chief",
@@ -1743,11 +1743,11 @@
    "scale": 1.4,
    "lock": true,
    "files": {
-    "webm": "art/orc-war-chief-token.webm",
-    "png": "art/orc-war-chief-token.png"
+    "webm": "art/orc-war-chief-ed0d1ff52b.webm",
+    "png": "art/orc-war-chief-1a9ea98bae.png"
    },
    "thumb": "thumbs/orc-war-chief.webp",
-   "rev": "3f5b4ff2"
+   "rev": "ed0d1ff52b"
   },
   {
    "slug": "owlbear",
@@ -1766,11 +1766,11 @@
    "scale": 1.4,
    "lock": false,
    "files": {
-    "webm": "art/owlbear-token.webm",
-    "png": "art/owlbear-token.png"
+    "webm": "art/owlbear-841f1cee7f.webm",
+    "png": "art/owlbear-e2315ee776.png"
    },
    "thumb": "thumbs/owlbear.webp",
-   "rev": "360a4df4"
+   "rev": "841f1cee7f"
   },
   {
    "slug": "pip-stonehill",
@@ -1787,11 +1787,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/pip-stonehill-token.webm",
-    "png": "art/pip-stonehill-token.png"
+    "webm": "art/pip-stonehill-91bd034991.webm",
+    "png": "art/pip-stonehill-4d69a26dd0.png"
    },
    "thumb": "thumbs/pip-stonehill.webp",
-   "rev": "a3f9d2b1"
+   "rev": "91bd034991"
   },
   {
    "slug": "qelline-alderleaf",
@@ -1808,11 +1808,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/qelline-alderleaf-token.webm",
-    "png": "art/qelline-alderleaf-token.png"
+    "webm": "art/qelline-alderleaf-1248c2c014.webm",
+    "png": "art/qelline-alderleaf-46227a3f0b.png"
    },
    "thumb": "thumbs/qelline-alderleaf.webp",
-   "rev": "69faff83"
+   "rev": "1248c2c014"
   },
   {
    "slug": "quaggoth",
@@ -1829,11 +1829,11 @@
    "scale": 1.35,
    "lock": true,
    "files": {
-    "webm": "art/quaggoth-token.webm",
-    "png": "art/quaggoth-token.png"
+    "webm": "art/quaggoth-ee042431f1.webm",
+    "png": "art/quaggoth-61ea9578d4.png"
    },
    "thumb": "thumbs/quaggoth.webp",
-   "rev": "d180cdbc"
+   "rev": "ee042431f1"
   },
   {
    "slug": "qunbraxel",
@@ -1850,11 +1850,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/qunbraxel-token.webm",
-    "png": "art/qunbraxel-token.png"
+    "webm": "art/qunbraxel-b2ed6b05fe.webm",
+    "png": "art/qunbraxel-4fd8dc15d1.png"
    },
    "thumb": "thumbs/qunbraxel.webp",
-   "rev": "e9262d89"
+   "rev": "b2ed6b05fe"
   },
   {
    "slug": "redbrand-ruffian",
@@ -1873,11 +1873,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/redbrand-ruffian-token.webm",
-    "png": "art/redbrand-ruffian-token.png"
+    "webm": "art/redbrand-ruffian-3d6d01487e.webm",
+    "png": "art/redbrand-ruffian-43ed7035f6.png"
    },
    "thumb": "thumbs/redbrand-ruffian.webp",
-   "rev": "1e3993c2"
+   "rev": "3d6d01487e"
   },
   {
    "slug": "reidoth",
@@ -1894,11 +1894,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/reidoth-token.webm",
-    "png": "art/reidoth-token.png"
+    "webm": "art/reidoth-9aac670964.webm",
+    "png": "art/reidoth-906f4420d6.png"
    },
    "thumb": "thumbs/reidoth.webp",
-   "rev": "51d472f3"
+   "rev": "9aac670964"
   },
   {
    "slug": "ripper",
@@ -1915,11 +1915,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/ripper-token.webm",
-    "png": "art/ripper-token.png"
+    "webm": "art/ripper-8f4b72fff7.webm",
+    "png": "art/ripper-9c025a6896.png"
    },
    "thumb": "thumbs/ripper.webp",
-   "rev": "eabec955"
+   "rev": "8f4b72fff7"
   },
   {
    "slug": "roper",
@@ -1936,11 +1936,11 @@
    "scale": 1.5,
    "lock": true,
    "files": {
-    "webm": "art/roper-token.webm",
-    "png": "art/roper-token.png"
+    "webm": "art/roper-17ff9c859a.webm",
+    "png": "art/roper-b0a5f1c535.png"
    },
    "thumb": "thumbs/roper.webp",
-   "rev": "dd677b9b"
+   "rev": "17ff9c859a"
   },
   {
    "slug": "rot-troll",
@@ -1957,11 +1957,11 @@
    "scale": 1.5,
    "lock": true,
    "files": {
-    "webm": "art/rot-troll-token.webm",
-    "png": "art/rot-troll-token.png"
+    "webm": "art/rot-troll-8a9b932bd4.webm",
+    "png": "art/rot-troll-24df33fd49.png"
    },
    "thumb": "thumbs/rot-troll.webp",
-   "rev": "153b3609"
+   "rev": "8a9b932bd4"
   },
   {
    "slug": "ruxithid",
@@ -1978,11 +1978,11 @@
    "scale": 1.35,
    "lock": true,
    "files": {
-    "webm": "art/ruxithid-token.webm",
-    "png": "art/ruxithid-token.png"
+    "webm": "art/ruxithid-4933a0c5bb.webm",
+    "png": "art/ruxithid-5081b34a6c.png"
    },
    "thumb": "thumbs/ruxithid.webp",
-   "rev": "51dcf26e"
+   "rev": "4933a0c5bb"
   },
   {
    "slug": "sahuagin-blademaster",
@@ -1999,11 +1999,11 @@
    "scale": 1.4,
    "lock": true,
    "files": {
-    "webm": "art/sahuagin-blademaster-token.webm",
-    "png": "art/sahuagin-blademaster-token.png"
+    "webm": "art/sahuagin-blademaster-da222716c2.webm",
+    "png": "art/sahuagin-blademaster-bc5e47b823.png"
    },
    "thumb": "thumbs/sahuagin-blademaster.webp",
-   "rev": "19e0cb1c"
+   "rev": "da222716c2"
   },
   {
    "slug": "sildar-hallwinter",
@@ -2022,11 +2022,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/sildar-hallwinter-token.webm",
-    "png": "art/sildar-hallwinter-token.png"
+    "webm": "art/sildar-hallwinter-1ae496ae30.webm",
+    "png": "art/sildar-hallwinter-48255e8a10.png"
    },
    "thumb": "thumbs/sildar-hallwinter.webp",
-   "rev": "3d6cd1bc"
+   "rev": "1ae496ae30"
   },
   {
    "slug": "skeleton",
@@ -2045,11 +2045,11 @@
    "scale": 1.3,
    "lock": false,
    "files": {
-    "webm": "art/skeleton-token.webm",
-    "png": "art/skeleton-token.png"
+    "webm": "art/skeleton-9e5d27b093.webm",
+    "png": "art/skeleton-2df652c441.png"
    },
    "thumb": "thumbs/skeleton.webp",
-   "rev": "0e2e4b8c"
+   "rev": "9e5d27b093"
   },
   {
    "slug": "spectator",
@@ -2070,11 +2070,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/spectator-token.webm",
-    "png": "art/spectator-token.png"
+    "webm": "art/spectator-540aa0be82.webm",
+    "png": "art/spectator-6dd24f87d8.png"
    },
    "thumb": "thumbs/spectator.webp",
-   "rev": "aa50da6a"
+   "rev": "540aa0be82"
   },
   {
    "slug": "specter",
@@ -2091,11 +2091,11 @@
    "scale": 1.4,
    "lock": true,
    "files": {
-    "webm": "art/specter-token.webm",
-    "png": "art/specter-token.png"
+    "webm": "art/specter-a060d7db33.webm",
+    "png": "art/specter-c49c7aac01.png"
    },
    "thumb": "thumbs/specter.webp",
-   "rev": "909c6fa8"
+   "rev": "a060d7db33"
   },
   {
    "slug": "stirge",
@@ -2114,11 +2114,11 @@
    "scale": 1.3,
    "lock": false,
    "files": {
-    "webm": "art/stirge-token.webm",
-    "png": "art/stirge-token.png"
+    "webm": "art/stirge-03e0b036da.webm",
+    "png": "art/stirge-c078f6788b.png"
    },
    "thumb": "thumbs/stirge.webp",
-   "rev": "f26dc829"
+   "rev": "03e0b036da"
   },
   {
    "slug": "sword-wraith-commander",
@@ -2135,11 +2135,11 @@
    "scale": 1.35,
    "lock": true,
    "files": {
-    "webm": "art/sword-wraith-commander-token.webm",
-    "png": "art/sword-wraith-commander-token.png"
+    "webm": "art/sword-wraith-commander-4567ec6303.webm",
+    "png": "art/sword-wraith-commander-29a409d1d7.png"
    },
    "thumb": "thumbs/sword-wraith-commander.webp",
-   "rev": "c79fb73b"
+   "rev": "4567ec6303"
   },
   {
    "slug": "sword-wraith-warrior",
@@ -2156,11 +2156,11 @@
    "scale": 1.35,
    "lock": true,
    "files": {
-    "webm": "art/sword-wraith-warrior-token.webm",
-    "png": "art/sword-wraith-warrior-token.png"
+    "webm": "art/sword-wraith-warrior-b860e26938.webm",
+    "png": "art/sword-wraith-warrior-0887dc4eb9.png"
    },
    "thumb": "thumbs/sword-wraith-warrior.webp",
-   "rev": "86131910"
+   "rev": "b860e26938"
   },
   {
    "slug": "tharden-rockseeker",
@@ -2177,11 +2177,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/tharden-rockseeker-token.webm",
-    "png": "art/tharden-rockseeker-token.png"
+    "webm": "art/tharden-rockseeker-9ee1d5a90a.webm",
+    "png": "art/tharden-rockseeker-4ee5761137.png"
    },
    "thumb": "thumbs/tharden-rockseeker.webp",
-   "rev": "8f81208d"
+   "rev": "9ee1d5a90a"
   },
   {
    "slug": "toblen-stonehill",
@@ -2198,11 +2198,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/toblen-stonehill-token.webm",
-    "png": "art/toblen-stonehill-token.png"
+    "webm": "art/toblen-stonehill-5e2365768b.webm",
+    "png": "art/toblen-stonehill-8d1ab88433.png"
    },
    "thumb": "thumbs/toblen-stonehill.webp",
-   "rev": "dc6b9d81"
+   "rev": "5e2365768b"
   },
   {
    "slug": "townsfolk-farmer",
@@ -2219,11 +2219,11 @@
    "scale": 1.3,
    "lock": true,
    "files": {
-    "webm": "art/townsfolk-farmer-token.webm",
-    "png": "art/townsfolk-farmer-token.png"
+    "webm": "art/townsfolk-farmer-f22bed0cd2.webm",
+    "png": "art/townsfolk-farmer-19f4772400.png"
    },
    "thumb": "thumbs/townsfolk-farmer.webp",
-   "rev": "bef5e601"
+   "rev": "f22bed0cd2"
   },
   {
    "slug": "townsfolk-miner",
@@ -2240,11 +2240,11 @@
    "scale": 1.3,
    "lock": true,
    "files": {
-    "webm": "art/townsfolk-miner-token.webm",
-    "png": "art/townsfolk-miner-token.png"
+    "webm": "art/townsfolk-miner-931560f457.webm",
+    "png": "art/townsfolk-miner-5ae19e7211.png"
    },
    "thumb": "thumbs/townsfolk-miner.webp",
-   "rev": "ba2da575"
+   "rev": "931560f457"
   },
   {
    "slug": "trilena-stonehill",
@@ -2261,11 +2261,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/trilena-stonehill-token.webm",
-    "png": "art/trilena-stonehill-token.png"
+    "webm": "art/trilena-stonehill-fc2a9891fc.webm",
+    "png": "art/trilena-stonehill-4af259e2f8.png"
    },
    "thumb": "thumbs/trilena-stonehill.webp",
-   "rev": "0332e6ff"
+   "rev": "fc2a9891fc"
   },
   {
    "slug": "twig-blight",
@@ -2284,11 +2284,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/twig-blight-token.webm",
-    "png": "art/twig-blight-token.png"
+    "webm": "art/twig-blight-29a221c144.webm",
+    "png": "art/twig-blight-11fb38b87c.png"
    },
    "thumb": "thumbs/twig-blight.webp",
-   "rev": "04f09ac1"
+   "rev": "29a221c144"
   },
   {
    "slug": "umber-hulk",
@@ -2305,11 +2305,11 @@
    "scale": 1.5,
    "lock": true,
    "files": {
-    "webm": "art/umber-hulk-token.webm",
-    "png": "art/umber-hulk-token.png"
+    "webm": "art/umber-hulk-a5a7af6df8.webm",
+    "png": "art/umber-hulk-f28f9b77f3.png"
    },
    "thumb": "thumbs/umber-hulk.webp",
-   "rev": "ff356d02"
+   "rev": "a5a7af6df8"
   },
   {
    "slug": "vampire-spawn",
@@ -2326,11 +2326,11 @@
    "scale": 1.3,
    "lock": true,
    "files": {
-    "webm": "art/vampire-spawn-token.webm",
-    "png": "art/vampire-spawn-token.png"
+    "webm": "art/vampire-spawn-3afce84646.webm",
+    "png": "art/vampire-spawn-76f0b94620.png"
    },
    "thumb": "thumbs/vampire-spawn.webp",
-   "rev": "1e7a08cd"
+   "rev": "3afce84646"
   },
   {
    "slug": "venomfang",
@@ -2347,11 +2347,11 @@
    "scale": 2.2,
    "lock": false,
    "files": {
-    "webm": "art/venomfang-token.webm",
-    "png": "art/venomfang-token.png"
+    "webm": "art/venomfang-b764f9cc5a.webm",
+    "png": "art/venomfang-6b55165d1e.png"
    },
    "thumb": "thumbs/venomfang.webp",
-   "rev": "b5e48905"
+   "rev": "b764f9cc5a"
   },
   {
    "slug": "vyerith",
@@ -2368,11 +2368,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/vyerith-token.webm",
-    "png": "art/vyerith-token.png"
+    "webm": "art/vyerith-7141e95bc3.webm",
+    "png": "art/vyerith-d0ba793488.png"
    },
    "thumb": "thumbs/vyerith.webp",
-   "rev": "51be0988"
+   "rev": "7141e95bc3"
   },
   {
    "slug": "wight",
@@ -2389,11 +2389,11 @@
    "scale": 1.3,
    "lock": false,
    "files": {
-    "webm": "art/wight-token.webm",
-    "png": "art/wight-token.png"
+    "webm": "art/wight-bf9f91c107.webm",
+    "png": "art/wight-a6f881324f.png"
    },
    "thumb": "thumbs/wight.webp",
-   "rev": "0211ac99"
+   "rev": "bf9f91c107"
   },
   {
    "slug": "wolf",
@@ -2412,11 +2412,11 @@
    "scale": 1.3,
    "lock": false,
    "files": {
-    "webm": "art/wolf-token.webm",
-    "png": "art/wolf-token.png"
+    "webm": "art/wolf-605420f50b.webm",
+    "png": "art/wolf-787f36a695.png"
    },
    "thumb": "thumbs/wolf.webp",
-   "rev": "dcb1333c"
+   "rev": "605420f50b"
   },
   {
    "slug": "wraith",
@@ -2435,11 +2435,11 @@
    "scale": 1.3,
    "lock": false,
    "files": {
-    "webm": "art/wraith-token.webm",
-    "png": "art/wraith-token.png"
+    "webm": "art/wraith-5a80d781b8.webm",
+    "png": "art/wraith-04b321471b.png"
    },
    "thumb": "thumbs/wraith.webp",
-   "rev": "b02db08b"
+   "rev": "5a80d781b8"
   },
   {
    "slug": "wyvern",
@@ -2456,11 +2456,11 @@
    "scale": 1.75,
    "lock": false,
    "files": {
-    "webm": "art/wyvern-token.webm",
-    "png": "art/wyvern-token.png"
+    "webm": "art/wyvern-7cd1252c36.webm",
+    "png": "art/wyvern-121ea1c707.png"
    },
    "thumb": "thumbs/wyvern.webp",
-   "rev": "12804994"
+   "rev": "7cd1252c36"
   },
   {
    "slug": "yeemik",
@@ -2477,11 +2477,11 @@
    "scale": 1.45,
    "lock": true,
    "files": {
-    "webm": "art/yeemik-token.webm",
-    "png": "art/yeemik-token.png"
+    "webm": "art/yeemik-abd5d66b20.webm",
+    "png": "art/yeemik-6e717b702c.png"
    },
    "thumb": "thumbs/yeemik.webp",
-   "rev": "9f496963"
+   "rev": "abd5d66b20"
   },
   {
    "slug": "young-white-dragon",
@@ -2498,11 +2498,11 @@
    "scale": 1.3,
    "lock": false,
    "files": {
-    "webm": "art/young-white-dragon-token.webm",
-    "png": "art/young-white-dragon-token.png"
+    "webm": "art/young-white-dragon-bfd7490204.webm",
+    "png": "art/young-white-dragon-398dada611.png"
    },
    "thumb": "thumbs/young-white-dragon.webp",
-   "rev": "d3bbff14"
+   "rev": "bfd7490204"
   },
   {
    "slug": "yuan-ti-abomination",
@@ -2519,11 +2519,11 @@
    "scale": 1.5,
    "lock": true,
    "files": {
-    "webm": "art/yuan-ti-abomination-token.webm",
-    "png": "art/yuan-ti-abomination-token.png"
+    "webm": "art/yuan-ti-abomination-f59649b159.webm",
+    "png": "art/yuan-ti-abomination-15ad4e4bc8.png"
    },
    "thumb": "thumbs/yuan-ti-abomination.webp",
-   "rev": "9d30e29a"
+   "rev": "f59649b159"
   },
   {
    "slug": "zombie",
@@ -2542,11 +2542,11 @@
    "scale": 1.3,
    "lock": false,
    "files": {
-    "webm": "art/zombie-token.webm",
-    "png": "art/zombie-token.png"
+    "webm": "art/zombie-d9de1f2fe9.webm",
+    "png": "art/zombie-16b779856a.png"
    },
    "thumb": "thumbs/zombie.webp",
-   "rev": "aa697e9c"
+   "rev": "d9de1f2fe9"
   }
  ]
 }
