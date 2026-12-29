@@ -46,7 +46,8 @@
       "Import": "Import with our art",
       "Imported": "{actor} is in your Actors tab (folder Diamond Dice Tavern Vault), wearing our token. Its statistics come from your dnd5e system.",
       "CopyHint": "Downloads the token into your data folder (if it isn't there yet), then copies its path for any token's or actor's image field.",
-      "Path": "Path in your data folder (click to select)"
+      "Path": "Path in your data folder (click to select)",
+      "CopyBlocked": "{name}'s token is in your data folder, but your browser did not allow the copy: select the path shown under the buttons and copy it."
     },
     "Apply": {
       "Title": "Put it on your actors",

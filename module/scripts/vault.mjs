@@ -174,8 +174,13 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       if (b.dataset.action === "copy") {
         // Download first, so the copied link is a path in the GM's own data folder that keeps working offline.
         if (!isDownloaded(c, await downloaded())) await download(c);
-        await game.clipboard.copyPlainText(linkOf(c, await downloaded()));
-        return ui.notifications.info(L("Detail.Copied", { name: c.name }));
+        // A browser may refuse or never answer a clipboard write that comes long after the click (the download took a
+        // while, or the tab lost focus): give it 3 s, then point at the path shown in the window instead.
+        const copied = await Promise.race([
+          game.clipboard.copyPlainText(linkOf(c, await downloaded())).then(() => true, () => false),
+          new Promise((r) => { setTimeout(() => r(false), 3000); }),
+        ]);
+        return copied ? ui.notifications.info(L("Detail.Copied", { name: c.name })) : ui.notifications.warn(L("Detail.CopyBlocked", { name: c.name }));
       }
       if (b.dataset.action === "download") {
         await download(c);
