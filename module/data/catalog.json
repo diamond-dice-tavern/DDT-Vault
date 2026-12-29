@@ -249,6 +249,77 @@
    "rev": "255536dee8"
   },
   {
+   "slug": "archer",
+   "name": "Archer",
+   "also": [],
+   "books": [
+    "Mordenkainen Presents: Monsters of the Multiverse",
+    "Volo's Guide to Monsters"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Divine Contention",
+    "Dragon of Icespire Peak",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Strixhaven: A Curriculum of Chaos",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "humanoid",
+   "size": "med",
+   "cr": 3,
+   "squares": 1,
+   "scale": 1.3,
+   "lock": true,
+   "files": {
+    "webm": "art/archer-4e368cef04.webm",
+    "png": "art/archer-d551ed1006.png",
+    "thumb": "art/archer-753708eb7d.webp"
+   },
+   "thumb": "thumbs/archer.webp",
+   "rev": "4e368cef04"
+  },
+  {
+   "slug": "archmage",
+   "name": "Archmage",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Descent into the Lost Caverns of Tsojcanth",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Journeys through the Radiant Citadel",
+    "Out of the Abyss",
+    "Sleeping Dragon's Wake",
+    "Storm King's Thunder",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "humanoid",
+   "size": "med",
+   "cr": 12,
+   "squares": 1,
+   "scale": 1.3,
+   "lock": true,
+   "files": {
+    "webm": "art/archmage-16d1d8866a.webm",
+    "png": "art/archmage-84b7bf8449.png",
+    "thumb": "art/archmage-463f2fd5e8.webp"
+   },
+   "thumb": "thumbs/archmage.webp",
+   "rev": "16d1d8866a"
+  },
+  {
    "slug": "ash-zombie",
    "name": "Ash Zombie",
    "also": [],
@@ -272,6 +343,42 @@
    },
    "thumb": "thumbs/ash-zombie.webp",
    "rev": "f32fae2e51"
+  },
+  {
+   "slug": "assassin",
+   "name": "Assassin",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Divine Contention",
+    "Dragons of Stormwreck Isle",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Journeys through the Radiant Citadel",
+    "Out of the Abyss",
+    "Sleeping Dragon's Wake",
+    "Storm King's Thunder",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "humanoid",
+   "size": "med",
+   "cr": 8,
+   "squares": 1,
+   "scale": 1.3,
+   "lock": true,
+   "files": {
+    "webm": "art/assassin-35c846545d.webm",
+    "png": "art/assassin-28b84ef8c5.png",
+    "thumb": "art/assassin-01f5034e02.webp"
+   },
+   "thumb": "thumbs/assassin.webp",
+   "rev": "35c846545d"
   },
   {
    "slug": "balor",
@@ -340,6 +447,39 @@
    },
    "thumb": "thumbs/bandit.webp",
    "rev": "ac59e92e71"
+  },
+  {
+   "slug": "banshee",
+   "name": "Banshee",
+   "also": [],
+   "books": [
+    "Dragon of Icespire Peak",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Dragon of Icespire Peak",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk",
+    "The Wild Beyond the Witchlight",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "undead",
+   "size": "med",
+   "cr": 4,
+   "squares": 1,
+   "scale": 1.4,
+   "lock": true,
+   "files": {
+    "webm": "art/banshee-05fa6f0714.webm",
+    "png": "art/banshee-2e041c4216.png",
+    "thumb": "art/banshee-a8251ba3aa.webp"
+   },
+   "thumb": "thumbs/banshee.webp",
+   "rev": "05fa6f0714"
   },
   {
    "slug": "bard",
@@ -520,6 +660,40 @@
    "rev": "c7f72ec785"
   },
   {
+   "slug": "brown-bear",
+   "name": "Brown Bear",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Player's Handbook (2014)",
+    "Player's Handbook (2024)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Out of the Abyss",
+    "Storm King's Thunder",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "beast",
+   "size": "lg",
+   "cr": 1,
+   "squares": 2,
+   "scale": 1.4,
+   "lock": false,
+   "files": {
+    "webm": "art/brown-bear-94dd8dba41.webm",
+    "png": "art/brown-bear-1ec80da508.png",
+    "thumb": "art/brown-bear-ed1b8855ae.webp"
+   },
+   "thumb": "thumbs/brown-bear.webp",
+   "rev": "94dd8dba41"
+  },
+  {
    "slug": "brughor-axe-biter",
    "name": "Brughor Axe-Biter",
    "also": [],
@@ -630,6 +804,79 @@
    "rev": "58cbf62f5c"
   },
   {
+   "slug": "cat",
+   "name": "Cat",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Player's Handbook (2014)",
+    "Player's Handbook (2024)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Spelljammer Academy",
+    "Storm King's Thunder",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "beast",
+   "size": "tiny",
+   "cr": 0,
+   "squares": 0.5,
+   "scale": 1.3,
+   "lock": false,
+   "files": {
+    "webm": "art/cat-1b53f326d9.webm",
+    "png": "art/cat-c9b8bd57a4.png",
+    "thumb": "art/cat-123f477b93.webp"
+   },
+   "thumb": "thumbs/cat.webp",
+   "rev": "1b53f326d9"
+  },
+  {
+   "slug": "champion",
+   "name": "Champion",
+   "also": [],
+   "books": [
+    "Mordenkainen Presents: Monsters of the Multiverse",
+    "Volo's Guide to Monsters",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Divine Contention",
+    "Dragons of Stormwreck Isle",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Intro to Stormwreck Isle",
+    "Out of the Abyss",
+    "Sleeping Dragon's Wake",
+    "Spelljammer Academy",
+    "Storm King's Thunder",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "humanoid",
+   "size": "med",
+   "cr": 9,
+   "squares": 1,
+   "scale": 1.3,
+   "lock": true,
+   "files": {
+    "webm": "art/champion-0ad7291457.webm",
+    "png": "art/champion-73e26e237e.png",
+    "thumb": "art/champion-fc66caf75d.webp"
+   },
+   "thumb": "thumbs/champion.webp",
+   "rev": "0ad7291457"
+  },
+  {
    "slug": "chimera",
    "name": "Chimera",
    "also": [],
@@ -734,6 +981,39 @@
    },
    "thumb": "thumbs/commoner.webp",
    "rev": "17b3eca241"
+  },
+  {
+   "slug": "constrictor-snake",
+   "name": "Constrictor Snake",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Player's Handbook (2014)",
+    "Player's Handbook (2024)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Phandelver and Below: The Shattered Obelisk",
+    "Scions of Elemental Evil",
+    "Storm Lord's Wrath",
+    "The Wild Beyond the Witchlight",
+    "Uni and the Hunt for the Lost Horn",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "beast",
+   "size": "lg",
+   "cr": 0.25,
+   "squares": 2,
+   "scale": 1.3,
+   "lock": false,
+   "files": {
+    "webm": "art/constrictor-snake-7205b4605a.webm",
+    "png": "art/constrictor-snake-89662f2152.png",
+    "thumb": "art/constrictor-snake-1dadd71bb8.webp"
+   },
+   "thumb": "thumbs/constrictor-snake.webp",
+   "rev": "7205b4605a"
   },
   {
    "slug": "crab",
@@ -1157,6 +1437,73 @@
    "rev": "5cc14f9333"
   },
   {
+   "slug": "elephant",
+   "name": "Elephant",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Player's Handbook (2024)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Dragon of Icespire Peak",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Journeys through the Radiant Citadel",
+    "Scions of Elemental Evil",
+    "Strixhaven: A Curriculum of Chaos",
+    "Uni and the Hunt for the Lost Horn",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "beast",
+   "size": "huge",
+   "cr": 4,
+   "squares": 3,
+   "scale": 1.35,
+   "lock": false,
+   "files": {
+    "webm": "art/elephant-c50f2b8384.webm",
+    "png": "art/elephant-bf83781b4f.png",
+    "thumb": "art/elephant-473a6f5864.webp"
+   },
+   "thumb": "thumbs/elephant.webp",
+   "rev": "c50f2b8384"
+  },
+  {
+   "slug": "elk",
+   "name": "Elk",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Player's Handbook (2024)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "beast",
+   "size": "lg",
+   "cr": 0.25,
+   "squares": 2,
+   "scale": 1.6,
+   "lock": false,
+   "files": {
+    "webm": "art/elk-49c3159798.webm",
+    "png": "art/elk-fb4ae0bf6b.png",
+    "thumb": "art/elk-f42b2f1331.webp"
+   },
+   "thumb": "thumbs/elk.webp",
+   "rev": "49c3159798"
+  },
+  {
    "slug": "elmar-barthen",
    "name": "Elmar Barthen",
    "also": [],
@@ -1359,6 +1706,41 @@
    },
    "thumb": "thumbs/galley.webp",
    "rev": "25f9b4dc85"
+  },
+  {
+   "slug": "gargoyle",
+   "name": "Gargoyle",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Descent into the Lost Caverns of Tsojcanth",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm King's Thunder",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "elemental",
+   "size": "med",
+   "cr": 2,
+   "squares": 1,
+   "scale": 1.5,
+   "lock": true,
+   "files": {
+    "webm": "art/gargoyle-2dea0173dc.webm",
+    "png": "art/gargoyle-20c0a0a322.png",
+    "thumb": "art/gargoyle-2e439dbdcf.webp"
+   },
+   "thumb": "thumbs/gargoyle.webp",
+   "rev": "2dea0173dc"
   },
   {
    "slug": "gelatinous-cube",
@@ -1595,6 +1977,39 @@
    "rev": "e4768e0504"
   },
   {
+   "slug": "gladiator",
+   "name": "Gladiator",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Divine Contention",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons"
+   ],
+   "type": "humanoid",
+   "size": "med",
+   "cr": 5,
+   "squares": 1,
+   "scale": 1.3,
+   "lock": true,
+   "files": {
+    "webm": "art/gladiator-72edbcb2d4.webm",
+    "png": "art/gladiator-e7a8db986f.png",
+    "thumb": "art/gladiator-1395b67f2e.webp"
+   },
+   "thumb": "thumbs/gladiator.webp",
+   "rev": "72edbcb2d4"
+  },
+  {
    "slug": "glasstaff",
    "name": "Glasstaff",
    "also": [
@@ -1757,6 +2172,39 @@
    "rev": "142c76b29d"
   },
   {
+   "slug": "gray-ooze",
+   "name": "Gray Ooze",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Scions of Elemental Evil",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Scions of Elemental Evil",
+    "Strixhaven: A Curriculum of Chaos",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "ooze",
+   "size": "med",
+   "cr": 0.5,
+   "squares": 1,
+   "scale": 1.3,
+   "lock": true,
+   "files": {
+    "webm": "art/gray-ooze-02a48bfe7d.webm",
+    "png": "art/gray-ooze-19e06086d8.png",
+    "thumb": "art/gray-ooze-2be5d42a06.webp"
+   },
+   "thumb": "thumbs/gray-ooze.webp",
+   "rev": "02a48bfe7d"
+  },
+  {
    "slug": "greater-zombie",
    "name": "Greater Zombie",
    "also": [],
@@ -1873,6 +2321,39 @@
    },
    "thumb": "thumbs/grick-alpha.webp",
    "rev": "9929ca5f44"
+  },
+  {
+   "slug": "griffon",
+   "name": "Griffon",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Frozen Sick",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm King's Thunder",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "monstrosity",
+   "size": "lg",
+   "cr": 2,
+   "squares": 2,
+   "scale": 1.9,
+   "lock": false,
+   "files": {
+    "webm": "art/griffon-f252bc72ae.webm",
+    "png": "art/griffon-73d0b0e8a3.png",
+    "thumb": "art/griffon-f84c48cf0d.webp"
+   },
+   "thumb": "thumbs/griffon.webp",
+   "rev": "f252bc72ae"
   },
   {
    "slug": "grimlock",
@@ -2098,6 +2579,39 @@
    "rev": "21f98d49ae"
   },
   {
+   "slug": "hawk",
+   "name": "Hawk",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Player's Handbook (2024)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm King's Thunder",
+    "The Wild Beyond the Witchlight"
+   ],
+   "type": "beast",
+   "size": "tiny",
+   "cr": 0,
+   "squares": 0.5,
+   "scale": 1.6,
+   "lock": false,
+   "files": {
+    "webm": "art/hawk-9f90474fc6.webm",
+    "png": "art/hawk-2bb032a8fc.png",
+    "thumb": "art/hawk-7c8565b651.webp"
+   },
+   "thumb": "thumbs/hawk.webp",
+   "rev": "9f90474fc6"
+  },
+  {
    "slug": "hobgoblin-captain",
    "name": "Hobgoblin Captain",
    "also": [],
@@ -2269,6 +2783,42 @@
    },
    "thumb": "thumbs/intellect-devourer.webp",
    "rev": "3e0e2d7013"
+  },
+  {
+   "slug": "invisible-stalker",
+   "name": "Invisible Stalker",
+   "also": [],
+   "books": [
+    "Dragon of Icespire Peak",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Divine Contention",
+    "Dragon of Icespire Peak",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "elemental",
+   "size": "lg",
+   "cr": 6,
+   "squares": 1,
+   "scale": 1.4,
+   "lock": true,
+   "files": {
+    "webm": "art/invisible-stalker-09b72a6e14.webm",
+    "png": "art/invisible-stalker-9cc76d7540.png",
+    "thumb": "art/invisible-stalker-94c3d96704.webp"
+   },
+   "thumb": "thumbs/invisible-stalker.webp",
+   "rev": "09b72a6e14"
   },
   {
    "slug": "keelboat",
@@ -2513,6 +3063,39 @@
    },
    "thumb": "thumbs/lhupo.webp",
    "rev": "1a8267609a"
+  },
+  {
+   "slug": "lich",
+   "name": "Lich",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Sleeping Dragon's Wake",
+    "Storm King's Thunder",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "undead",
+   "size": "med",
+   "cr": 21,
+   "squares": 1,
+   "scale": 1.3,
+   "lock": true,
+   "files": {
+    "webm": "art/lich-24bd845d7c.webm",
+    "png": "art/lich-0b8a3f517a.png",
+    "thumb": "art/lich-8b184f2854.webp"
+   },
+   "thumb": "thumbs/lich.webp",
+   "rev": "24bd845d7c"
   },
   {
    "slug": "linene-graywind",
@@ -3015,6 +3598,41 @@
    "rev": "70951868f2"
   },
   {
+   "slug": "necromancer",
+   "name": "Necromancer",
+   "also": [],
+   "books": [
+    "Volo's Guide to Monsters"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Divine Contention",
+    "Frozen Sick",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Sleeping Dragon's Wake",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "humanoid",
+   "size": "med",
+   "cr": 9,
+   "squares": 1,
+   "scale": 1.3,
+   "lock": true,
+   "files": {
+    "webm": "art/necromancer-d269d2d9f0.webm",
+    "png": "art/necromancer-dd75b0d215.png",
+    "thumb": "art/necromancer-2e72a14bea.webp"
+   },
+   "thumb": "thumbs/necromancer.webp",
+   "rev": "d269d2d9f0"
+  },
+  {
    "slug": "nezznar",
    "name": "Nezznar",
    "also": [
@@ -3042,6 +3660,42 @@
    },
    "thumb": "thumbs/nezznar.webp",
    "rev": "c003c919ed"
+  },
+  {
+   "slug": "nightmare",
+   "name": "Nightmare",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Dragons of Stormwreck Isle",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Scions of Elemental Evil",
+    "Storm Lord's Wrath",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "fiend",
+   "size": "lg",
+   "cr": 3,
+   "squares": 2,
+   "scale": 1.3,
+   "lock": false,
+   "files": {
+    "webm": "art/nightmare-689ebb6ba1.webm",
+    "png": "art/nightmare-f196763791.png",
+    "thumb": "art/nightmare-b9ff89dd57.webp"
+   },
+   "thumb": "thumbs/nightmare.webp",
+   "rev": "689ebb6ba1"
   },
   {
    "slug": "noble",
@@ -3450,6 +4104,76 @@
    },
    "thumb": "thumbs/pip-stonehill.webp",
    "rev": "91bd034991"
+  },
+  {
+   "slug": "pirate",
+   "name": "Pirate",
+   "also": [],
+   "books": [
+    "Monster Manual (2024)",
+    "Scions of Elemental Evil"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Divine Contention",
+    "Frozen Sick",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Scions of Elemental Evil",
+    "Sleeping Dragon's Wake",
+    "Spelljammer Academy",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "humanoid",
+   "size": "med",
+   "cr": 1,
+   "squares": 1,
+   "scale": 1.3,
+   "lock": true,
+   "files": {
+    "webm": "art/pirate-83cec93695.webm",
+    "png": "art/pirate-db766416b5.png",
+    "thumb": "art/pirate-71719bf0b0.webp"
+   },
+   "thumb": "thumbs/pirate.webp",
+   "rev": "83cec93695"
+  },
+  {
+   "slug": "poisonous-snake",
+   "name": "Poisonous Snake",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Player's Handbook (2014)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Descent into the Lost Caverns of Tsojcanth",
+    "Frozen Sick",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Sleeping Dragon's Wake",
+    "Storm King's Thunder",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "beast",
+   "size": "tiny",
+   "cr": 0.125,
+   "squares": 0.5,
+   "scale": 1.4,
+   "lock": false,
+   "files": {
+    "webm": "art/poisonous-snake-8387773c5c.webm",
+    "png": "art/poisonous-snake-eb684f61af.png",
+    "thumb": "art/poisonous-snake-4848bea334.webp"
+   },
+   "thumb": "thumbs/poisonous-snake.webp",
+   "rev": "8387773c5c"
   },
   {
    "slug": "priest",
@@ -4005,6 +4729,39 @@
    "rev": "e71f675c2c"
   },
   {
+   "slug": "shield-guardian",
+   "name": "Shield Guardian",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Out of the Abyss",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm King's Thunder",
+    "Strixhaven: A Curriculum of Chaos",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "construct",
+   "size": "lg",
+   "cr": 7,
+   "squares": 2,
+   "scale": 1.3,
+   "lock": true,
+   "files": {
+    "webm": "art/shield-guardian-5e03310d77.webm",
+    "png": "art/shield-guardian-76d6cb4d3f.png",
+    "thumb": "art/shield-guardian-45ac2148c0.webp"
+   },
+   "thumb": "thumbs/shield-guardian.webp",
+   "rev": "5e03310d77"
+  },
+  {
    "slug": "sildar-hallwinter",
    "name": "Sildar Hallwinter",
    "also": [],
@@ -4269,6 +5026,73 @@
    "rev": "03e0b036da"
   },
   {
+   "slug": "stone-giant",
+   "name": "Stone Giant",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Storm King's Thunder",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Divine Contention",
+    "Giants of the Star Forge",
+    "Out of the Abyss",
+    "Sleeping Dragon's Wake",
+    "Storm King's Thunder",
+    "Strixhaven: A Curriculum of Chaos",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "giant",
+   "size": "huge",
+   "cr": 7,
+   "squares": 3,
+   "scale": 1.5,
+   "lock": true,
+   "files": {
+    "webm": "art/stone-giant-8a631a796f.webm",
+    "png": "art/stone-giant-7e89d7c08f.png",
+    "thumb": "art/stone-giant-b1147ca764.webp"
+   },
+   "thumb": "thumbs/stone-giant.webp",
+   "rev": "8a631a796f"
+  },
+  {
+   "slug": "stone-golem",
+   "name": "Stone Golem",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Scions of Elemental Evil",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Out of the Abyss",
+    "Scions of Elemental Evil",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "construct",
+   "size": "lg",
+   "cr": 10,
+   "squares": 2,
+   "scale": 1.3,
+   "lock": true,
+   "files": {
+    "webm": "art/stone-golem-6ff7f5b95c.webm",
+    "png": "art/stone-golem-ea81ee4993.png",
+    "thumb": "art/stone-golem-12483041f0.webp"
+   },
+   "thumb": "thumbs/stone-golem.webp",
+   "rev": "6ff7f5b95c"
+  },
+  {
    "slug": "sword-wraith-commander",
    "name": "Sword Wraith Commander",
    "also": [],
@@ -4343,6 +5167,40 @@
    "rev": "9ee1d5a90a"
   },
   {
+   "slug": "tiger",
+   "name": "Tiger",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Player's Handbook (2014)",
+    "Player's Handbook (2024)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Dragons of Stormwreck Isle",
+    "Frozen Sick",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Journeys through the Radiant Citadel",
+    "Storm King's Thunder",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "beast",
+   "size": "lg",
+   "cr": 1,
+   "squares": 2,
+   "scale": 1.4,
+   "lock": false,
+   "files": {
+    "webm": "art/tiger-9c152b04ce.webm",
+    "png": "art/tiger-1c84d87e92.png",
+    "thumb": "art/tiger-c4fca31b90.webp"
+   },
+   "thumb": "thumbs/tiger.webp",
+   "rev": "9c152b04ce"
+  },
+  {
    "slug": "toblen-stonehill",
    "name": "Toblen Stonehill",
    "also": [],
@@ -4366,6 +5224,41 @@
    },
    "thumb": "thumbs/toblen-stonehill.webp",
    "rev": "5e2365768b"
+  },
+  {
+   "slug": "tough",
+   "name": "Tough",
+   "also": [],
+   "books": [
+    "Monster Manual (2024)"
+   ],
+   "adventures": [
+    "Divine Contention",
+    "Dragon of Icespire Peak",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Scions of Elemental Evil",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Strixhaven: A Curriculum of Chaos",
+    "Tyranny of Dragons",
+    "Uni and the Hunt for the Lost Horn"
+   ],
+   "type": "humanoid",
+   "size": "med",
+   "cr": 0.5,
+   "squares": 1,
+   "scale": 1.3,
+   "lock": true,
+   "files": {
+    "webm": "art/tough-4fc1077429.webm",
+    "png": "art/tough-c0db84c3a0.png",
+    "thumb": "art/tough-6b845b5974.webp"
+   },
+   "thumb": "thumbs/tough.webp",
+   "rev": "4fc1077429"
   },
   {
    "slug": "townsfolk-farmer",
@@ -4437,6 +5330,40 @@
    },
    "thumb": "thumbs/trilena-stonehill.webp",
    "rev": "fc2a9891fc"
+  },
+  {
+   "slug": "troll",
+   "name": "Troll",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Descent into the Lost Caverns of Tsojcanth",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Out of the Abyss",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "giant",
+   "size": "lg",
+   "cr": 5,
+   "squares": 2,
+   "scale": 1.5,
+   "lock": true,
+   "files": {
+    "webm": "art/troll-b4489803bc.webm",
+    "png": "art/troll-00d97a2cd3.png",
+    "thumb": "art/troll-adc15841f7.webp"
+   },
+   "thumb": "thumbs/troll.webp",
+   "rev": "b4489803bc"
   },
   {
    "slug": "twig-blight",
@@ -4537,6 +5464,40 @@
    },
    "thumb": "thumbs/unicorn.webp",
    "rev": "7392727abd"
+  },
+  {
+   "slug": "vampire",
+   "name": "Vampire",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Dragon of Icespire Peak",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "undead",
+   "size": "med",
+   "cr": 13,
+   "squares": 1,
+   "scale": 1.3,
+   "lock": true,
+   "files": {
+    "webm": "art/vampire-4064b0c845.webm",
+    "png": "art/vampire-3d42af8d47.png",
+    "thumb": "art/vampire-1f3265fa47.webp"
+   },
+   "thumb": "thumbs/vampire.webp",
+   "rev": "4064b0c845"
   },
   {
    "slug": "vampire-spawn",
@@ -4656,6 +5617,39 @@
    "rev": "7141e95bc3"
   },
   {
+   "slug": "warhorse",
+   "name": "Warhorse",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Player's Handbook (2014)",
+    "Player's Handbook (2024)",
+    "System Reference Document 5.1",
+    "Uni and the Hunt for the Lost Horn"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Storm King's Thunder",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Uni and the Hunt for the Lost Horn"
+   ],
+   "type": "beast",
+   "size": "lg",
+   "cr": 0.5,
+   "squares": 2,
+   "scale": 1.4,
+   "lock": false,
+   "files": {
+    "webm": "art/warhorse-2010f7bfdb.webm",
+    "png": "art/warhorse-247cdccda0.png",
+    "thumb": "art/warhorse-eca89c33ac.webp"
+   },
+   "thumb": "thumbs/warhorse.webp",
+   "rev": "2010f7bfdb"
+  },
+  {
    "slug": "warship",
    "name": "Warship",
    "also": [],
@@ -4686,6 +5680,39 @@
    },
    "thumb": "thumbs/warship.webp",
    "rev": "7560214323"
+  },
+  {
+   "slug": "weasel",
+   "name": "Weasel",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Player's Handbook (2024)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm King's Thunder",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "beast",
+   "size": "tiny",
+   "cr": 0,
+   "squares": 0.5,
+   "scale": 1.3,
+   "lock": false,
+   "files": {
+    "webm": "art/weasel-8a1d869c89.webm",
+    "png": "art/weasel-dd02689f31.png",
+    "thumb": "art/weasel-82a6ea7fa5.webp"
+   },
+   "thumb": "thumbs/weasel.webp",
+   "rev": "8a1d869c89"
   },
   {
    "slug": "wight",
