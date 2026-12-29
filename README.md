@@ -22,6 +22,10 @@ In Foundry: **Add-on Modules › Install Module**, paste the manifest link from 
 
 Our own token art, and each creature's name, book and adventure, used only to find your own actors. No statistics or book text: imported vehicles take their statistics from your own dnd5e system.
 
+## Support
+
+Everything for official adventures is free, and stays free. If you'd like to keep it coming, you can support us on [Patreon](https://www.patreon.com/cw/DiamondDiceTavern).
+
 ## License
 
 Code: MIT (`LICENSE`). Token art: free to use in your games, not for resale or redistribution (`LICENSE-CONTENT.md`).
