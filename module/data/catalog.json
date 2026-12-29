@@ -213,12 +213,12 @@
    "scale": 1.6,
    "lock": false,
    "files": {
-    "webm": "art/ankheg-2652cbaf33.webm",
-    "png": "art/ankheg-b485ec4ac8.png",
-    "thumb": "art/ankheg-7aabe0d5f2.webp"
+    "webm": "art/ankheg-e85c2334b0.webm",
+    "png": "art/ankheg-2b1080a990.png",
+    "thumb": "art/ankheg-c71667a4a1.webp"
    },
    "thumb": "thumbs/ankheg.webp",
-   "rev": "2652cbaf33"
+   "rev": "e85c2334b0"
   },
   {
    "slug": "apparatus-of-the-crab",
@@ -627,12 +627,12 @@
    "scale": 1.3,
    "lock": false,
    "files": {
-    "webm": "art/boar-fe8f4df08d.webm",
-    "png": "art/boar-a3c25e74ca.png",
-    "thumb": "art/boar-2ff333e995.webp"
+    "webm": "art/boar-566212d831.webm",
+    "png": "art/boar-6a93825a24.png",
+    "thumb": "art/boar-5c5f6a4461.webp"
    },
    "thumb": "thumbs/boar.webp",
-   "rev": "fe8f4df08d"
+   "rev": "566212d831"
   },
   {
    "slug": "boneclaw",
@@ -831,12 +831,12 @@
    "scale": 1.3,
    "lock": false,
    "files": {
-    "webm": "art/cat-1b53f326d9.webm",
-    "png": "art/cat-c9b8bd57a4.png",
-    "thumb": "art/cat-123f477b93.webp"
+    "webm": "art/cat-965c1b7325.webm",
+    "png": "art/cat-2f81b83504.png",
+    "thumb": "art/cat-c1243a77de.webp"
    },
    "thumb": "thumbs/cat.webp",
-   "rev": "1b53f326d9"
+   "rev": "965c1b7325"
   },
   {
    "slug": "champion",
@@ -932,12 +932,12 @@
    "scale": 1.6,
    "lock": false,
    "files": {
-    "webm": "art/chuul-571a461e9e.webm",
-    "png": "art/chuul-5c607b1ebd.png",
-    "thumb": "art/chuul-2b16ebe7a5.webp"
+    "webm": "art/chuul-1dc078808b.webm",
+    "png": "art/chuul-fb00df0ee0.png",
+    "thumb": "art/chuul-8b98545a9b.webp"
    },
    "thumb": "thumbs/chuul.webp",
-   "rev": "571a461e9e"
+   "rev": "1dc078808b"
   },
   {
    "slug": "commoner",
@@ -1171,12 +1171,12 @@
    "scale": 1.5,
    "lock": false,
    "files": {
-    "webm": "art/dragon-turtle-c40e4117e2.webm",
-    "png": "art/dragon-turtle-67e823df15.png",
-    "thumb": "art/dragon-turtle-a06df63928.webp"
+    "webm": "art/dragon-turtle-8a1f522457.webm",
+    "png": "art/dragon-turtle-1cca1c98b4.png",
+    "thumb": "art/dragon-turtle-8031c25160.webp"
    },
    "thumb": "thumbs/dragon-turtle.webp",
-   "rev": "c40e4117e2"
+   "rev": "8a1f522457"
   },
   {
    "slug": "drider",
@@ -1459,15 +1459,15 @@
    "size": "huge",
    "cr": 4,
    "squares": 3,
-   "scale": 1.35,
+   "scale": 1.4,
    "lock": false,
    "files": {
-    "webm": "art/elephant-c50f2b8384.webm",
-    "png": "art/elephant-bf83781b4f.png",
-    "thumb": "art/elephant-473a6f5864.webp"
+    "webm": "art/elephant-419e6f5ad3.webm",
+    "png": "art/elephant-faa9ebea2b.png",
+    "thumb": "art/elephant-bbc370d6ce.webp"
    },
    "thumb": "thumbs/elephant.webp",
-   "rev": "c50f2b8384"
+   "rev": "419e6f5ad3"
   },
   {
    "slug": "elk",
@@ -1493,15 +1493,15 @@
    "size": "lg",
    "cr": 0.25,
    "squares": 2,
-   "scale": 1.6,
+   "scale": 1.4,
    "lock": false,
    "files": {
-    "webm": "art/elk-49c3159798.webm",
-    "png": "art/elk-fb4ae0bf6b.png",
-    "thumb": "art/elk-f42b2f1331.webp"
+    "webm": "art/elk-97ab6b17ea.webm",
+    "png": "art/elk-0ecc1d4b81.png",
+    "thumb": "art/elk-fc2104c3b1.webp"
    },
    "thumb": "thumbs/elk.webp",
-   "rev": "49c3159798"
+   "rev": "97ab6b17ea"
   },
   {
    "slug": "elmar-barthen",
@@ -1932,12 +1932,12 @@
    "scale": 1.5,
    "lock": false,
    "files": {
-    "webm": "art/giant-shark-skeleton-32047189b4.webm",
-    "png": "art/giant-shark-skeleton-0f44b9ccb1.png",
-    "thumb": "art/giant-shark-skeleton-89cb363e97.webp"
+    "webm": "art/giant-shark-skeleton-21bad3293b.webm",
+    "png": "art/giant-shark-skeleton-3bf248eb81.png",
+    "thumb": "art/giant-shark-skeleton-4e9e3fbdb1.webp"
    },
    "thumb": "thumbs/giant-shark-skeleton.webp",
-   "rev": "32047189b4"
+   "rev": "21bad3293b"
   },
   {
    "slug": "giant-spider",
@@ -2069,12 +2069,12 @@
    "scale": 1.3,
    "lock": false,
    "files": {
-    "webm": "art/goat-33b5b53296.webm",
-    "png": "art/goat-eecdb18461.png",
-    "thumb": "art/goat-78c76e90d2.webp"
+    "webm": "art/goat-7053b49795.webm",
+    "png": "art/goat-62175a077a.png",
+    "thumb": "art/goat-6e14f3a009.webp"
    },
    "thumb": "thumbs/goat.webp",
-   "rev": "33b5b53296"
+   "rev": "7053b49795"
   },
   {
    "slug": "goblin-boss",
@@ -3149,15 +3149,15 @@
    "size": "lg",
    "cr": 1,
    "squares": 2,
-   "scale": 1.5,
+   "scale": 1.6,
    "lock": false,
    "files": {
-    "webm": "art/lion-1c8a9c362c.webm",
-    "png": "art/lion-1b87c31aee.png",
-    "thumb": "art/lion-111d9579de.webp"
+    "webm": "art/lion-c22c3a0b9d.webm",
+    "png": "art/lion-799c68c904.png",
+    "thumb": "art/lion-cc92113318.webp"
    },
    "thumb": "thumbs/lion.webp",
-   "rev": "1c8a9c362c"
+   "rev": "c22c3a0b9d"
   },
   {
    "slug": "lizard",
@@ -3533,12 +3533,12 @@
    "scale": 1.3,
    "lock": false,
    "files": {
-    "webm": "art/mule-73c6dbd026.webm",
-    "png": "art/mule-8b921e1747.png",
-    "thumb": "art/mule-79dedf3c94.webp"
+    "webm": "art/mule-2d0ae3ac41.webm",
+    "png": "art/mule-df3fab25f9.png",
+    "thumb": "art/mule-33bec30ea8.webp"
    },
    "thumb": "thumbs/mule.webp",
-   "rev": "73c6dbd026"
+   "rev": "2d0ae3ac41"
   },
   {
    "slug": "mummy",
@@ -3687,15 +3687,15 @@
    "size": "lg",
    "cr": 3,
    "squares": 2,
-   "scale": 1.3,
+   "scale": 1.5,
    "lock": false,
    "files": {
-    "webm": "art/nightmare-689ebb6ba1.webm",
-    "png": "art/nightmare-f196763791.png",
-    "thumb": "art/nightmare-b9ff89dd57.webp"
+    "webm": "art/nightmare-9cd7b44779.webm",
+    "png": "art/nightmare-c10c0e6b83.png",
+    "thumb": "art/nightmare-137914b1fd.webp"
    },
    "thumb": "thumbs/nightmare.webp",
-   "rev": "689ebb6ba1"
+   "rev": "9cd7b44779"
   },
   {
    "slug": "noble",
@@ -5018,12 +5018,12 @@
    "scale": 1.3,
    "lock": false,
    "files": {
-    "webm": "art/stirge-03e0b036da.webm",
-    "png": "art/stirge-c078f6788b.png",
-    "thumb": "art/stirge-3ecb13b872.webp"
+    "webm": "art/stirge-614cdd6269.webm",
+    "png": "art/stirge-4733a968f0.png",
+    "thumb": "art/stirge-69d858298a.webp"
    },
    "thumb": "thumbs/stirge.webp",
-   "rev": "03e0b036da"
+   "rev": "614cdd6269"
   },
   {
    "slug": "stone-giant",
@@ -5190,15 +5190,15 @@
    "size": "lg",
    "cr": 1,
    "squares": 2,
-   "scale": 1.4,
+   "scale": 1.5,
    "lock": false,
    "files": {
-    "webm": "art/tiger-9c152b04ce.webm",
-    "png": "art/tiger-1c84d87e92.png",
-    "thumb": "art/tiger-c4fca31b90.webp"
+    "webm": "art/tiger-52cefa8475.webm",
+    "png": "art/tiger-a57860d509.png",
+    "thumb": "art/tiger-145473a8e3.webp"
    },
    "thumb": "thumbs/tiger.webp",
-   "rev": "9c152b04ce"
+   "rev": "52cefa8475"
   },
   {
    "slug": "toblen-stonehill",
@@ -5455,15 +5455,15 @@
    "size": "lg",
    "cr": 5,
    "squares": 2,
-   "scale": 1.5,
+   "scale": 1.4,
    "lock": false,
    "files": {
-    "webm": "art/unicorn-7392727abd.webm",
-    "png": "art/unicorn-454da5dc27.png",
-    "thumb": "art/unicorn-17943d548b.webp"
+    "webm": "art/unicorn-f96d58ba4d.webm",
+    "png": "art/unicorn-fcb3116ccb.png",
+    "thumb": "art/unicorn-cb11266a4d.webp"
    },
    "thumb": "thumbs/unicorn.webp",
-   "rev": "7392727abd"
+   "rev": "f96d58ba4d"
   },
   {
    "slug": "vampire",
@@ -5642,12 +5642,12 @@
    "scale": 1.4,
    "lock": false,
    "files": {
-    "webm": "art/warhorse-2010f7bfdb.webm",
-    "png": "art/warhorse-247cdccda0.png",
-    "thumb": "art/warhorse-eca89c33ac.webp"
+    "webm": "art/warhorse-3377ff84fc.webm",
+    "png": "art/warhorse-4bf6e6c696.png",
+    "thumb": "art/warhorse-65baac0aa3.webp"
    },
    "thumb": "thumbs/warhorse.webp",
-   "rev": "2010f7bfdb"
+   "rev": "3377ff84fc"
   },
   {
    "slug": "warship",
@@ -5707,12 +5707,12 @@
    "scale": 1.3,
    "lock": false,
    "files": {
-    "webm": "art/weasel-8a1d869c89.webm",
-    "png": "art/weasel-dd02689f31.png",
-    "thumb": "art/weasel-82a6ea7fa5.webp"
+    "webm": "art/weasel-520e135c28.webm",
+    "png": "art/weasel-d4c649dd26.png",
+    "thumb": "art/weasel-03cebcda70.webp"
    },
    "thumb": "thumbs/weasel.webp",
-   "rev": "8a1d869c89"
+   "rev": "520e135c28"
   },
   {
    "slug": "wight",
