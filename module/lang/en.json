@@ -110,14 +110,15 @@
     },
     "Catalog": {
       "Live": "Live catalog: new and repainted tokens appear here without a module update.",
-      "Bundled": "Offline catalog (the copy inside the module): the live list could not be read."
+      "Bundled": "Offline catalog (the copy inside the module): the live list could not be read. The Vault tries again when you reopen it.",
+      "Off": "Catalog inside the module (the live catalog is turned off in the settings)."
     },
     "Update": {
       "Count": "{count} actor(s) in this world wear an older version of our art.",
       "All": "Update them all",
       "Button": "Update art",
       "ButtonNamed": "Update the art on {actor}",
-      "Hint": "This token was repainted since you applied it. Updating keeps your original art, so Restore still works.",
+      "Hint": "This token was repainted since you applied it. Updating puts on the new art with our token size and scale; your original art is kept, so Restore still works.",
       "Done": "Updated the art on {actors} actor(s) and {placed} placed token(s)."
     }
   }

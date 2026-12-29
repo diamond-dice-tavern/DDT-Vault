@@ -172,7 +172,7 @@ test("SRD import: copies the system's actor into the Vault folder with our art; 
 
 test("live catalog: read from R2 first, bundled copy when offline, refused when it needs a newer module", async () => {
   const bundled = { creatures };
-  const live = { schema: 1, creatures: [...creatures, { ...creatures[0], slug: "brand-new", name: "Brand New" }] };
+  const live = { schema: 1, creatures: [...creatures, { ...creatures[0], slug: "brand-new", name: "Brand New", files: { webm: "art/brand-new-0123456789.webm", png: "art/brand-new-0123456789.png", thumb: "art/brand-new-0123456789.webp" } }] };
   let mode = "ok";
   const calls = [];
   globalThis.fetch = async (url) => {
@@ -220,4 +220,28 @@ test("art updates: an actor wearing an older version is offered the new one; cur
   const stale = vault.staleActors(creatures, [actor({ art: c.slug, rev: "0000000000" }), actor({ art: c.slug, rev: c.rev }), actor({ art: "gone-slug", rev: "x" })]);
   assert.equal(stale.length, 1);
   assert.equal(stale[0].c.slug, c.slug);
+});
+
+test("live catalog: a 404, malformed JSON or an entry with a missing or unsafe field falls back to the bundled copy", async () => {
+  const good = creatures[0];
+  const cases = {
+    "404": { ok: false, status: 404, json: async () => ({}) },
+    malformed: { ok: true, json: async () => { throw new SyntaxError("bad json"); } },
+    "no rev": { ok: true, json: async () => ({ schema: 1, creatures: [{ ...good, rev: undefined }] }) },
+    "no thumb": { ok: true, json: async () => ({ schema: 1, creatures: [{ ...good, files: { ...good.files, thumb: undefined } }] }) },
+    "huge scale": { ok: true, json: async () => ({ schema: 1, creatures: [{ ...good, scale: 1e6 }] }) },
+    "path outside art": { ok: true, json: async () => ({ schema: 1, creatures: [{ ...good, files: { ...good.files, webm: "../../evil.webm" } }] }) },
+    empty: { ok: true, json: async () => ({ schema: 1, creatures: [] }) },
+  };
+  const warn = console.warn; console.warn = () => {};
+  try {
+    for (const [name, reply] of Object.entries(cases)) {
+      globalThis.fetch = async (url) => (String(url).startsWith(cat.ART_HOST) ? reply : { ok: true, json: async () => ({ creatures }) });
+      cat.resetCatalog();
+      assert.equal((await cat.loadCatalog()).length, creatures.length, name);
+      assert.equal(cat.catalogSource(), "bundled", name);
+    }
+    settings.live = false; cat.resetCatalog(); await cat.loadCatalog();
+    assert.equal(cat.catalogSource(), "off");
+  } finally { console.warn = warn; settings.live = true; cat.resetCatalog(); delete globalThis.fetch; }
 });

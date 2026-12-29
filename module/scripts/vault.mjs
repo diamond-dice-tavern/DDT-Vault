@@ -3,7 +3,7 @@
  * download it into your data folder, or put it on actors of your choosing (search your Actors tab). Your modules: what
  * the Vault can use in this world. Scan and replace comes in a later version.
  */
-import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, downloaded, forgetDownloads, isDownloaded, linkOf, download, applyArt, restoreArt, importSrd, resetCatalog, thumbOf, outdated, catalogSource } from "./catalog.mjs";
+import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, downloaded, forgetDownloads, isDownloaded, linkOf, download, applyArt, restoreArt, importSrd, resetCatalog, retryLive, thumbOf, outdated, catalogSource } from "./catalog.mjs";
 import { moduleStatus } from "./modules.mjs";
 
 const SIZE_KEYS = { tiny: "Tiny", sm: "Small", med: "Medium", lg: "Large", huge: "Huge", grg: "Gargantuan" };
@@ -72,7 +72,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
         ${opt("book", f.books, "Filter.Book")}${opt("adventure", f.adventures, "Filter.Adventure")}${opt("type", f.types, "Filter.Type", (v) => v[0].toUpperCase() + v.slice(1))}${opt("size", f.sizes, "Filter.Size", sizeLabel)}
         <label class="ddt-vault-check"><input type="checkbox" data-filter="inWorld" ${s.inWorld ? "checked" : ""}> ${esc(L("Filter.InWorld"))}</label>
         <p class="hint" aria-live="polite">${esc(L("Filter.Count", { shown: shown.length, total: list.length }))}</p>
-        <p class="hint">${esc(L(catalogSource() === "live" ? "Catalog.Live" : "Catalog.Bundled"))}</p>
+        <p class="hint">${esc(L({ live: "Catalog.Live", bundled: "Catalog.Bundled", off: "Catalog.Off" }[catalogSource()]))}</p>
         ${stale.length ? `<div class="ddt-vault-stale"><p>${esc(L("Update.Count", { count: stale.length }))}</p><button type="button" data-action="update-all" ${s.busy ? "disabled" : ""}><i class="fa-solid fa-rotate" inert></i> ${esc(L("Update.All"))}</button></div>` : ""}
       </aside>
       <ul class="ddt-vault-grid" aria-label="${esc(L("Grid.Label"))}">${shown.map((c) => `<li><button type="button" data-pick="${esc(c.slug)}" aria-pressed="${c.slug === s.slug}" aria-label="${esc(isDownloaded(c, have) ? L("Grid.Downloaded", { name: c.name }) : c.name)}">
@@ -243,6 +243,7 @@ tr.ddt-vault-row-missing i { color:#d9534f; }
 /** One Vault window at a time. */
 export function openVault() {
   forgetDownloads(); // files may have been removed by hand since the last look
+  retryLive(); // the live catalog may be reachable again
   const open = foundry.applications.instances?.get(`${ID}-vault`);
   if (open) return open.render({ force: true });
   return new VaultApp().render(true);
@@ -256,7 +257,7 @@ Hooks.once("init", () => {
   game.settings.register(ID, "live", {
     name: "DDTVAULT.Settings.Live", hint: "DDTVAULT.Settings.LiveHint",
     scope: "world", config: true, type: Boolean, default: true, restricted: true,
-    onChange: () => resetCatalog(),
+    onChange: () => { resetCatalog(); foundry.applications.instances?.get(`${ID}-vault`)?.render(); },
   });
   game.settings.registerMenu(ID, "vault", {
     name: "DDTVAULT.Title", label: "DDTVAULT.Open", hint: "DDTVAULT.Hint",

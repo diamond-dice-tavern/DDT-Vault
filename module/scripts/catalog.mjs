@@ -1,8 +1,8 @@
 /**
  * The Vault's catalog and art. The module ships the catalog (names, book and adventure tags, type, size, CR: never a
  * stat block) and small thumbnails. The same catalog lives on our Cloudflare R2 bucket next to the thumbnails and the
- * full token files (cross-origin reads allowed), so new tokens appear without a module update. "Download" copies them into the GM's own data folder, so tokens keep working after a module
- * update or uninstall.
+ * full token files (cross-origin reads allowed), so new tokens appear without a module update. "Download" copies them
+ * into the GM's own data folder, so tokens keep working after a module update or uninstall.
  */
 export const ID = "ddt-vault";
 
@@ -12,11 +12,24 @@ export const L = (key, data) => (data ? game.i18n.format(`DDTVAULT.${key}`, data
 
 /** The newest catalog layout this version understands. A live catalog with a higher schema waits for a module update. */
 export const SCHEMA = 1;
-const LIVE_TIMEOUT = 6000;
+const LIVE_TIMEOUT = 4000, RETRY_AFTER = 60_000;
 
-let catalog, source = "bundled";
-/** Is this a usable catalog file for this module version? */
-export const usable = (j) => !!j && Array.isArray(j.creatures) && (j.schema ?? 1) <= SCHEMA && j.creatures.every((c) => c?.slug && c?.files?.webm && c?.files?.png);
+let catalog, source = "bundled", lastTry = 0;
+const num = (v, lo, hi) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
+const file = (v, slug, ext) => typeof v === "string" && new RegExp(`^art/${slug}-[0-9a-f]{10}\\.${ext}$`).test(v);
+/**
+ * One catalog entry that is safe to show and to write onto actors and tokens: the live file is read from the network,
+ * so every field the Vault uses is checked (names and paths, a version, sane numbers).
+ */
+export function validEntry(c) {
+  return !!c && typeof c.slug === "string" && /^[a-z0-9-]+$/.test(c.slug) && typeof c.name === "string" && typeof c.rev === "string"
+    && file(c.files?.webm, c.slug, "webm") && file(c.files?.png, c.slug, "png") && file(c.files?.thumb, c.slug, "webp")
+    && num(c.scale, 0.1, 10) && typeof c.lock === "boolean"
+    && (c.width == null || num(c.width, 0.5, 20)) && (c.height == null || num(c.height, 0.5, 20));
+}
+/** Is this a usable catalog file for this module version? One bad entry refuses the whole file. */
+export const usable = (j) => !!j && Array.isArray(j.creatures) && j.creatures.length > 0 && (j.schema ?? 1) <= SCHEMA && j.creatures.every(validEntry);
+const liveWanted = () => game.settings.get(ID, "live") !== false && !game.modules.get(ID)?.flags?.localArt;
 
 /**
  * The catalog's creatures (cached after the first read). The live catalog on our R2 bucket comes first, so new and
@@ -25,8 +38,8 @@ export const usable = (j) => !!j && Array.isArray(j.creatures) && (j.schema ?? 1
  */
 export async function loadCatalog() {
   if (catalog) return catalog;
-  const module = game.modules.get(ID);
-  if (game.settings.get(ID, "live") !== false && !module?.flags?.localArt) {
+  if (liveWanted()) {
+    lastTry = Date.now();
     try {
       const res = await fetch(`${ART_HOST}catalog.json`, { cache: "no-cache", signal: AbortSignal.timeout(LIVE_TIMEOUT) });
       const j = res.ok ? await res.json() : null;
@@ -37,11 +50,13 @@ export async function loadCatalog() {
   const res = await fetch(foundry.utils.getRoute(`modules/${ID}/data/catalog.json`), { cache: "no-cache" });
   if (!res.ok) throw new Error(`${ID}: data/catalog.json could not be read (${res.status})`);
   catalog = (await res.json()).creatures ?? [];
-  source = "bundled";
+  source = liveWanted() ? "bundled" : "off";
   return catalog;
 }
 export const resetCatalog = () => { catalog = undefined; };
-/** Where the catalog in use came from: "live" or "bundled". */
+/** On opening the Vault: try the live catalog again if the last try failed, at most once a minute. */
+export const retryLive = () => { if (catalog && source === "bundled" && Date.now() - lastTry > RETRY_AFTER) catalog = undefined; };
+/** Where the catalog in use came from: "live", "bundled" (the live one could not be used) or "off" (setting or test install). */
 export const catalogSource = () => source;
 
 /** A creature's grid picture: the hosted thumbnail with the live catalog, else the one shipped in the module. */
