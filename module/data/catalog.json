@@ -7,7 +7,8 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": null,
    "size": "med",
@@ -27,9 +28,20 @@
    "name": "Air Elemental",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
-   "adventures": [],
+   "adventures": [
+    "Divine Contention",
+    "Giants of the Star Forge",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "elemental",
    "size": "lg",
    "cr": 5,
@@ -48,9 +60,13 @@
    "name": "Allip",
    "also": [],
    "books": [
-    "Mordenkainen Presents: Monsters of the Multiverse"
+    "Mordenkainen Presents: Monsters of the Multiverse",
+    "Mordenkainen's Tome of Foes",
+    "Storm Lord's Wrath"
    ],
-   "adventures": [],
+   "adventures": [
+    "Storm Lord's Wrath"
+   ],
    "type": "undead",
    "size": "med",
    "cr": 5,
@@ -69,9 +85,22 @@
    "name": "Animated Armor",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
-   "adventures": [],
+   "adventures": [
+    "Curse of Strahd",
+    "Frozen Sick",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm King's Thunder",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "construct",
    "size": "med",
    "cr": 1,
@@ -90,9 +119,17 @@
    "name": "Ankheg",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Dragon of Icespire Peak",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
-   "adventures": [],
+   "adventures": [
+    "Dragon of Icespire Peak",
+    "Strixhaven: A Curriculum of Chaos",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "monstrosity",
    "size": "lg",
    "cr": 2,
@@ -110,13 +147,16 @@
    "slug": "ash-zombie",
    "name": "Ash Zombie",
    "also": [],
-   "books": [],
-   "adventures": [
+   "books": [
     "Lost Mine of Phandelver"
    ],
-   "type": null,
+   "adventures": [
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
+   ],
+   "type": "undead",
    "size": "med",
-   "cr": null,
+   "cr": 0.25,
    "squares": 1,
    "scale": 1.45,
    "lock": true,
@@ -132,9 +172,15 @@
    "name": "Balor",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
-   "adventures": [],
+   "adventures": [
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Out of the Abyss",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "fiend",
    "size": "huge",
    "cr": 19,
@@ -153,9 +199,12 @@
    "name": "Boneclaw",
    "also": [],
    "books": [
-    "Mordenkainen Presents: Monsters of the Multiverse"
+    "Mordenkainen Presents: Monsters of the Multiverse",
+    "Mordenkainen's Tome of Foes"
    ],
-   "adventures": [],
+   "adventures": [
+    "Divine Contention"
+   ],
    "type": "undead",
    "size": "lg",
    "cr": 12,
@@ -173,13 +222,16 @@
    "slug": "brughor-axe-biter",
    "name": "Brughor Axe-Biter",
    "also": [],
-   "books": [],
-   "adventures": [
+   "books": [
     "Lost Mine of Phandelver"
    ],
-   "type": null,
+   "adventures": [
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
+   ],
+   "type": "humanoid",
    "size": "med",
-   "cr": null,
+   "cr": 0.5,
    "squares": 1,
    "scale": 1.45,
    "lock": true,
@@ -216,12 +268,26 @@
   {
    "slug": "bugbear-warrior",
    "name": "Bugbear Warrior",
-   "also": [],
+   "also": [
+    "Bugbear"
+   ],
    "books": [
-    "Monster Manual (2024)"
+    "Lost Mine of Phandelver",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1",
+    "Uni and the Hunt for the Lost Horn"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Dragons of Stormwreck Isle",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm King's Thunder",
+    "The Wild Beyond the Witchlight",
+    "Uni and the Hunt for the Lost Horn",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "fey",
    "size": "med",
@@ -242,7 +308,8 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": null,
    "size": "sm",
@@ -262,10 +329,19 @@
    "name": "Chimera",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Descent into the Lost Caverns of Tsojcanth",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Sleeping Dragon's Wake",
+    "Storm King's Thunder",
+    "Strixhaven: A Curriculum of Chaos",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "monstrosity",
    "size": "lg",
@@ -285,9 +361,17 @@
    "name": "Chuul",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
-   "adventures": [],
+   "adventures": [
+    "Descent into the Lost Caverns of Tsojcanth",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "aberration",
    "size": "lg",
    "cr": 4,
@@ -306,10 +390,28 @@
    "name": "Cultist",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Lost Mine of Phandelver",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Scions of Elemental Evil",
+    "System Reference Document 5.1"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Curse of Strahd",
+    "Divine Contention",
+    "Forgotten Realms: The Tenebrous Stone",
+    "Frozen Sick",
+    "Giants of the Star Forge",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Scions of Elemental Evil",
+    "Sleeping Dragon's Wake",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "humanoid",
    "size": "med",
@@ -330,7 +432,8 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": null,
    "size": null,
@@ -350,10 +453,19 @@
    "name": "Doppelganger",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Lost Mine of Phandelver",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm King's Thunder",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "monstrosity",
    "size": "med",
@@ -373,9 +485,14 @@
    "name": "Dragon Turtle",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
-   "adventures": [],
+   "adventures": [
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Storm King's Thunder"
+   ],
    "type": "dragon",
    "size": "grg",
    "cr": 17,
@@ -394,9 +511,14 @@
    "name": "Drider",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
-   "adventures": [],
+   "adventures": [
+    "Out of the Abyss",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "monstrosity",
    "size": "lg",
    "cr": 6,
@@ -416,7 +538,10 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight"
    ],
    "type": null,
    "size": "sm",
@@ -432,13 +557,50 @@
    "rev": "144c1548db"
   },
   {
+   "slug": "drow",
+   "name": "Drow",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Divine Contention",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Sleeping Dragon's Wake",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "humanoid",
+   "size": "med",
+   "cr": 0.25,
+   "squares": 1,
+   "scale": 1.3,
+   "lock": true,
+   "files": {
+    "webm": "art/drow-181992f113.webm",
+    "png": "art/drow-af6099416e.png"
+   },
+   "thumb": "thumbs/drow.webp",
+   "rev": "181992f113"
+  },
+  {
    "slug": "drow-house-captain",
    "name": "Drow House Captain",
    "also": [],
    "books": [
     "Mordenkainen Presents: Monsters of the Multiverse"
    ],
-   "adventures": [],
+   "adventures": [
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "humanoid",
    "size": "med",
    "cr": 9,
@@ -453,13 +615,45 @@
    "rev": "5c97a2e373"
   },
   {
+   "slug": "drow-mage",
+   "name": "Drow Mage",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)"
+   ],
+   "adventures": [
+    "Divine Contention",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Out of the Abyss",
+    "Storm King's Thunder",
+    "The Wild Beyond the Witchlight",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "humanoid",
+   "size": "med",
+   "cr": 7,
+   "squares": 1,
+   "scale": 1.3,
+   "lock": true,
+   "files": {
+    "webm": "art/drow-mage-a7f0c5f609.webm",
+    "png": "art/drow-mage-3419d8f520.png"
+   },
+   "thumb": "thumbs/drow-mage.webp",
+   "rev": "a7f0c5f609"
+  },
+  {
    "slug": "dwarf-skeleton",
    "name": "Dwarf Skeleton",
    "also": [],
    "books": [
     "Phandelver and Below: The Shattered Obelisk"
    ],
-   "adventures": [],
+   "adventures": [
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "undead",
    "size": "med",
    "cr": 0.5,
@@ -480,7 +674,11 @@
    "books": [
     "Divine Contention"
    ],
-   "adventures": [],
+   "adventures": [
+    "Divine Contention",
+    "Sleeping Dragon's Wake",
+    "Storm Lord's Wrath"
+   ],
    "type": "undead",
    "size": "med",
    "cr": 4,
@@ -499,9 +697,14 @@
    "name": "Elder Brain",
    "also": [],
    "books": [
-    "Mordenkainen Presents: Monsters of the Multiverse"
+    "Mordenkainen Presents: Monsters of the Multiverse",
+    "Volo's Guide to Monsters"
    ],
-   "adventures": [],
+   "adventures": [
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "aberration",
    "size": "lg",
    "cr": 14,
@@ -521,7 +724,9 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Dragon of Icespire Peak",
+    "Lost Mine of Phandelver",
+    "Storm Lord's Wrath"
    ],
    "type": null,
    "size": null,
@@ -542,7 +747,9 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Curse of Strahd",
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": null,
    "size": "med",
@@ -563,7 +770,8 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": null,
    "size": "med",
@@ -583,10 +791,20 @@
    "name": "Flameskull",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Lost Mine of Phandelver",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Curse of Strahd",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Sleeping Dragon's Wake",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "undead",
    "size": "tiny",
@@ -607,7 +825,8 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": null,
    "size": "med",
@@ -627,9 +846,17 @@
    "name": "Gelatinous Cube",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
-   "adventures": [],
+   "adventures": [
+    "Curse of Strahd",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Out of the Abyss",
+    "The Wild Beyond the Witchlight",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "ooze",
    "size": "lg",
    "cr": 2,
@@ -648,9 +875,19 @@
    "name": "Ghast",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
-   "adventures": [],
+   "adventures": [
+    "Curse of Strahd",
+    "Descent into the Lost Caverns of Tsojcanth",
+    "Divine Contention",
+    "Forgotten Realms: The Tenebrous Stone",
+    "Sleeping Dragon's Wake",
+    "Strixhaven: A Curriculum of Chaos",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "undead",
    "size": "med",
    "cr": 2,
@@ -669,9 +906,23 @@
    "name": "Ghost",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
-   "adventures": [],
+   "adventures": [
+    "Curse of Strahd",
+    "Descent into the Lost Caverns of Tsojcanth",
+    "Divine Contention",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Sleeping Dragon's Wake",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "undead",
    "size": "med",
    "cr": 4,
@@ -690,10 +941,27 @@
    "name": "Ghoul",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Dragon of Icespire Peak",
+    "Dragons of Stormwreck Isle",
+    "Lost Mine of Phandelver",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Curse of Strahd",
+    "Divine Contention",
+    "Dragon of Icespire Peak",
+    "Dragons of Stormwreck Isle",
+    "Forgotten Realms: The Tenebrous Stone",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Sleeping Dragon's Wake",
+    "Storm Lord's Wrath",
+    "The Wild Beyond the Witchlight",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "undead",
    "size": "med",
@@ -713,10 +981,20 @@
    "name": "Giant Rat",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Dragon of Icespire Peak",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Dragon of Icespire Peak",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Storm King's Thunder",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "beast",
    "size": "sm",
@@ -738,7 +1016,9 @@
    "books": [
     "Sleeping Dragon's Wake"
    ],
-   "adventures": [],
+   "adventures": [
+    "Sleeping Dragon's Wake"
+   ],
    "type": "undead",
    "size": "huge",
    "cr": 5,
@@ -757,10 +1037,23 @@
    "name": "Giant Spider",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Dragon of Icespire Peak",
+    "Lost Mine of Phandelver",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Player's Handbook (2014)",
+    "Player's Handbook (2024)",
+    "System Reference Document 5.1"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Curse of Strahd",
+    "Dragon of Icespire Peak",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm King's Thunder",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "beast",
    "size": "lg",
@@ -788,7 +1081,8 @@
     "Phandelver and Below: The Shattered Obelisk"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": "humanoid",
    "size": "med",
@@ -808,10 +1102,18 @@
    "name": "Goblin Boss",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm King's Thunder",
+    "The Wild Beyond the Witchlight",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "fey",
    "size": "sm",
@@ -829,12 +1131,27 @@
   {
    "slug": "goblin-warrior",
    "name": "Goblin Warrior",
-   "also": [],
+   "also": [
+    "Goblin"
+   ],
    "books": [
-    "Monster Manual (2024)"
+    "Lost Mine of Phandelver",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Curse of Strahd",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Prisoner 13",
+    "Storm King's Thunder",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Uni and the Hunt for the Lost Horn",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "fey",
    "size": "sm",
@@ -856,7 +1173,9 @@
    "books": [
     "Dragon of Icespire Peak"
    ],
-   "adventures": [],
+   "adventures": [
+    "Dragon of Icespire Peak"
+   ],
    "type": "monstrosity",
    "size": "huge",
    "cr": 6,
@@ -875,9 +1194,14 @@
    "name": "Greater Zombie",
    "also": [],
    "books": [
+    "Divine Contention",
+    "Sleeping Dragon's Wake",
     "Tales from the Yawning Portal"
    ],
-   "adventures": [],
+   "adventures": [
+    "Divine Contention",
+    "Sleeping Dragon's Wake"
+   ],
    "type": "undead",
    "size": "med",
    "cr": 5,
@@ -896,9 +1220,15 @@
    "name": "Grell",
    "also": [],
    "books": [
+    "Monster Manual (2014)",
     "Monster Manual (2024)"
    ],
-   "adventures": [],
+   "adventures": [
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "aberration",
    "size": "med",
    "cr": 3,
@@ -917,10 +1247,19 @@
    "name": "Grick",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Lost Mine of Phandelver",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Curse of Strahd",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Strixhaven: A Curriculum of Chaos",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "aberration",
    "size": "med",
@@ -938,11 +1277,19 @@
   {
    "slug": "grick-alpha",
    "name": "Grick Ancient",
-   "also": [],
+   "also": [
+    "Grick Alpha"
+   ],
    "books": [
+    "Monster Manual (2014)",
     "Monster Manual (2024)"
    ],
-   "adventures": [],
+   "adventures": [
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Strixhaven: A Curriculum of Chaos",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "aberration",
    "size": "lg",
    "cr": 7,
@@ -961,9 +1308,16 @@
    "name": "Grimlock",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
-   "adventures": [],
+   "adventures": [
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "aberration",
    "size": "med",
    "cr": 0.25,
@@ -983,7 +1337,8 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": null,
    "size": "med",
@@ -1004,7 +1359,8 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": null,
    "size": "med",
@@ -1026,7 +1382,9 @@
    "books": [
     "Monster Manual (2024)"
    ],
-   "adventures": [],
+   "adventures": [
+    "Tyranny of Dragons"
+   ],
    "type": "dragon",
    "size": "med",
    "cr": 5,
@@ -1046,7 +1404,11 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Dragon of Icespire Peak",
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath"
    ],
    "type": null,
    "size": "med",
@@ -1067,7 +1429,8 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": null,
    "size": "med",
@@ -1088,7 +1451,12 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Dragon of Icespire Peak",
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Uni and the Hunt for the Lost Horn"
    ],
    "type": null,
    "size": "med",
@@ -1108,10 +1476,14 @@
    "name": "Hobgoblin Captain",
    "also": [],
    "books": [
+    "Monster Manual (2014)",
     "Monster Manual (2024)"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Storm King's Thunder",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "fey",
    "size": "med",
@@ -1129,12 +1501,23 @@
   {
    "slug": "hobgoblin-warrior",
    "name": "Hobgoblin Warrior",
-   "also": [],
+   "also": [
+    "Hobgoblin"
+   ],
    "books": [
-    "Monster Manual (2024)"
+    "Lost Mine of Phandelver",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Spelljammer Academy",
+    "Storm King's Thunder",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "fey",
    "size": "med",
@@ -1154,9 +1537,14 @@
    "name": "Hook Horror",
    "also": [],
    "books": [
+    "Monster Manual (2014)",
     "Monster Manual (2024)"
    ],
-   "adventures": [],
+   "adventures": [
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "monstrosity",
    "size": "lg",
    "cr": 3,
@@ -1177,7 +1565,9 @@
    "books": [
     "Phandelver and Below: The Shattered Obelisk"
    ],
-   "adventures": [],
+   "adventures": [
+    "Phandelver and Below: The Shattered Obelisk"
+   ],
    "type": "aberration",
    "size": "huge",
    "cr": 15,
@@ -1196,9 +1586,18 @@
    "name": "Imp",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Player's Handbook (2014)",
+    "Player's Handbook (2024)",
+    "System Reference Document 5.1"
    ],
-   "adventures": [],
+   "adventures": [
+    "Curse of Strahd",
+    "Storm King's Thunder",
+    "The Wild Beyond the Witchlight",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "fiend",
    "size": "tiny",
    "cr": 1,
@@ -1217,9 +1616,15 @@
    "name": "Intellect Devourer",
    "also": [],
    "books": [
+    "Monster Manual (2014)",
     "Monster Manual (2024)"
    ],
-   "adventures": [],
+   "adventures": [
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "aberration",
    "size": "tiny",
    "cr": 2,
@@ -1237,13 +1642,16 @@
    "slug": "king-grol",
    "name": "King Grol",
    "also": [],
-   "books": [],
-   "adventures": [
+   "books": [
     "Lost Mine of Phandelver"
    ],
-   "type": null,
+   "adventures": [
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
+   ],
+   "type": "humanoid",
    "size": "med",
-   "cr": null,
+   "cr": 1,
    "squares": 1,
    "scale": 1.45,
    "lock": true,
@@ -1260,7 +1668,8 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": null,
    "size": null,
@@ -1280,9 +1689,13 @@
    "name": "Kobold Dragonshield",
    "also": [],
    "books": [
-    "Mordenkainen Presents: Monsters of the Multiverse"
+    "Mordenkainen Presents: Monsters of the Multiverse",
+    "Storm Lord's Wrath",
+    "Volo's Guide to Monsters"
    ],
-   "adventures": [],
+   "adventures": [
+    "Storm Lord's Wrath"
+   ],
    "type": "dragon",
    "size": "sm",
    "cr": 1,
@@ -1301,7 +1714,8 @@
    "name": "Kobold Scale Sorcerer",
    "also": [],
    "books": [
-    "Mordenkainen Presents: Monsters of the Multiverse"
+    "Mordenkainen Presents: Monsters of the Multiverse",
+    "Volo's Guide to Monsters"
    ],
    "adventures": [],
    "type": "humanoid",
@@ -1323,7 +1737,8 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": null,
    "size": "med",
@@ -1345,7 +1760,9 @@
    "books": [
     "Sleeping Dragon's Wake"
    ],
-   "adventures": [],
+   "adventures": [
+    "Sleeping Dragon's Wake"
+   ],
    "type": "dragon",
    "size": "huge",
    "cr": 16,
@@ -1363,13 +1780,16 @@
    "slug": "lhupo",
    "name": "Lhupo",
    "also": [],
-   "books": [],
-   "adventures": [
+   "books": [
     "Lost Mine of Phandelver"
    ],
-   "type": null,
+   "adventures": [
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
+   ],
+   "type": "humanoid",
    "size": "sm",
-   "cr": null,
+   "cr": 0.25,
    "squares": 1,
    "scale": 1.45,
    "lock": true,
@@ -1386,7 +1806,11 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Dragon of Icespire Peak",
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath"
    ],
    "type": null,
    "size": "med",
@@ -1402,13 +1826,47 @@
    "rev": "f6892e71e2"
   },
   {
+   "slug": "lizardfolk",
+   "name": "Lizardfolk",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Spelljammer Academy",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Strixhaven: A Curriculum of Chaos",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "humanoid",
+   "size": "med",
+   "cr": 0.5,
+   "squares": 1,
+   "scale": 1.35,
+   "lock": true,
+   "files": {
+    "webm": "art/lizardfolk-b1f9ba089a.webm",
+    "png": "art/lizardfolk-6d0e65bbf2.png"
+   },
+   "thumb": "thumbs/lizardfolk.webp",
+   "rev": "b1f9ba089a"
+  },
+  {
    "slug": "mangler",
    "name": "Star Spawn Mangler",
    "also": [],
    "books": [
-    "Mordenkainen Presents: Monsters of the Multiverse"
+    "Mordenkainen Presents: Monsters of the Multiverse",
+    "Mordenkainen's Tome of Foes",
+    "Storm Lord's Wrath"
    ],
-   "adventures": [],
+   "adventures": [
+    "Divine Contention",
+    "Storm Lord's Wrath"
+   ],
    "type": "aberration",
    "size": "med",
    "cr": 5,
@@ -1427,9 +1885,17 @@
    "name": "Manticore",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Dragon of Icespire Peak",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
-   "adventures": [],
+   "adventures": [
+    "Dragon of Icespire Peak",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "monstrosity",
    "size": "lg",
    "cr": 3,
@@ -1448,9 +1914,16 @@
    "name": "Mind Flayer",
    "also": [],
    "books": [
+    "Monster Manual (2014)",
     "Monster Manual (2024)"
    ],
-   "adventures": [],
+   "adventures": [
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Spelljammer Academy",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "aberration",
    "size": "med",
    "cr": 7,
@@ -1469,9 +1942,12 @@
    "name": "Mind Flayer Arcanist",
    "also": [],
    "books": [
+    "Monster Manual (2014)",
     "Monster Manual (2024)"
    ],
-   "adventures": [],
+   "adventures": [
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "aberration",
    "size": "med",
    "cr": 11,
@@ -1491,7 +1967,8 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": null,
    "size": "med",
@@ -1512,13 +1989,16 @@
    "also": [
     "Mormesk the Wraith"
    ],
-   "books": [],
-   "adventures": [
+   "books": [
     "Lost Mine of Phandelver"
    ],
-   "type": null,
+   "adventures": [
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
+   ],
+   "type": "undead",
    "size": "med",
-   "cr": null,
+   "cr": 3,
    "squares": 1,
    "scale": 1.45,
    "lock": true,
@@ -1534,9 +2014,20 @@
    "name": "Mummy",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
-   "adventures": [],
+   "adventures": [
+    "Curse of Strahd",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm King's Thunder",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "undead",
    "size": "med",
    "cr": 3,
@@ -1556,7 +2047,9 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm King's Thunder"
    ],
    "type": null,
    "size": "med",
@@ -1579,13 +2072,16 @@
     "Nezznar the Black Spider",
     "The Black Spider"
    ],
-   "books": [],
-   "adventures": [
+   "books": [
     "Lost Mine of Phandelver"
    ],
-   "type": null,
-   "size": "lg",
-   "cr": null,
+   "adventures": [
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
+   ],
+   "type": "humanoid",
+   "size": "med",
+   "cr": 2,
    "squares": 2,
    "scale": 1.45,
    "lock": true,
@@ -1601,10 +2097,18 @@
    "name": "Nothic",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Lost Mine of Phandelver",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Curse of Strahd",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "aberration",
    "size": "med",
@@ -1625,7 +2129,8 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": null,
    "size": "med",
@@ -1645,10 +2150,19 @@
    "name": "Ochre Jelly",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Dragon of Icespire Peak",
+    "Lost Mine of Phandelver",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Dragon of Icespire Peak",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Strixhaven: A Curriculum of Chaos",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "ooze",
    "size": "lg",
@@ -1668,10 +2182,28 @@
    "name": "Ogre",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Dragon of Icespire Peak",
+    "Lost Mine of Phandelver",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Scions of Elemental Evil",
+    "Spelljammer Academy",
+    "System Reference Document 5.1"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Dragon of Icespire Peak",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Scions of Elemental Evil",
+    "Sleeping Dragon's Wake",
+    "Spelljammer Academy",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "giant",
    "size": "lg",
@@ -1691,9 +2223,16 @@
    "name": "Ogre Zombie",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
-   "adventures": [],
+   "adventures": [
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Sleeping Dragon's Wake",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "undead",
    "size": "lg",
    "cr": 2,
@@ -1710,14 +2249,36 @@
   {
    "slug": "orc-raider",
    "name": "Orc Raider",
-   "also": [],
-   "books": [],
-   "adventures": [
-    "Lost Mine of Phandelver"
+   "also": [
+    "Orc"
    ],
-   "type": null,
+   "books": [
+    "Dragon of Icespire Peak",
+    "Lost Mine of Phandelver",
+    "Monster Manual (2014)",
+    "System Reference Document 5.1"
+   ],
+   "adventures": [
+    "Curse of Strahd",
+    "Divine Contention",
+    "Dragon of Icespire Peak",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Prisoner 13",
+    "Scions of Elemental Evil",
+    "Sleeping Dragon's Wake",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "humanoid",
    "size": "med",
-   "cr": null,
+   "cr": 0.5,
    "squares": 1,
    "scale": 1.45,
    "lock": true,
@@ -1732,13 +2293,20 @@
    "slug": "orc-war-chief",
    "name": "Orc War Chief",
    "also": [],
-   "books": [],
-   "adventures": [
-    "Lost Mine of Phandelver"
+   "books": [
+    "Monster Manual (2014)"
    ],
-   "type": null,
+   "adventures": [
+    "Dragon of Icespire Peak",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Storm King's Thunder",
+    "The Wild Beyond the Witchlight",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
+   "type": "humanoid",
    "size": "med",
-   "cr": null,
+   "cr": 4,
    "squares": 1,
    "scale": 1.4,
    "lock": true,
@@ -1754,10 +2322,23 @@
    "name": "Owlbear",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Dragons of Stormwreck Isle",
+    "Lost Mine of Phandelver",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Curse of Strahd",
+    "Dragons of Stormwreck Isle",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Sleeping Dragon's Wake",
+    "Storm King's Thunder",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "monstrosity",
    "size": "lg",
@@ -1799,7 +2380,8 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": null,
    "size": "sm",
@@ -1819,9 +2401,15 @@
    "name": "Quaggoth",
    "also": [],
    "books": [
+    "Monster Manual (2014)",
     "Monster Manual (2024)"
    ],
-   "adventures": [],
+   "adventures": [
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "monstrosity",
    "size": "med",
    "cr": 2,
@@ -1842,7 +2430,9 @@
    "books": [
     "Phandelver and Below: The Shattered Obelisk"
    ],
-   "adventures": [],
+   "adventures": [
+    "Phandelver and Below: The Shattered Obelisk"
+   ],
    "type": "aberration",
    "size": "med",
    "cr": 9,
@@ -1861,10 +2451,12 @@
    "name": "Redbrand Ruffian",
    "also": [],
    "books": [
+    "Lost Mine of Phandelver",
     "Phandelver and Below: The Shattered Obelisk"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": "humanoid",
    "size": "med",
@@ -1885,7 +2477,8 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": null,
    "size": "med",
@@ -1906,7 +2499,8 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": null,
    "size": "lg",
@@ -1926,9 +2520,17 @@
    "name": "Roper",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
-   "adventures": [],
+   "adventures": [
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm King's Thunder",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "aberration",
    "size": "lg",
    "cr": 5,
@@ -1947,9 +2549,12 @@
    "name": "Rot Troll",
    "also": [],
    "books": [
-    "Mordenkainen Presents: Monsters of the Multiverse"
+    "Mordenkainen Presents: Monsters of the Multiverse",
+    "Mordenkainen's Tome of Foes"
    ],
-   "adventures": [],
+   "adventures": [
+    "Storm Lord's Wrath"
+   ],
    "type": "giant",
    "size": "lg",
    "cr": 9,
@@ -1970,7 +2575,9 @@
    "books": [
     "Phandelver and Below: The Shattered Obelisk"
    ],
-   "adventures": [],
+   "adventures": [
+    "Phandelver and Below: The Shattered Obelisk"
+   ],
    "type": "aberration",
    "size": "med",
    "cr": 5,
@@ -1989,9 +2596,12 @@
    "name": "Sahuagin Blademaster",
    "also": [],
    "books": [
-    "Ghosts of Saltmarsh"
+    "Ghosts of Saltmarsh",
+    "Sleeping Dragon's Wake"
    ],
-   "adventures": [],
+   "adventures": [
+    "Sleeping Dragon's Wake"
+   ],
    "type": "humanoid",
    "size": "med",
    "cr": 6,
@@ -2006,14 +2616,39 @@
    "rev": "da222716c2"
   },
   {
+   "slug": "sahuagin-priestess",
+   "name": "Sahuagin Priestess",
+   "also": [],
+   "books": [
+    "Monster Manual (2014)"
+   ],
+   "adventures": [
+    "Sleeping Dragon's Wake"
+   ],
+   "type": "humanoid",
+   "size": "med",
+   "cr": 2,
+   "squares": 1,
+   "scale": 1.4,
+   "lock": true,
+   "files": {
+    "webm": "art/sahuagin-priestess-3193503234.webm",
+    "png": "art/sahuagin-priestess-4192342fa6.png"
+   },
+   "thumb": "thumbs/sahuagin-priestess.webp",
+   "rev": "3193503234"
+  },
+  {
    "slug": "sildar-hallwinter",
    "name": "Sildar Hallwinter",
    "also": [],
    "books": [
+    "Lost Mine of Phandelver",
     "Phandelver and Below: The Shattered Obelisk"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": "humanoid",
    "size": "med",
@@ -2033,10 +2668,30 @@
    "name": "Skeleton",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Lost Mine of Phandelver",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Player's Handbook (2014)",
+    "Player's Handbook (2024)",
+    "System Reference Document 5.1"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Curse of Strahd",
+    "Descent into the Lost Caverns of Tsojcanth",
+    "Divine Contention",
+    "Dragon of Icespire Peak",
+    "Dragons of Stormwreck Isle",
+    "Forgotten Realms: The Tenebrous Stone",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Sleeping Dragon's Wake",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "undead",
    "size": "med",
@@ -2058,10 +2713,23 @@
     "Forge-Eye Warden"
    ],
    "books": [
-    "Monster Manual (2024)"
+    "Lost Mine of Phandelver",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Spelljammer Academy",
+    "System Reference Document 5.1"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Curse of Strahd",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Prisoner 13",
+    "Spelljammer Academy",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "aberration",
    "size": "med",
@@ -2081,9 +2749,22 @@
    "name": "Specter",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
-   "adventures": [],
+   "adventures": [
+    "Curse of Strahd",
+    "Divine Contention",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Sleeping Dragon's Wake",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "undead",
    "size": "med",
    "cr": 1,
@@ -2102,10 +2783,23 @@
    "name": "Stirge",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Dragon of Icespire Peak",
+    "Dragons of Stormwreck Isle",
+    "Lost Mine of Phandelver",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Dragon of Icespire Peak",
+    "Dragons of Stormwreck Isle",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm King's Thunder",
+    "Strixhaven: A Curriculum of Chaos",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "monstrosity",
    "size": "tiny",
@@ -2125,9 +2819,13 @@
    "name": "Sword Wraith Commander",
    "also": [],
    "books": [
-    "Mordenkainen Presents: Monsters of the Multiverse"
+    "Mordenkainen Presents: Monsters of the Multiverse",
+    "Mordenkainen's Tome of Foes"
    ],
-   "adventures": [],
+   "adventures": [
+    "Divine Contention",
+    "Sleeping Dragon's Wake"
+   ],
    "type": "undead",
    "size": "med",
    "cr": 8,
@@ -2146,9 +2844,13 @@
    "name": "Sword Wraith Warrior",
    "also": [],
    "books": [
-    "Mordenkainen Presents: Monsters of the Multiverse"
+    "Mordenkainen Presents: Monsters of the Multiverse",
+    "Mordenkainen's Tome of Foes"
    ],
-   "adventures": [],
+   "adventures": [
+    "Divine Contention",
+    "Sleeping Dragon's Wake"
+   ],
    "type": "undead",
    "size": "med",
    "cr": 3,
@@ -2189,7 +2891,10 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Dragon of Icespire Peak",
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm Lord's Wrath"
    ],
    "type": null,
    "size": "med",
@@ -2231,7 +2936,11 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Dragon of Icespire Peak",
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath"
    ],
    "type": null,
    "size": "med",
@@ -2252,7 +2961,8 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": null,
    "size": "med",
@@ -2272,10 +2982,18 @@
    "name": "Twig Blight",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Dragon of Icespire Peak",
+    "Lost Mine of Phandelver",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Curse of Strahd",
+    "Dragon of Icespire Peak",
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk",
+    "The Wild Beyond the Witchlight"
    ],
    "type": "plant",
    "size": "sm",
@@ -2295,9 +3013,18 @@
    "name": "Umber Hulk",
    "also": [],
    "books": [
+    "Monster Manual (2014)",
     "Monster Manual (2024)"
    ],
-   "adventures": [],
+   "adventures": [
+    "Divine Contention",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Sleeping Dragon's Wake",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "monstrosity",
    "size": "lg",
    "cr": 5,
@@ -2316,9 +3043,17 @@
    "name": "Vampire Spawn",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
-   "adventures": [],
+   "adventures": [
+    "Curse of Strahd",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Storm Lord's Wrath",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "undead",
    "size": "med",
    "cr": 5,
@@ -2338,7 +3073,8 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": null,
    "size": "huge",
@@ -2359,7 +3095,8 @@
    "also": [],
    "books": [],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
    ],
    "type": null,
    "size": "med",
@@ -2379,9 +3116,22 @@
    "name": "Wight",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
-   "adventures": [],
+   "adventures": [
+    "Curse of Strahd",
+    "Forgotten Realms: The Tenebrous Stone",
+    "Frozen Sick",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Sleeping Dragon's Wake",
+    "Storm King's Thunder",
+    "Strixhaven: A Curriculum of Chaos",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "undead",
    "size": "med",
    "cr": 3,
@@ -2400,10 +3150,30 @@
    "name": "Wolf",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Lost Mine of Phandelver",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Player's Handbook (2014)",
+    "Player's Handbook (2024)",
+    "System Reference Document 5.1"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Curse of Strahd",
+    "Dragon of Icespire Peak",
+    "Dragons of Stormwreck Isle",
+    "Frozen Sick",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Sleeping Dragon's Wake",
+    "Spelljammer Academy",
+    "Storm King's Thunder",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Uni and the Hunt for the Lost Horn",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "beast",
    "size": "med",
@@ -2423,10 +3193,23 @@
    "name": "Wraith",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Curse of Strahd",
+    "Divine Contention",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Sleeping Dragon's Wake",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "Strixhaven: A Curriculum of Chaos",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "undead",
    "size": "med",
@@ -2446,9 +3229,21 @@
    "name": "Wyvern",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
-   "adventures": [],
+   "adventures": [
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Journeys through the Radiant Citadel",
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Storm King's Thunder",
+    "Storm Lord's Wrath",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "dragon",
    "size": "lg",
    "cr": 6,
@@ -2466,13 +3261,16 @@
    "slug": "yeemik",
    "name": "Yeemik",
    "also": [],
-   "books": [],
-   "adventures": [
+   "books": [
     "Lost Mine of Phandelver"
    ],
-   "type": null,
+   "adventures": [
+    "Lost Mine of Phandelver",
+    "Phandelver and Below: The Shattered Obelisk"
+   ],
+   "type": "humanoid",
    "size": "sm",
-   "cr": null,
+   "cr": 0.25,
    "squares": 1,
    "scale": 1.45,
    "lock": true,
@@ -2488,9 +3286,16 @@
    "name": "Young White Dragon",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Dragon of Icespire Peak",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "System Reference Document 5.1"
    ],
-   "adventures": [],
+   "adventures": [
+    "Dragon of Icespire Peak",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Storm King's Thunder"
+   ],
    "type": "dragon",
    "size": "lg",
    "cr": 6,
@@ -2509,9 +3314,14 @@
    "name": "Yuan-ti Abomination",
    "also": [],
    "books": [
+    "Monster Manual (2014)",
     "Monster Manual (2024)"
    ],
-   "adventures": [],
+   "adventures": [
+    "Storm Lord's Wrath",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
+   ],
    "type": "monstrosity",
    "size": "lg",
    "cr": 7,
@@ -2530,10 +3340,32 @@
    "name": "Zombie",
    "also": [],
    "books": [
-    "Monster Manual (2024)"
+    "Dragons of Stormwreck Isle",
+    "Intro to Stormwreck Isle",
+    "Lost Mine of Phandelver",
+    "Monster Manual (2014)",
+    "Monster Manual (2024)",
+    "Player's Handbook (2014)",
+    "Player's Handbook (2024)",
+    "System Reference Document 5.1"
    ],
    "adventures": [
-    "Lost Mine of Phandelver"
+    "Curse of Strahd",
+    "Divine Contention",
+    "Dragons of Stormwreck Isle",
+    "Forgotten Realms: The Tenebrous Stone",
+    "Frozen Sick",
+    "Icewind Dale: Rime of the Frostmaiden",
+    "Intro to Stormwreck Isle",
+    "Lost Mine of Phandelver",
+    "Out of the Abyss",
+    "Phandelver and Below: The Shattered Obelisk",
+    "Sleeping Dragon's Wake",
+    "Storm Lord's Wrath",
+    "Strixhaven: A Curriculum of Chaos",
+    "The Wild Beyond the Witchlight",
+    "Tyranny of Dragons",
+    "Waterdeep: Dungeon of the Mad Mage"
    ],
    "type": "undead",
    "size": "med",
