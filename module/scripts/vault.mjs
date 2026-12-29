@@ -3,7 +3,7 @@
  * download it into your data folder, or put it on actors of your choosing (search your Actors tab). Your modules: what
  * the Vault can use in this world. Scan and replace comes in a later version.
  */
-import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, downloaded, forgetDownloads, isDownloaded, linkOf, download, applyArt, restoreArt, importSrd, resetCatalog, retryLive, thumbOf, outdated, catalogSource } from "./catalog.mjs";
+import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, downloaded, forgetDownloads, isDownloaded, linkOf, download, applyArt, restoreArt, importSrd, resetCatalog, retryLive, thumbOf, outdated, catalogStatus, onCatalogPhase, checkCatalogNow } from "./catalog.mjs";
 import { moduleStatus } from "./modules.mjs";
 
 const SIZE_KEYS = { tiny: "Tiny", sm: "Small", med: "Medium", lg: "Large", huge: "Huge", grg: "Gargantuan" };
@@ -72,7 +72,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
         ${opt("book", f.books, "Filter.Book")}${opt("adventure", f.adventures, "Filter.Adventure")}${opt("type", f.types, "Filter.Type", (v) => v[0].toUpperCase() + v.slice(1))}${opt("size", f.sizes, "Filter.Size", sizeLabel)}
         <label class="ddt-vault-check"><input type="checkbox" data-filter="inWorld" ${s.inWorld ? "checked" : ""}> ${esc(L("Filter.InWorld"))}</label>
         <p class="hint" aria-live="polite">${esc(L("Filter.Count", { shown: shown.length, total: list.length }))}</p>
-        <p class="hint">${esc(L({ live: "Catalog.Live", bundled: "Catalog.Bundled", off: "Catalog.Off" }[catalogSource()]))}</p>
+        ${catalogLine(s.busy)}
         ${stale.length ? `<div class="ddt-vault-stale"><p>${esc(L("Update.Count", { count: stale.length }))}</p><button type="button" data-action="update-all" ${s.busy ? "disabled" : ""}><i class="fa-solid fa-rotate" inert></i> ${esc(L("Update.All"))}</button></div>` : ""}
       </aside>
       <ul class="ddt-vault-grid" aria-label="${esc(L("Grid.Label"))}">${shown.map((c) => `<li><button type="button" data-pick="${esc(c.slug)}" aria-pressed="${c.slug === s.slug}" aria-label="${esc(isDownloaded(c, have) ? L("Grid.Downloaded", { name: c.name }) : c.name)}">
@@ -124,6 +124,8 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
 
   _onRender(context, options) {
     super._onRender?.(context, options);
+    // Show "checking…" and "downloading…" while the live catalog is read.
+    this.#unwatch ??= onCatalogPhase(() => { if (this.rendered) this.render(); });
     const root = this.element;
     if (root.dataset.wired) return;
     root.dataset.wired = "1"; // listeners sit on the window, which survives re-renders
@@ -145,6 +147,12 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     }
   }
 
+  #unwatch;
+  _onClose(options) {
+    super._onClose?.(options);
+    this.#unwatch?.(); this.#unwatch = undefined;
+  }
+
   /** Re-render once typing pauses (150 ms), not on every keystroke. */
   #timer;
   #soon() {
@@ -158,6 +166,14 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const list = await loadCatalog(), c = list.find((x) => x.slug === this.state.slug);
     if (b.dataset.tab) { this.state.tab = b.dataset.tab; return this.render(); }
     if (b.dataset.pick) { this.state.slug = b.dataset.pick; this.state.actorText = ""; return this.render(); }
+    if (b.dataset.action === "check-catalog") {
+      return this.#busy(async () => {
+        const { added, changed, source } = await checkCatalogNow();
+        forgetDownloads();
+        if (source !== "live") return ui.notifications.warn(L("Catalog.CheckFailed"));
+        ui.notifications.info(added || changed ? L("Catalog.Found", { added, changed }) : L("Catalog.Nothing"));
+      });
+    }
     if (b.dataset.action === "update-all") {
       return this.#busy(async () => {
         let actors = 0, placed = 0;
@@ -213,6 +229,19 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
   }
 }
 
+/** The catalog status line: "Live catalog: up to date · <when>" with a Check again button. */
+function catalogLine(busy) {
+  const st = catalogStatus();
+  const when = (t) => new Date(t).toLocaleString(game.i18n.lang, { year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
+  let cls, text, tip = "";
+  if (st.phase) { cls = "work"; text = L(st.phase === "checking" ? "Catalog.Checking" : "Catalog.Downloading"); }
+  else if (st.source === "live") { cls = "ok"; text = L("Catalog.UpToDate", { when: when(st.checkedAt) }); tip = L("Catalog.LiveHint") + (st.published ? " " + L("Catalog.Published", { when: when(st.published) }) : ""); }
+  else if (st.source === "bundled") { cls = "warn"; text = L("Catalog.Offline"); tip = L("Catalog.Bundled"); }
+  else { cls = "off"; text = L("Catalog.TurnedOff"); tip = L("Catalog.Off"); }
+  const button = st.source === "off" ? "" : `<button type="button" data-action="check-catalog" ${busy || st.phase ? "disabled" : ""} title="${esc(L("Catalog.CheckHint"))}"><i class="fa-solid fa-arrows-rotate" inert></i> ${esc(L("Catalog.Check"))}</button>`;
+  return `<div class="ddt-vault-catalog" aria-live="polite"${tip ? ` title="${esc(tip)}"` : ""}><p>${esc(L("Catalog.Label"))} <span class="ddt-vault-status ${cls}">${esc(text)}</span></p>${button}</div>`;
+}
+
 const STYLE = `
 .ddt-vault-root { display:flex; flex-direction:column; gap:8px; height:100%; }
 .ddt-vault-tabs { display:flex; gap:6px; }
@@ -231,6 +260,12 @@ const STYLE = `
 .ddt-vault-stale p { margin:0 0 4px; }
 .ddt-vault-path { display:flex; flex-direction:column; gap:2px; font-size:0.8em; margin-top:6px; }
 .ddt-vault-path input { font-family:monospace; font-size:0.95em; }
+.ddt-vault-catalog { font-size:0.85em; display:flex; flex-direction:column; gap:4px; }
+.ddt-vault-catalog p { margin:0; }
+.ddt-vault-status.ok { color:#4caf50; font-weight:bold; }
+.ddt-vault-status.work { color:#4fa3e0; font-style:italic; }
+.ddt-vault-status.warn { color:#e0a040; }
+.ddt-vault-status.off { opacity:0.75; }
 .ddt-vault-have { position:absolute; top:4px; right:4px; color:#4caf50; }
 .ddt-vault-detail { overflow:auto; }
 .ddt-vault-detail video { width:100%; aspect-ratio:1; object-fit:contain; background:rgba(0,0,0,0.35); border-radius:4px; }

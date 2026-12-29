@@ -14,7 +14,7 @@ export const L = (key, data) => (data ? game.i18n.format(`DDTVAULT.${key}`, data
 export const SCHEMA = 1;
 const LIVE_TIMEOUT = 4000, RETRY_AFTER = 60_000;
 
-let catalog, source = "bundled", lastTry = 0;
+let catalog, source = "bundled", lastTry = 0, phase = "", checkedAt = 0, published = null;
 const num = (v, lo, hi) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
 const file = (v, slug, ext) => typeof v === "string" && new RegExp(`^art/${slug}-[0-9a-f]{10}\\.${ext}$`).test(v);
 /**
@@ -36,16 +36,31 @@ const liveWanted = () => game.settings.get(ID, "live") !== false && !game.module
  * repainted tokens appear without a module update; the copy inside the module is the fallback when the GM is
  * offline, the bucket cannot be reached, the setting is off, or the live file needs a newer module.
  */
-export async function loadCatalog() {
-  if (catalog) return catalog;
+let loading, holdUntil = 0;
+const holdPhase = async () => { const ms = holdUntil - Date.now(); if (ms > 0) await new Promise((r) => { setTimeout(r, ms); }); };
+export function loadCatalog() {
+  if (catalog) return Promise.resolve(catalog);
+  // One read at a time: the window re-renders while a check runs, and each render asks for the catalog.
+  return (loading ??= readCatalog().finally(() => { loading = undefined; }));
+}
+async function readCatalog() {
   if (liveWanted()) {
     lastTry = Date.now();
     try {
+      setPhase("checking");
       const res = await fetch(`${ART_HOST}catalog.json`, { cache: "no-cache", signal: AbortSignal.timeout(LIVE_TIMEOUT) });
+      await holdPhase();
+      if (res.ok) { setPhase("downloading"); holdUntil = holdUntil && Date.now() + 500; }
       const j = res.ok ? await res.json() : null;
-      if (usable(j)) { catalog = j.creatures; source = "live"; return catalog; }
+      await holdPhase(); holdUntil = 0;
+      if (usable(j)) {
+        catalog = j.creatures; source = "live"; checkedAt = Date.now();
+        published = typeof j.updated === "string" && !Number.isNaN(Date.parse(j.updated)) ? j.updated : null;
+        setPhase(""); return catalog;
+      }
       console.warn(`${ID} | live catalog not used (${res.ok ? "needs a newer module or is malformed" : `HTTP ${res.status}`}); using the bundled copy`);
     } catch (e) { console.warn(`${ID} | live catalog unreachable (${e.message}); using the bundled copy`); }
+    setPhase("");
   }
   const res = await fetch(foundry.utils.getRoute(`modules/${ID}/data/catalog.json`), { cache: "no-cache" });
   if (!res.ok) throw new Error(`${ID}: data/catalog.json could not be read (${res.status})`);
@@ -58,6 +73,26 @@ export const resetCatalog = () => { catalog = undefined; };
 export const retryLive = () => { if (catalog && source === "bundled" && Date.now() - lastTry > RETRY_AFTER) catalog = undefined; };
 /** Where the catalog in use came from: "live", "bundled" (the live one could not be used) or "off" (setting or test install). */
 export const catalogSource = () => source;
+/** For the status line: what the catalog is doing now ("checking", "downloading" or ""), when the live list was last read, and its publish date. */
+export const catalogStatus = () => ({ source, phase, checkedAt, published });
+const watchers = new Set();
+/** Call fn on every phase change (the window re-renders); returns the function that stops it. */
+export const onCatalogPhase = (fn) => { watchers.add(fn); return () => watchers.delete(fn); };
+function setPhase(p) { phase = p; for (const fn of watchers) try { fn(p); } catch (e) { console.error(`${ID} |`, e); } }
+/**
+ * "Check again": read the live catalog now, whatever the once-a-minute limit, and count what changed since the list
+ * in use: tokens new to the Vault, and tokens repainted (a new rev). Falls back to the bundled copy like loadCatalog.
+ */
+export async function checkCatalogNow() {
+  const before = new Map((catalog ?? []).map((c) => [c.slug, c.rev]));
+  holdUntil = Date.now() + 600; // a check started by a click shows each step long enough to read
+  // The list in use stays on screen while the new one is read (the window re-renders to show each step).
+  const list = await (loading ??= readCatalog().finally(() => { loading = undefined; }));
+  holdUntil = 0;
+  let added = 0, changed = 0;
+  if (before.size) for (const c of list) { if (!before.has(c.slug)) added++; else if (before.get(c.slug) !== c.rev) changed++; }
+  return { list, added, changed, source };
+}
 
 /** A creature's grid picture: the hosted thumbnail with the live catalog, else the one shipped in the module. */
 export const thumbOf = (c) => (source === "live" && c.files?.thumb ? `${ART_HOST}${c.files.thumb}` : foundry.utils.getRoute(`modules/${ID}/${c.thumb}`));

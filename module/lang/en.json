@@ -114,7 +114,20 @@
     "Catalog": {
       "Live": "Live catalog: new and repainted tokens appear here without a module update.",
       "Bundled": "Offline catalog (the copy inside the module): the live list could not be read. The Vault tries again when you reopen it.",
-      "Off": "Catalog inside the module (the live catalog is turned off in the settings)."
+      "Off": "Catalog inside the module (the live catalog is turned off in the settings).",
+      "Label": "Live catalog:",
+      "Checking": "checking…",
+      "Downloading": "downloading…",
+      "UpToDate": "up to date · {when}",
+      "Offline": "offline, using the copy inside the module",
+      "TurnedOff": "off (see the module settings)",
+      "LiveHint": "New and repainted tokens appear here without a module update.",
+      "Published": "This list was published {when}.",
+      "Check": "Check again",
+      "CheckHint": "Look for new and repainted tokens now",
+      "CheckFailed": "The live catalog could not be reached; the Vault is using the copy inside the module.",
+      "Found": "Catalog updated: {added} new and {changed} repainted token(s).",
+      "Nothing": "The catalog is up to date: no new or repainted tokens since the last check."
     },
     "Update": {
       "Count": "{count} actor(s) in this world wear an older version of our art.",

@@ -245,3 +245,29 @@ test("live catalog: a 404, malformed JSON or an entry with a missing or unsafe f
     assert.equal(cat.catalogSource(), "off");
   } finally { console.warn = warn; settings.live = true; cat.resetCatalog(); delete globalThis.fetch; }
 });
+
+test("check again: reads the live catalog now, counts new and repainted tokens, shows its phases, one read at a time", async () => {
+  const live1 = { schema: 1, updated: "2026-12-29T22:00:00Z", creatures };
+  const live2 = { schema: 1, updated: "2026-12-30T01:00:00Z", creatures: [{ ...creatures[0], rev: "zz99" }, ...creatures.slice(1), { ...creatures[0], slug: "brand-new", name: "Brand New", files: { webm: "art/brand-new-0123456789.webm", png: "art/brand-new-0123456789.png", thumb: "art/brand-new-0123456789.webp" } }] };
+  let served = live1, reads = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).startsWith(cat.ART_HOST)) { reads++; return { ok: true, json: async () => served }; }
+    return { ok: true, json: async () => ({ creatures }) };
+  };
+  settings.live = true;
+  cat.resetCatalog();
+  await Promise.all([cat.loadCatalog(), cat.loadCatalog(), cat.loadCatalog()]);
+  assert.equal(reads, 1, "renders during a read share it");
+  const st = cat.catalogStatus();
+  assert.equal(st.source, "live"); assert.equal(st.phase, ""); assert.ok(st.checkedAt > 0); assert.equal(st.published, live1.updated);
+  const phases = [];
+  const stop = cat.onCatalogPhase((p) => phases.push(p));
+  served = live2;
+  const r = await cat.checkCatalogNow();
+  stop();
+  assert.deepEqual({ added: r.added, changed: r.changed, source: r.source }, { added: 1, changed: 1, source: "live" });
+  assert.deepEqual(phases, ["checking", "downloading", ""]);
+  assert.equal(cat.catalogStatus().published, live2.updated);
+  served = live2;
+  assert.deepEqual([(await cat.checkCatalogNow()).added, (await cat.checkCatalogNow()).changed], [0, 0]);
+});
