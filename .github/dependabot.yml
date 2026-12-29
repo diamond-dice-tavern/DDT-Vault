@@ -1,0 +1,10 @@
+# Weekly checks for security and version updates: the build-time npm tools and the GitHub Actions in the release workflow.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }

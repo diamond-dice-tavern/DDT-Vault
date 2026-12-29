@@ -1,0 +1,48 @@
+{
+  "id": "ddt-vault",
+  "title": "Diamond Dice Tavern Vault",
+  "description": "Free, unofficial fan content. Animated token art for official D&D monsters, ready to dress your own actors: browse by book, adventure, type and size, copy a token's link, download it into your data folder, or put it on the actors you choose. No stat blocks or book text ship here: names are only used to find your own actors. Diamond Dice Tavern Vault is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.",
+  "version": "0.0.0",
+  "url": "https://github.com/diamond-dice-tavern/DDT-Vault",
+  "license": "https://github.com/diamond-dice-tavern/DDT-Vault/blob/main/LICENSE-CONTENT.md",
+  "authors": [
+    {
+      "name": "Diamond Dice Tavern"
+    }
+  ],
+  "compatibility": {
+    "minimum": "14",
+    "verified": "14.371",
+    "maximum": "14"
+  },
+  "relationships": {
+    "systems": [
+      {
+        "id": "dnd5e",
+        "type": "system",
+        "compatibility": {
+          "minimum": "5.3.0",
+          "verified": "6.1.2",
+          "maximum": "6.99"
+        }
+      }
+    ],
+    "recommends": [
+      {
+        "id": "ddb-importer",
+        "type": "module",
+        "reason": "Brings your D&D Beyond monsters into a compendium; the Vault's scan (coming soon) looks there first."
+      }
+    ]
+  },
+  "esmodules": [
+    "scripts/vault.mjs"
+  ],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    }
+  ]
+}

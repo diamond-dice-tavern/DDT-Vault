@@ -1,0 +1,96 @@
+{
+  "DDTVAULT": {
+    "Title": "Diamond Dice Tavern Vault",
+    "Open": "Vault",
+    "Hint": "Browse our token art for official monsters and put it on your actors.",
+    "Notice": "Diamond Dice Tavern Vault is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.",
+    "Tab": {
+      "Browse": "Browse",
+      "Modules": "Your modules"
+    },
+    "Filter": {
+      "Search": "Search",
+      "SearchHint": "A creature's name",
+      "Book": "Book",
+      "Adventure": "Adventure",
+      "Type": "Type",
+      "Size": "Size",
+      "Any": "Any",
+      "InWorld": "Only creatures in my Actors tab",
+      "Count": "{shown} of {total} tokens"
+    },
+    "Size": {
+      "Tiny": "Tiny",
+      "Small": "Small",
+      "Medium": "Medium",
+      "Large": "Large",
+      "Huge": "Huge",
+      "Gargantuan": "Gargantuan"
+    },
+    "Grid": {
+      "Label": "Tokens",
+      "None": "No token matches these filters."
+    },
+    "Detail": {
+      "Pick": "Pick a token to see it move, copy its link, download it or put it on your actors.",
+      "Preview": "{name}, animated token",
+      "CR": "CR {cr}",
+      "Books": "Books",
+      "Adventures": "Adventures",
+      "Copy": "Copy link",
+      "Copied": "Link to {name}'s token copied: paste it into a token's image field.",
+      "Download": "Download",
+      "Downloaded": "In your data folder",
+      "DownloadedNamed": "{name}'s token is now in your data folder."
+    },
+    "Apply": {
+      "Title": "Put it on your actors",
+      "Hint": "Actors with this creature's name come first. Search for any other actor to give it this token. The token is downloaded first, and the actor's old art is kept so you can put it back.",
+      "Search": "Search your actors",
+      "Match": "same name",
+      "Button": "Apply",
+      "Done": "Wears it",
+      "Restore": "Put old art back",
+      "RestoreHint": "Restore the portrait and token this actor had before the Vault changed them",
+      "NoMatch": "No actor in your Actors tab has this name. Search to pick one.",
+      "NoHits": "No actor matches that search.",
+      "Applied": "{name}'s token is on {actor} and {placed} placed token(s).",
+      "Restored": "{actor} has its old art back, and {placed} placed token(s)."
+    },
+    "Modules": {
+      "Intro": "What the Vault can use in this world. A red cross is not a problem: the tokens work with plain Foundry and dnd5e. The others add to what we can do for you.",
+      "Get": "Get it",
+      "State": {
+        "ok": "Installed and active",
+        "warn": "Needs attention",
+        "missing": "Not installed"
+      },
+      "Reason": {
+        "disabled": "Installed but not enabled in this world.",
+        "old": "Older than the version we need."
+      },
+      "Edition": {
+        "patreon": "Patreon edition",
+        "free": "free edition"
+      },
+      "Why": {
+        "dnd5e": "The game system. Our token sizes follow its creature sizes.",
+        "ddb": "Your D&D Beyond monsters, in a compendium the scan will look in first.",
+        "midi": "Automation for the items we will offer later.",
+        "dae": "Effects for the items we will offer later.",
+        "aa": "Plays animations on items and attacks.",
+        "sequencer": "Needed by Automated Animations.",
+        "jb2a": "The animation library. The Patreon edition unlocks more."
+      }
+    },
+    "Settings": {
+      "Folder": "Download folder",
+      "FolderHint": "Where downloaded tokens go in your data folder. They stay there if you update or uninstall the Vault."
+    },
+    "Error": {
+      "Network": "Could not reach the Vault's art for {name}: {reason}. Check your internet connection and try again.",
+      "Http": "The Vault's art for {name} could not be fetched (HTTP {status}). Try again later, or tell us on GitHub.",
+      "Upload": "{name}'s token could not be saved to your data folder. Check that you may upload files."
+    }
+  }
+}

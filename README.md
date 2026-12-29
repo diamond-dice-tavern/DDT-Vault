@@ -1,0 +1,25 @@
+# Diamond Dice Tavern Vault
+
+Free animated token art for official D&D monsters, for Foundry VTT v14 and dnd5e.
+
+- **Browse** the tokens by book, adventure, creature type and size, and watch each one move.
+- **Copy a link** to paste into any token's image field.
+- **Download** a token into your own data folder, where it stays even if you update or remove the Vault.
+- **Put it on your actors:** actors with the creature's name come first, or search your Actors tab for any other. The old art is kept, so you can put it back.
+- **Your modules:** a checklist of what the Vault can use in your world.
+
+Scanning your world and compendiums to replace art in bulk comes in a later version.
+
+## Install
+
+In Foundry: **Add-on Modules › Install Module**, paste the manifest link from the latest release into **Manifest URL**, and press Install. Enable it in your world, then open the **Vault** button at the top of the Actors tab.
+
+## What ships here
+
+Our own token art, and each creature's name, book and adventure, used only to find your own actors. No statistics or book text.
+
+## License
+
+Code: MIT (`LICENSE`). Token art: free to use in your games, not for resale or redistribution (`LICENSE-CONTENT.md`).
+
+Diamond Dice Tavern Vault is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.

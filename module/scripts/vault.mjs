@@ -1,0 +1,230 @@
+/**
+ * The Vault window. Browse: filter our token art by book, adventure, type and size; preview a token; copy its link,
+ * download it into your data folder, or put it on actors of your choosing (search your Actors tab). Your modules: what
+ * the Vault can use in this world. Scan and replace comes in a later version.
+ */
+import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, downloaded, isDownloaded, linkOf, download, applyArt, restoreArt } from "./catalog.mjs";
+import { moduleStatus } from "./modules.mjs";
+
+const SIZE_KEYS = { tiny: "Tiny", sm: "Small", med: "Medium", lg: "Large", huge: "Huge", grg: "Gargantuan" };
+const cr = (v) => (v == null ? "" : v === 0.125 ? "1/8" : v === 0.25 ? "1/4" : v === 0.5 ? "1/2" : String(v));
+const sizeLabel = (s) => (SIZE_KEYS[s] ? L(`Size.${SIZE_KEYS[s]}`) : s ?? "");
+const thumb = (c) => foundry.utils.getRoute(`modules/${ID}/${c.thumb}`);
+
+/** World actors to offer for a token: matches by name first, then the search's hits; at most 30. */
+export function actorChoices(creature, actors, search) {
+  const names = namesOf(creature), q = fold(search);
+  const match = actors.filter((a) => names.has(fold(a.name)) || a.flags?.[ID]?.art === creature.slug);
+  const hits = q ? actors.filter((a) => fold(a.name).includes(q) && !match.includes(a)) : [];
+  return [...match.map((a) => ({ actor: a, match: true })), ...hits.map((a) => ({ actor: a, match: false }))].slice(0, 30);
+}
+
+export class VaultApp extends foundry.applications.api.ApplicationV2 {
+  static DEFAULT_OPTIONS = {
+    id: `${ID}-vault`,
+    classes: ["ddt-vault"],
+    window: { title: "DDTVAULT.Title", icon: "fa-solid fa-vault", resizable: true },
+    position: { width: 1000, height: 720 },
+  };
+
+  state = { tab: "browse", text: "", book: "", adventure: "", type: "", size: "", inWorld: false, slug: null, actorText: "", busy: false };
+
+  async _renderHTML() {
+    const [list, have] = await Promise.all([loadCatalog(), downloaded()]);
+    const root = document.createElement("div");
+    root.className = "ddt-vault-root";
+    const tabs = [["browse", "fa-images", "Tab.Browse"], ["modules", "fa-puzzle-piece", "Tab.Modules"]];
+    root.innerHTML = `<style>${STYLE}</style>
+      <nav class="ddt-vault-tabs" role="tablist">${tabs.map(([t, icon, label]) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${this.state.tab === t}"><i class="fa-solid ${icon}" inert></i> ${esc(L(label))}</button>`).join("")}</nav>
+      ${this.state.tab === "browse" ? this.#browse(list, have) : this.#modules()}
+      <p class="ddt-vault-notice hint">${esc(L("Notice"))}</p>`;
+    return root;
+  }
+
+  _replaceHTML(result, content) {
+    const focus = document.activeElement?.dataset?.focus, caret = document.activeElement?.selectionStart;
+    content.replaceChildren(result);
+    if (focus) { const el = content.querySelector(`[data-focus="${focus}"]`); el?.focus(); if (caret != null && el?.setSelectionRange) el.setSelectionRange(caret, caret); }
+  }
+
+  #browse(list, have) {
+    const s = this.state, f = facets(list);
+    const worldNames = s.inWorld ? new Set(game.actors.contents.map((a) => fold(a.name))) : null;
+    const shown = filterCreatures(list, { ...s, inWorld: worldNames });
+    const pick = list.find((c) => c.slug === s.slug) ?? null;
+    const opt = (key, values, label, fmt = (v) => v) => `<label>${esc(L(label))}<select data-filter="${key}"><option value="">${esc(L("Filter.Any"))}</option>${values.map((v) => `<option value="${esc(v)}" ${s[key] === v ? "selected" : ""}>${esc(fmt(v))}</option>`).join("")}</select></label>`;
+    return `<section class="ddt-vault-browse">
+      <aside class="ddt-vault-filters">
+        <label>${esc(L("Filter.Search"))}<input type="search" data-filter="text" data-focus="text" value="${esc(s.text)}" placeholder="${esc(L("Filter.SearchHint"))}"></label>
+        ${opt("book", f.books, "Filter.Book")}${opt("adventure", f.adventures, "Filter.Adventure")}${opt("type", f.types, "Filter.Type", (v) => v[0].toUpperCase() + v.slice(1))}${opt("size", f.sizes, "Filter.Size", sizeLabel)}
+        <label class="ddt-vault-check"><input type="checkbox" data-filter="inWorld" ${s.inWorld ? "checked" : ""}> ${esc(L("Filter.InWorld"))}</label>
+        <p class="hint" aria-live="polite">${esc(L("Filter.Count", { shown: shown.length, total: list.length }))}</p>
+      </aside>
+      <ul class="ddt-vault-grid" aria-label="${esc(L("Grid.Label"))}">${shown.map((c) => `<li><button type="button" data-pick="${esc(c.slug)}" aria-pressed="${c.slug === s.slug}" title="${esc(c.name)}">
+          <img src="${esc(thumb(c))}" alt="" loading="lazy" width="96" height="96">${isDownloaded(c, have) ? `<i class="fa-solid fa-circle-down ddt-vault-have" title="${esc(L("Detail.Downloaded"))}"></i>` : ""}
+          <span>${esc(c.name)}</span></button></li>`).join("") || `<li class="hint">${esc(L("Grid.None"))}</li>`}</ul>
+      <aside class="ddt-vault-detail">${pick ? this.#detail(pick, have) : `<p class="hint">${esc(L("Detail.Pick"))}</p>`}</aside>
+    </section>`;
+  }
+
+  #detail(c, have) {
+    const s = this.state, got = isDownloaded(c, have);
+    const meta = [c.type && c.type[0].toUpperCase() + c.type.slice(1), sizeLabel(c.size), c.cr != null && L("Detail.CR", { cr: cr(c.cr) })].filter(Boolean).join(" · ");
+    const choices = actorChoices(c, game.actors.contents, s.actorText);
+    return `<h2>${esc(c.name)}</h2>
+      <video src="${esc(linkOf(c, have))}" poster="${esc(thumb(c))}" autoplay muted loop playsinline aria-label="${esc(L("Detail.Preview", { name: c.name }))}"></video>
+      <p>${esc(meta)}</p>
+      ${c.books?.length ? `<p class="hint">${esc(L("Detail.Books"))}: ${esc(c.books.join(", "))}</p>` : ""}
+      ${c.adventures?.length ? `<p class="hint">${esc(L("Detail.Adventures"))}: ${esc(c.adventures.join(", "))}</p>` : ""}
+      <div class="ddt-vault-actions">
+        <button type="button" data-action="copy"><i class="fa-solid fa-link" inert></i> ${esc(L("Detail.Copy"))}</button>
+        ${got ? `<span class="ddt-vault-ok"><i class="fa-solid fa-circle-check" inert></i> ${esc(L("Detail.Downloaded"))}</span>`
+    : `<button type="button" data-action="download" ${s.busy ? "disabled" : ""}><i class="fa-solid fa-download" inert></i> ${esc(L("Detail.Download"))}</button>`}
+      </div>
+      <h3>${esc(L("Apply.Title"))}</h3>
+      <p class="hint">${esc(L("Apply.Hint"))}</p>
+      <input type="search" data-actor-search data-focus="actor" value="${esc(s.actorText)}" placeholder="${esc(L("Apply.Search"))}" aria-label="${esc(L("Apply.Search"))}">
+      <ul class="ddt-vault-actors">${choices.map(({ actor, match }) => {
+    const ours = actor.flags?.[ID]?.art === c.slug, prev = actor.flags?.[ID]?.previous;
+    return `<li><img src="${esc(actor.prototypeToken?.texture?.src?.match(/\.(webm|mp4)$/i) ? actor.img : actor.prototypeToken?.texture?.src || actor.img)}" alt="" width="32" height="32">
+          <span>${esc(actor.name)}${match ? ` <em>(${esc(L("Apply.Match"))})</em>` : ""}</span>
+          ${ours ? `<span class="ddt-vault-ok">${esc(L("Apply.Done"))}</span>` : `<button type="button" data-apply="${esc(actor.id)}" ${s.busy ? "disabled" : ""}>${esc(L("Apply.Button"))}</button>`}
+          ${prev ? `<button type="button" data-restore="${esc(actor.id)}" ${s.busy ? "disabled" : ""} title="${esc(L("Apply.RestoreHint"))}">${esc(L("Apply.Restore"))}</button>` : ""}</li>`;
+  }).join("") || `<li class="hint">${esc(L(s.actorText ? "Apply.NoHits" : "Apply.NoMatch"))}</li>`}</ul>`;
+  }
+
+  #modules() {
+    const icon = { ok: "fa-circle-check", warn: "fa-triangle-exclamation", missing: "fa-circle-xmark" };
+    return `<section class="ddt-vault-modules"><p>${esc(L("Modules.Intro"))}</p><table><tbody>${moduleStatus().map((m) => `<tr class="ddt-vault-row-${m.state}">
+        <td><i class="fa-solid ${icon[m.state]}" role="img" aria-label="${esc(L(`Modules.State.${m.state}`))}"></i></td>
+        <td><strong>${esc(m.label)}</strong>${m.version ? ` <span class="hint">${esc(m.version)}${m.edition ? ` · ${esc(L(`Modules.Edition.${m.edition}`))}` : ""}</span>` : ""}
+          ${m.reason ? `<br><span class="hint">${esc(L(`Modules.Reason.${m.reason}`))}</span>` : ""}</td>
+        <td>${esc(L(m.why))}</td>
+        <td>${m.state === "ok" ? "" : `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(L("Modules.Get"))}</a>`}</td></tr>`).join("")}</tbody></table></section>`;
+  }
+
+  _onRender(context, options) {
+    super._onRender?.(context, options);
+    const root = this.element;
+    if (root.dataset.wired) return;
+    root.dataset.wired = "1"; // listeners sit on the window, which survives re-renders
+    root.addEventListener("click", (e) => this.#click(e));
+    root.addEventListener("input", (e) => this.#input(e));
+    root.addEventListener("change", (e) => this.#input(e));
+  }
+
+  #input(e) {
+    const t = e.target;
+    if (t.dataset.filter) {
+      if (t.type === "search" && e.type === "change") return; // typing already re-rendered
+      this.state[t.dataset.filter] = t.type === "checkbox" ? t.checked : t.value;
+      this.render();
+    } else if (t.dataset.actorSearch != null && e.type === "input") {
+      this.state.actorText = t.value;
+      this.render();
+    }
+  }
+
+  async #click(e) {
+    const b = e.target.closest("button");
+    if (!b || b.disabled) return;
+    const list = await loadCatalog(), c = list.find((x) => x.slug === this.state.slug);
+    if (b.dataset.tab) { this.state.tab = b.dataset.tab; return this.render(); }
+    if (b.dataset.pick) { this.state.slug = b.dataset.pick; this.state.actorText = ""; return this.render(); }
+    if (!c) return;
+    if (b.dataset.action === "copy") {
+      const link = linkOf(c, await downloaded());
+      await game.clipboard.copyPlainText(link);
+      return ui.notifications.info(L("Detail.Copied", { name: c.name }));
+    }
+    await this.#busy(async () => {
+      if (b.dataset.action === "download") {
+        await download(c);
+        ui.notifications.info(L("Detail.DownloadedNamed", { name: c.name }));
+      } else if (b.dataset.apply) {
+        const actor = game.actors.get(b.dataset.apply);
+        if (!actor) return;
+        // Download first, so the token reads from the GM's own server and keeps working offline.
+        if (!isDownloaded(c, await downloaded())) await download(c);
+        const placed = await applyArt(c, actor, game.scenes.contents, await downloaded());
+        ui.notifications.info(L("Apply.Applied", { name: c.name, actor: actor.name, placed }));
+      } else if (b.dataset.restore) {
+        const actor = game.actors.get(b.dataset.restore);
+        if (!actor) return;
+        const placed = await restoreArt(actor, game.scenes.contents);
+        ui.notifications.info(L("Apply.Restored", { actor: actor.name, placed }));
+      }
+    });
+  }
+
+  /** Run one action with the buttons disabled; report a failure instead of throwing. */
+  async #busy(fn) {
+    this.state.busy = true; await this.render();
+    try { await fn(); } catch (err) { console.error(`${ID} |`, err); ui.notifications.error(err.message ?? String(err)); }
+    finally { this.state.busy = false; await this.render(); }
+  }
+}
+
+const STYLE = `
+.ddt-vault-root { display:flex; flex-direction:column; gap:8px; height:100%; }
+.ddt-vault-tabs { display:flex; gap:6px; }
+.ddt-vault-tabs button { flex:0 0 auto; width:auto; }
+.ddt-vault-tabs button[aria-selected="true"] { outline:2px solid var(--color-warm-2, #c9593f); }
+.ddt-vault-browse { display:grid; grid-template-columns:190px 1fr 300px; gap:10px; flex:1; min-height:0; }
+.ddt-vault-filters { display:flex; flex-direction:column; gap:8px; overflow:auto; }
+.ddt-vault-filters label { display:flex; flex-direction:column; gap:2px; font-size:0.85em; }
+.ddt-vault-filters .ddt-vault-check { flex-direction:row; align-items:center; gap:6px; }
+.ddt-vault-grid { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(110px, 1fr)); gap:8px; overflow:auto; align-content:start; }
+.ddt-vault-grid button { position:relative; display:flex; flex-direction:column; align-items:center; gap:4px; height:auto; padding:6px; width:100%; }
+.ddt-vault-grid button[aria-pressed="true"] { outline:2px solid var(--color-warm-2, #c9593f); }
+.ddt-vault-grid img { border:none; width:96px; height:96px; object-fit:contain; }
+.ddt-vault-grid span { font-size:0.8em; line-height:1.15; text-align:center; }
+.ddt-vault-have { position:absolute; top:4px; right:4px; color:#4caf50; }
+.ddt-vault-detail { overflow:auto; }
+.ddt-vault-detail video { width:100%; aspect-ratio:1; object-fit:contain; background:rgba(0,0,0,0.35); border-radius:4px; }
+.ddt-vault-actions { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.ddt-vault-actions button { width:auto; flex:0 0 auto; }
+.ddt-vault-actors { list-style:none; margin:6px 0 0; padding:0; }
+.ddt-vault-actors li { display:flex; gap:6px; align-items:center; margin:4px 0; }
+.ddt-vault-actors li span { flex:1; }
+.ddt-vault-actors img { border:none; object-fit:contain; }
+.ddt-vault-actors button { width:auto; flex:0 0 auto; }
+.ddt-vault-ok { color:#4caf50; }
+.ddt-vault-modules table { width:100%; }
+.ddt-vault-modules td { padding:6px; vertical-align:top; }
+tr.ddt-vault-row-ok i { color:#4caf50; }
+tr.ddt-vault-row-warn i { color:#e0a030; }
+tr.ddt-vault-row-missing i { color:#d9534f; }
+.ddt-vault-notice { margin:0; }
+`;
+
+/** One Vault window at a time. */
+export function openVault() {
+  const open = foundry.applications.instances?.get(`${ID}-vault`);
+  if (open) return open.render({ force: true });
+  return new VaultApp().render(true);
+}
+
+Hooks.once("init", () => {
+  game.settings.register(ID, "folder", {
+    name: "DDTVAULT.Settings.Folder", hint: "DDTVAULT.Settings.FolderHint",
+    scope: "world", config: true, type: String, default: "ddt-vault/tokens", restricted: true,
+  });
+  game.settings.registerMenu(ID, "vault", {
+    name: "DDTVAULT.Title", label: "DDTVAULT.Open", hint: "DDTVAULT.Hint",
+    icon: "fa-solid fa-vault", type: VaultApp, restricted: true,
+  });
+});
+
+/** A Vault button in the Actors sidebar's header, for GMs. */
+Hooks.on("renderActorDirectory", (_app, html) => {
+  if (!game.user.isGM) return;
+  const actions = html.querySelector?.(".header-actions");
+  if (!actions || actions.querySelector(`.${ID}-open`)) return;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `${ID}-open`;
+  button.innerHTML = `<i class="fa-solid fa-vault" inert></i> <span>${esc(L("Open"))}</span>`;
+  button.addEventListener("click", () => openVault());
+  actions.append(button);
+});

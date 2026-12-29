@@ -1,0 +1,146 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+const read = (p) => JSON.parse(fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8"));
+const lang = read("module/lang/en.json");
+const manifest = read("module/module.json");
+const { creatures } = read("module/data/catalog.json");
+const get = (o, k) => k.split(".").reduce((v, p) => v?.[p], o);
+const fmt = (k, d = {}) => Object.entries(d).reduce((t, [a, b]) => t.replace(`{${a}}`, b), get(lang, k) ?? k);
+
+// Minimal Foundry stand-ins.
+const hooks = {}, once = {};
+globalThis.Hooks = { on: (n, f) => (hooks[n] = f), once: (n, f) => (once[n] = f) };
+class ForcedDeletion {}
+globalThis.foundry = { utils: { getRoute: (p) => `/${p}` }, data: { operators: { ForcedDeletion } }, applications: { instances: new Map(), api: { ApplicationV2: class {} } } };
+const settings = { folder: "ddt-vault/tokens" };
+globalThis.game = {
+  user: { isGM: true }, i18n: { localize: (k) => fmt(k), format: fmt },
+  settings: { get: (_m, k) => settings[k], register() {}, registerMenu() {} },
+  modules: new Map([["ddt-vault", { version: "0.1.0" }]]),
+  system: { id: "dnd5e", version: "6.1.2" },
+};
+const cat = await import("../module/scripts/catalog.mjs");
+const mods = await import("../module/scripts/modules.mjs");
+const vault = await import("../module/scripts/vault.mjs");
+
+test("manifest: id, v14 only, Fan Content notice, only our script", () => {
+  assert.equal(manifest.id, "ddt-vault");
+  assert.equal(manifest.compatibility.minimum, "14");
+  assert.equal(manifest.compatibility.maximum, "14");
+  assert.match(manifest.description, /unofficial Fan Content permitted under the Fan Content Policy\. Not approved\/endorsed by Wizards\./);
+  assert.deepEqual(manifest.esmodules, ["scripts/vault.mjs"]);
+  for (const f of manifest.esmodules) assert.ok(fs.existsSync(new URL(`../module/${f}`, import.meta.url)), f);
+});
+
+test("catalog: every token has its art, thumbnail, names and tags, and nothing like a stat block", () => {
+  assert.ok(creatures.length >= 100);
+  const slugs = new Set();
+  const ALLOWED = ["slug", "name", "also", "books", "adventures", "type", "size", "cr", "squares", "scale", "lock", "files", "thumb", "rev"];
+  for (const c of creatures) {
+    assert.ok(!slugs.has(c.slug), `duplicate ${c.slug}`); slugs.add(c.slug);
+    assert.deepEqual(Object.keys(c).filter((k) => !ALLOWED.includes(k)), [], `${c.slug}: unexpected keys`);
+    assert.ok(c.name && Array.isArray(c.also) && Array.isArray(c.books) && Array.isArray(c.adventures), c.slug);
+    assert.ok(c.books.length || c.adventures.length, `${c.slug}: no book or adventure tag`);
+    // The art itself is published to R2, not kept in git: check it only where the export has written it.
+    if (fs.existsSync(new URL("../art", import.meta.url))) for (const k of ["webm", "png"]) assert.ok(fs.existsSync(new URL(`../${c.files[k]}`, import.meta.url)), `${c.slug}: ${c.files[k]} missing`);
+    assert.ok(fs.existsSync(new URL(`../module/${c.thumb}`, import.meta.url)), `${c.slug}: thumbnail missing`);
+    assert.ok(c.scale > 0 && c.squares > 0, c.slug);
+  }
+});
+
+test("catalog: our campaign's spoilers and versions stay out", () => {
+  for (const s of ["changeling", "changeling-true", "ankalagon", "cryovain", "cryovain-freed", "klarg", "daran-edermath"]) assert.ok(!creatures.some((c) => c.slug === s), s);
+});
+
+test("filters: text over every name, book, adventure, type, size, and only creatures in the world", () => {
+  const list = [
+    { slug: "a", name: "Goblin Boss", also: ["Goblin Leader"], books: ["Monster Manual (2024)"], adventures: ["Lost Mine of Phandelver"], type: "fey", size: "sm" },
+    { slug: "b", name: "Owlbear", also: [], books: ["Monster Manual (2024)"], adventures: [], type: "monstrosity", size: "lg" },
+  ];
+  assert.deepEqual(cat.filterCreatures(list, { text: "leader" }).map((c) => c.slug), ["a"]);
+  assert.deepEqual(cat.filterCreatures(list, { adventure: "Lost Mine of Phandelver" }).map((c) => c.slug), ["a"]);
+  assert.deepEqual(cat.filterCreatures(list, { size: "lg", type: "monstrosity" }).map((c) => c.slug), ["b"]);
+  assert.deepEqual(cat.filterCreatures(list, { inWorld: new Set(["owlbear"]) }).map((c) => c.slug), ["b"]);
+  assert.deepEqual(cat.facets(list).books, ["Monster Manual (2024)"]);
+  assert.deepEqual(cat.facets(list).sizes, ["lg", "sm"]);
+});
+
+test("art addresses: a release reads its own tag, a test install the module, anything else main", () => {
+  assert.equal(cat.artBase({ version: "0.1.0" }), "https://raw.githubusercontent.com/diamond-dice-tavern/DDT-Vault/v0.1.0/");
+  assert.equal(cat.artBase({ version: "0.1.0-rc1" }), "https://raw.githubusercontent.com/diamond-dice-tavern/DDT-Vault/v0.1.0-rc1/");
+  assert.equal(cat.artBase({ version: "0.0.1-local", flags: { localArt: true } }), "modules/ddt-vault/");
+  assert.equal(cat.artBase({ version: "0.0.1-local" }), "https://raw.githubusercontent.com/diamond-dice-tavern/DDT-Vault/main/");
+  const c = { files: { webm: "art/owlbear-token.webm", png: "art/owlbear-token.png" } };
+  assert.equal(cat.linkOf(c, new Set()), "https://raw.githubusercontent.com/diamond-dice-tavern/DDT-Vault/v0.1.0/art/owlbear-token.webm");
+  assert.equal(cat.linkOf(c, new Set(["owlbear-token.webm", "owlbear-token.png"])), "ddt-vault/tokens/owlbear-token.webm");
+  assert.equal(cat.isDownloaded(c, new Set(["owlbear-token.webm"])), false, "both files are needed");
+});
+
+test("apply and restore: our art on the actor and its placed tokens, the old art kept and put back", async () => {
+  const c = { slug: "owlbear", rev: "abc", scale: 1.4, lock: false, files: { webm: "art/owlbear-token.webm", png: "art/owlbear-token.png" } };
+  const updates = [], scene = { tokens: [{ id: "t1", actorId: "A" }, { id: "t2", actorId: "B" }], updateEmbeddedDocuments: async (_t, u) => updates.push(...u) };
+  const actor = { id: "A", img: "icons/svg/mystery-man.svg", flags: {}, prototypeToken: { texture: { src: "icons/svg/mystery-man.svg", scaleX: 1, scaleY: 1 }, lockRotation: true, ring: { enabled: true } },
+    async update(d) { this.last = d; if (d["flags.ddt-vault.previous"]) this.flags = { "ddt-vault": { previous: d["flags.ddt-vault.previous"] } }; } };
+  const have = new Set(["owlbear-token.webm", "owlbear-token.png"]);
+  assert.equal(await cat.applyArt(c, actor, [scene], have), 1);
+  assert.equal(actor.last["prototypeToken.texture.src"], "ddt-vault/tokens/owlbear-token.webm");
+  assert.equal(actor.last.img, "ddt-vault/tokens/owlbear-token.png");
+  assert.deepEqual(actor.last["flags.ddt-vault.previous"], { img: "icons/svg/mystery-man.svg", src: "icons/svg/mystery-man.svg", scaleX: 1, scaleY: 1, lock: true, ring: true });
+  assert.deepEqual(updates.map((u) => u._id), ["t1"]);
+  // A second application keeps the first previous art, not ours.
+  await cat.applyArt(c, actor, [], have);
+  assert.equal(actor.last["flags.ddt-vault.previous"].src, "icons/svg/mystery-man.svg");
+  updates.length = 0;
+  assert.equal(await cat.restoreArt(actor, [scene]), 1);
+  assert.equal(actor.last["prototypeToken.texture.src"], "icons/svg/mystery-man.svg");
+  assert.ok(actor.last["flags.ddt-vault"] instanceof ForcedDeletion);
+  assert.equal(updates[0]["ring.enabled"], true);
+});
+
+test("actor choices: same-name actors first, then search hits, never twice", () => {
+  const c = { slug: "owlbear", name: "Owlbear", also: [] };
+  const actors = [{ name: "Owlbear", flags: {} }, { name: "Grizzled Owlbear", flags: {} }, { name: "Bear", flags: {} }, { name: "Fluffy", flags: { "ddt-vault": { art: "owlbear" } } }];
+  assert.deepEqual(vault.actorChoices(c, actors, "").map((r) => [r.actor.name, r.match]), [["Owlbear", true], ["Fluffy", true]]);
+  assert.deepEqual(vault.actorChoices(c, actors, "bear").map((r) => r.actor.name), ["Owlbear", "Fluffy", "Grizzled Owlbear", "Bear"]);
+});
+
+test("module checklist: ok, disabled, missing, old, and the JB2A edition", () => {
+  const g = { system: { id: "dnd5e", version: "5.2.0" }, modules: new Map([
+    ["ddb-importer", { id: "ddb-importer", active: true, version: "7.0.0" }],
+    ["midi-qol", { id: "midi-qol", active: false, version: "14.0.0" }],
+    ["JB2A_DnD5e", { id: "JB2A_DnD5e", active: true, version: "0.7" }],
+  ]) };
+  const rows = Object.fromEntries(mods.moduleStatus(g).map((r) => [[r.id].flat()[0], r]));
+  assert.equal(rows.dnd5e.state, "warn"); assert.equal(rows.dnd5e.reason, "old");
+  assert.equal(rows["ddb-importer"].state, "ok");
+  assert.equal(rows["midi-qol"].state, "warn"); assert.equal(rows["midi-qol"].reason, "disabled");
+  assert.equal(rows.dae.state, "missing");
+  assert.equal(rows.jb2a_patreon.state, "ok"); assert.equal(rows.jb2a_patreon.edition, "free");
+  assert.ok(mods.atLeast("6.1.2", "5.3.0")); assert.ok(!mods.atLeast("5.2.9", "5.3.0")); assert.ok(mods.atLeast("5.3.0", "5.3.0"));
+});
+
+test("every DDTVAULT key the scripts use exists in en.json", () => {
+  const src = ["catalog.mjs", "modules.mjs", "vault.mjs"].map((f) => fs.readFileSync(new URL(`../module/scripts/${f}`, import.meta.url), "utf8")).join("\n");
+  const keys = new Set([...src.matchAll(/\bL\("([\w.]+)"/g)].map((m) => m[1]));
+  for (const m of src.matchAll(/"(Modules\.Why\.\w+)"/g)) keys.add(m[1]);
+  for (const m of src.matchAll(/"DDTVAULT\.([\w.]+)"/g)) keys.add(m[1]);
+  for (const k of keys) assert.ok(get(lang.DDTVAULT, k) != null, `missing DDTVAULT.${k}`);
+  for (const s of ["ok", "warn", "missing"]) assert.ok(lang.DDTVAULT.Modules.State[s]);
+});
+
+test("registers the settings and the menu on init, and adds the Actors button for GMs only", () => {
+  const reg = [], menus = [];
+  game.settings.register = (...a) => reg.push(a); game.settings.registerMenu = (...a) => menus.push(a);
+  once.init();
+  assert.deepEqual(reg.map((r) => r[1]), ["folder"]);
+  assert.equal(menus[0][1], "vault");
+  const made = [];
+  globalThis.document = { createElement: () => ({ addEventListener() {}, set innerHTML(h) { this.h = h; } }) };
+  const actions = { querySelector: () => null, append: (b) => made.push(b) };
+  hooks.renderActorDirectory(null, { querySelector: () => actions });
+  assert.equal(made.length, 1);
+  game.user.isGM = false; hooks.renderActorDirectory(null, { querySelector: () => actions }); game.user.isGM = true;
+  assert.equal(made.length, 1);
+});

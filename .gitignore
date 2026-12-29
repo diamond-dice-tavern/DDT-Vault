@@ -1,0 +1,7 @@
+node_modules/
+module.zip
+/module.json
+module/packs/
+
+# Token art is published to Cloudflare R2 (tools/vault/export.mjs in the workshop writes it here for test installs and the upload).
+art/
