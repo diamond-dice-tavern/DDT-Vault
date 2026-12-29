@@ -1,7 +1,7 @@
 /**
  * The Vault's catalog and art. The module ships the catalog (names, book and adventure tags, type, size, CR: never a
- * stat block) and small thumbnails. The full token files are fetched from our Cloudflare R2 bucket, which allows
- * cross-origin reads. "Download" copies them into the GM's own data folder, so tokens keep working after a module
+ * stat block) and small thumbnails. The same catalog lives on our Cloudflare R2 bucket next to the thumbnails and the
+ * full token files (cross-origin reads allowed), so new tokens appear without a module update. "Download" copies them into the GM's own data folder, so tokens keep working after a module
  * update or uninstall.
  */
 export const ID = "ddt-vault";
@@ -10,16 +10,45 @@ export const fold = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u0
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const L = (key, data) => (data ? game.i18n.format(`DDTVAULT.${key}`, data) : game.i18n.localize(`DDTVAULT.${key}`));
 
-let catalog;
-/** The catalog's creatures (cached after the first read). */
+/** The newest catalog layout this version understands. A live catalog with a higher schema waits for a module update. */
+export const SCHEMA = 1;
+const LIVE_TIMEOUT = 6000;
+
+let catalog, source = "bundled";
+/** Is this a usable catalog file for this module version? */
+export const usable = (j) => !!j && Array.isArray(j.creatures) && (j.schema ?? 1) <= SCHEMA && j.creatures.every((c) => c?.slug && c?.files?.webm && c?.files?.png);
+
+/**
+ * The catalog's creatures (cached after the first read). The live catalog on our R2 bucket comes first, so new and
+ * repainted tokens appear without a module update; the copy inside the module is the fallback when the GM is
+ * offline, the bucket cannot be reached, the setting is off, or the live file needs a newer module.
+ */
 export async function loadCatalog() {
   if (catalog) return catalog;
+  const module = game.modules.get(ID);
+  if (game.settings.get(ID, "live") !== false && !module?.flags?.localArt) {
+    try {
+      const res = await fetch(`${ART_HOST}catalog.json`, { cache: "no-cache", signal: AbortSignal.timeout(LIVE_TIMEOUT) });
+      const j = res.ok ? await res.json() : null;
+      if (usable(j)) { catalog = j.creatures; source = "live"; return catalog; }
+      console.warn(`${ID} | live catalog not used (${res.ok ? "needs a newer module or is malformed" : `HTTP ${res.status}`}); using the bundled copy`);
+    } catch (e) { console.warn(`${ID} | live catalog unreachable (${e.message}); using the bundled copy`); }
+  }
   const res = await fetch(foundry.utils.getRoute(`modules/${ID}/data/catalog.json`), { cache: "no-cache" });
   if (!res.ok) throw new Error(`${ID}: data/catalog.json could not be read (${res.status})`);
   catalog = (await res.json()).creatures ?? [];
+  source = "bundled";
   return catalog;
 }
 export const resetCatalog = () => { catalog = undefined; };
+/** Where the catalog in use came from: "live" or "bundled". */
+export const catalogSource = () => source;
+
+/** A creature's grid picture: the hosted thumbnail with the live catalog, else the one shipped in the module. */
+export const thumbOf = (c) => (source === "live" && c.files?.thumb ? `${ART_HOST}${c.files.thumb}` : foundry.utils.getRoute(`modules/${ID}/${c.thumb}`));
+
+/** An actor wears an older version of our art for this creature (the art was repainted since it was applied). */
+export const outdated = (c, actor) => actor?.flags?.[ID]?.art === c.slug && !!actor.flags[ID].rev && actor.flags[ID].rev !== c.rev;
 
 /** Every name a creature answers to, folded (accents and case ignored). */
 export const namesOf = (c) => new Set([c.name, ...(c.also ?? [])].map(fold));

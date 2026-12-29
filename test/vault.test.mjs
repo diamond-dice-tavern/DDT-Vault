@@ -14,7 +14,7 @@ const hooks = {}, once = {};
 globalThis.Hooks = { on: (n, f) => (hooks[n] = f), once: (n, f) => (once[n] = f) };
 class ForcedDeletion {}
 globalThis.foundry = { utils: { getRoute: (p) => `/${p}` }, data: { operators: { ForcedDeletion } }, applications: { instances: new Map(), api: { ApplicationV2: class {} } } };
-const settings = { folder: "ddt-vault/tokens" };
+const settings = { folder: "ddt-vault/tokens", live: true };
 globalThis.game = {
   user: { isGM: true }, i18n: { localize: (k) => fmt(k), format: fmt },
   settings: { get: (_m, k) => settings[k], register() {}, registerMenu() {} },
@@ -132,7 +132,7 @@ test("registers the settings and the menu on init, and adds the Actors button fo
   const reg = [], menus = [];
   game.settings.register = (...a) => reg.push(a); game.settings.registerMenu = (...a) => menus.push(a);
   once.init();
-  assert.deepEqual(reg.map((r) => r[1]), ["folder"]);
+  assert.deepEqual(reg.map((r) => r[1]), ["folder", "live"]);
   assert.equal(menus[0][1], "vault");
   const made = [];
   globalThis.document = { createElement: () => ({ addEventListener() {}, set innerHTML(h) { this.h = h; } }) };
@@ -168,4 +168,56 @@ test("SRD import: copies the system's actor into the Vault folder with our art; 
   await cat.importSrd(c);
   assert.equal(created[0].prototypeToken.flags.Rideable, undefined, "no Rideable flags without the module");
   await assert.rejects(cat.importSrd({ ...c, srd: { pack: "nope", name: "Galley" } }), /not in this world/);
+});
+
+test("live catalog: read from R2 first, bundled copy when offline, refused when it needs a newer module", async () => {
+  const bundled = { creatures };
+  const live = { schema: 1, creatures: [...creatures, { ...creatures[0], slug: "brand-new", name: "Brand New" }] };
+  let mode = "ok";
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    if (String(url).startsWith(cat.ART_HOST)) {
+      if (mode === "down") throw new Error("offline");
+      if (mode === "newer") return { ok: true, json: async () => ({ ...live, schema: cat.SCHEMA + 1 }) };
+      return { ok: true, json: async () => live };
+    }
+    return { ok: true, json: async () => bundled };
+  };
+  const warn = console.warn; console.warn = () => {};
+  try {
+    settings.live = true;
+    cat.resetCatalog();
+    assert.equal((await cat.loadCatalog()).length, creatures.length + 1);
+    assert.equal(cat.catalogSource(), "live");
+    assert.equal(cat.thumbOf(creatures[0]), `${cat.ART_HOST}${creatures[0].files.thumb}`);
+    for (mode of ["down", "newer"]) {
+      cat.resetCatalog();
+      assert.equal((await cat.loadCatalog()).length, creatures.length, mode);
+      assert.equal(cat.catalogSource(), "bundled", mode);
+      assert.equal(cat.thumbOf(creatures[0]), `/modules/ddt-vault/${creatures[0].thumb}`);
+    }
+    mode = "ok"; settings.live = false; calls.length = 0;
+    cat.resetCatalog();
+    await cat.loadCatalog();
+    assert.ok(calls.every((u) => !u.startsWith(cat.ART_HOST)), "setting off: no request to R2");
+  } finally { console.warn = warn; settings.live = true; cat.resetCatalog(); delete globalThis.fetch; }
+});
+
+test("catalog: every entry has a hosted thumbnail and a schema the module understands", () => {
+  const j = read("module/data/catalog.json");
+  assert.ok(cat.usable(j));
+  for (const c of j.creatures) assert.match(c.files.thumb, new RegExp(`^art/${c.slug}-[0-9a-f]{10}\\.webp$`), c.slug);
+});
+
+test("art updates: an actor wearing an older version is offered the new one; current and foreign art are left alone", () => {
+  const c = creatures[0];
+  const actor = (flags) => ({ name: "A", flags: { "ddt-vault": flags } });
+  assert.equal(cat.outdated(c, actor({ art: c.slug, rev: "0000000000" })), true);
+  assert.equal(cat.outdated(c, actor({ art: c.slug, rev: c.rev })), false);
+  assert.equal(cat.outdated(c, actor({ art: "someone-else", rev: "0000000000" })), false);
+  assert.equal(cat.outdated(c, { name: "B", flags: {} }), false);
+  const stale = vault.staleActors(creatures, [actor({ art: c.slug, rev: "0000000000" }), actor({ art: c.slug, rev: c.rev }), actor({ art: "gone-slug", rev: "x" })]);
+  assert.equal(stale.length, 1);
+  assert.equal(stale[0].c.slug, c.slug);
 });

@@ -3,7 +3,7 @@
  * download it into your data folder, or put it on actors of your choosing (search your Actors tab). Your modules: what
  * the Vault can use in this world. Scan and replace comes in a later version.
  */
-import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, downloaded, forgetDownloads, isDownloaded, linkOf, download, applyArt, restoreArt, importSrd } from "./catalog.mjs";
+import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, downloaded, forgetDownloads, isDownloaded, linkOf, download, applyArt, restoreArt, importSrd, resetCatalog, thumbOf, outdated, catalogSource } from "./catalog.mjs";
 import { moduleStatus } from "./modules.mjs";
 
 const SIZE_KEYS = { tiny: "Tiny", sm: "Small", med: "Medium", lg: "Large", huge: "Huge", grg: "Gargantuan" };
@@ -11,7 +11,13 @@ const cr = (v) => (v == null ? "" : v === 0.125 ? "1/8" : v === 0.25 ? "1/4" : v
 const sizeLabel = (s) => (SIZE_KEYS[s] ? L(`Size.${SIZE_KEYS[s]}`) : s ?? "");
 const REDUCED = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 const FOCUS_KEYS = ["data-focus", "data-filter", "data-pick", "data-tab", "data-action", "data-apply", "data-restore"];
-const thumb = (c) => foundry.utils.getRoute(`modules/${ID}/${c.thumb}`);
+const thumb = (c) => thumbOf(c);
+
+/** World actors wearing an older version of our art, each with its catalog entry. */
+export function staleActors(list, actors) {
+  const bySlug = new Map(list.map((c) => [c.slug, c]));
+  return actors.map((actor) => ({ actor, c: bySlug.get(actor.flags?.[ID]?.art) })).filter(({ actor, c }) => c && outdated(c, actor));
+}
 
 /** World actors to offer for a token: matches by name first, then the search's hits; at most 30. */
 export function actorChoices(creature, actors, search) {
@@ -58,6 +64,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const worldNames = s.inWorld ? new Set(game.actors.contents.map((a) => fold(a.name))) : null;
     const shown = filterCreatures(list, { ...s, inWorld: worldNames });
     const pick = list.find((c) => c.slug === s.slug) ?? null;
+    const stale = staleActors(list, game.actors.contents);
     const opt = (key, values, label, fmt = (v) => v) => `<label>${esc(L(label))}<select data-filter="${key}"><option value="">${esc(L("Filter.Any"))}</option>${values.map((v) => `<option value="${esc(v)}" ${s[key] === v ? "selected" : ""}>${esc(fmt(v))}</option>`).join("")}</select></label>`;
     return `<section class="ddt-vault-browse">
       <aside class="ddt-vault-filters">
@@ -65,6 +72,8 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
         ${opt("book", f.books, "Filter.Book")}${opt("adventure", f.adventures, "Filter.Adventure")}${opt("type", f.types, "Filter.Type", (v) => v[0].toUpperCase() + v.slice(1))}${opt("size", f.sizes, "Filter.Size", sizeLabel)}
         <label class="ddt-vault-check"><input type="checkbox" data-filter="inWorld" ${s.inWorld ? "checked" : ""}> ${esc(L("Filter.InWorld"))}</label>
         <p class="hint" aria-live="polite">${esc(L("Filter.Count", { shown: shown.length, total: list.length }))}</p>
+        <p class="hint">${esc(L(catalogSource() === "live" ? "Catalog.Live" : "Catalog.Bundled"))}</p>
+        ${stale.length ? `<div class="ddt-vault-stale"><p>${esc(L("Update.Count", { count: stale.length }))}</p><button type="button" data-action="update-all" ${s.busy ? "disabled" : ""}><i class="fa-solid fa-rotate" inert></i> ${esc(L("Update.All"))}</button></div>` : ""}
       </aside>
       <ul class="ddt-vault-grid" aria-label="${esc(L("Grid.Label"))}">${shown.map((c) => `<li><button type="button" data-pick="${esc(c.slug)}" aria-pressed="${c.slug === s.slug}" aria-label="${esc(isDownloaded(c, have) ? L("Grid.Downloaded", { name: c.name }) : c.name)}">
           <img src="${esc(thumb(c))}" alt="" loading="lazy" width="96" height="96">${isDownloaded(c, have) ? `<i class="fa-solid fa-circle-down ddt-vault-have" inert aria-hidden="true"></i>` : ""}
@@ -92,10 +101,12 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       <p class="hint">${esc(L("Apply.Hint"))}</p>
       <input type="search" data-actor-search data-focus="actor" value="${esc(s.actorText)}" placeholder="${esc(L("Apply.Search"))}" aria-label="${esc(L("Apply.Search"))}">
       <ul class="ddt-vault-actors">${choices.map(({ actor, match }) => {
-    const ours = actor.flags?.[ID]?.art === c.slug, prev = actor.flags?.[ID]?.previous;
+    const ours = actor.flags?.[ID]?.art === c.slug && !outdated(c, actor), old = outdated(c, actor), prev = actor.flags?.[ID]?.previous;
     return `<li><img src="${esc(actor.prototypeToken?.texture?.src?.match(/\.(webm|mp4)$/i) ? actor.img : actor.prototypeToken?.texture?.src || actor.img)}" alt="" width="32" height="32">
           <span>${esc(actor.name)}${match ? ` <em>(${esc(L("Apply.Match"))})</em>` : ""}</span>
-          ${ours ? `<span class="ddt-vault-ok">${esc(L("Apply.Done"))}</span>` : `<button type="button" data-apply="${esc(actor.id)}" ${s.busy ? "disabled" : ""} aria-label="${esc(L("Apply.ButtonNamed", { name: c.name, actor: actor.name }))}">${esc(L("Apply.Button"))}</button>`}
+          ${ours ? `<span class="ddt-vault-ok">${esc(L("Apply.Done"))}</span>`
+    : old ? `<button type="button" data-apply="${esc(actor.id)}" ${s.busy ? "disabled" : ""} title="${esc(L("Update.Hint"))}" aria-label="${esc(L("Update.ButtonNamed", { actor: actor.name }))}"><i class="fa-solid fa-rotate" inert></i> ${esc(L("Update.Button"))}</button>`
+    : `<button type="button" data-apply="${esc(actor.id)}" ${s.busy ? "disabled" : ""} aria-label="${esc(L("Apply.ButtonNamed", { name: c.name, actor: actor.name }))}">${esc(L("Apply.Button"))}</button>`}
           ${prev ? `<button type="button" data-restore="${esc(actor.id)}" ${s.busy ? "disabled" : ""} title="${esc(L("Apply.RestoreHint"))}" aria-label="${esc(L("Apply.RestoreNamed", { actor: actor.name }))}">${esc(L("Apply.Restore"))}</button>` : ""}</li>`;
   }).join("") || `<li class="hint">${esc(L(s.actorText ? "Apply.NoHits" : "Apply.NoMatch"))}</li>`}</ul>`;
   }
@@ -145,6 +156,17 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const list = await loadCatalog(), c = list.find((x) => x.slug === this.state.slug);
     if (b.dataset.tab) { this.state.tab = b.dataset.tab; return this.render(); }
     if (b.dataset.pick) { this.state.slug = b.dataset.pick; this.state.actorText = ""; return this.render(); }
+    if (b.dataset.action === "update-all") {
+      return this.#busy(async () => {
+        let actors = 0, placed = 0;
+        for (const { actor, c: entry } of staleActors(list, game.actors.contents)) {
+          if (!isDownloaded(entry, await downloaded())) await download(entry);
+          placed += await applyArt(entry, actor, game.scenes.contents, await downloaded());
+          actors++;
+        }
+        ui.notifications.info(L("Update.Done", { actors, placed }));
+      });
+    }
     if (!c) return;
     if (b.dataset.action === "copy") {
       const link = linkOf(c, await downloaded());
@@ -197,6 +219,8 @@ const STYLE = `
 .ddt-vault-grid button[aria-pressed="true"] { outline:2px solid var(--color-warm-2, #c9593f); }
 .ddt-vault-grid img { border:none; width:96px; height:96px; object-fit:contain; }
 .ddt-vault-grid span { font-size:0.8em; line-height:1.15; text-align:center; }
+.ddt-vault-stale { border:1px solid var(--color-warm-2, #c9593f); border-radius:4px; padding:6px; font-size:0.85em; }
+.ddt-vault-stale p { margin:0 0 4px; }
 .ddt-vault-have { position:absolute; top:4px; right:4px; color:#4caf50; }
 .ddt-vault-detail { overflow:auto; }
 .ddt-vault-detail video { width:100%; aspect-ratio:1; object-fit:contain; background:rgba(0,0,0,0.35); border-radius:4px; }
@@ -228,6 +252,11 @@ Hooks.once("init", () => {
   game.settings.register(ID, "folder", {
     name: "DDTVAULT.Settings.Folder", hint: "DDTVAULT.Settings.FolderHint",
     scope: "world", config: true, type: String, default: "ddt-vault/tokens", restricted: true,
+  });
+  game.settings.register(ID, "live", {
+    name: "DDTVAULT.Settings.Live", hint: "DDTVAULT.Settings.LiveHint",
+    scope: "world", config: true, type: Boolean, default: true, restricted: true,
+    onChange: () => resetCatalog(),
   });
   game.settings.registerMenu(ID, "vault", {
     name: "DDTVAULT.Title", label: "DDTVAULT.Open", hint: "DDTVAULT.Hint",

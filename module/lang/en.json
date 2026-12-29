@@ -97,7 +97,9 @@
     },
     "Settings": {
       "Folder": "Download folder",
-      "FolderHint": "Where downloaded tokens go in your data folder. They stay there if you update or uninstall the Vault."
+      "FolderHint": "Where downloaded tokens go in your data folder. They stay there if you update or uninstall the Vault.",
+      "Live": "Use the live catalog",
+      "LiveHint": "Read the token list from the Vault's server, so new and repainted tokens show up without a module update. Off: use only the list inside the module."
     },
     "Error": {
       "Network": "Could not reach the Vault's art for {name}: {reason}. Check your internet connection and try again.",
@@ -105,6 +107,18 @@
       "Upload": "{name}'s token could not be saved to your data folder. Check that you may upload files.",
       "NoPack": "{name} comes from the compendium {pack}, which is not in this world. It ships with the dnd5e system: check the system is enabled and up to date.",
       "NoSrd": "{name} was not found in {pack}. Your dnd5e version may name it differently."
+    },
+    "Catalog": {
+      "Live": "Live catalog: new and repainted tokens appear here without a module update.",
+      "Bundled": "Offline catalog (the copy inside the module): the live list could not be read."
+    },
+    "Update": {
+      "Count": "{count} actor(s) in this world wear an older version of our art.",
+      "All": "Update them all",
+      "Button": "Update art",
+      "ButtonNamed": "Update the art on {actor}",
+      "Hint": "This token was repainted since you applied it. Updating keeps your original art, so Restore still works.",
+      "Done": "Updated the art on {actors} actor(s) and {placed} placed token(s)."
     }
   }
 }
