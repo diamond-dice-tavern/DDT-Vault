@@ -37,7 +37,7 @@ test("manifest: id, v14 only, Fan Content notice, only our script", () => {
 test("catalog: every token has its art, thumbnail, names and tags, and nothing like a stat block", () => {
   assert.ok(creatures.length >= 100);
   const slugs = new Set();
-  const ALLOWED = ["slug", "name", "also", "books", "adventures", "type", "size", "cr", "squares", "scale", "lock", "files", "thumb", "rev"];
+  const ALLOWED = ["slug", "name", "also", "books", "adventures", "type", "size", "cr", "squares", "width", "height", "srd", "scale", "lock", "files", "thumb", "rev"];
   for (const c of creatures) {
     assert.ok(!slugs.has(c.slug), `duplicate ${c.slug}`); slugs.add(c.slug);
     assert.deepEqual(Object.keys(c).filter((k) => !ALLOWED.includes(k)), [], `${c.slug}: unexpected keys`);
@@ -141,4 +141,31 @@ test("registers the settings and the menu on init, and adds the Actors button fo
   assert.equal(made.length, 1);
   game.user.isGM = false; hooks.renderActorDirectory(null, { querySelector: () => actions }); game.user.isGM = true;
   assert.equal(made.length, 1);
+});
+
+test("SRD import: copies the system's actor into the Vault folder with our art; vehicles get Rideable when it is active; long tokens keep their size", async () => {
+  const created = [], folders = [];
+  const galley = { type: "vehicle", system: { attributes: { capacity: { creature: 80 } } }, toObject: () => ({ _id: "g1", name: "Galley", type: "vehicle", prototypeToken: { flags: {} } }) };
+  const pack = { title: "Actors (SRD)", getIndex: async () => [{ _id: "g1", name: "Galley" }], getDocument: async () => galley };
+  game.packs = new Map([["dnd5e.actors24", pack]]);
+  game.folders = { find: () => folders[0] };
+  globalThis.Folder = { create: async (d) => { const x = { id: "F1", ...d }; folders.push(x); return x; } };
+  globalThis.Actor = { create: async (d) => { const a = { ...d, id: "A1", flags: {}, img: "", prototypeToken: d.prototypeToken, async update(u) { this.last = u; } }; created.push(a); return a; } };
+  globalThis.foundry.utils.setProperty = (o, k, v) => { const ks = k.split("."); let t = o; for (const p of ks.slice(0, -1)) t = t[p] ??= {}; t[ks.at(-1)] = v; };
+  const c = { slug: "galley", name: "Galley", scale: 1, lock: false, width: 3, height: 5, srd: { pack: "dnd5e.actors24", name: "Galley" }, files: { webm: "art/galley-1.webm", png: "art/galley-2.png" } };
+  // already downloaded: no network in the test
+  const FP = { browse: async () => ({ files: ["ddt-vault/tokens/galley-1.webm", "ddt-vault/tokens/galley-2.png"] }) };
+  globalThis.foundry.applications.apps = { FilePicker: { implementation: FP } };
+  cat.forgetDownloads();
+  game.modules.set("Rideable", { active: true });
+  const a = await cat.importSrd(c);
+  assert.equal(created[0].folder, "F1");
+  assert.equal(created[0]._id, undefined, "a new id, never the compendium's");
+  assert.deepEqual(created[0].prototypeToken.flags.Rideable, { issetRideableFlag: true, CanbePilotedFlag: true, RiderPositioningFlag: "BlockPlacement", TokenFormFlag: "TokenFormRectangle", MaxRiderFlag: 80 });
+  assert.equal(a.last["prototypeToken.width"], 3); assert.equal(a.last["prototypeToken.height"], 5);
+  assert.equal(a.last["prototypeToken.texture.src"], "ddt-vault/tokens/galley-1.webm");
+  game.modules.delete("Rideable"); created.length = 0;
+  await cat.importSrd(c);
+  assert.equal(created[0].prototypeToken.flags.Rideable, undefined, "no Rideable flags without the module");
+  await assert.rejects(cat.importSrd({ ...c, srd: { pack: "nope", name: "Galley" } }), /not in this world/);
 });

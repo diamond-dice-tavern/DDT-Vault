@@ -3,7 +3,7 @@
  * download it into your data folder, or put it on actors of your choosing (search your Actors tab). Your modules: what
  * the Vault can use in this world. Scan and replace comes in a later version.
  */
-import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, downloaded, forgetDownloads, isDownloaded, linkOf, download, applyArt, restoreArt } from "./catalog.mjs";
+import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, downloaded, forgetDownloads, isDownloaded, linkOf, download, applyArt, restoreArt, importSrd } from "./catalog.mjs";
 import { moduleStatus } from "./modules.mjs";
 
 const SIZE_KEYS = { tiny: "Tiny", sm: "Small", med: "Medium", lg: "Large", huge: "Huge", grg: "Gargantuan" };
@@ -84,6 +84,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       ${c.adventures?.length ? `<p class="hint">${esc(L("Detail.Adventures"))}: ${esc(c.adventures.join(", "))}</p>` : ""}
       <div class="ddt-vault-actions">
         <button type="button" data-action="copy"><i class="fa-solid fa-link" inert></i> ${esc(L("Detail.Copy"))}</button>
+        ${c.srd ? `<button type="button" data-action="import" ${s.busy ? "disabled" : ""}><i class="fa-solid fa-file-import" inert></i> ${esc(L("Detail.Import"))}</button>` : ""}
         ${got ? `<span class="ddt-vault-ok"><i class="fa-solid fa-circle-check" inert></i> ${esc(L("Detail.Downloaded"))}</span>`
     : `<button type="button" data-action="download" ${s.busy ? "disabled" : ""}><i class="fa-solid fa-download" inert></i> ${esc(L("Detail.Download"))}</button>`}
       </div>
@@ -154,6 +155,9 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       if (b.dataset.action === "download") {
         await download(c);
         ui.notifications.info(L("Detail.DownloadedNamed", { name: c.name }));
+      } else if (b.dataset.action === "import") {
+        const actor = await importSrd(c);
+        ui.notifications.info(L("Detail.Imported", { name: c.name, actor: actor.name }));
       } else if (b.dataset.apply) {
         const actor = game.actors.get(b.dataset.apply);
         if (!actor) return;

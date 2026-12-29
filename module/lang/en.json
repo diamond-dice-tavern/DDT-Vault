@@ -42,7 +42,9 @@
       "Copied": "Link to {name}'s token copied: paste it into a token's image field.",
       "Download": "Download",
       "Downloaded": "In your data folder",
-      "DownloadedNamed": "{name}'s token is now in your data folder."
+      "DownloadedNamed": "{name}'s token is now in your data folder.",
+      "Import": "Import with our art",
+      "Imported": "{actor} is in your Actors tab (folder Diamond Dice Tavern Vault), wearing our token. Its statistics come from your dnd5e system."
     },
     "Apply": {
       "Title": "Put it on your actors",
@@ -100,7 +102,9 @@
     "Error": {
       "Network": "Could not reach the Vault's art for {name}: {reason}. Check your internet connection and try again.",
       "Http": "The Vault's art for {name} could not be fetched (HTTP {status}). Try again later, or tell us on GitHub.",
-      "Upload": "{name}'s token could not be saved to your data folder. Check that you may upload files."
+      "Upload": "{name}'s token could not be saved to your data folder. Check that you may upload files.",
+      "NoPack": "{name} comes from the compendium {pack}, which is not in this world. It ships with the dnd5e system: check the system is enabled and up to date.",
+      "NoSrd": "{name} was not found in {pack}. Your dnd5e version may name it differently."
     }
   }
 }
