@@ -1,7 +1,7 @@
 // Install this module into a local Foundry's Data/modules for testing. Refuses while a world is open on that server.
 //   FVTT_USERDATA overrides the Foundry user data folder (default %LOCALAPPDATA%/FoundryVTT); FVTT_PORT the port (30000).
 // A test install carries the art inside the module (manifest flag "localArt"), so it works before the repository is
-// public; a release reads the art from GitHub instead.
+// public; a release reads it from our Cloudflare R2 bucket.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

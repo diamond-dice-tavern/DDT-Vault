@@ -29,7 +29,8 @@
     },
     "Grid": {
       "Label": "Tokens",
-      "None": "No token matches these filters."
+      "None": "No token matches these filters.",
+      "Downloaded": "{name} (in your data folder)"
     },
     "Detail": {
       "Pick": "Pick a token to see it move, copy its link, download it or put it on your actors.",
@@ -51,11 +52,13 @@
       "Button": "Apply",
       "Done": "Wears it",
       "Restore": "Put old art back",
-      "RestoreHint": "Restore the portrait and token this actor had before the Vault changed them",
+      "RestoreHint": "Restore the portrait and token this actor had before the Vault changed them. Changes you made by hand since then are replaced too.",
       "NoMatch": "No actor in your Actors tab has this name. Search to pick one.",
       "NoHits": "No actor matches that search.",
       "Applied": "{name}'s token is on {actor} and {placed} placed token(s).",
-      "Restored": "{actor} has its old art back, and {placed} placed token(s)."
+      "Restored": "{actor} has its old art back, and {placed} placed token(s).",
+      "ButtonNamed": "Put {name} on {actor}",
+      "RestoreNamed": "Put the old art back on {actor}"
     },
     "Modules": {
       "Intro": "What the Vault can use in this world. A red cross is not a problem: the tokens work with plain Foundry and dnd5e. The others add to what we can do for you.",
@@ -81,6 +84,12 @@
         "aa": "Plays animations on items and attacks.",
         "sequencer": "Needed by Automated Animations.",
         "jb2a": "The animation library. The Patreon edition unlocks more."
+      },
+      "Head": {
+        "State": "State",
+        "Module": "Module",
+        "Why": "What it adds",
+        "Link": "Get it"
       }
     },
     "Settings": {

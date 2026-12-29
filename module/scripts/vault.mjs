@@ -3,12 +3,14 @@
  * download it into your data folder, or put it on actors of your choosing (search your Actors tab). Your modules: what
  * the Vault can use in this world. Scan and replace comes in a later version.
  */
-import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, downloaded, isDownloaded, linkOf, download, applyArt, restoreArt } from "./catalog.mjs";
+import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, downloaded, forgetDownloads, isDownloaded, linkOf, download, applyArt, restoreArt } from "./catalog.mjs";
 import { moduleStatus } from "./modules.mjs";
 
 const SIZE_KEYS = { tiny: "Tiny", sm: "Small", med: "Medium", lg: "Large", huge: "Huge", grg: "Gargantuan" };
 const cr = (v) => (v == null ? "" : v === 0.125 ? "1/8" : v === 0.25 ? "1/4" : v === 0.5 ? "1/2" : String(v));
 const sizeLabel = (s) => (SIZE_KEYS[s] ? L(`Size.${SIZE_KEYS[s]}`) : s ?? "");
+const REDUCED = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+const FOCUS_KEYS = ["data-focus", "data-filter", "data-pick", "data-tab", "data-action", "data-apply", "data-restore"];
 const thumb = (c) => foundry.utils.getRoute(`modules/${ID}/${c.thumb}`);
 
 /** World actors to offer for a token: matches by name first, then the search's hits; at most 30. */
@@ -42,9 +44,13 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
   }
 
   _replaceHTML(result, content) {
-    const focus = document.activeElement?.dataset?.focus, caret = document.activeElement?.selectionStart;
+    // Keep keyboard focus on the same control, and keep the preview playing when the picked token did not change.
+    const a = document.activeElement, caret = a?.selectionStart;
+    const key = a && content.contains(a) ? FOCUS_KEYS.map((k) => a.getAttribute(k) != null && `[${k}="${CSS.escape(a.getAttribute(k))}"]`).find(Boolean) : null;
+    const oldVideo = content.querySelector("video[data-slug]"), newVideo = result.querySelector("video[data-slug]");
+    if (oldVideo && newVideo && oldVideo.dataset.slug === newVideo.dataset.slug && oldVideo.getAttribute("src") === newVideo.getAttribute("src")) newVideo.replaceWith(oldVideo);
     content.replaceChildren(result);
-    if (focus) { const el = content.querySelector(`[data-focus="${focus}"]`); el?.focus(); if (caret != null && el?.setSelectionRange) el.setSelectionRange(caret, caret); }
+    if (key) { const el = content.querySelector(key); el?.focus(); if (caret != null && el?.setSelectionRange) el.setSelectionRange(caret, caret); }
   }
 
   #browse(list, have) {
@@ -60,8 +66,8 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
         <label class="ddt-vault-check"><input type="checkbox" data-filter="inWorld" ${s.inWorld ? "checked" : ""}> ${esc(L("Filter.InWorld"))}</label>
         <p class="hint" aria-live="polite">${esc(L("Filter.Count", { shown: shown.length, total: list.length }))}</p>
       </aside>
-      <ul class="ddt-vault-grid" aria-label="${esc(L("Grid.Label"))}">${shown.map((c) => `<li><button type="button" data-pick="${esc(c.slug)}" aria-pressed="${c.slug === s.slug}" title="${esc(c.name)}">
-          <img src="${esc(thumb(c))}" alt="" loading="lazy" width="96" height="96">${isDownloaded(c, have) ? `<i class="fa-solid fa-circle-down ddt-vault-have" title="${esc(L("Detail.Downloaded"))}"></i>` : ""}
+      <ul class="ddt-vault-grid" aria-label="${esc(L("Grid.Label"))}">${shown.map((c) => `<li><button type="button" data-pick="${esc(c.slug)}" aria-pressed="${c.slug === s.slug}" aria-label="${esc(isDownloaded(c, have) ? L("Grid.Downloaded", { name: c.name }) : c.name)}">
+          <img src="${esc(thumb(c))}" alt="" loading="lazy" width="96" height="96">${isDownloaded(c, have) ? `<i class="fa-solid fa-circle-down ddt-vault-have" inert aria-hidden="true"></i>` : ""}
           <span>${esc(c.name)}</span></button></li>`).join("") || `<li class="hint">${esc(L("Grid.None"))}</li>`}</ul>
       <aside class="ddt-vault-detail">${pick ? this.#detail(pick, have) : `<p class="hint">${esc(L("Detail.Pick"))}</p>`}</aside>
     </section>`;
@@ -72,7 +78,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const meta = [c.type && c.type[0].toUpperCase() + c.type.slice(1), sizeLabel(c.size), c.cr != null && L("Detail.CR", { cr: cr(c.cr) })].filter(Boolean).join(" · ");
     const choices = actorChoices(c, game.actors.contents, s.actorText);
     return `<h2>${esc(c.name)}</h2>
-      <video src="${esc(linkOf(c, have))}" poster="${esc(thumb(c))}" autoplay muted loop playsinline aria-label="${esc(L("Detail.Preview", { name: c.name }))}"></video>
+      <video data-slug="${esc(c.slug)}" src="${esc(linkOf(c, have))}" poster="${esc(thumb(c))}" ${REDUCED() ? "controls" : "autoplay"} muted loop playsinline aria-label="${esc(L("Detail.Preview", { name: c.name }))}"></video>
       <p>${esc(meta)}</p>
       ${c.books?.length ? `<p class="hint">${esc(L("Detail.Books"))}: ${esc(c.books.join(", "))}</p>` : ""}
       ${c.adventures?.length ? `<p class="hint">${esc(L("Detail.Adventures"))}: ${esc(c.adventures.join(", "))}</p>` : ""}
@@ -88,14 +94,14 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const ours = actor.flags?.[ID]?.art === c.slug, prev = actor.flags?.[ID]?.previous;
     return `<li><img src="${esc(actor.prototypeToken?.texture?.src?.match(/\.(webm|mp4)$/i) ? actor.img : actor.prototypeToken?.texture?.src || actor.img)}" alt="" width="32" height="32">
           <span>${esc(actor.name)}${match ? ` <em>(${esc(L("Apply.Match"))})</em>` : ""}</span>
-          ${ours ? `<span class="ddt-vault-ok">${esc(L("Apply.Done"))}</span>` : `<button type="button" data-apply="${esc(actor.id)}" ${s.busy ? "disabled" : ""}>${esc(L("Apply.Button"))}</button>`}
-          ${prev ? `<button type="button" data-restore="${esc(actor.id)}" ${s.busy ? "disabled" : ""} title="${esc(L("Apply.RestoreHint"))}">${esc(L("Apply.Restore"))}</button>` : ""}</li>`;
+          ${ours ? `<span class="ddt-vault-ok">${esc(L("Apply.Done"))}</span>` : `<button type="button" data-apply="${esc(actor.id)}" ${s.busy ? "disabled" : ""} aria-label="${esc(L("Apply.ButtonNamed", { name: c.name, actor: actor.name }))}">${esc(L("Apply.Button"))}</button>`}
+          ${prev ? `<button type="button" data-restore="${esc(actor.id)}" ${s.busy ? "disabled" : ""} title="${esc(L("Apply.RestoreHint"))}" aria-label="${esc(L("Apply.RestoreNamed", { actor: actor.name }))}">${esc(L("Apply.Restore"))}</button>` : ""}</li>`;
   }).join("") || `<li class="hint">${esc(L(s.actorText ? "Apply.NoHits" : "Apply.NoMatch"))}</li>`}</ul>`;
   }
 
   #modules() {
     const icon = { ok: "fa-circle-check", warn: "fa-triangle-exclamation", missing: "fa-circle-xmark" };
-    return `<section class="ddt-vault-modules"><p>${esc(L("Modules.Intro"))}</p><table><tbody>${moduleStatus().map((m) => `<tr class="ddt-vault-row-${m.state}">
+    return `<section class="ddt-vault-modules"><p>${esc(L("Modules.Intro"))}</p><table><thead><tr><th scope="col">${esc(L("Modules.Head.State"))}</th><th scope="col">${esc(L("Modules.Head.Module"))}</th><th scope="col">${esc(L("Modules.Head.Why"))}</th><th scope="col">${esc(L("Modules.Head.Link"))}</th></tr></thead><tbody>${moduleStatus().map((m) => `<tr class="ddt-vault-row-${m.state}">
         <td><i class="fa-solid ${icon[m.state]}" role="img" aria-label="${esc(L(`Modules.State.${m.state}`))}"></i></td>
         <td><strong>${esc(m.label)}</strong>${m.version ? ` <span class="hint">${esc(m.version)}${m.edition ? ` · ${esc(L(`Modules.Edition.${m.edition}`))}` : ""}</span>` : ""}
           ${m.reason ? `<br><span class="hint">${esc(L(`Modules.Reason.${m.reason}`))}</span>` : ""}</td>
@@ -118,11 +124,18 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     if (t.dataset.filter) {
       if (t.type === "search" && e.type === "change") return; // typing already re-rendered
       this.state[t.dataset.filter] = t.type === "checkbox" ? t.checked : t.value;
-      this.render();
+      if (t.type === "search") this.#soon(); else this.render();
     } else if (t.dataset.actorSearch != null && e.type === "input") {
       this.state.actorText = t.value;
-      this.render();
+      this.#soon();
     }
+  }
+
+  /** Re-render once typing pauses (150 ms), not on every keystroke. */
+  #timer;
+  #soon() {
+    clearTimeout(this.#timer);
+    this.#timer = setTimeout(() => this.render(), 150);
   }
 
   async #click(e) {
@@ -159,6 +172,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
 
   /** Run one action with the buttons disabled; report a failure instead of throwing. */
   async #busy(fn) {
+    if (this.state.busy) return; // a second click before the buttons show disabled
     this.state.busy = true; await this.render();
     try { await fn(); } catch (err) { console.error(`${ID} |`, err); ui.notifications.error(err.message ?? String(err)); }
     finally { this.state.busy = false; await this.render(); }
@@ -191,7 +205,7 @@ const STYLE = `
 .ddt-vault-actors button { width:auto; flex:0 0 auto; }
 .ddt-vault-ok { color:#4caf50; }
 .ddt-vault-modules table { width:100%; }
-.ddt-vault-modules td { padding:6px; vertical-align:top; }
+.ddt-vault-modules td, .ddt-vault-modules th { padding:6px; vertical-align:top; text-align:start; }
 tr.ddt-vault-row-ok i { color:#4caf50; }
 tr.ddt-vault-row-warn i { color:#e0a030; }
 tr.ddt-vault-row-missing i { color:#d9534f; }
@@ -200,6 +214,7 @@ tr.ddt-vault-row-missing i { color:#d9534f; }
 
 /** One Vault window at a time. */
 export function openVault() {
+  forgetDownloads(); // files may have been removed by hand since the last look
   const open = foundry.applications.instances?.get(`${ID}-vault`);
   if (open) return open.render({ force: true });
   return new VaultApp().render(true);

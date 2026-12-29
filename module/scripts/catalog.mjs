@@ -90,7 +90,8 @@ export async function download(c) {
   for (const kind of ["png", "webm"]) {
     const url = remoteUrl(c, kind);
     let res;
-    try { res = await fetch(url, { cache: "no-cache" }); } catch (e) { throw new Error(L("Error.Network", { name: c.name, reason: e.message }), { cause: e }); }
+    // Content-named files never change, so normal caching is right.
+    try { res = await fetch(url); } catch (e) { throw new Error(L("Error.Network", { name: c.name, reason: e.message }), { cause: e }); }
     if (!res.ok) throw new Error(L("Error.Http", { name: c.name, status: res.status }));
     const name = c.files[kind].split("/").pop();
     const file = new File([await res.blob()], name, { type: kind === "webm" ? "video/webm" : "image/png" });
@@ -129,8 +130,10 @@ export async function applyArt(c, actor, scenes, have) {
 export async function restoreArt(actor, scenes) {
   const p = actor.flags?.[ID]?.previous;
   if (!p) return 0;
+  // An actor that had no art gets Foundry's default back, not an empty path.
+  const blank = "icons/svg/mystery-man.svg";
   await actor.update({
-    img: p.img, "prototypeToken.texture.src": p.src, "prototypeToken.texture.scaleX": p.scaleX, "prototypeToken.texture.scaleY": p.scaleY,
+    img: p.img || blank, "prototypeToken.texture.src": p.src || blank, "prototypeToken.texture.scaleX": p.scaleX, "prototypeToken.texture.scaleY": p.scaleY,
     "prototypeToken.lockRotation": p.lock, "prototypeToken.ring.enabled": p.ring,
     // v14 removes keys with the ForcedDeletion operator ("-=" keys are deprecated).
     [`flags.${ID}`]: new foundry.data.operators.ForcedDeletion(),
@@ -138,7 +141,7 @@ export async function restoreArt(actor, scenes) {
   let placed = 0;
   for (const scene of scenes) {
     const updates = scene.tokens.filter((t) => t.actorId === actor.id)
-      .map((t) => ({ _id: t.id, "texture.src": p.src, "texture.scaleX": p.scaleX, "texture.scaleY": p.scaleY, lockRotation: p.lock, "ring.enabled": p.ring }));
+      .map((t) => ({ _id: t.id, "texture.src": p.src || blank, "texture.scaleX": p.scaleX, "texture.scaleY": p.scaleY, lockRotation: p.lock, "ring.enabled": p.ring }));
     if (updates.length) { await scene.updateEmbeddedDocuments("Token", updates); placed += updates.length; }
   }
   return placed;

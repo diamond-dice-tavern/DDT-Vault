@@ -8,6 +8,8 @@ Free animated token art for official D&D monsters, for Foundry VTT v14 and dnd5e
 - **Put it on your actors:** actors with the creature's name come first, or search your Actors tab for any other. The old art is kept, so you can put it back.
 - **Your modules:** a checklist of what the Vault can use in your world.
 
+Actors imported from D&D Beyond get their art back from it on the next import: apply ours again afterwards.
+
 Scanning your world and compendiums to replace art in bulk comes in a later version.
 
 ## Install
