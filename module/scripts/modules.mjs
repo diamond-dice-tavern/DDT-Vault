@@ -9,6 +9,7 @@ export const CHECKS = [
   { id: "dae", label: "Dynamic Active Effects", why: "Modules.Why.dae", url: "https://foundryvtt.com/packages/dae" },
   { id: "autoanimations", label: "Automated Animations", why: "Modules.Why.aa", url: "https://foundryvtt.com/packages/autoanimations" },
   { id: "sequencer", label: "Sequencer", why: "Modules.Why.sequencer", url: "https://foundryvtt.com/packages/sequencer" },
+  { id: "Rideable", label: "Rideable", why: "Modules.Why.rideable", url: "https://foundryvtt.com/packages/Rideable" },
   { id: ["jb2a_patreon", "JB2A_DnD5e"], label: "JB2A", why: "Modules.Why.jb2a", url: "https://foundryvtt.com/packages/JB2A_DnD5e" },
 ];
 

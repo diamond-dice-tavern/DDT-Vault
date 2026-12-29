@@ -83,7 +83,8 @@
         "dae": "Effects for the items we will offer later.",
         "aa": "Plays animations on items and attacks.",
         "sequencer": "Needed by Automated Animations.",
-        "jb2a": "The animation library. The Patreon edition unlocks more."
+        "jb2a": "The animation library. The Patreon edition unlocks more.",
+        "rideable": "Lets tokens ride vehicles and mounts; vehicles you import from the Vault come ready for riders."
       },
       "Head": {
         "State": "State",
