@@ -7,7 +7,8 @@ import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, nameIn
 import { moduleStatus } from "./modules.mjs";
 import { newForge, prepareForge, forgeTab, forgeInput, forgeClick, FORGE_STYLE } from "./forge.mjs";
 import { importCreation, importPack } from "./premium-import.mjs";
-import { registerWards } from "./wards.mjs";
+import { registerWards, WardWindow } from "./wards.mjs";
+import { toolkitTab, TOOLKIT_STYLE, target as toolkitTarget, wardActor } from "./toolkit.mjs";
 import { listActorPacks, compScanHtml, compScanAction, sourceSwitch } from "./compendium-scan.mjs";
 import { status as patronStatus, unlocked, link as patronLink, check as patronCheck, unlink as patronUnlink, autoCheck, loadPremium, resetPremium } from "./patron.mjs";
 
@@ -107,12 +108,12 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const [list, have, prem] = await Promise.all([loadCatalog(), downloaded(), this.state.tab === "patron" ? loadPremium() : null]);
     const root = document.createElement("div");
     root.className = "ddt-vault-root";
-    const tabs = [["browse", "fa-images", "Tab.Browse"], ["scan", "fa-magnifying-glass", "Tab.Scan"], ["modules", "fa-puzzle-piece", "Tab.Modules"], ["patron", "fa-crown", "Tab.Patron"], ...(game.user.isGM ? [["forge", "fa-hammer", "Forge.Tab"]] : [])];
+    const tabs = [["browse", "fa-images", "Tab.Browse"], ["scan", "fa-magnifying-glass", "Tab.Scan"], ["modules", "fa-puzzle-piece", "Tab.Modules"], ["patron", "fa-crown", "Tab.Patron"], ["toolkit", "fa-toolbox", "Tab.Toolkit"], ...(game.user.isGM ? [["forge", "fa-hammer", "Forge.Tab"]] : [])];
     const forge = this.state.tab === "forge" ? forgeTab(this.state.forge, await prepareForge(this.state.forge, list), this.state.busy) : "";
-    root.innerHTML = `<style>${STYLE}${FORGE_STYLE}</style>
+    root.innerHTML = `<style>${STYLE}${FORGE_STYLE}${TOOLKIT_STYLE}</style>
       <header class="ddt-vault-head">${catalogLine(this.state.busy)}</header>
       <nav class="ddt-vault-tabs" role="tablist">${tabs.map(([t, icon, label]) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${this.state.tab === t}"><i class="fa-solid ${icon}" inert></i> ${esc(L(label))}</button>`).join("")}</nav>
-      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
+      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus() }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
       <p class="ddt-vault-notice">${esc(L("Notice"))}</p>`;
     return root;
   }
@@ -125,6 +126,18 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     if (oldVideo && newVideo && oldVideo.dataset.slug === newVideo.dataset.slug && oldVideo.getAttribute("src") === newVideo.getAttribute("src")) newVideo.replaceWith(oldVideo);
     content.replaceChildren(result);
     if (key) { const el = content.querySelector(key); el?.focus(); if (caret != null && el?.setSelectionRange) el.setSelectionRange(caret, caret); }
+  }
+
+  /** A Toolkit card was pressed: go to the tab where the tool already lives, or open the Ward window. */
+  #openTool(tk) {
+    if (tk.wards) {
+      const actor = wardActor(canvas.tokens?.controlled ?? [], game.user.character);
+      if (!actor) return ui.notifications.warn(L("Toolkit.Wards.NoBook"));
+      return WardWindow.show(actor);
+    }
+    this.state.tab = tk.tab; this.state.slug = null;
+    if (tk.source) this.state.source = tk.source;
+    return this.render().then(() => this.element?.querySelector(`[data-tab="${tk.tab}"]`)?.focus());
   }
 
   #browse(list, have) {
@@ -398,6 +411,8 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       box?.scrollIntoView({ block: "center", behavior: REDUCED() ? "auto" : "smooth" }); box?.focus();
       return;
     }
+    const tk = b.dataset.action?.startsWith("tk-") ? toolkitTarget(b.dataset.action) : null;
+    if (tk) return this.#openTool(tk);
     const list = await loadCatalog();
     const c = this.state.tab === "patron" ? (await loadPremium()).creatures.find((x) => x.slug === this.state.slug) : list.find((x) => x.slug === this.state.slug);
     if (b.dataset.tab) { this.state.tab = b.dataset.tab; this.state.slug = null; return this.render(); }
@@ -691,12 +706,15 @@ tr.ddt-vault-row-missing i { color:#e07a6a; }
 `;
 
 /** One Vault window at a time. */
-export function openVault() {
+export function openVault(tab) {
   forgetDownloads(); // files may have been removed by hand since the last look
   retryLive(); // the live catalog may be reachable again
   const open = foundry.applications.instances?.get(`${ID}-vault`);
+  if (tab && open) open.state.tab = tab;
   if (open) return open.render({ force: true });
-  return new VaultApp().render(true);
+  const app = new VaultApp();
+  if (tab) app.state.tab = tab;
+  return app.render(true);
 }
 
 registerWards();
@@ -730,6 +748,13 @@ Hooks.on("renderActorDirectory", (_app, html) => {
   button.innerHTML = `<i class="fa-solid fa-vault" inert></i> <span>${esc(L("Open"))}</span>`;
   button.addEventListener("click", () => openVault());
   actions.append(button);
+  // The Toolkit button sits beside it and opens the window straight on the Toolkit tab.
+  const tool = document.createElement("button");
+  tool.type = "button";
+  tool.className = `${ID}-open ${ID}-toolkit`;
+  tool.innerHTML = `<i class="fa-solid fa-toolbox" inert></i> <span>${esc(L("Toolkit.Open"))}</span>`;
+  tool.addEventListener("click", () => openVault("toolkit"));
+  actions.append(tool);
 });
 
 /** Renew a GM's Patreon pass once it has run out (about every two weeks), without asking. */

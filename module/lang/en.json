@@ -1,6 +1,6 @@
 {
   "DDTVAULT": {
-    "Title": "Diamond Dice Tavern Vault",
+    "Title": "Diamond Dice Tavern Vault & DM Toolkit",
     "Open": "Vault",
     "Hint": "Browse our token art for official monsters and put it on your actors.",
     "Notice": "Diamond Dice Tavern Vault is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.",
@@ -49,7 +49,8 @@
       "Browse": "Browse",
       "Scan": "Scan",
       "Modules": "Your modules",
-      "Patron": "Patron"
+      "Patron": "Patron",
+      "Toolkit": "Toolkit"
     },
     "CompScan": {
       "SourceLabel": "Scan source",
@@ -291,6 +292,50 @@
         "adventure": "Adventure"
       },
       "Keys": "↑ ↓ to move · Enter to pick · Esc to close"
+    },
+    "Toolkit": {
+      "Open": "Toolkit",
+      "Intro": "Tools for the GM, in one place. Each button opens the tool where it already lives.",
+      "NewTab": "(opens in your browser)",
+      "Forge": {
+        "Title": "The Forge",
+        "Text": "Type who you need, like a nervous halfling smuggler, and get ready actors in your world with a token.",
+        "Button": "Open the Forge"
+      },
+      "Import": {
+        "Title": "Premium pack import",
+        "Text": "Bring a whole premium pack (scenes, creatures, items, journal) into your world in one go.",
+        "Button": "Open packs"
+      },
+      "Wards": {
+        "Title": "Wards",
+        "Text": "The Book of Wards: study a ward, then switch it off or on. Select a token that carries the book, or use your own character.",
+        "Button": "Open the Book of Wards",
+        "NoBook": "No selected token or character of yours has a Book of Wards."
+      },
+      "Scan": {
+        "Title": "Compendium scan",
+        "Text": "Look through an Actor compendium for our creatures and put our art on them, in place or on imported copies.",
+        "Button": "Scan compendiums"
+      },
+      "Gate": {
+        "NotLinked": "Needs a linked Patreon. Link it in the Patron tab.",
+        "NotMember": "Your Patreon is linked, but has no active membership.",
+        "Expired": "Your pass has run out. Check Patreon in the Patron tab.",
+        "Ready": "Your membership is active."
+      },
+      "Guide": {
+        "Title": "GM starter guide",
+        "Intro": "New to running Foundry for your table? These pages walk you through it.",
+        "Hosting": "Hosting: pick how to run Foundry",
+        "Players": "Player join kit",
+        "Vault": "Vault and Toolkit guide"
+      },
+      "Tip": {
+        "One": "Back up your world before a big import or scan.",
+        "Two": "Make a test scene first: try the Forge and the art on a copy.",
+        "Three": "Your actors keep their stat blocks; the Vault only changes how they look."
+      }
     },
     "Forge": {
       "Tab": "Forge",

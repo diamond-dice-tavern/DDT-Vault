@@ -1,4 +1,4 @@
-# Diamond Dice Tavern Vault
+# Diamond Dice Tavern Vault & DM Toolkit
 
 Free animated token art for official D&D monsters and SRD vehicles, for Foundry VTT v14 and dnd5e.
 
