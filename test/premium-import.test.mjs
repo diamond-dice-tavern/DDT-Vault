@@ -127,6 +127,35 @@ test("validRecipe and validBundle accept good data and refuse bad data", () => {
   assert.ok(!pi.validBundle(noBg, pack));
 });
 
+test("validBundle checks scene walls, lights, tokens and wake groups before anything is created", () => {
+  const bad = (edit) => { const b = bundle(); edit(b.scenes[0], b); return pi.validBundle(b, pack); };
+  assert.ok(!bad((s) => { s.walls = [{}]; }), "a wall with no c");
+  assert.ok(!bad((s) => { s.walls = [{ c: [0, 0, 1] }]; }), "a wall with 3 numbers");
+  assert.ok(!bad((s) => { s.walls = [{ c: [0, 0, "a", 1] }]; }));
+  assert.ok(!bad((s) => { s.walls = "x"; }));
+  assert.ok(!bad((s) => { s.lights = [{ x: 1 }]; }), "a light with no y");
+  assert.ok(!bad((s) => { s.tokens = [{ actor: "nobody", x: 1, y: 1 }]; }), "a token for an actor not in the bundle");
+  assert.ok(!bad((s) => { s.tokens = [{ actor: "ward", x: "1", y: 1 }]; }));
+  assert.ok(!bad((s) => { delete s.groups[0].trigger; }), "a group with no trigger");
+  assert.ok(!bad((s) => { s.groups[0].trigger = [0, 0, 50]; }));
+  assert.ok(!bad((s) => { s.groups[0].trigger = [0, 0, 50, Infinity]; }));
+  assert.ok(!bad((s) => { s.groups[0].creatures = [{ actor: "ghost", x: 1, y: 1 }]; }), "a creature whose actor is not in the bundle");
+  assert.ok(!bad((s) => { s.groups[0].id = ""; }));
+  assert.ok(bad((s) => { delete s.walls; delete s.lights; delete s.tokens; delete s.groups; }), "all four are optional");
+});
+
+test("a truncated bundle is refused before any file, item or actor is made", async () => {
+  reset();
+  const b = bundle(); delete b.scenes[0].groups[0].trigger;
+  const calls = [];
+  await assert.rejects(() => pi.importPack(pack, { fetcher: fetcherFor(b, calls) }), /could not be read/);
+  assert.equal(uploads.length + world.actors.length + world.items.length + world.scenes.length, 0);
+});
+
+test("the import hints say plainly that importing again resets the imported documents", () => {
+  for (const k of ["Import.ActorHint", "Import.PacksHint"]) assert.match(get(lang.DDTVAULT, k), /your (own )?(changes|edits)/i, k);
+});
+
 test("importPack: files, folders, items, actors, scenes and journal are created and flagged", async () => {
   reset();
   const calls = [], progress = [];

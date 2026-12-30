@@ -36,6 +36,20 @@ const SLUG = /^[a-z0-9-]+$/;
 export const validRecipe = (r) => isObj(r) && typeof r.srd === "string" && r.srd.length > 0 && (r.overrides == null || isObj(r.overrides))
   && (r.pack == null || /^[\w-]+\.[\w-]+$/.test(r.pack));
 
+const nums = (a, n) => Array.isArray(a) && (n == null || a.length === n) && a.every((v) => typeof v === "number" && Number.isFinite(v));
+const optList = (v) => v == null || Array.isArray(v);
+/** A scene's walls, lights, tokens and wake groups: the shapes makeScene reads, and actors the bundle really has. */
+function validScene(s, actorKeys) {
+  const has = (k) => typeof k === "string" && actorKeys.has(k);
+  const placed = (t) => isObj(t) && has(t.actor) && nums([t.x, t.y]);
+  if (![s.walls, s.lights, s.tokens, s.groups].every(optList)) return false;
+  return (s.walls ?? []).every((w) => isObj(w) && nums(w.c, 4))
+    && (s.lights ?? []).every((l) => isObj(l) && nums([l.x, l.y]))
+    && (s.tokens ?? []).every(placed)
+    && (s.groups ?? []).every((g) => isObj(g) && typeof g.id === "string" && SLUG.test(g.id) && nums(g.trigger, 4)
+      && Array.isArray(g.creatures) && g.creatures.every(placed));
+}
+
 /** A pack bundle, checked against its catalog entry before anything is fetched or created. */
 export function validBundle(b, pack) {
   if (!isObj(b) || b.schema !== 1 || b.slug !== pack?.slug) return false;
@@ -45,7 +59,8 @@ export function validBundle(b, pack) {
   if (!isObj(b.files) || !Object.entries(b.files).every(([n, key]) => SLUG.test(n.replace(/\./g, "-")) && fileKey.test(key))) return false;
   if (!["scenes", "actors", "items", "journal"].every((k) => list(k) && unique(k))) return false;
   if (b.folders != null && !(Array.isArray(b.folders) && b.folders.every((f) => isObj(f) && SLUG.test(f.key ?? "") && ["Scene", "Actor", "Item", "JournalEntry"].includes(f.type) && typeof f.name === "string"))) return false;
-  return b.actors.every((a) => validRecipe(a)) && b.scenes.every((s) => typeof s.name === "string" && typeof s.background === "string" && s.background in b.files
+  const actorKeys = new Set(b.actors.map((a) => a.key));
+  return b.actors.every((a) => validRecipe(a)) && b.scenes.every((s) => validScene(s, actorKeys)) && b.scenes.every((s) => typeof s.name === "string" && typeof s.background === "string" && s.background in b.files
     && Number.isFinite(s.width) && Number.isFinite(s.height)) && b.items.every((i) => isObj(i.data)) && b.journal.every((j) => Array.isArray(j.pages));
 }
 
