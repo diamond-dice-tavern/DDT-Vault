@@ -66,7 +66,8 @@ const bundle = () => ({
   schema: 1, slug: "demo", name: "Demo Pack", tier: 1,
   files: { "map-a": key("map-a"), "gatekeeper-token": key("gatekeeper-token", "png") },
   folders: [{ key: "wards", type: "Actor", name: "Wards" }],
-  items: [{ key: "staff", data: { name: "Staff", type: "feat", system: { description: { value: "<p>x</p>" } } } }],
+  items: [{ key: "book", data: { name: "Book", type: "feat", img: "@file:map-a", system: { activities: { a: { spell: { uuid: "@item:staff" } } } } } },
+    { key: "staff", data: { name: "Staff", type: "feat", system: { description: { value: "<p>x</p>" } } } }],
   actors: [
     { key: "gatekeeper", srd: "Mage", overrides: { name: "Gatekeeper", img: "@file:gatekeeper-token", token: { src: "@file:gatekeeper-token", scale: 1.4, lock: true, squares: 1 },
       system: { details: { cr: 9 } }, union: { "traits.dr.value": ["poison"] }, itemRefs: ["staff"] } },
@@ -130,7 +131,7 @@ test("importPack: files, folders, items, actors, scenes and journal are created 
   reset();
   const calls = [], progress = [];
   const n = await pi.importPack(pack, { fetcher: fetcherFor(bundle(), calls), onProgress: (d, t) => progress.push([d, t]) });
-  assert.deepEqual(n, { items: 1, actors: 3, scenes: 1, journal: 1 });
+  assert.deepEqual(n, { items: 2, actors: 3, scenes: 1, journal: 1 });
   assert.ok(calls.every((c) => c.auth === "Bearer pass-1"), "every file is fetched with the pass");
   assert.deepEqual(uploads.map((u) => u.name).sort(), ["gatekeeper-token-0123456789.png", "map-a-0123456789.webp"]);
   assert.ok(uploads.every((u) => u.dir === "ddt-vault/packs/demo"));
@@ -150,11 +151,15 @@ test("importPack: files, folders, items, actors, scenes and journal are created 
   assert.deepEqual([scene.lights[0].x, scene.lights[0].y], [60, 45]);
   assert.equal(scene.tokens.length, 4, "two placed, two in the wake group");
   assert.deepEqual(scene.tokens.filter((t) => t.hidden).length, 3);
+  assert.equal(scene.tokens.filter((t) => t.actorLink === false).length, 2, "creatures of a wake group are separate tokens");
   assert.equal(scene.regions.length, 1);
   const script = scene.regions[0].behaviors[0].system.source;
   assert.match(script, /activeGM/);
   assert.match(script, /"g1"/);
-  assert.equal(world.items[0].flags["ddt-vault"].source, "item:staff");
+  assert.equal(world.items[1].flags["ddt-vault"].source, "item:staff");
+  assert.equal(world.items[0].img, "ddt-vault/packs/demo/map-a-0123456789.webp", "an item's picture is one of the pack's files");
+  assert.equal(world.items[0].system.activities.a.spell.uuid, `Item.${world.items[1].id}`, "a link to a later item points at the world copy");
+  assert.equal(gk.items[1].folder, undefined);
   assert.equal(world.journal[0].pages[0].text.content, "<p>A clerk.</p>");
   assert.equal(world.journal[0].ownership.default, 0, "the GM note is for the GM");
 });
@@ -165,13 +170,13 @@ test("importPack again updates in place: nothing is duplicated, moved tokens sta
   const scene = world.scenes[0];
   scene.tokens[0].x = 9999; // the GM moved it
   scene.tokens = scene.tokens.filter((t) => t.flags["ddt-vault"].source !== "token:gate:1"); // and deleted one
-  const b = bundle(); b.actors[0].overrides.name = "Gatekeeper II"; b.items[0].data.name = "Staff II"; b.journal[0].pages[0].html = "<p>Longer.</p>";
+  const b = bundle(); b.actors[0].overrides.name = "Gatekeeper II"; b.items[1].data.name = "Staff II"; b.journal[0].pages[0].html = "<p>Longer.</p>";
   const before = uploads.length;
   await pi.importPack(pack, { fetcher: fetcherFor(b) });
-  assert.equal(world.actors.length, 3); assert.equal(world.items.length, 1); assert.equal(world.scenes.length, 1); assert.equal(world.journal.length, 1);
+  assert.equal(world.actors.length, 3); assert.equal(world.items.length, 2); assert.equal(world.scenes.length, 1); assert.equal(world.journal.length, 1);
   assert.equal(world.actors.find((a) => a.flags["ddt-vault"].source === "actor:gatekeeper").name, "Gatekeeper II");
   assert.deepEqual(world.actors.find((a) => a.name === "Gatekeeper II").items.map((i) => i.name), ["Fire Bolt", "Staff II"], "items are replaced, not doubled");
-  assert.equal(world.items[0].name, "Staff II");
+  assert.equal(world.items[1].name, "Staff II");
   assert.equal(world.journal[0].pages.length, 1);
   assert.equal(world.journal[0].pages[0].text.content, "<p>Longer.</p>");
   assert.equal(uploads.length, before, "files already in the folder are not uploaded again");

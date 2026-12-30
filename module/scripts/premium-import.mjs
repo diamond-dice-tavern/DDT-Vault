@@ -145,17 +145,17 @@ async function makeScene(def, ctx) {
   await scene.createEmbeddedDocuments("AmbientLight", (def.lights ?? []).map((l) => ({ ...l, x: l.x + dx, y: l.y + dy, flags: tag })));
   const have = new Set(scene.tokens.map((t) => t.flags?.[ID]?.source));
   const tokens = [];
-  const place = async (actorKey, x, y, hidden, source2, extra = {}) => {
+  const place = async (actorKey, x, y, hidden, source2, extra = {}, unlinked = false) => {
     if (have.has(source2)) return;
     const actor = actorOf(actorKey);
     if (!actor) return;
     const td = (await actor.getTokenDocument({ hidden })).toObject(), size = (td.width ?? 1) * 100;
-    tokens.push({ ...td, x: x + dx - size / 2, y: y + dy - size / 2, hidden, flags: { ...td.flags, [ID]: { pack, source: source2, ...extra } } });
+    tokens.push({ ...td, ...(unlinked ? { actorLink: false } : {}), x: x + dx - size / 2, y: y + dy - size / 2, hidden, flags: { ...td.flags, [ID]: { pack, source: source2, ...extra } } });
   };
-  for (const [i, t] of (def.tokens ?? []).entries()) await place(t.actor, t.x, t.y, !!t.hidden, `token:${def.key}:${i}`);
+  for (const [i, t] of (def.tokens ?? []).entries()) await place(t.actor, t.x, t.y, !!t.hidden, `token:${def.key}:${i}`, {}, !!t.unlinked);
   const regions = [];
   for (const g of def.groups ?? []) {
-    for (const [i, c] of g.creatures.entries()) await place(c.actor, c.x, c.y, true, `wake:${def.key}:${g.id}:${i}`, { wake: g.id });
+    for (const [i, c] of g.creatures.entries()) await place(c.actor, c.x, c.y, true, `wake:${def.key}:${g.id}:${i}`, { wake: g.id }, true);
     const [x, y, w, h] = g.trigger;
     regions.push({ name: `Wake: ${g.id}`, color: "#6b3fa0", visibility: 0, flags: tag,
       shapes: [{ type: "rectangle", x: x + dx, y: y + dy, width: w, height: h, anchorX: 0, anchorY: 0, rotation: 0 }],
@@ -210,17 +210,26 @@ export async function importPack(pack, { fetcher, onProgress } = {}) {
   };
   step();
 
-  const count = { items: 0, actors: 0, scenes: 0, journal: 0 }, itemData = {};
-  for (const it of bundle.items) {
-    itemData[it.key] = it.data;
-    const data = { ...plain(it.data), folder: await folderOf("Item", it.folder), flags: { ...(it.data.flags ?? {}), ...stamp(pack.slug, `item:${it.key}`) } };
+  const count = { items: 0, actors: 0, scenes: 0, journal: 0 }, itemData = {}, ids = {};
+  // "@file:<name>" is one of the pack's images; "@item:<key>" links to another of its items (known once that item exists).
+  const resolve = (v) => (typeof v === "string" ? (v.startsWith("@file:") ? paths[v.slice(6)] ?? "" : v.startsWith("@item:") ? (ids[v.slice(6)] ? `Item.${ids[v.slice(6)]}` : "") : v)
+    : Array.isArray(v) ? v.map(resolve) : isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolve(x)])) : v);
+  const itemDoc = async (it) => {
+    const data = { ...resolve(plain(it.data)), folder: await folderOf("Item", it.folder), flags: { ...(it.data.flags ?? {}), ...stamp(pack.slug, `item:${it.key}`) } };
     delete data._id;
-    const old = game.items.find((d) => mine(d, pack.slug, `item:${it.key}`));
-    if (old) await old.update(data); else await Item.create(data);
+    itemData[it.key] = data;
+    return data;
+  };
+  for (const it of bundle.items) {
+    const data = await itemDoc(it), old = game.items.find((d) => mine(d, pack.slug, `item:${it.key}`));
+    ids[it.key] = (old ? (await old.update(data), old) : await Item.create(data)).id;
     count.items++; step();
   }
+  for (const it of bundle.items.filter((x) => JSON.stringify(x.data).includes("@item:"))) {
+    await game.items.find((d) => d.id === ids[it.key]).update(await itemDoc(it));
+  }
   const actors = {};
-  const ctx = { path: (n) => paths[n], item: (k) => itemData[k] };
+  const ctx = { path: (n) => paths[n], item: (k) => { const { folder: _f, ...x } = itemData[k] ?? {}; return itemData[k] ? x : null; } };
   for (const r of bundle.actors) {
     const data = applyRecipe(await srdData(r, r.overrides?.name ?? r.key), r, ctx);
     data.folder = await folderOf("Actor", r.folder);
