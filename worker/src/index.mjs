@@ -3,7 +3,8 @@
  *
  * The Foundry module never sees a Patreon token or our client secret. It opens /login in a popup with a random nonce,
  * the patron signs in at Patreon, /callback checks their membership of our campaign and leaves a signed pass under that
- * nonce, and the module collects it from /pass. The pass names a level (0 free member, 1 and up for paid tiers) and an
+ * nonce, and the module collects it from /pass with the short code the "Linked" page shows (so a sign-in link someone
+ * else crafted cannot hand them the pass: they never see that page). The pass names a level (0 free member, 1 and up for paid tiers) and an
  * expiry; /art serves files from the private premium bucket to a valid pass whose level reaches the file's level
  * (keys start "t<level>/"). /check renews a pass from the refresh token kept here, so the module can re-check
  * membership every couple of weeks without a new sign-in.
@@ -104,34 +105,54 @@ async function login(req, env, url) {
   return Response.redirect(`${PATREON}/oauth2/authorize?${q}`, 302);
 }
 
+/** A short code for the patron to type into the Vault: no look-alike letters, shown as ABC-DEF. */
+const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", MAX_TRIES = 5;
+export function makeCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  return [...bytes].map((b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
+}
+const showCode = (c) => `${c.slice(0, 3)}-${c.slice(3)}`;
+const linkedPage = (code, member, env) => page(member ? "Linked" : "Linked, not a member yet",
+  `${member ? "Your Patreon is linked." : `You are signed in, but not a member of our Patreon yet. <a href="${env.PATREON_PAGE}" style="color:#d9a441">Join here</a>, then press Check Patreon in the Vault.`}
+  Type this code into the Vault in Foundry to finish:</p><p style="font:700 34px/1.2 Consolas,monospace;letter-spacing:.12em;color:#f0d08c;margin:18px 0">${showCode(code)}</p><p style="font-size:14px;opacity:.75">Only type it into a Vault you opened yourself. If you did not start this, close this window: nothing is linked without the code.`);
+
 async function callback(req, env, url) {
   const state = url.searchParams.get("state") ?? "", code = url.searchParams.get("code") ?? "";
   const nonce = await readState(env, state);
   if (!nonce) return page("Link expired", "That sign-in took too long. Start again from the Vault in Foundry.", 400);
   // A pass already waiting for this code means the sign-in finished once: a reload must not mint another.
-  if (await env.KV.get(`nonce:${nonce}`)) return page("Linked", "Your Patreon is linked. Close this window and go back to the Vault in Foundry.");
+  const waiting = await env.KV.get(`nonce:${nonce}`, "json");
+  if (waiting?.code) return linkedPage(waiting.code, waiting.member, env);
   if (!code) return page("Not linked", "Patreon did not allow the link. You can close this window.", 400);
   try {
     const t = await tokens(env, { grant_type: "authorization_code", code, redirect_uri: env.REDIRECT_URI });
     const m = await membership(env, t.access_token);
     if (t.refresh_token) await env.KV.put(`user:${m.id}`, JSON.stringify({ refresh: t.refresh_token }), { expirationTtl: RENEW_DAYS * 86400 });
-    const pass = await makePass(env, m.id, m.level);
-    await env.KV.put(`nonce:${nonce}`, pass, { expirationTtl: 300 });
-    return page(m.member ? "Linked" : "Linked, not a member yet",
-      m.member ? "Your Patreon is linked. Close this window and go back to the Vault in Foundry."
-        : `You are signed in, but not a member of our Patreon yet. <a href="${env.PATREON_PAGE}" style="color:#d9a441">Join here</a>, then press Check Patreon in the Vault.`);
+    const pass = await makePass(env, m.id, m.level), linkCode = makeCode();
+    await env.KV.put(`nonce:${nonce}`, JSON.stringify({ pass, code: linkCode, member: m.member, tries: 0 }), { expirationTtl: 600 });
+    return linkedPage(linkCode, m.member, env);
   } catch {
     return page("Link failed", "Patreon could not be reached just now. Close this window and try again in a minute.", 502);
   }
 }
 
+/**
+ * Without a code: 202 while the sign-in is still going, then 200 { ready: true }. With the code the "Linked" page
+ * showed: the pass, once. A wrong code is counted; after five, the waiting pass is thrown away.
+ */
 async function collect(req, env, url) {
-  const nonce = url.searchParams.get("nonce") ?? "";
+  const nonce = url.searchParams.get("nonce") ?? "", code = (url.searchParams.get("code") ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (!NONCE.test(nonce)) return json({ error: "bad nonce" }, 400);
-  const pass = await env.KV.get(`nonce:${nonce}`);
-  if (!pass) return json({ pending: true }, 202);
+  const w = await env.KV.get(`nonce:${nonce}`, "json");
+  if (!w?.pass) return json({ pending: true }, 202);
+  if (!code) return json({ ready: true });
+  if (!same(code, w.code)) {
+    if (++w.tries >= MAX_TRIES) { await env.KV.delete(`nonce:${nonce}`); return json({ error: "expired" }, 410); }
+    await env.KV.put(`nonce:${nonce}`, JSON.stringify(w), { expirationTtl: 600 });
+    return json({ error: "code", left: MAX_TRIES - w.tries }, 403);
+  }
   await env.KV.delete(`nonce:${nonce}`);
-  return json({ pass });
+  return json({ pass: w.pass });
 }
 
 async function check(req, env) {

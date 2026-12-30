@@ -37,11 +37,12 @@ const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.t
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 /**
- * Sign in at Patreon in a popup, then collect the pass the service leaves under our random code. Resolves with the new
+ * Sign in at Patreon in a popup, then collect the pass the service leaves under our random code, with the short code
+ * the "Linked" page shows (askCode asks the GM for it; it resolves with the text, or null when they cancel). Resolves with the new
  * status, or throws when the window closed with no pass, or the sign-in ran out of time. The Foundry desktop app sends
  * the address to the system browser and gives no window back: then it simply keeps asking until the pass comes.
  */
-export async function link({ open = (u) => window.open(u, "ddt-vault-patreon", "width=520,height=760"), fetcher = fetch } = {}) {
+export async function link({ open = (u) => window.open(u, "ddt-vault-patreon", "width=520,height=760"), fetcher = fetch, askCode } = {}) {
   const nonce = hex(16);
   const popup = open(`${AUTH}/login?nonce=${nonce}`);
   const until = Date.now() + POLL_FOR;
@@ -50,10 +51,21 @@ export async function link({ open = (u) => window.open(u, "ddt-vault-patreon", "
     await wait(POLL_MS);
     const res = await fetcher(`${AUTH}/pass?nonce=${nonce}`, { cache: "no-store" }).catch(() => null);
     if (res?.status === 200) {
-      const { pass } = await res.json();
-      if (!claims(pass)) throw new Error("bad pass");
-      await put({ pass, checkedAt: Date.now() });
-      return status();
+      // Signed in: now the code from the "Linked" page releases the pass (a wrong one may be typed again, up to five times).
+      let wrong = false;
+      for (;;) {
+        const typed = await askCode?.(wrong);
+        if (!typed) throw new Error("cancelled");
+        const r = await fetcher(`${AUTH}/pass?nonce=${nonce}&code=${encodeURIComponent(typed)}`, { cache: "no-store" }).catch(() => null);
+        if (r?.status === 200) {
+          const { pass } = await r.json();
+          if (!claims(pass)) throw new Error("bad pass");
+          await put({ pass, checkedAt: Date.now() });
+          return status();
+        }
+        if (r?.status === 403) { wrong = true; continue; }
+        throw new Error(r?.status === 410 ? "expired" : "failed");
+      }
     }
     // A closed popup may have finished just before closing: keep asking for a while.
     if (popup?.closed) { closedAt ||= Date.now(); if (Date.now() - closedAt > AFTER_CLOSE) throw new Error("closed"); }

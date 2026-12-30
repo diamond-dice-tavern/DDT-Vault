@@ -24,16 +24,24 @@ test("link: opens the sign-in with a random code, then stores the pass it collec
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
   saved = {};
   let opened, polls = 0;
-  const fetcher = async (url) => { assert.match(url, /\/pass\?nonce=[0-9a-f]{32}$/); return ++polls < 2 ? res(202, { pending: true }) : res(200, { pass: pass(1, 9e12) }); };
-  const done = p.link({ open: (u) => { opened = u; return { closed: false }; }, fetcher });
+  const asked = [];
+  const fetcher = async (url) => {
+    if (url.includes("&code=")) return url.endsWith("code=K7Q-4MX") ? res(200, { pass: pass(1, 9e12) }) : res(403, { error: "code" });
+    assert.match(url, /\/pass\?nonce=[0-9a-f]{32}$/);
+    return ++polls < 2 ? res(202, { pending: true }) : res(200, { ready: true });
+  };
+  const askCode = async (wrong) => { asked.push(wrong); return asked.length === 1 ? "WRONG1" : "K7Q-4MX"; };
+  const done = p.link({ open: (u) => { opened = u; return { closed: false }; }, fetcher, askCode });
   for (let i = 0; i < 3; i++) { await Promise.resolve(); t.mock.timers.tick(2000); await new Promise((r) => setImmediate(r)); }
   const st = await done;
   assert.match(opened, /^https:\/\/patron\.woodlandwilds\.com\/login\?nonce=[0-9a-f]{32}$/);
   assert.equal(st.level, 1);
   assert.equal(p.claims(saved.pass).level, 1);
+  assert.deepEqual(asked, [false, true], "asked again after a wrong code");
   // The desktop app opens the system browser and returns no window: keep asking until the pass comes.
   saved = {}; polls = 0;
-  const desk = p.link({ open: () => null, fetcher });
+  asked.length = 0;
+  const desk = p.link({ open: () => null, fetcher, askCode });
   for (let i = 0; i < 3; i++) { await Promise.resolve(); t.mock.timers.tick(2000); await new Promise((r) => setImmediate(r)); }
   assert.equal((await desk).level, 1);
 });

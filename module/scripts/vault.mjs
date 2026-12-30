@@ -205,6 +205,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const count = (k) => prem.creatures.filter((c) => k === "all" || (c.kind ?? "character") === k).length;
     const list = prem.creatures.filter((c) => kind === "all" || (c.kind ?? "character") === kind);
     const pick = prem.creatures.find((c) => c.slug === s.slug) ?? null;
+    const stale = good ? staleActors(prem.creatures.filter((c) => unlocked(c, st)), game.actors.contents) : [];
     return `<section class="ddt-vault-patron">
       <div class="ddt-vault-member">
         <div class="ddt-vault-member-text">
@@ -219,6 +220,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
           <a href="https://www.patreon.com/cw/DiamondDiceTavern" target="_blank" rel="noopener">${esc(L("Patron.Join"))}</a>
         </div>
       </div>
+      ${stale.length ? `<div class="ddt-vault-stale ddt-vault-stale-inline"><p>${esc(L("Update.Count", { count: stale.length }))}</p><button type="button" data-action="update-all" ${off}><i class="fa-solid fa-rotate" inert></i> ${esc(L("Update.All"))}</button></div>` : ""}
       ${prem.creatures.length ? `<div class="ddt-vault-seg ddt-vault-seg-inline" role="group" aria-label="${esc(L("Patron.Show"))}">${["all", "creature", "character"].map((k) => `<button type="button" data-premkind="${k}" aria-pressed="${kind === k}">${esc(L(`Patron.Kind.${k}`))} ${count(k)}</button>`).join("")}</div>
       <div class="ddt-vault-patron-body">
         <ul class="ddt-vault-grid" aria-label="${esc(L("Patron.Grid"))}">${list.map((c) => { const open = unlocked(c, st); return `<li class="${open ? "" : "ddt-vault-locked"}"><button type="button" data-pick="${esc(c.slug)}" aria-pressed="${c.slug === s.slug}" aria-label="${esc(open ? c.name : L("Patron.LockedNamed", { name: c.name, tier: tierName(c.tier) }))}">
@@ -367,8 +369,8 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     if (b.dataset.tab) { this.state.tab = b.dataset.tab; this.state.slug = null; return this.render(); }
     if (b.dataset.action === "patron-link") {
       return this.#busy(async () => {
-        try { await patronLink(); }
-        catch (e) { return ui.notifications.warn(L(e.message === "closed" ? "Patron.Closed" : e.message === "timeout" ? "Patron.Timeout" : "Patron.Failed")); }
+        try { await patronLink({ askCode }); }
+        catch (e) { return ui.notifications.warn(L(e.message === "closed" ? "Patron.Closed" : e.message === "timeout" ? "Patron.Timeout" : e.message === "cancelled" ? "Patron.Cancelled" : e.message === "expired" ? "Patron.CodeExpired" : "Patron.Failed")); }
         resetPremium();
         const st = patronStatus();
         ui.notifications.info(L(st.level < 0 ? "Patron.NotMember" : "Patron.Done"));
@@ -392,9 +394,11 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       });
     }
     if (b.dataset.action === "update-all") {
+      // In the Patron tab the notice counts premium tokens; in Browse, free ones.
+      const from = this.state.tab === "patron" ? (await loadPremium()).creatures : list;
       return this.#busy(async () => {
         let actors = 0, placed = 0;
-        for (const { actor, c: entry } of staleActors(list, game.actors.contents)) {
+        for (const { actor, c: entry } of staleActors(from, game.actors.contents)) {
           if (!isDownloaded(entry, await downloaded())) await download(entry);
           placed += await applyArt(entry, actor, game.scenes.contents, await downloaded());
           actors++;
@@ -485,6 +489,19 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
   }
 }
 
+/** Ask the GM for the code the Patreon "Linked" page shows. Resolves with the text, or null when cancelled. */
+async function askCode(wrong) {
+  const D = foundry.applications.api.DialogV2;
+  try {
+    return await D.prompt({
+      window: { title: L("Patron.CodeTitle") },
+      content: `<p>${esc(L(wrong ? "Patron.CodeWrong" : "Patron.CodeHint"))}</p><input type="text" name="code" autocomplete="one-time-code" spellcheck="false" maxlength="9" placeholder="ABC-DEF" style="font-family:monospace;font-size:20px;letter-spacing:.12em;text-transform:uppercase;text-align:center" autofocus>`,
+      ok: { label: L("Patron.CodeOk"), callback: (_e, button) => button.form.elements.code.value.trim() || null },
+      rejectClose: false,
+    });
+  } catch { return null; }
+}
+
 /** The catalog status line: "Live catalog: up to date · <when>" with a Check again button. */
 function catalogLine(busy) {
   const st = catalogStatus();
@@ -544,6 +561,7 @@ const STYLE = `
 .ddt-vault-check input { accent-color:var(--brass); }
 .ddt-vault-count { margin-top:auto !important; font-size:12px; color:var(--dim); }
 .ddt-vault-stale { border:1px solid #a8622f; border-radius:4px; padding:8px; font-size:12.5px; background:#26190f; display:flex; flex-direction:column; gap:6px; }
+.ddt-vault-stale-inline { flex-direction:row; align-items:center; justify-content:space-between; }
 .ddt-vault-gridwrap { display:flex; flex-direction:column; gap:10px; padding:12px; min-height:0; }
 .ddt-vault-gridhead { display:flex; align-items:baseline; gap:10px; padding-bottom:8px; border-bottom:1px solid var(--line); }
 .ddt-vault-gridhead h2 { margin:0; border:0; font-size:19px; color:#f0e2c2; }
