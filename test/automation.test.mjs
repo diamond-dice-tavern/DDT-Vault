@@ -21,7 +21,7 @@ function store(values, scopes = {}) {
     write: async (m, k, v) => { w.push([`${m}.${k}`, structuredClone(v)]); values[`${m}.${k}`] = structuredClone(v); } };
 }
 const allOn = mods({ "midi-qol": ["14.0.21", true], dae: ["14.0.23", true], autoanimations: ["8.0.10", true] });
-const midi = (o = {}) => ({ autoRollAttack: true, autoRollDamage: "onHit", autoCheckHit: "all", autoCheckSaves: "all", autoApplyDamage: "yesCard", autoItemEffects: "applyRemove", autoTarget: "wallsBlockIgnoreDefeated", rangeTarget: "alwaysIgnoreDefeated", rollNPCSaves: "auto", mergeCard: true, v3DamageApplication: true, other: 7, ...o });
+const midi = (o = {}) => ({ autoRollAttack: true, autoRollDamage: "onHit", autoCheckHit: "all", autoCheckSaves: "all", autoApplyDamage: "yesCard", autoItemEffects: "applyRemove", autoTarget: "wallsBlockIgnoreDefeated", rangeTarget: "alwaysIgnoreDefeated", rollNPCSaves: "auto", mergeCardCondensed: true, v3DamageApplication: true, other: 7, ...o });
 const good = () => ({ "midi-qol.ConfigSettings": midi(), "dae.DependentConditions": true, "dae.disableEffects": false, "autoanimations.disableAutoRec": false, "autoanimations.disableAEAnimations": false });
 
 test("preset: 10 to 25 settings, each with a why; modules have urls; no secrets or tokens", () => {
@@ -60,7 +60,7 @@ test("compareSettings: a matching world matches; a changed value and a Midi sub-
 });
 
 test("compareSettings: inactive modules, unregistered keys and client settings are never treated as changes", () => {
-  const rows = A.compareSettings(preset, mods({ "midi-qol": ["14.0.21", true], autoanimations: ["8.0.10", false] }), store({ "midi-qol.ConfigSettings": midi({ mergeCard: false }), "midi-qol.x": 1 }, {}));
+  const rows = A.compareSettings(preset, mods({ "midi-qol": ["14.0.21", true], autoanimations: ["8.0.10", false] }), store({ "midi-qol.ConfigSettings": midi({ mergeCardCondensed: false }), "midi-qol.x": 1 }, {}));
   assert.equal(rows.find((r) => r.id === "aa.disableAutoRec").state, "off");
   assert.equal(rows.find((r) => r.id === "dae.DependentConditions").state, "off");
   const client = A.compareSettings(preset, allOn, store(good(), { "dae.disableEffects": "client" }));
@@ -70,23 +70,23 @@ test("compareSettings: inactive modules, unregistered keys and client settings a
 });
 
 test("buildApplyList lists only differing rows and says why others are skipped", () => {
-  const v = good(); v["midi-qol.ConfigSettings"] = midi({ mergeCard: false }); v["dae.disableEffects"] = true;
+  const v = good(); v["midi-qol.ConfigSettings"] = midi({ mergeCardCondensed: false }); v["dae.disableEffects"] = true;
   const rows = A.compareSettings(preset, mods({ "midi-qol": ["14.0.21", true], dae: ["14.0.23", true] }), store(v, { "dae.disableEffects": "client" }));
   const { changes, skipped } = A.buildApplyList(rows);
-  assert.deepEqual(changes.map((c) => [c.id, c.from, c.to]), [["midi.mergeCard", false, true]]);
+  assert.deepEqual(changes.map((c) => [c.id, c.from, c.to]), [["midi.mergeCardCondensed", false, true]]);
   assert.ok(skipped.some((s) => s.id === "aa.disableAutoRec" && s.reason === "off"));
   assert.ok(skipped.some((s) => s.id === "dae.disableEffects" && s.reason === "client"));
 });
 
 test("applyChanges writes a Midi object once, keeps its other values, and records the old values", async () => {
-  const v = good(); v["midi-qol.ConfigSettings"] = midi({ mergeCard: false, autoRollDamage: "none" });
+  const v = good(); v["midi-qol.ConfigSettings"] = midi({ mergeCardCondensed: false, autoRollDamage: "none" });
   const io = store(v);
   const { changes } = A.buildApplyList(A.compareSettings(preset, allOn, io));
   const res = await A.applyChanges(changes, io);
   assert.equal(io.w.length, 1, "one write for the whole object");
   assert.equal(io.values["midi-qol.ConfigSettings"].other, 7, "untouched values kept");
-  assert.equal(io.values["midi-qol.ConfigSettings"].mergeCard, true);
-  assert.deepEqual(res.applied.map((a) => [a.id, a.from, a.to]).sort(), [["midi.autoRollDamage", "none", "onHit"], ["midi.mergeCard", false, true]]);
+  assert.equal(io.values["midi-qol.ConfigSettings"].mergeCardCondensed, true);
+  assert.deepEqual(res.applied.map((a) => [a.id, a.from, a.to]).sort(), [["midi.autoRollDamage", "none", "onHit"], ["midi.mergeCardCondensed", false, true]]);
   assert.deepEqual(res.failed, []);
 });
 
@@ -108,7 +108,7 @@ test("only the preset's named keys are ever read", () => {
 });
 
 test("undo restores the old values, and leaves a value the GM edited since", async () => {
-  const v = good(); v["midi-qol.ConfigSettings"] = midi({ mergeCard: false, autoRollDamage: "none" }); v["dae.disableEffects"] = true;
+  const v = good(); v["midi-qol.ConfigSettings"] = midi({ mergeCardCondensed: false, autoRollDamage: "none" }); v["dae.disableEffects"] = true;
   const io = store(v);
   const { changes } = A.buildApplyList(A.compareSettings(preset, allOn, io));
   const saved = await A.applyChanges(changes, io);
@@ -117,7 +117,7 @@ test("undo restores the old values, and leaves a value the GM edited since", asy
   assert.deepEqual(skipped.map((s) => s.id), ["midi.autoRollDamage"]);
   await A.undoChanges(restore, io);
   assert.equal(io.values["dae.disableEffects"], true);
-  assert.equal(io.values["midi-qol.ConfigSettings"].mergeCard, false);
+  assert.equal(io.values["midi-qol.ConfigSettings"].mergeCardCondensed, false);
   assert.equal(io.values["midi-qol.ConfigSettings"].autoRollDamage, "always");
   assert.deepEqual(A.buildUndoList({}, io), { restore: [], skipped: [] });
 });
@@ -125,7 +125,7 @@ test("undo restores the old values, and leaves a value the GM edited since", asy
 test("buildBackup holds only named values and skips off or unavailable rows", () => {
   const rows = A.compareSettings(preset, mods({ "midi-qol": ["14.0.21", true] }), store({ "midi-qol.ConfigSettings": midi() }));
   const b = A.buildBackup(rows, { createdAt: "x" });
-  assert.equal(b.values.length, 11);
+  assert.equal(b.values.length, 10);
   assert.ok(b.values.every((x) => x.module === "midi-qol"));
   assert.doesNotMatch(JSON.stringify(b), /"other"/);
 });
@@ -149,4 +149,17 @@ test("every automation string exists in en.json", () => {
   for (const k of ["Title", "Lead", "Export", "Undo", "Reload", "ConfirmTitle", "NothingToApply"]) assert.ok(lang.DDTVAULT.Automation[k], k);
   for (const s of Object.keys(A.CHIP)) assert.ok(lang.DDTVAULT.Automation.State[s], s);
   for (const r of ["required", "recommended", "avoid"]) assert.ok(lang.DDTVAULT.Automation.Role[r], r);
+});
+
+test("preset: only keys Midi 14.0.21 reads (mergeCardCondensed, not mergeCard), no removed v3DamageApplication, honest why text", () => {
+  const paths = preset.settings.map((s) => s.path);
+  assert.ok(!paths.includes("v3DamageApplication"), "v3DamageApplication was removed from Midi");
+  assert.ok(!paths.includes("mergeCard"), "mergeCard is not read by Midi 14.0.21");
+  assert.ok(paths.includes("mergeCardCondensed"));
+  const by = (id) => preset.settings.find((s) => s.id === id);
+  assert.match(by("midi.rangeTarget").why, /within .*range/i);
+  assert.match(by("midi.rangeTarget").why, /walls/i);
+  assert.match(by("midi.autoRollAttack").why, /player/i);
+  assert.match(by("midi.autoRollDamage").why, /player/i);
+  assert.match(by("dae.DependentConditions").why, /incapacitated/i);
 });
