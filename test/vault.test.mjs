@@ -132,8 +132,9 @@ test("registers the settings and the menu on init, and adds the Vault and Toolki
   const reg = [], menus = [];
   game.settings.register = (...a) => reg.push(a); game.settings.registerMenu = (...a) => menus.push(a);
   once.init();
-  assert.deepEqual(reg.map((r) => r[1]), ["folder", "live", "patron"]);
+  assert.deepEqual(reg.map((r) => r[1]), ["folder", "live", "patron", "automationBackup"]);
   assert.equal(reg[2][2].scope, "client", "the Patreon pass stays in this browser, never in the world");
+  assert.equal(reg[3][2].scope, "world", "the automation undo record is shared by the GMs");
   assert.equal(menus[0][1], "vault");
   const made = [];
   globalThis.document = { createElement: () => ({ addEventListener() {}, set innerHTML(h) { this.h = h; } }) };
@@ -334,3 +335,46 @@ test("search suggestions: creatures by any name (prefix first), then books and a
   assert.deepEqual(g[1].items[0], { kind: "adventure", label: "Storm King's Thunder", count: 2 });
   assert.equal(vault.suggestions(list, f, "monster")[0].items[0].count, 2);
 });
+
+test("window input path: the deck's art checkbox and source toggles reach decksInput and re-render", async () => {
+  const app = new vault.VaultApp();
+  const handlers = {};
+  let renders = 0;
+  app.render = () => { renders++; return Promise.resolve(); };
+  app.element = { dataset: {}, addEventListener: (n, f) => (handlers[n] = f), querySelector: () => null };
+  app._onRender({}, {});
+  const s = app.state.decks;
+  const el = (dataset, extra = {}) => ({ dataset, checked: true, value: "", ...extra });
+  const fire = (t, type = "change") => handlers[type]({ target: t, type });
+  fire(el({ deckArt: "Wolf" }));
+  assert.equal(s.art.Wolf.use, true, "art checkbox");
+  fire(el({ deckSrc: "world.my-monsters" }, { checked: false }));
+  assert.deepEqual(s.off, ["world.my-monsters"], "source toggle");
+  assert.ok(renders >= 2, "each re-rendered");
+});
+
+test("window click path: opening the picker puts focus on its search input", async () => {
+  const app = new vault.VaultApp();
+  const handlers = {}, focused = [];
+  app.render = async () => {};
+  app.element = { dataset: {}, addEventListener: (n, f) => (handlers[n] = f), querySelector: (q) => ({ focus: () => focused.push(q) }) };
+  app._onRender({}, {});
+  const b = { dataset: { deckAct: "pick-open", name: "Wolf", target: "card" }, disabled: false };
+  await handlers.click({ target: { closest: () => b } });
+  assert.deepEqual(focused, ['input[data-deck="pickText"]']);
+});
+
+test("window input path: typing in the picker re-renders after a pause, not per keystroke", async () => {
+  const app = new vault.VaultApp(), handlers = {};
+  let renders = 0;
+  app.render = () => { renders++; return Promise.resolve(); };
+  app.element = { dataset: {}, addEventListener: (n, f) => (handlers[n] = f), querySelector: () => null };
+  app._onRender({}, {});
+  app.state.decks.pick = { name: "Wolf", target: "card", text: "" };
+  for (const v of ["o", "og", "ogr"]) handlers.input({ target: { dataset: { deck: "pickText" }, value: v }, type: "input" });
+  assert.equal(renders, 0, "nothing yet");
+  await new Promise((r) => setTimeout(r, 400));
+  assert.equal(renders, 1, "one render after the pause");
+  assert.equal(app.state.decks.pick.text, "ogr");
+});
+

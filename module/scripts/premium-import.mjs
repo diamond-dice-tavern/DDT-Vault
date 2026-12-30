@@ -6,7 +6,7 @@
  * updates them in place and never makes a second copy.
  */
 import { ID, L, download, applyArt, downloaded, isDownloaded, makeFolder, vaultFolder, previousArt } from "./catalog.mjs";
-import { fetchPremium } from "./patron.mjs";
+import { fetchPremium, fetchPack } from "./patron.mjs";
 
 export const PACK_ROOT = "ddt-vault/packs";
 const SRD_ACTORS = "dnd5e.actors24";
@@ -100,8 +100,8 @@ async function srdData(recipe, name) {
 }
 
 /** Create the actor, or update the one this recipe made before (matched by flag), replacing its items. */
-async function makeActor(data, { pack, source, rev }) {
-  const flags = { ...(data.flags ?? {}), ...stamp(pack, source, rev) };
+async function makeActor(data, { pack, source, rev, pregen }) {
+  const flags = { ...(data.flags ?? {}), [ID]: { ...(data.flags?.[ID] ?? {}), ...stamp(pack, source, rev)[ID], ...(pregen ? { pregen: true } : {}) } };
   const old = game.actors.find((a) => mine(a, pack, source) && !a.flags?.[ID]?.theirs);
   if (!old) return Actor.create({ ...data, flags });
   const { items, ...rest } = data;
@@ -136,7 +136,7 @@ async function findTheirs(r, key, packSlug, folder) {
 async function dressTheirs(actor, r, ctx, packSlug, key) {
   const o = r.overrides ?? {}, t = o.token ?? {}, path = (v) => (typeof v === "string" && v.startsWith("@file:") ? ctx.path?.(v.slice(6)) ?? "" : v);
   // The GM's own art is kept in flags.previous first (the same record applyArt keeps), so Scan > Restore can undo this.
-  const up = { [`flags.${ID}`]: { ...(actor.flags?.[ID] ?? {}), pack: packSlug, source: `actor:${key}`, theirs: true, previous: actor.flags?.[ID]?.previous ?? previousArt(actor) } };
+  const up = { [`flags.${ID}`]: { ...(actor.flags?.[ID] ?? {}), pack: packSlug, source: `actor:${key}`, theirs: true, ...(r.pregen ? { pregen: true } : {}), previous: actor.flags?.[ID]?.previous ?? previousArt(actor) } };
   if (o.img) up.img = path(o.img);
   if (t.src) up["prototypeToken.texture.src"] = path(t.src);
   if (t.src || t.scale) { up["prototypeToken.texture.scaleX"] = t.scale ?? 1; up["prototypeToken.texture.scaleY"] = t.scale ?? 1; }
@@ -233,7 +233,7 @@ async function makeScene(def, ctx) {
  */
 export async function importPack(pack, { fetcher, onProgress } = {}) {
   let blob;
-  try { blob = await fetchPremium(pack, "bundle", { fetcher }); }
+  try { blob = await fetchPack(pack, "bundle", { fetcher }); }
   catch (e) { throw new Error(L(e.message === "relink" ? "Import.Relink" : e.message === "tier" ? "Import.Tier" : "Import.Network", { name: pack.name, reason: e.message }), { cause: e }); }
   let bundle;
   try { bundle = JSON.parse(await blob.text()); } catch { bundle = null; }
@@ -252,7 +252,7 @@ export async function importPack(pack, { fetcher, onProgress } = {}) {
     paths[name] = `${dir}/${file}`;
     if (!present.has(file)) {
       let data;
-      try { data = await fetchPremium({ files: { f: key } }, "f", { fetcher }); }
+      try { data = await fetchPack({ tier: pack.tier, files: { f: key } }, "f", { fetcher }); }
       catch (e) { throw new Error(L("Import.Network", { name: pack.name, reason: e.message }), { cause: e }); }
       const type = /\.webm$/.test(file) ? "video/webm" : /\.png$/.test(file) ? "image/png" : "image/webp";
       const r = await FP.upload("data", dir, new File([data], file, { type }), {}, { notify: false });
@@ -302,7 +302,7 @@ export async function importPack(pack, { fetcher, onProgress } = {}) {
       const data = applyRecipe(await srdData(r, name), r, ctx);
       data.folder = folder;
       if (r.ownership != null) data.ownership = { default: r.ownership };
-      actors[r.key] = await makeActor(data, { pack: pack.slug, source: `actor:${r.key}` });
+      actors[r.key] = await makeActor(data, { pack: pack.slug, source: `actor:${r.key}`, pregen: !!r.pregen });
       sources.push({ key: r.key, name, from: "recipe" });
     }
     count.actors++; step();
@@ -322,5 +322,8 @@ export async function importPack(pack, { fetcher, onProgress } = {}) {
     } else await JournalEntry.create({ name: j.name, folder, ownership, pages, flags: stamp(pack.slug, `journal:${j.key}`) });
     count.journal++; step();
   }
-  return { ...count, sources };
+  // The installed revision is kept on the pack's root folders, so a card can tell Import from Update.
+  for (const id of Object.values(roots)) await game.folders.find((f) => f.id === id)?.update({ [`flags.${ID}.rev`]: pack.rev });
+  const pregens = bundle.actors.filter((r) => r.pregen && actors[r.key]).map((r) => actors[r.key].id);
+  return { ...count, sources, pregens };
 }

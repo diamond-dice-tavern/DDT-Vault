@@ -350,7 +350,7 @@ const multiattacks = (data) => (data.items ?? []).some((i) => /multiattack/i.tes
 /** The biography text: a public line with the quirk, the request, and a GM-only note of every change plus the SRD attribution. */
 export function biography(parsed, plan, notes) {
   const extra = parsed.extra.length ? `<p>${esc(shipText(parsed.extra.join(" ")))}</p>` : "";
-  return `<p><em>${esc(plan.identity.quirk)}</em></p>${extra}<section class="secret"><h4>${esc(L("Forge.Notes"))}</h4><p>${esc(L("Forge.Request", { text: shipText(parsed.text) }))}</p><ul>${notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul><p><small>${esc(ATTRIBUTION)}</small></p></section>`;
+  return `<p><em>${esc(plan.identity.quirk)}</em></p>${plan.identity.motive ? `<p>${esc(L("Decks.Motive", { motive: plan.identity.motive }))}</p>` : ""}${extra}<section class="secret"><h4>${esc(L("Forge.Notes"))}</h4><p>${esc(L("Forge.Request", { text: shipText(parsed.text) }))}</p><ul>${notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul><p><small>${esc(ATTRIBUTION)}</small></p></section>`;
 }
 
 /** The Vault Forge folder (created on first use). */
@@ -384,7 +384,7 @@ export async function createActors(f, plan, list, { choose = null, track = null 
     const data = doc.toObject();
     delete data._id;
     const d = scaleDeltas(plan.base.cr, cr, multiattacks(data));
-    const id = makeIdentity(parsed, f.seed + i * 7919, plan.base);
+    const id = i === 0 && f.identity ? f.identity : makeIdentity(parsed, f.seed + i * 7919, plan.base);
     const counts = scaleItems(data, d, plan.parsed.flavour);
     const notes = [
       L("Forge.Base", { base: plan.base.name, from: crLabel(plan.base.cr), to: crLabel(d.cr) }),

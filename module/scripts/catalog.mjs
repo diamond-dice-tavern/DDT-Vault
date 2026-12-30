@@ -262,8 +262,7 @@ export async function restoreArt(actor, scenes) {
 }
 
 /** The world folder the Vault imports into (created on first use). */
-export async function vaultFolder() {
-  const name = "Diamond Dice Tavern Vault";
+export async function vaultFolder(name = "Diamond Dice Tavern Vault") {
   return game.folders.find((x) => x.type === "Actor" && x.name === name) ?? Folder.create({ name, type: "Actor" });
 }
 
@@ -280,7 +279,7 @@ export function rideableFlags(actor) {
  * Copy an SRD actor (the GM's own dnd5e compendium, e.g. dnd5e.actors24) into the world's Vault folder and put our art
  * on it. Its statistics come from the GM's system, not from us. Vehicles come ready for Rideable when it is active.
  */
-export async function importSrd(c) {
+export async function importSrd(c, folderName) {
   const pack = game.packs.get(c.srd?.pack);
   if (!pack) throw new Error(L("Error.NoPack", { name: c.name, pack: c.srd?.pack ?? "?" }));
   const entry = (await pack.getIndex()).find((e) => e.name === c.srd.name);
@@ -288,7 +287,7 @@ export async function importSrd(c) {
   const doc = await pack.getDocument(entry._id);
   const data = doc.toObject();
   delete data._id;
-  data.folder = (await vaultFolder()).id;
+  data.folder = (await vaultFolder(folderName)).id;
   if (doc.type === "vehicle" && game.modules.get("Rideable")?.active) foundry.utils.setProperty(data, "prototypeToken.flags.Rideable", rideableFlags(doc));
   const actor = await Actor.create(data);
   if (!isDownloaded(c, await downloaded())) await download(c);

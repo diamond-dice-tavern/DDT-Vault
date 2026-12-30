@@ -8,6 +8,9 @@
 const ID = "ddt-vault";
 export const AUTH = "https://patron.woodlandwilds.com";
 export const PREMIUM_CATALOG = "https://vault.woodlandwilds.com/premium.json";
+/** Free packs (tier 0): a public index and files, fetched with no pass and no Patreon link. */
+export const FREE_BASE = "https://vault.woodlandwilds.com/packs/free";
+export const FREE_INDEX = `${FREE_BASE}/index.json`;
 // A pass can take up to a minute to become readable after the sign-in (Cloudflare KV caches a miss): keep asking
 // that long after the Patreon window closes.
 const POLL_MS = 2000, POLL_FOR = 5 * 60_000, AFTER_CLOSE = 70_000;
@@ -135,3 +138,32 @@ export async function fetchPremium(c, kind, { fetcher = fetch } = {}) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.blob();
 }
+
+/** A free pack's index entry: tier 0, files under its own t0/packs/<slug>/ folder. */
+export const validFreePack = (p) => !!p && typeof p.slug === "string" && /^[a-z0-9-]+$/.test(p.slug) && typeof p.name === "string" && typeof p.rev === "string"
+  && p.tier === 0 && typeof p.files?.bundle === "string" && new RegExp(`^t0/packs/${p.slug}/bundle-[0-9a-f]{10}\\.json$`).test(p.files.bundle)
+  && (p.files.thumb == null || (typeof p.files.thumb === "string" && new RegExp(`^t0/packs/${p.slug}/thumb-[0-9a-f]{10}\\.webp$`).test(p.files.thumb)));
+let free;
+/** The free index: { packs } with only the valid entries. Empty (so the card says "coming soon") when it is missing or unreadable. */
+export async function loadFree({ fetcher = fetch } = {}) {
+  if (free) return free;
+  try {
+    const res = await fetcher(FREE_INDEX, { cache: "no-cache" });
+    const j = res.ok ? await res.json() : null;
+    free = { packs: (Array.isArray(j?.packs) ? j.packs : []).filter(validFreePack) };
+  } catch { free = { packs: [] }; }
+  return free;
+}
+export const resetFree = () => { free = undefined; };
+
+/** One file of a free pack: no pass, no credentials. Only keys inside the pack's own t0 folder are ever fetched. */
+export async function fetchFree(c, kind, { fetcher = fetch } = {}) {
+  const key = c.files?.[kind];
+  if (typeof key !== "string" || !/^t0\/packs\/[a-z0-9-]+\/[a-z0-9.-]+$/.test(key) || key.includes("..")) throw new Error("bad key");
+  const res = await fetcher(`${FREE_BASE}/${key}`, { credentials: "omit" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.blob();
+}
+
+/** Where a pack's files come from: tier 0 is free and public, anything else needs the pass. */
+export const fetchPack = (c, kind, opts) => (c.tier === 0 ? fetchFree(c, kind, opts) : fetchPremium(c, kind, opts));
