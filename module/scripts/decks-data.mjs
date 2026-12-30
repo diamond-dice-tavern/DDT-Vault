@@ -131,6 +131,76 @@ export const SETTINGS = {
   },
 };
 
+// ---------------------------------------------------------------- match rules (the GM's own creatures)
+
+/** dnd5e creature types and NPC habitats, as the system spells them (CONFIG.DND5E.creatureTypes / habitats). */
+export const CREATURE_TYPES = ["aberration", "beast", "celestial", "construct", "dragon", "elemental", "fey", "fiend", "giant", "humanoid", "monstrosity", "ooze", "plant", "undead"];
+export const HABITATS = ["arctic", "coastal", "desert", "forest", "grassland", "hill", "mountain", "planar", "swamp", "underdark", "underwater", "urban"];
+
+/**
+ * How a theme finds creatures among the GM's own actors and compendiums, keyed "setting/theme". Rule: { types, subtypes?, habitats?,
+ * nameHints?, strict? }. A creature matches when a name hint is one of its name's words, or when its type (and subtype, and
+ * habitat, when its sheet has one) fits. `strict` themes (people and packs, where the type is too loose) need a hint.
+ * Hints are generic words only, never another publisher's creature names. The pool rows above stay as the fallback.
+ */
+const MATCH = {
+  "forest/wolves": { strict: true, nameHints: ["wolf", "worg", "werewolf", "jackal", "hound"] },
+  "forest/goblins": { strict: true, nameHints: ["goblin", "hobgoblin", "bugbear", "worg", "orc"] },
+  "forest/spiders": { strict: true, nameHints: ["spider", "ettercap", "drider", "arachnid"] },
+  "forest/old-wood": { types: ["plant", "fey"], habitats: ["forest"], nameHints: ["treant", "dryad", "satyr", "sprite", "owlbear", "shambling", "awakened", "unicorn", "pixie"] },
+  "forest/wyrm": { types: ["dragon"], habitats: ["forest"], nameHints: ["troll", "treant", "ettin", "owlbear", "wyrm"] },
+  "road/bandits": { strict: true, nameHints: ["bandit", "thug", "brigand", "highwayman", "robber", "scout", "spy", "tough", "pirate", "captain", "knight", "gladiator", "outlaw", "thief", "assassin", "mercenary", "veteran"] },
+  "road/beasts": { types: ["beast"], habitats: ["grassland", "forest", "hill"], nameHints: ["boar", "wolf", "bear", "lion", "tiger"] },
+  "road/raiders": { types: ["giant"], habitats: ["hill", "grassland", "mountain"], nameHints: ["berserker", "raider", "ogre", "orc", "troll", "warlord", "barbarian", "marauder", "tough"] },
+  "road/cult": { strict: true, nameHints: ["cultist", "acolyte", "priest", "fanatic", "imp", "quasit", "mage", "zealot", "cleric", "necromancer", "warlock", "assassin"] },
+  "road/sky": { strict: true, nameHints: ["harpy", "griffon", "manticore", "wyvern", "chimera", "roc", "eagle", "hawk", "hippogriff", "pegasus", "vulture"] },
+  "road/warband": { strict: true, nameHints: ["berserker", "knight", "gladiator", "archmage", "mage", "warlord", "commander", "champion", "veteran", "captain", "general"] },
+  "cave/dragon-cult": { strict: true, nameHints: ["cultist", "priest", "acolyte", "kobold", "dragon", "wyrmling", "lizard", "pseudodragon", "drake"] },
+  "cave/goblin-warren": { strict: true, nameHints: ["goblin", "hobgoblin", "bugbear", "ogre", "worg", "orc"] },
+  "cave/vermin": { types: ["beast", "monstrosity"], habitats: ["underdark"], nameHints: ["rat", "spider", "insect", "swarm", "centipede", "scorpion", "crawler", "ankheg", "rust", "otyugh", "beetle", "bat", "ant", "wasp"] },
+  "cave/oozes": { types: ["ooze"], nameHints: ["ooze", "jelly", "pudding", "cube", "mimic", "mouther", "slime"] },
+  "cave/giants": { types: ["giant"], habitats: ["hill", "mountain", "underdark"], nameHints: ["ogre", "ettin", "troll", "hydra"] },
+  "cave/constructs": { types: ["construct"], nameHints: ["golem", "armor", "gargoyle", "guardian", "homunculus", "automaton", "animated"] },
+  "cave/hoard": { types: ["dragon"], nameHints: ["dragon", "wyrmling"] },
+  "ruins/restless": { types: ["undead"], nameHints: ["skeleton", "zombie", "ghoul", "specter", "shadow", "wight", "mummy", "wraith"] },
+  "ruins/squatters": { strict: true, nameHints: ["bandit", "cultist", "scout", "tough", "captain", "priest", "knight", "thug", "outlaw", "smuggler", "brigand"] },
+  "ruins/stone-watchers": { types: ["construct"], nameHints: ["armor", "gargoyle", "basilisk", "gorgon", "golem", "statue", "medusa", "earth", "guardian"] },
+  "ruins/haunt": { strict: true, nameHints: ["shadow", "specter", "ghost", "wraith", "wisp", "spirit", "banshee", "vampire", "phantom", "poltergeist"] },
+  "ruins/lurkers": { types: ["ooze", "aberration"], nameHints: ["ooze", "mimic", "cube", "nothic", "doppelganger", "stalker", "jelly"] },
+  "swamp/bog-hunters": { types: ["beast", "monstrosity"], habitats: ["swamp"], nameHints: ["frog", "toad", "crocodile", "snake", "troll", "lizardfolk", "bullywug"] },
+  "swamp/bog-beasts": { types: ["beast"], habitats: ["swamp"], nameHints: ["frog", "toad", "snake", "crocodile", "hydra"] },
+  "swamp/drowned-dead": { types: ["undead"], habitats: ["swamp", "coastal", "underwater"], nameHints: ["zombie", "ghoul", "ghast", "specter", "wisp", "wight"] },
+  "swamp/mire": { types: ["plant", "fey", "monstrosity"], habitats: ["swamp"], nameHints: ["shrub", "tree", "mound", "merrow", "troll", "otyugh", "toad", "hag"] },
+  "swamp/wyrm-bog": { types: ["dragon"], habitats: ["swamp", "forest"], nameHints: ["hydra", "troll", "wyrm"] },
+  "mountains/wolves": { strict: true, nameHints: ["wolf", "worg", "werewolf", "bear", "tiger", "leopard", "lion"] },
+  "mountains/high-beasts": { types: ["beast", "monstrosity"], habitats: ["mountain", "hill"], nameHints: ["goat", "elk", "harpy", "griffon", "manticore", "wyvern", "chimera", "roc", "eagle", "hippogriff"] },
+  "mountains/giants": { types: ["giant"], habitats: ["mountain", "hill", "arctic"], nameHints: ["ogre", "ettin", "troll"] },
+  "mountains/reavers": { strict: true, nameHints: ["tough", "berserker", "ogre", "ettin", "raider", "orc", "barbarian", "marauder", "troll"] },
+  "mountains/elements": { types: ["elemental"], habitats: ["mountain", "planar"], nameHints: ["mephit", "gargoyle", "xorn", "remorhaz", "elemental"] },
+  "mountains/white-wyrm": { types: ["dragon"], habitats: ["arctic", "mountain"], nameHints: ["white", "frost", "remorhaz", "wyrm"] },
+  "coast/pirates": { strict: true, nameHints: ["pirate", "bandit", "berserker", "captain", "spy", "knight", "gladiator", "sailor", "buccaneer", "smuggler", "corsair"] },
+  "coast/shore-things": { types: ["beast", "monstrosity"], habitats: ["coastal", "underwater"], nameHints: ["crab", "crocodile", "octopus", "shark", "chuul", "lobster", "eel", "turtle", "squid"] },
+  "coast/sea-raiders": { types: ["monstrosity", "beast"], habitats: ["coastal", "underwater"], nameHints: ["merrow", "crab", "crocodile", "octopus", "shark", "sahuagin", "lizardfolk"] },
+  "coast/drowned": { types: ["undead"], habitats: ["coastal", "underwater", "swamp"], nameHints: ["zombie", "skeleton", "ghoul", "specter", "wraith"] },
+  "coast/deep": { types: ["elemental", "beast", "monstrosity", "dragon"], habitats: ["underwater"], nameHints: ["elemental", "octopus", "shark", "turtle", "kraken", "whale", "squid", "plesiosaurus"] },
+  "city/alley": { strict: true, nameHints: ["tough", "bandit", "thug", "spy", "captain", "gladiator", "assassin", "thief", "cutpurse", "rogue"] },
+  "city/cult-rite": { strict: true, nameHints: ["cultist", "acolyte", "priest", "fanatic", "imp", "quasit", "mage", "zealot", "necromancer", "vampire"] },
+  "city/night-prowlers": { strict: true, nameHints: ["rat", "raven", "wererat", "gargoyle", "doppelganger", "vampire", "bat", "swarm", "shadow"] },
+  "city/masquerade": { strict: true, nameHints: ["noble", "spy", "doppelganger", "assassin", "knight", "mage", "archmage", "courtier", "impostor", "consul"] },
+  "city/arcane-quarter": { types: ["construct"], nameHints: ["homunculus", "armor", "mimic", "mage", "golem", "guardian", "archmage", "familiar", "apprentice"] },
+  "crypt/bones": { types: ["undead"], nameHints: ["skeleton", "zombie", "ghoul", "ghast", "wight"] },
+  "crypt/hungry-dead": { strict: true, nameHints: ["ghoul", "ghast", "specter", "wight", "mummy", "vampire", "ghost", "wraith"] },
+  "crypt/restless": { strict: true, nameHints: ["shadow", "specter", "wisp", "ghost", "wight", "wraith", "spirit", "banshee", "phantom"] },
+  "crypt/honour-guard": { strict: true, nameHints: ["skeleton", "armor", "wight", "mummy", "vampire", "lich", "guard", "knight", "champion", "revenant"] },
+  "crypt/rite": { strict: true, nameHints: ["cultist", "skeleton", "zombie", "ghoul", "mage", "vampire", "lich", "necromancer", "acolyte", "priest"] },
+  "caverns/ambush": { types: ["aberration", "monstrosity"], habitats: ["underdark"], nameHints: ["grimlock", "darkmantle", "crawler", "grick", "spider", "cloaker", "stalker", "bat"] },
+  "caverns/frog-priests": { strict: true, nameHints: ["cultist", "grimlock", "frog", "octopus", "chuul", "naga", "acolyte", "priest", "toad"] },
+  "caverns/whispers": { types: ["aberration"], habitats: ["underdark"], nameHints: ["grimlock", "mouther", "nothic", "doppelganger", "cloaker"] },
+  "caverns/burrowers": { types: ["monstrosity", "elemental"], habitats: ["underdark"], nameHints: ["rust", "grick", "ankheg", "roper", "bulette", "otyugh", "xorn", "worm", "burrower"] },
+  "caverns/deep-horrors": { types: ["aberration"], habitats: ["underdark"], nameHints: ["mouther", "nothic", "chuul", "otyugh", "roper", "behir"] },
+};
+for (const [sid, s] of Object.entries(SETTINGS)) for (const t of s.themes) t.match = MATCH[`${sid}/${t.id}`];
+
 // ---------------------------------------------------------------- NPC cards (our own tables)
 
 export const NPC_SPECIES = ["human", "human", "human", "elf", "dwarf", "halfling", "gnome", "orc", "tiefling", "dragonborn", "half-orc"];

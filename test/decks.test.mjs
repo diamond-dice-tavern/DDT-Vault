@@ -44,7 +44,7 @@ test("budget table rises with level in every column; xp by CR rises with CR", ()
 test("settings: ten, plain names, never the old D&D word, each with tips and themes", () => {
   assert.equal(D.SETTING_IDS.length, 10);
   for (const id of D.SETTING_IDS) assert.ok(get(lang, `DDTVAULT.Decks.Setting.${id}`), id);
-  assert.doesNotMatch(JSON.stringify(lang.DDTVAULT.Decks) + JSON.stringify(data.SETTINGS), /underdark/i);
+  assert.doesNotMatch(JSON.stringify(lang.DDTVAULT.Decks) + JSON.stringify(data.SETTINGS, (k, v) => (k === "match" ? undefined : v)), /underdark/i, "the match rules carry the system's own habitat id, nothing player-facing does");
   for (const [id, s] of Object.entries(data.SETTINGS)) {
     assert.ok(s.tips.length >= 3, id);
     assert.ok(s.themes.length >= 4, id);

@@ -5,12 +5,15 @@
  * dnd5e compendium by the existing SRD import path, exactly like the Forge does. Nothing here runs on a hook: it all
  * happens when the GM presses a button.
  */
-import { ID, L, esc, fold, matchCreature, nameIndex, thumbOf, importSrd } from "./catalog.mjs";
+import { ID, L, esc, fold, matchCreature, nameIndex, facets, filterCreatures, thumbOf, importSrd, applyArt, download, downloaded, isDownloaded, linkOf } from "./catalog.mjs";
+import { MIN_POOL, loadSourceData, composeSources, poolFor, readOff, saveOff, readArtMap, saveArtMap, keyOf, wearsDefaultArt } from "./decks-sources.mjs";
 import { PACK, NAMES, SPECIES, rng, loadIndex, makePlan, createActors } from "./forge.mjs";
 import { XP_BY_CR, BUDGET, BUDGET_SOURCE, DIFFICULTIES, SETTINGS, NPC_SPECIES, NPC_ROLES, NPC_QUIRKS, NPC_MOTIVES } from "./decks-data.mjs";
 
 export const SETTING_IDS = Object.keys(SETTINGS);
 export const MAX_GROUP = 12, MAX_SAME = 8, MAX_NPCS = 6;
+/** A pool wider than this is a "wide" pool: a group draws from only a few kinds of it, so it reads as one band. */
+const WIDE = 12, MAX_KINDS = 3;
 export const FOLDER = "Vault Encounters";
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v)) || lo));
 const requireGM = () => { if (!game.user?.isGM) throw new Error(L("Decks.GmOnly")); };
@@ -41,7 +44,8 @@ const weighted = (r, items, w = (x) => x.w) => {
 
 /** Fill one theme up to the budget: a real threat first, then more of the same kind, never over budget. */
 export function fillTheme(theme, budget, r) {
-  const pool = theme.pool.map(([name, cr, w]) => ({ name, cr, xp: xpOf(cr), w }));
+  const pool = theme.pool.map(([name, cr, w, extra]) => ({ name, cr, xp: xpOf(cr), w, extra }));
+  const wide = pool.length > WIDE;
   const counts = new Map();
   let left = budget, n = 0;
   const add = (p) => { counts.set(p.name, (counts.get(p.name) ?? 0) + 1); left -= p.xp; n++; };
@@ -50,13 +54,14 @@ export function fillTheme(theme, budget, r) {
   const strong = affordable.filter((p) => p.xp >= budget * 0.1);
   add(weighted(r, strong.length ? strong : affordable));
   while (n < MAX_GROUP && budget - left < budget * 0.9) {
-    const cands = pool.filter((p) => p.xp <= left && (counts.get(p.name) ?? 0) < MAX_SAME);
+    let cands = pool.filter((p) => p.xp <= left && (counts.get(p.name) ?? 0) < MAX_SAME);
+    if (wide && counts.size >= MAX_KINDS) { const kept = cands.filter((p) => counts.has(p.name)); if (kept.length) cands = kept; }
     if (!cands.length) break;
     // Prefer creatures big enough to use up what is left within the group cap, so a high budget is not spent on twelve rats.
     const fit = cands.filter((p) => p.xp * (MAX_GROUP - n) >= left * 0.5);
     add(weighted(r, fit.length ? fit : cands, (p) => p.w * Math.sqrt(p.xp + 1)));
   }
-  const members = pool.filter((p) => counts.has(p.name)).map((p) => ({ name: p.name, cr: p.cr, xp: p.xp, count: counts.get(p.name) })).sort((a, b) => b.xp - a.xp || a.name.localeCompare(b.name));
+  const members = pool.filter((p) => counts.has(p.name)).map((p) => ({ name: p.name, cr: p.cr, xp: p.xp, count: counts.get(p.name), ...p.extra })).sort((a, b) => b.xp - a.xp || a.name.localeCompare(b.name));
   return { members, xp: budget - left };
 }
 
@@ -64,20 +69,30 @@ export function fillTheme(theme, budget, r) {
  * Draw one card. Deterministic for a seed. Returns null when nothing fits (no theme has a creature inside the budget, or the
  * compendium holds none of them). Card: { setting, theme, hook, tip, budget, xp, fill, members:[{name, cr, xp, count}] }.
  */
-export function drawEncounter({ setting, level, size, difficulty, seed, have = null }) {
+export function drawEncounter({ setting, level, size, difficulty, seed, have = null, sources = null, onlyTokens = false }) {
   const budget = budgetFor(level, size, difficulty);
   const base = (Number(seed) || 0) >>> 0;
-  const tries = themesFor(setting, have).map((t, i) => ({ t, fill: fillTheme(t, budget, rng(base * 31 + i * 977 + 1)) })).filter((x) => x.fill);
-  if (!tries.length) return null;
-  const best = Math.max(...tries.map((x) => x.fill.xp));
-  const ok = tries.filter((x) => x.fill.xp >= best * 0.6);
-  const r = rng(base);
-  const pick = weighted(r, ok, (x) => x.t.w * (x.fill.xp / budget) ** 2);
-  const tips = SETTINGS[setting].tips;
-  return {
-    setting, theme: pick.t.id, hook: pick.t.hook, tip: tips[Math.floor(r() * tips.length)], budget,
-    xp: pick.fill.xp, fill: pick.fill.xp / budget, members: pick.fill.members,
+  const attempt = (themes) => {
+    const tries = themes.map((t, i) => ({ t, fill: fillTheme(t, budget, rng(base * 31 + i * 977 + 1)) })).filter((x) => x.fill);
+    if (!tries.length) return null;
+    const best = Math.max(...tries.map((x) => x.fill.xp));
+    const ok = tries.filter((x) => x.fill.xp >= best * 0.6);
+    const r = rng(base);
+    const pick = weighted(r, ok, (x) => x.t.w * (x.fill.xp / budget) ** 2);
+    const tips = SETTINGS[setting].tips;
+    return {
+      setting, theme: pick.t.id, hook: pick.t.hook, tip: tips[Math.floor(r() * tips.length)], budget,
+      xp: pick.fill.xp, fill: pick.fill.xp / budget, members: pick.fill.members,
+    };
   };
+  if (sources?.creatures?.length && SETTINGS[setting]) {
+    const from = (only) => (SETTINGS[setting].themes).map((t) => ({ ...t, pool: poolFor(t, sources, { onlyTokens: only }) })).filter((t) => t.pool.length >= MIN_POOL);
+    if (onlyTokens) { const c = attempt(from(true)); if (c && c.fill >= 0.5) return { ...c, source: "sources", onlyTokens: true }; }
+    const c = attempt(from(false));
+    if (c) return { ...c, source: "sources", onlyTokens: false, ...(onlyTokens ? { note: "NoTokens" } : {}) };
+  }
+  const c = attempt(themesFor(setting, have));
+  return c && { ...c, source: "srd" };
 }
 
 // ---------------------------------------------------------------- placing tokens
@@ -182,6 +197,63 @@ export async function ensureActor(name, list) {
   return actor;
 }
 
+/** A token's art override for a creature of ours: the animated token, its scale and rotation lock (the actor itself is left alone). */
+async function tokenOverride(c, deps = {}) {
+  const have = deps.downloaded ?? downloaded;
+  if (!(deps.isDownloaded ?? isDownloaded)(c, await have())) await (deps.download ?? download)(c);
+  return { texture: { src: linkOf(c, await have(), "webm"), scaleX: c.scale, scaleY: c.scale }, lockRotation: c.lock, ring: { enabled: false } };
+}
+
+/**
+ * Whether a drawn creature gets our art, and which: { slug, use, chosen, wears }. A creature already wearing our art keeps it
+ * (drop leaves it alone). Otherwise: used when it matched by name or by the GM's remembered pick, unless the box is unticked.
+ */
+export function artFor(s, m) {
+  if (m.wears) return { slug: m.slug ?? null, use: false, chosen: false, wears: true };
+  const a = s.art?.[m.name];
+  const slug = a?.slug ?? m.slug ?? null;
+  return { slug, use: !!slug && (a?.use ?? true), chosen: !!a?.slug || !!m.chosen, wears: false };
+}
+
+/**
+ * The actor for one drawn creature, and what to override on its placed token. A world actor is used directly (only a token
+ * override when it still wears Foundry's default art). A compendium entry is read once and imported as a copy into Vault
+ * Encounters, wearing our art when we have it (the previous art is kept in the flag, as elsewhere); the pack is never written to,
+ * which is also what keeps D&D Beyond content read-only. A card from the fixed SRD pool goes through the SRD import.
+ * Returns { actor, over }. `deps`: stand-ins for tests.
+ */
+export async function resolveMember(m, list, deps = {}) {
+  const shop = list.filter((x) => !x.premium);
+  const c = m.slug ? shop.find((x) => x.slug === m.slug) : null;
+  const src = m.src;
+  if (!src && !m.slug && m.noArt) return resolveMember({ ...m, src: { kind: "pack", pack: PACK, id: (await game.packs.get(PACK)?.getIndex())?.find((e) => e.name === m.name)?._id } }, list, deps);
+  if (!src) return { actor: await ensureActor(m.name, list), over: null };
+  const gone = () => new Error(L("Decks.NoActor", { name: m.name }));
+  if (src.kind === "world") {
+    const actor = game.actors.get(src.id);
+    if (!actor) throw gone();
+    return { actor, over: c && (m.chosen || wearsDefaultArt(actor)) ? await tokenOverride(c, deps) : null };
+  }
+  const folder = await (deps.folder ?? encounterFolder)();
+  const deck = c ? m.name : `${m.name} (own art)`;
+  const have = game.actors.find?.((a) => a.folder?.id === folder.id && a.flags?.[ID]?.deck === deck);
+  if (have) return { actor: have, over: null };
+  const pack = game.packs.get(src.pack);
+  const doc = await pack?.getDocument(src.id);
+  if (!doc) throw gone();
+  const data = doc.toObject();
+  delete data._id;
+  data.folder = folder.id;
+  data.flags = { ...data.flags, [ID]: { ...data.flags?.[ID], deck } };
+  const actor = await (deps.create ?? ((d) => Actor.create(d)))(data);
+  if (c) {
+    const got = deps.isDownloaded ?? isDownloaded, dl = deps.download ?? download, hv = deps.downloaded ?? downloaded;
+    if (!got(c, await hv())) await dl(c);
+    await (deps.applyArt ?? applyArt)(c, actor, [], await hv());
+  }
+  return { actor, over: null };
+}
+
 /**
  * Drop the card's creatures on the current scene: the GM clicks a point, the tokens go around it in a loose cluster.
  * Records the token ids in s.dropped. Returns how many tokens were placed (0 when the GM cancelled).
@@ -195,17 +267,59 @@ export async function dropEncounter(s, list, ctx = {}) {
   if (!point) return 0;
   if (canvas?.scene?.id !== scene.id) return 0; // the GM changed scene while picking: place nothing
   const origin = snap(point), grid = canvas.grid.size;
-  const actors = new Map();
-  for (const m of s.card.members) actors.set(m.name, await ensureActor(m.name, list));
+  const actors = new Map(), used = new Map();
+  for (const m of s.card.members) {
+    const e = artFor(s, m);
+    used.set(m.name, e.wears ? e.slug : e.use ? e.slug : null);
+    actors.set(m.name, await resolveMember({ ...m, slug: e.use ? e.slug : null, chosen: e.chosen, noArt: !e.use }, list, ctx.deps));
+  }
   const flat = s.card.members.flatMap((m) => Array.from({ length: m.count }, () => actors.get(m.name)));
-  const sizes = flat.map((a) => ({ w: Math.max(1, Math.round(a.prototypeToken?.width ?? 1)), h: Math.max(1, Math.round(a.prototypeToken?.height ?? 1)) }));
+  const sizes = flat.map(({ actor: a }) => ({ w: Math.max(1, Math.round(a.prototypeToken?.width ?? 1)), h: Math.max(1, Math.round(a.prototypeToken?.height ?? 1)) }));
   const pts = placePoints(clusterLayout(sizes, s.seed), origin, grid);
   const docs = [];
-  for (const [i, a] of flat.entries()) docs.push((await a.getTokenDocument({ x: pts[i].x, y: pts[i].y, hidden: !!s.hidden })).toObject());
+  for (const [i, { actor: a, over }] of flat.entries()) docs.push((await a.getTokenDocument({ ...over, x: pts[i].x, y: pts[i].y, hidden: !!s.hidden })).toObject());
   const made = await scene.createEmbeddedDocuments("Token", docs);
   s.dropped = made.map((t) => t.id);
   s.droppedScene = scene.id;
+  const rows = new Map();
+  for (const [i] of made.entries()) {
+    const a = flat[i].actor;
+    const row = rows.get(a.id) ?? { name: s.card.members.find((m) => actors.get(m.name).actor === a).name, actorId: a.id, count: 0, slug: null };
+    row.count++; row.slug = used.get(row.name) ?? null;
+    rows.set(a.id, row);
+  }
+  s.placed = [...rows.values()];
   return made.length;
+}
+
+/** Put one of our tokens on a creature that was just placed (its actor and the tokens on this scene); the previous art is kept, as elsewhere. Remembers the choice for the name. */
+export async function applyPlaced(s, name, slug, list, deps = {}) {
+  requireGM();
+  const row = (s.placed ?? []).find((p) => p.name === name);
+  const c = list.filter((x) => !x.premium).find((x) => x.slug === slug);
+  const actor = row && game.actors.get(row.actorId);
+  if (!row || !c || !actor) throw new Error(L("Decks.NoActor", { name }));
+  const have = deps.downloaded ?? downloaded;
+  if (!(deps.isDownloaded ?? isDownloaded)(c, await have())) await (deps.download ?? download)(c);
+  await (deps.applyArt ?? applyArt)(c, actor, canvas?.scene ? [canvas.scene] : [], await have());
+  row.slug = slug;
+  remember(s, name, slug);
+  return actor;
+}
+
+/** Remember a hand-picked token for a creature name (a world setting), so the next draw matches it. */
+function remember(s, name, slug) {
+  s.map = { ...(s.map ?? readArtMap()), [keyOf(name)]: slug };
+  saveArtMap(s.map);
+  s.stale = true;
+}
+
+/** Candidate tokens for the picker: the Browse tab's creature suggestions when given (`suggest`), else a plain name filter. */
+export function pickChoices(list, text, suggest) {
+  const shop = list.filter((x) => !x.premium), bySlug = new Map(shop.map((c) => [c.slug, c]));
+  if (!fold(text)) return [];
+  if (suggest) return (suggest(shop, facets(shop), text).find((g) => g.kind === "Creatures")?.items ?? []).map((i) => bySlug.get(i.slug)).filter(Boolean);
+  return filterCreatures(shop, { text }).slice(0, 8);
 }
 
 /** Put the tokens last dropped into the scene's combat (made if there is none). Returns how many joined. */
@@ -226,14 +340,39 @@ export async function addToCombat(s) {
 export const newDecks = () => ({
   kind: "encounter", setting: "forest", level: 3, size: 4, difficulty: "medium", seed: Math.floor(Math.random() * 2 ** 31), card: null,
   hidden: false, dropped: [], droppedScene: null, msg: "", npcCount: 3, npcLevel: 3, npcs: [], made: {},
+  onlyTokens: true, raw: null, sources: null, stale: false, off: readOff(), map: readArtMap(), art: {}, pick: null, placed: [],
 });
 
 const opt = (v, label, sel) => `<option value="${esc(v)}" ${sel === v ? "selected" : ""}>${esc(label)}</option>`;
 
 function encounterPanel(s, ctx, off) {
-  const c = s.card, list = ctx.list ?? [];
-  const idx = list.length ? nameIndex(list.filter((x) => !x.premium)) : null;
-  const art = (name) => { const t = idx && matchCreature(list.filter((x) => !x.premium), name, idx); return t ? `<img class="ddt-deck-art" src="${esc(thumbOf(t))}" alt="">` : ""; };
+  const c = s.card, list = ctx.list ?? [], dis = off;
+  const shop = list.filter((x) => !x.premium), idx = list.length ? nameIndex(shop) : null;
+  if (s.stale && s.raw) { s.sources = composeSources(s.raw, shop, s.off, s.map); s.stale = false; }
+  const art = (m) => { const t = m.slug ? shop.find((x) => x.slug === m.slug) : idx && matchCreature(shop, m.name, idx); return t ? `<img class="ddt-deck-art" src="${esc(thumbOf(t))}" alt="">` : ""; };
+  const artControl = (m) => {
+    const e = artFor(s, m);
+    if (e.wears) return ` <span class="ddt-deck-badge" title="${esc(L("Decks.OursTip"))}"><i class="fa-solid fa-film" inert></i> ${esc(L("Scan.Status.ours"))}</span>`;
+    if (e.slug) return ` <label class="ddt-deck-artuse"><input type="checkbox" data-deck-art="${esc(m.name)}" ${e.use ? "checked" : ""} ${dis}> ${esc(L("Decks.UseArt"))}</label>`;
+    return ` <button type="button" class="ddt-deck-artpick" data-deck-act="pick-open" data-name="${esc(m.name)}" data-target="card" ${dis}>${esc(L("Decks.ChooseArt"))}</button>`;
+  };
+  const picker = !s.pick ? "" : `<fieldset class="ddt-deck-picker"><legend>${esc(L("Decks.PickFor", { name: s.pick.name }))}</legend>
+      <label>${esc(L("Decks.PickSearch"))}<input type="search" data-deck="pickText" value="${esc(s.pick.text)}" ${dis}></label>
+      <div class="ddt-deck-picks">${pickChoices(shop, s.pick.text, ctx.suggest).map((c) => `<button type="button" data-deck-act="pick-choose" data-slug="${esc(c.slug)}" ${dis}><img class="ddt-deck-art" src="${esc(thumbOf(c))}" alt=""> ${esc(c.name)}</button>`).join("")}</div>
+      <button type="button" data-deck-act="pick-close" ${dis}>${esc(L("Decks.PickClose"))}</button></fieldset>`;
+  const placed = (s.placed ?? []).length ? `<div class="ddt-deck-placed"><h4>${esc(L("Decks.PlacedTitle"))}</h4><ul>${s.placed.map((p) => `<li>${esc(p.count > 1 ? `${p.count} × ${p.name}` : p.name)} ${p.slug
+    ? `<span class="ddt-deck-badge"><i class="fa-solid fa-film" inert></i> ${esc(L("Scan.Status.ours"))}</span>`
+    : `<button type="button" data-deck-act="pick-open" data-name="${esc(p.name)}" data-target="placed" aria-label="${esc(L("Decks.ApplyNamed", { name: p.name }))}" ${dis}>${esc(L("Decks.ApplyArt"))}</button>`}</li>`).join("")}</ul></div>` : "";
+  const st = s.sources?.stats, offSet = new Set(s.off ?? []);
+  const sourcesBox = `<div class="ddt-deck-check"><label><input type="checkbox" data-deck="onlyTokens" ${s.onlyTokens ? "checked" : ""} ${dis}> ${esc(L("Decks.OnlyTokens"))}</label></div>
+    <div class="ddt-deck-sources">
+      <span class="ddt-deck-sourceline" role="status">${esc(st ? L("Decks.SourcesLine", { world: st.world, compendiums: st.compendiums }) : L("Decks.SourcesNone"))}</span>
+      <button type="button" data-deck-act="rescan" ${dis}><i class="fa-solid fa-rotate" inert></i> ${esc(L("Decks.Rescan"))}</button>
+      ${st ? `<details><summary>${esc(L("Decks.SourcesPick"))}</summary>
+        <div class="ddt-deck-check"><label><input type="checkbox" data-deck-src="world" ${offSet.has("world") ? "" : "checked"} ${dis}> ${esc(L("Decks.SourceWorld"))}</label></div>
+        ${st.packs.map((p) => `<div class="ddt-deck-check"><label><input type="checkbox" data-deck-src="${esc(p.id)}" ${offSet.has(p.id) ? "" : "checked"} ${dis}> ${esc(p.title)} (${p.count})${p.ddb ? ` ${esc(L("Decks.CopyOnly"))}` : ""}</label></div>`).join("")}
+      </details>` : ""}
+    </div>`;
   const controls = `<div class="ddt-deck-controls">
       <label>${esc(L("Decks.SettingLabel"))}<select data-deck="setting" ${off}>${SETTING_IDS.map((id) => opt(id, L(`Decks.Setting.${id}`), s.setting)).join("")}</select></label>
       <label>${esc(L("Decks.Level"))}<input type="number" min="1" max="20" data-deck="level" value="${clamp(s.level, 1, 20)}" ${off}></label>
@@ -244,16 +383,17 @@ function encounterPanel(s, ctx, off) {
   const card = c ? `<article class="ddt-deck-card" aria-labelledby="ddt-deck-title">
       <h3 id="ddt-deck-title">${esc(L(`Decks.Setting.${c.setting}`))}: ${esc(L("Decks.Spent", { xp: c.xp, budget: c.budget }))}</h3>
       <p class="ddt-deck-hook"><em>${esc(c.hook)}</em></p>
-      <ul class="ddt-deck-members">${c.members.map((m) => `<li>${art(m.name)}<span>${esc(m.count > 1 ? `${m.count} × ${m.name}` : m.name)}<small> ${esc(L("Decks.CrXp", { cr: m.cr === 0.125 ? "1/8" : m.cr === 0.25 ? "1/4" : m.cr === 0.5 ? "1/2" : m.cr, xp: m.xp }))}</small></span></li>`).join("")}</ul>
+      <ul class="ddt-deck-members">${c.members.map((m) => `<li>${art(m)}<span>${esc(m.count > 1 ? `${m.count} × ${m.name}` : m.name)}${artControl(m)}<small> ${esc(L("Decks.CrXp", { cr: m.cr === 0.125 ? "1/8" : m.cr === 0.25 ? "1/4" : m.cr === 0.5 ? "1/2" : m.cr, xp: m.xp }))}</small></span></li>`).join("")}</ul>
       <p class="ddt-deck-tip"><i class="fa-solid fa-mountain" inert></i> ${esc(c.tip)}</p>
       ${c.fill < 0.6 ? `<p class="ddt-deck-warn">${esc(L("Decks.Light"))}</p>` : ""}
+      ${c.note === "NoTokens" ? `<p class="ddt-deck-warn">${esc(L("Decks.NoTokens"))}</p>` : ""}
     </article>
     <div class="ddt-deck-actions">
       <button type="button" class="ddt-vault-primary" data-deck-act="drop" ${off}><i class="fa-solid fa-location-crosshairs" inert></i> ${esc(L("Decks.Drop"))}</button>
       <label class="ddt-deck-check"><input type="checkbox" data-deck="hidden" ${s.hidden ? "checked" : ""} ${off}> ${esc(L("Decks.Hidden"))}</label>
       <button type="button" data-deck-act="combat" ${s.dropped.length ? off : "disabled"}><i class="fa-solid fa-swords" inert></i> ${esc(L("Decks.Combat"))}</button>
-    </div>` : "";
-  return `${controls}
+    </div>${picker}${placed}` : "";
+  return `${controls}${sourcesBox}
     <div class="ddt-deck-actions">
       <button type="button" class="${c ? "" : "ddt-vault-primary"}" data-deck-act="draw" ${off}><i class="fa-solid fa-clone" inert></i> ${esc(L("Decks.Draw"))}</button>
       <button type="button" data-deck-act="redraw" ${c ? off : "disabled"}><i class="fa-solid fa-dice" inert></i> ${esc(L("Decks.Redraw"))}</button>
@@ -288,8 +428,18 @@ export function decksTab(s, ctx = {}) {
 /** A change in a control. Returns true when the window should re-render. */
 export function decksInput(s, el, type) {
   if (type !== "change") return false;
+  if (el.dataset.deckArt != null) { s.art ??= {}; s.art[el.dataset.deckArt] = { ...s.art[el.dataset.deckArt], use: el.checked }; return true; }
+  if (el.dataset.deck === "pickText" && s.pick) { s.pick.text = String(el.value ?? ""); return true; }
+  if (el.dataset.deckSrc) {
+    const id = el.dataset.deckSrc, off = new Set(s.off ?? []);
+    if (el.checked) off.delete(id); else off.add(id);
+    s.off = [...off]; s.stale = true;
+    saveOff(s.off);
+    return true;
+  }
   const key = el.dataset.deck;
   if (key === "hidden") s.hidden = el.checked;
+  else if (key === "onlyTokens") s.onlyTokens = el.checked;
   else if (key === "setting") s.setting = SETTINGS[el.value] ? el.value : s.setting;
   else if (key === "difficulty") s.difficulty = DIFFICULTIES[el.value] ? el.value : s.difficulty;
   else if (key === "level" || key === "npcLevel") s[key] = clamp(el.value, 1, 20);
@@ -299,6 +449,14 @@ export function decksInput(s, el, type) {
   return true;
 }
 
+/** The sources for this window: read once (index only), composed again whenever a source is switched on or off. */
+async function sourcesFor(s, list) {
+  s.raw ??= await loadSourceData({ actors: game.actors, packs: game.packs });
+  s.sources = composeSources(s.raw, list.filter((x) => !x.premium), s.off ?? [], s.map ?? {});
+  s.stale = false;
+  return s.sources;
+}
+
 /** A click in the tab. `ctx`: { list, app } (app is minimised while the GM picks a point on the scene). */
 export async function decksClick(s, b, ctx) {
   if (b.dataset.deckKind) { s.kind = b.dataset.deckKind === "npc" ? "npc" : "encounter"; s.msg = ""; return; }
@@ -306,11 +464,29 @@ export async function decksClick(s, b, ctx) {
   if (act === "draw" || act === "redraw") {
     requireGM();
     s.seed = Math.floor(Math.random() * 2 ** 31);
+    const sources = await sourcesFor(s, ctx.list ?? []);
     const have = new Set((await loadIndex()).map((e) => fold(e.name)));
-    if (!have.size) { s.msg = L("Decks.NoPack", { pack: PACK }); return; }
-    s.card = drawEncounter({ setting: s.setting, level: s.level, size: s.size, difficulty: s.difficulty, seed: s.seed, have });
-    s.dropped = []; s.droppedScene = null;
+    if (!have.size && !sources.creatures.length) { s.msg = L("Decks.NoPack", { pack: PACK }); return; }
+    s.card = drawEncounter({ setting: s.setting, level: s.level, size: s.size, difficulty: s.difficulty, seed: s.seed, have, sources, onlyTokens: s.onlyTokens });
+    s.dropped = []; s.droppedScene = null; s.placed = []; s.art = {}; s.pick = null;
+    if (s.card?.source === "srd") { const shop = (ctx.list ?? []).filter((x) => !x.premium), idx = nameIndex(shop); for (const m of s.card.members) m.slug = matchCreature(shop, m.name, idx)?.slug ?? null; }
     s.msg = s.card ? "" : L("Decks.NothingFits");
+  } else if (act === "pick-open") {
+    s.pick = { name: b.dataset.name, target: b.dataset.target === "placed" ? "placed" : "card", text: b.dataset.name };
+  } else if (act === "pick-close") {
+    s.pick = null;
+  } else if (act === "pick-choose") {
+    requireGM();
+    const { name, target } = s.pick ?? {};
+    if (!name) return;
+    if (target === "placed") { await applyPlaced(s, name, b.dataset.slug, ctx.list ?? []); s.msg = L("Decks.Applied", { name }); }
+    else { s.art ??= {}; s.art[name] = { slug: b.dataset.slug, use: true }; remember(s, name, b.dataset.slug); }
+    s.pick = null;
+  } else if (act === "rescan") {
+    requireGM();
+    s.raw = null;
+    const src = await sourcesFor(s, ctx.list ?? []);
+    s.msg = L("Decks.Scanned", { count: src.creatures.length });
   } else if (act === "drop") {
     await ctx.app?.minimize?.();
     ui.notifications.info(L("Decks.PickPoint"));
@@ -346,5 +522,16 @@ export const DECKS_STYLE = `
 .ddt-deck-warn { color:#e8b86a; }
 .ddt-deck-npcs { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; }
 .ddt-deck-npcs button { margin-top:auto; }
-.ddt-deck-check { display:flex; flex-direction:row !important; align-items:center; gap:6px !important; }
+.ddt-deck-check { display:flex; align-items:center; gap:6px; }
+.ddt-deck-check label { display:flex; flex-direction:row; align-items:center; gap:6px; font-size:13px; }
+.ddt-deck-sources { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; font-size:12px; }
+.ddt-deck-sources details { flex-basis:100%; }
+.ddt-deck-sources summary { cursor:pointer; }
+.ddt-deck-artuse { display:inline-flex; align-items:center; gap:4px; margin-left:6px; font-size:12px; }
+.ddt-deck-artpick { margin-left:6px; padding:0 8px; font-size:12px; }
+.ddt-deck-picker { display:flex; flex-direction:column; gap:6px; }
+.ddt-deck-picks { display:flex; flex-wrap:wrap; gap:6px; }
+.ddt-deck-picks button { display:inline-flex; align-items:center; gap:6px; }
+.ddt-deck-placed ul { margin:4px 0 0; padding-left:18px; }
+.ddt-deck-badge { display:inline-block; margin-left:6px; padding:0 6px; border:1px solid var(--brass); border-radius:9px; font-size:11px; color:#f0d08c; }
 `;
