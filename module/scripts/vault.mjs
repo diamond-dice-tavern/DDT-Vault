@@ -459,11 +459,11 @@ tr.ddt-vault-scan-ours td { opacity:0.7; }
 tr.ddt-vault-row-ok i { color:#4caf50; }
 tr.ddt-vault-row-warn i { color:#e0a030; }
 tr.ddt-vault-row-missing i { color:#d9534f; }
-.ddt-vault-notice { margin:0; }
+.ddt-vault-notice { margin:0; font-size:0.7em; line-height:1.3; opacity:0.6; }
 .ddt-vault-patron { display:flex; flex-direction:column; gap:8px; flex:1; min-height:0; }
 .ddt-vault-patron-head p { margin:4px 0; }
 .ddt-vault-patron-status i { color:#d9a441; }
-.ddt-vault-patron-body { flex:1; min-height:0; }
+.ddt-vault-patron-body { grid-template-columns:1fr 300px; flex:1; min-height:0; }
 .ddt-vault-locked img { filter:grayscale(1) brightness(0.55); }
 .ddt-vault-locked button { position:relative; }
 .ddt-vault-premium { position:absolute; left:50%; top:38%; transform:translate(-50%,-50%) rotate(-12deg); background:#7a2a1d; color:#f3e2c0; font-size:11px; letter-spacing:.08em; text-transform:uppercase; padding:2px 8px; border:1px solid #d9a441; }
