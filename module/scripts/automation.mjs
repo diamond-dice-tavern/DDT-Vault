@@ -117,6 +117,21 @@ export function buildUndoList(saved, io) {
 
 export const undoChanges = applyChanges;
 
+/** The saved list after an apply: earlier entries stay, a repeated id keeps its FIRST old value (and takes the newest new value). Null when nothing was applied, so the caller writes nothing. */
+export function mergeBackup(saved, applied, at) {
+  if (!applied?.length) return null;
+  const byId = new Map((saved?.applied ?? []).map((e) => [e.id, { ...e }]));
+  for (const e of applied) byId.set(e.id, byId.has(e.id) ? { ...e, from: byId.get(e.id).from } : { ...e });
+  return { at, applied: [...byId.values()] };
+}
+
+/** The saved list after an undo: only entries that restored successfully are cleared; failures stay so undo can be tried again. */
+export function afterUndo(saved, res) {
+  const done = new Set((res?.applied ?? []).map((e) => e.id));
+  const left = (saved?.applied ?? []).filter((e) => !done.has(e.id));
+  return left.length ? { ...saved, applied: left } : {};
+}
+
 export const CHIP = { ok: "ok", match: "ok", differs: "warn", old: "warn", inactive: "warn", missing: "bad", avoid: "bad", off: "dim", unavailable: "dim", client: "dim" };
 
 const show = (v) => (v === undefined ? "-" : typeof v === "boolean" ? L(v ? "Automation.On" : "Automation.Off") : String(v));
@@ -229,7 +244,8 @@ export class AutomationWindow extends Base {
     });
     if (!ok) return;
     const res = await applyChanges(changes, io);
-    await game.settings.set(ID, BACKUP_KEY, { at: new Date().toISOString(), applied: res.applied });
+    const merged = mergeBackup(game.settings.get(ID, BACKUP_KEY), res.applied, new Date().toISOString());
+    if (merged) await game.settings.set(ID, BACKUP_KEY, merged);
     const report = L("Automation.Done", { done: res.applied.length, failed: res.failed.length });
     ui.notifications[res.failed.length ? "warn" : "info"](report);
     await this.render();
@@ -248,7 +264,7 @@ export class AutomationWindow extends Base {
     });
     if (!ok) return;
     const res = await undoChanges(restore, io);
-    await game.settings.set(ID, BACKUP_KEY, {});
+    await game.settings.set(ID, BACKUP_KEY, afterUndo(saved, res));
     ui.notifications[res.failed.length ? "warn" : "info"](L("Automation.Done", { done: res.applied.length, failed: res.failed.length }));
     await this.render();
   }

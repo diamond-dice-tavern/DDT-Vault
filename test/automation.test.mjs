@@ -163,3 +163,21 @@ test("preset: only keys Midi 14.0.21 reads (mergeCardCondensed, not mergeCard), 
   assert.match(by("midi.autoRollDamage").why, /player/i);
   assert.match(by("dae.DependentConditions").why, /incapacitated/i);
 });
+
+test("backup: a second apply keeps the FIRST old value per id, and an apply that changed nothing writes nothing", () => {
+  const first = { at: "t1", applied: [{ id: "a", from: 1, to: 2 }, { id: "b", from: "x", to: "y" }] };
+  const second = [{ id: "a", from: 2, to: 3 }, { id: "c", from: 0, to: 1 }];
+  const m = A.mergeBackup(first, second, "t2");
+  assert.equal(m.at, "t2");
+  assert.deepEqual(m.applied.map((e) => [e.id, e.from, e.to]), [["a", 1, 3], ["b", "x", "y"], ["c", 0, 1]]);
+  assert.equal(A.mergeBackup(first, [], "t2"), null, "nothing applied: leave the saved list as it was");
+  assert.equal(A.mergeBackup({}, [], "t"), null);
+  assert.deepEqual(A.mergeBackup(undefined, [{ id: "z", from: 1, to: 2 }], "t").applied.length, 1);
+});
+
+test("undo: only entries that restored successfully leave the saved list (all fail keeps everything, partial keeps the failures)", async () => {
+  const saved = { at: "t", applied: [{ id: "a", from: 1, to: 2 }, { id: "b", from: 3, to: 4 }] };
+  assert.deepEqual(A.afterUndo(saved, { applied: [], failed: [{ id: "a" }, { id: "b" }] }), saved);
+  assert.deepEqual(A.afterUndo(saved, { applied: [{ id: "a" }], failed: [{ id: "b" }] }).applied.map((e) => e.id), ["b"]);
+  assert.deepEqual(A.afterUndo(saved, { applied: [{ id: "a" }, { id: "b" }], failed: [] }), {});
+});
