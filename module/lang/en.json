@@ -265,6 +265,7 @@
       "ActorDone": "{name} imported as {actor}.",
       "Packs": "Packs",
       "PacksHint": "A whole pack in one go: its scenes, actors, items and journal, in folders named after the pack. Importing again updates them and adds nothing twice, but it also resets them to our version: your own changes to the imported actors, items and journal pages are lost.",
+      "AssignAsk": "{name} is imported. Hand its characters to your players now?",
       "Pack": "Import pack",
       "Progress": "Importing {done} of {total}",
       "PackDone": "{name} imported: {scenes} scenes, {actors} actors, {items} items, {journal} journal entries.",
@@ -293,6 +294,25 @@
       },
       "Keys": "↑ ↓ to move · Enter to pick · Esc to close"
     },
+    "Assign": {
+      "Title": "Assign players",
+      "Intro": "Pick one character for each player. They become that player's owner and own character; other permissions on the character stay as they are.",
+      "Leave": "(leave alone)",
+      "NoPlayers": "No players in this world yet: add them under Game Settings, Manage Users.",
+      "NoActors": "No pregenerated or player characters to hand out. Import the starter adventure, or create characters first.",
+      "Link": "Link each character's token to its sheet (hit points are shared by every token)",
+      "Review": "Review",
+      "Confirm": "Apply these changes?",
+      "Line": "{player} gets {actor}",
+      "Twice": "One character was picked for two players. Pick a different one for each.",
+      "Unknown": "A player or character could not be found. Try again.",
+      "Unchanged": "{count} player(s) already have their pick and are left as they are.",
+      "Nothing": "Nothing to change.",
+      "Done": "Players assigned",
+      "Close": "Close",
+      "Undo": "Undo",
+      "Undone": "Put back {count} assignment(s) as they were."
+    },
     "Toolkit": {
       "Open": "Toolkit",
       "Intro": "Tools for the GM, in one place. Each button opens the tool where it already lives.",
@@ -306,6 +326,20 @@
         "Title": "Premium pack import",
         "Text": "Bring a whole premium pack (scenes, creatures, items, journal) into your world in one go.",
         "Button": "Open packs"
+      },
+      "Starter": {
+        "Title": "Starter adventure",
+        "Text": "A free one-shot for a new table: maps, scenes, creatures, items and a journal, with the demo party ready to play it. No Patreon needed.",
+        "Soon": "Coming soon",
+        "SoonText": "The free starter adventure is not published yet. This button turns on when it is.",
+        "Import": "Import starter adventure",
+        "Update": "Update starter adventure",
+        "Again": "Import again (resets it to ours)"
+      },
+      "Assign": {
+        "Title": "Assign players",
+        "Text": "Hand ready-made characters to your players: each gets ownership of one character and it becomes their own. You confirm first, and can undo.",
+        "Button": "Assign players"
       },
       "Wards": {
         "Title": "Wards",
