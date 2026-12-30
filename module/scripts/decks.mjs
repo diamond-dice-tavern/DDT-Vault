@@ -143,13 +143,18 @@ export async function makeNpc(s, index, list) {
 
 // ---------------------------------------------------------------- the scene (Foundry only)
 
-/** Wait for the GM to click the scene. Resolves with a point in scene pixels, or null on Escape. Listeners are removed either way. */
-function pickPoint() {
+/** Wait for the GM to click the scene. Resolves with a point in scene pixels, or null on Escape or when the canvas is torn down (a scene change). Only the primary button picks. Listeners are removed either way. */
+export function pickPoint() {
   return new Promise((resolve) => {
     const stage = canvas.stage;
-    const done = (v) => { stage.off("pointerdown", onDown); window.removeEventListener("keydown", onKey, true); resolve(v); };
-    const onDown = (ev) => { const e = ev.data ?? ev; done(e.getLocalPosition ? e.getLocalPosition(stage) : { x: e.global.x, y: e.global.y }); };
+    const done = (v) => { stage.off("pointerdown", onDown); window.removeEventListener("keydown", onKey, true); Hooks.off("canvasTearDown", hook); resolve(v); };
+    const onDown = (ev) => {
+      const e = ev.data ?? ev;
+      if ((e.button ?? e.originalEvent?.button ?? 0) !== 0) return;
+      done(e.getLocalPosition ? e.getLocalPosition(stage) : { x: e.global.x, y: e.global.y });
+    };
     const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); done(null); } };
+    const hook = Hooks.on("canvasTearDown", () => done(null));
     stage.on("pointerdown", onDown);
     window.addEventListener("keydown", onKey, true);
   });
@@ -188,6 +193,7 @@ export async function dropEncounter(s, list, ctx = {}) {
   if (!s.card?.members?.length) throw new Error(L("Decks.NoCard"));
   const point = await (ctx.pick ?? pickPoint)();
   if (!point) return 0;
+  if (canvas?.scene?.id !== scene.id) return 0; // the GM changed scene while picking: place nothing
   const origin = snap(point), grid = canvas.grid.size;
   const actors = new Map();
   for (const m of s.card.members) actors.set(m.name, await ensureActor(m.name, list));
@@ -265,7 +271,7 @@ function npcPanel(s, off) {
       <p><strong>${esc(n.species)} ${esc(n.role)}</strong></p>
       <p><em>${esc(n.quirk)}</em></p>
       <p>${esc(L("Decks.Motive", { motive: n.motive }))}</p>
-      <button type="button" data-deck-act="npc-make" data-index="${i}" ${s.made[n.name] ? "disabled" : off}><i class="fa-solid fa-hammer" inert></i> ${esc(s.made[n.name] ? L("Decks.NpcMade") : L("Decks.NpcMake"))}</button>
+      <button type="button" data-deck-act="npc-make" data-index="${i}" aria-label="${esc(L("Decks.NpcMakeNamed", { name: n.name }))}" ${s.made[n.name] ? "disabled" : off}><i class="fa-solid fa-hammer" inert></i> ${esc(s.made[n.name] ? L("Decks.NpcMade") : L("Decks.NpcMake"))}</button>
     </article>`).join("")}</div>`;
 }
 

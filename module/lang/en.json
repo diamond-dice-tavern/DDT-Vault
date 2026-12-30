@@ -327,6 +327,7 @@
       "NpcLevel": "NPC level",
       "NpcDraw": "Draw cards",
       "NpcMake": "Make actor",
+      "NpcMakeNamed": "Make actor: {name}",
       "NpcMade": "Made",
       "NpcDone": "Made {name}, with a token, through the Forge.",
       "Motive": "Wants: {motive}",

@@ -256,3 +256,42 @@ test("every theme fills a medium budget for a party of 4 at the levels it is mea
     }
   }
 });
+
+function fakeCanvas() {
+  const handlers = new Map(), keys = [];
+  const stage = { on: (n, f) => handlers.set(n, f), off: (n) => handlers.delete(n) };
+  globalThis.canvas = { stage, scene: { id: "s1", createEmbeddedDocuments: async () => { throw new Error("must not place"); } }, grid: { size: 100 } };
+  globalThis.window = { addEventListener: (n, f) => keys.push(f), removeEventListener: (n, f) => keys.splice(keys.indexOf(f), 1) };
+  const hooks = new Map();
+  globalThis.Hooks = { on: (n, f) => (hooks.set(n, f), n), once() {}, off: (n) => hooks.delete(n) };
+  return { handlers, keys, hooks };
+}
+const click = (button, x = 5, y = 6) => ({ button, getLocalPosition: () => ({ x, y }) });
+
+test("picking a point: only the primary button counts, listeners are removed, scene teardown cancels", async () => {
+  const f = fakeCanvas();
+  const p = D.pickPoint();
+  f.handlers.get("pointerdown")(click(2));
+  f.handlers.get("pointerdown")(click(1));
+  assert.ok(f.handlers.has("pointerdown"), "right and middle clicks leave the pick open");
+  f.handlers.get("pointerdown")(click(0, 40, 50));
+  assert.deepEqual(await p, { x: 40, y: 50 });
+  assert.equal(f.handlers.size, 0); assert.equal(f.keys.length, 0); assert.equal(f.hooks.size, 0);
+  const q = D.pickPoint();
+  f.hooks.get("canvasTearDown")();
+  assert.equal(await q, null, "leaving the scene cancels, so the window is not left busy");
+  assert.equal(f.handlers.size, 0); assert.equal(f.keys.length, 0); assert.equal(f.hooks.size, 0);
+});
+
+test("drop: a scene change while picking cancels, nothing is placed", async () => {
+  fakeCanvas();
+  const s = { card: { members: [{ name: "Wolf", count: 1 }] }, seed: 1 };
+  const n = await D.dropEncounter(s, [], { pick: async () => { globalThis.canvas = { ...globalThis.canvas, scene: { id: "s2" } }; return { x: 1, y: 1 }; } });
+  assert.equal(n, 0);
+  assert.equal(s.dropped, undefined);
+});
+
+test("NPC card: the Make button names the NPC for screen readers", () => {
+  const s = D.newDecks(); s.kind = "npc"; s.npcs = [{ name: "Brannoch Vale", species: "Dwarf", role: "Smith", quirk: "q", motive: "m" }];
+  assert.match(D.decksTab(s, {}), /data-deck-act="npc-make"[^>]*aria-label="Make actor: Brannoch Vale"/);
+});
