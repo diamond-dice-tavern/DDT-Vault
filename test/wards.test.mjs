@@ -181,3 +181,41 @@ test("window: without midi-qol the switch buttons are disabled and a note says w
   const html2 = await win._renderHTML();
   assert.doesNotMatch(html2, /data-action="off"[^>]*disabled/);
 });
+
+test("window markup: scoped column headers, a named actions header, buttons that name their ward, a real find button", async () => {
+  game.user = gm;
+  game.modules = new Map([["ddt-vault", {}], ["midi-qol", { active: true }]]);
+  globalThis.canvas = { scene: pack };
+  const win = new w.WardWindow({ id: "x2", items: [], getActiveTokens: () => [] });
+  Object.defineProperty(win, "book", { value: { getFlag: () => ["t1"], system: { uses: { value: 1, max: 1 } } } });
+  win.wards = () => [{ uuid: "t1", name: "Weaver's Pyre", dormant: false, distance: 5 }, { uuid: "t2", name: "Hidden", dormant: false, distance: 30 }];
+  const html = await win._renderHTML();
+  const ths = [...html.matchAll(/<th\b([^>]*)>([\s\S]*?)<\/th>/g)];
+  assert.equal(ths.length, 4);
+  for (const [, attrs, text] of ths) { assert.match(attrs, /scope="col"/); assert.ok(text.replace(/<[^>]*>/g, "").trim(), "no empty header"); }
+  assert.match(html, /data-action="off"[^>]*aria-label="Switch Off Weaver's Pyre|aria-label="Switch Off Weaver&#39;s Pyre/);
+  assert.match(html, /data-action="study"[^>]*aria-label="Study Unstudied ward \(30 ft\)"/);
+  assert.doesNotMatch(html, /<a\b/);
+  assert.match(html, /<button[^>]*data-action="find"[^>]*>/);
+});
+
+test("Study is refused off a pack scene, and an open window closes when the scene changes to one", async () => {
+  game.user = gm;
+  const notes = [];
+  globalThis.ui = { notifications: { warn: (m) => notes.push(m) } };
+  globalThis.canvas = { scene: plain };
+  const win = new w.WardWindow({ id: "x3", items: [], getActiveTokens: () => [] });
+  let used = false; win.use = async () => { used = true; return true; };
+  await w.WardWindow.DEFAULT_OPTIONS.actions.study.call(win, {}, { dataset: { uuid: "t1" } });
+  assert.equal(used, false); assert.equal(notes.length, 1);
+  let closed = false; win.close = async () => { closed = true; }; Object.defineProperty(win, "rendered", { value: true });
+  win._onRender();
+  hooks.canvasReady();
+  assert.equal(closed, true, "the window closes on a scene that is not the pack's");
+  win._onClose();
+});
+
+test("initiative cards use messageMode, not the deprecated rollMode", () => {
+  const src = fs.readFileSync(new URL("../module/scripts/wards.mjs", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /rollMode/); assert.match(src, /messageMode: "gm"/);
+});

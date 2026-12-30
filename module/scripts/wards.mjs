@@ -107,7 +107,7 @@ const STYLE = `
 .ddt-vault-wards th { text-align:left; padding:3px 4px; color:var(--brass); font-family:var(--font-h1, "Modesto Condensed", serif); letter-spacing:.04em; font-weight:400; border-bottom:1px solid var(--line); }
 .ddt-vault-wards td { padding:4px; border-bottom:1px solid #26212b; }
 .ddt-vault-wards td:last-child { white-space:nowrap; }
-.ddt-vault-wards td a { cursor:pointer; font-weight:700; color:var(--brass-hi); }
+.ddt-vault-wards td .ddt-vault-link { height:auto; padding:0; margin:0; background:none; border:0; cursor:pointer; font-weight:700; color:var(--brass-hi); text-align:left; }
 .ddt-vault-wards .state { color:#8fb4e8; font-weight:700; }
 .ddt-vault-wards tr.dormant .state { color:#888; }
 .ddt-vault-wards button { width:auto; height:28px; padding:0 10px; margin-right:2px; background:#231f27; border:1px solid var(--brass-lo); border-radius:4px; color:var(--ink); font-family:inherit; }
@@ -142,13 +142,15 @@ export class WardWindow extends Base {
     if (!book) return `<style>${STYLE}</style><div class="ddt-vault-root"><p>${esc(L("NoBook"))}</p></div>`;
     const midi = !!game.modules.get("midi-qol")?.active;
     const rows = wardRows(this.wards(), book.getFlag(ID, "studied") ?? [], L("Unstudied")), u = book.system.uses;
-    const b = (action, uuid, label, on) => `<button type="button" data-action="${action}" data-uuid="${uuid}" ${on ? "" : "disabled"}>${esc(label)}</button>`;
-    const list = rows.map((r) => `<tr class="${r.dormant ? "dormant" : ""}"><td><a data-action="find" data-uuid="${r.uuid}" title="${esc(L("Find"))}">${esc(r.label)}</a></td>
+    // Every button names its ward for screen readers (the visible text is the same on every row); unstudied wards are told apart by distance.
+    const b = (action, uuid, label, on, who, extra = "") => `<button type="button" data-action="${action}" data-uuid="${uuid}" aria-label="${esc(`${label} ${who}`)}" ${extra} ${on ? "" : "disabled"}>${esc(label)}</button>`;
+    const list = rows.map((r) => { const who = `${r.label}${r.studied || r.distance == null ? "" : ` (${r.distance} ft)`}`;
+      return `<tr class="${r.dormant ? "dormant" : ""}"><td><button type="button" class="ddt-vault-link" data-action="find" data-uuid="${r.uuid}" title="${esc(L("Find"))}" aria-label="${esc(`${L("Find")}: ${who}`)}">${esc(r.label)}</button></td>
       <td>${r.distance == null ? "" : `${r.distance} ft`}</td><td class="state">${esc(L(r.dormant ? "Dormant" : "Active"))}</td>
-      <td>${b("study", r.uuid, L("Study"), r.canStudy)}${r.canOn ? b("on", r.uuid, L("SwitchOn"), midi) : b("off", r.uuid, L("SwitchOff"), r.canOff && midi)}</td></tr>`).join("");
+      <td>${b("study", r.uuid, L("Study"), r.canStudy, who)}${r.canOn ? b("on", r.uuid, L("SwitchOn"), midi, who) : b("off", r.uuid, L("SwitchOff"), r.canOff && midi, who)}</td></tr>`; }).join("");
     return `<style>${STYLE}</style><div class="ddt-vault-root">
       <p class="ddt-vault-lead">${esc(L("Lead"))}</p>
-      <table><thead><tr><th>${esc(L("Ward"))}</th><th>${esc(L("Distance"))}</th><th>${esc(L("State"))}</th><th></th></tr></thead><tbody>${list || `<tr><td colspan="4">${esc(L("None"))}</td></tr>`}</tbody></table>
+      <table><thead><tr><th scope="col">${esc(L("Ward"))}</th><th scope="col">${esc(L("Distance"))}</th><th scope="col">${esc(L("State"))}</th><th scope="col">${esc(L("Actions"))}</th></tr></thead><tbody>${list || `<tr><td colspan="4">${esc(L("None"))}</td></tr>`}</tbody></table>
       <fieldset><legend>${esc(L("Book"))}</legend>
         <div class="ddt-vault-row"><button type="button" class="ddt-vault-primary" data-action="read" ${u?.value > 0 ? "" : "disabled"}>${esc(L("Read"))}</button><span>${esc(L("Left", { value: u?.value ?? 0, max: u?.max ?? 1 }))}</span></div>
         <div class="ddt-vault-row"><button type="button" data-action="name">${esc(L("WriteName"))}</button><span>${esc(L("WriteNameHint"))}</span></div>
@@ -161,6 +163,8 @@ export class WardWindow extends Base {
   _onClose() { WardWindow.#open.delete(this.actor.id); }
   static refresh(actor) { const w = actor && WardWindow.#open.get(actor.id); if (w?.rendered) w.render(); }
   static refreshAll() { for (const w of WardWindow.#open.values()) if (w.rendered) w.render(); }
+  /** A scene change: windows close when the new scene is not a pack scene, and redraw when it is. */
+  static syncScene() { for (const w of [...WardWindow.#open.values()]) { if (!isPackScene(canvas.scene)) w.close(); else if (w.rendered) w.render(); } }
 
   /** Target the ward and use one of the book's powers on it, so its animation and sound play there. */
   async use(name, uuid) {
@@ -171,6 +175,7 @@ export class WardWindow extends Base {
   }
 
   static async #study(_event, target) {
+    if (!isPackScene(canvas.scene)) return ui.notifications.warn(L("NotHere"));
     const uuid = target.dataset.uuid, ward = fromUuidSync(uuid);
     if (!ward || !(await this.use("Study a Ward", uuid))) return;
     const rolls = await this.actor.rollSkill({ skill: "arc", advantage: true, target: DC });
@@ -236,5 +241,5 @@ export function registerWards() {
   for (const h of ["createActiveEffect", "deleteActiveEffect"]) Hooks.on(h, (e) => { if (WardWindow.anyOpen && wardDoc(e)) WardWindow.refreshAll(); });
   for (const h of ["createToken", "deleteToken", "updateToken"]) Hooks.on(h, (t) => { if (!WardWindow.anyOpen) return; if (isWardActor(t.actor)) WardWindow.refreshAll(); else if (t.actor) WardWindow.refresh(t.actor); });
   Hooks.on("updateItem", (item) => { if (WardWindow.anyOpen && item.system?.identifier === BOOK) WardWindow.refresh(item.parent); });
-  Hooks.on("canvasReady", () => { if (WardWindow.anyOpen) WardWindow.refreshAll(); });
+  Hooks.on("canvasReady", () => { if (WardWindow.anyOpen) WardWindow.syncScene(); });
 }

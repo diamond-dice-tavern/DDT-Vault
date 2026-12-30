@@ -333,3 +333,9 @@ test("drow stays an accepted input word, but nothing the Forge creates says it",
   assert.equal(a.system.details.type.subtype, "Elf (dark elf)");
   assert.match(a.system.details.biography.value, /dark elf/);
 });
+
+test("the Forge's main text input has an accessible name", async () => {
+  const f = F.newForge(); f.text = "a guard";
+  const html = F.forgeTab(f, await F.prepareForge(f, [tok("guard", "Guard", { cr: 0.125 })]), false);
+  assert.match(html, /<input type="text" data-forge="text"[^>]*aria-label="[^"]+"/);
+});

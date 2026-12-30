@@ -456,7 +456,7 @@ export function forgeTab(f, prep, busy) {
       <div class="ddt-vault-grid ddt-forge-grid">${plan.tokens.map((r, i) => `<button type="button" class="ddt-forge-pick" data-forge-pick="${esc(r.c.slug)}" aria-pressed="${(f.pick ?? plan.tokens[0].c.slug) === r.c.slug}" ${off}><img class="ddt-vault-card-art" src="${esc(thumbOf(r.c))}" alt=""><span>${esc(r.c.name)}${i === 0 && r.exact ? ` · ${esc(L("Forge.Exact"))}` : ""}</span></button>`).join("")}</div>`
       : `<p class="ddt-forge-warn">${esc(L("Forge.NoToken"))}</p>`}</fieldset>` : "";
   return `<section class="ddt-forge"><p>${esc(L("Forge.Intro"))}</p>
-    <div class="ddt-forge-ask"><input type="text" data-forge="text" value="${esc(f.text)}" placeholder="${esc(L("Forge.Placeholder"))}" ${off}>
+    <div class="ddt-forge-ask"><input type="text" data-forge="text" aria-label="${esc(L("Forge.Tab"))}: ${esc(L("Forge.Placeholder"))}" value="${esc(f.text)}" placeholder="${esc(L("Forge.Placeholder"))}" ${off}>
       <button type="button" data-forge-act="preview" ${off}><i class="fa-solid fa-eye" inert></i> ${esc(L("Forge.PreviewButton"))}</button></div>
     ${chips}${noBase}${toks}
     <div class="ddt-forge-actions">

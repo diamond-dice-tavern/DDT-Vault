@@ -106,7 +106,6 @@ export { sourceSwitch };
 export function compScanHtml(s, packs) {
   const st = s.comp ??= { packId: "", rows: null, ticked: new Set() };
   const off = s.busy ? "disabled" : "", rows = st.rows ?? [];
-  const pack = packs.find((p) => p.id === st.packId);
   const ticked = rows.filter((r) => st.ticked.has(r.id) && live(r));
   const applyN = ticked.filter((r) => r.editable).length, importN = ticked.filter((r) => !r.editable).length;
   const restoreN = rows.filter((r) => st.ticked.has(r.id) && r.restorable && r.editable).length;

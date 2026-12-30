@@ -13,6 +13,8 @@
       "Ward": "Ward",
       "Distance": "Distance",
       "State": "State",
+      "Actions": "Actions",
+      "NotHere": "The wards only answer on the highway's own scenes.",
       "Active": "Active",
       "Dormant": "Dormant",
       "Study": "Study",
