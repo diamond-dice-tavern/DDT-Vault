@@ -2,7 +2,11 @@
 
 Free animated token art for official D&D monsters and SRD vehicles, for Foundry VTT v14 and dnd5e.
 
-- **Browse** the tokens by book, adventure, creature type and size, and watch each one move.
+<p align="center">
+  <img src="docs/readme/vault-browse.webp" alt="The Vault's Browse tab: search suggestions for creatures and books, the token grid and a Storm Giant's details" width="100%">
+</p>
+
+- **Browse** the tokens by book, adventure, creature type and size, and watch each one move. Start typing and the search suggests creatures, books and adventures (arrow keys and Enter work too).
 - **Copy link** downloads the token into your data folder, then copies its path to paste into any token's or actor's image field.
 - **Download** a token into your own data folder, where it stays even if you update or remove the Vault.
 - **Put it on your actors:** actors with the creature's name come first, or search your Actors tab for any other. The old art is kept, so you can put it back.
@@ -10,6 +14,11 @@ Free animated token art for official D&D monsters and SRD vehicles, for Foundry 
 - **Always current:** the token list is read live from the Vault's server, so new tokens show up without a module update (offline, the list inside the module is used). When a token is repainted, actors wearing the old version get an **Update art** button; nothing changes until you press it.
 - **Scan:** one button finds every actor in your world that matches one of our creatures (also with a "(Warrior)" suffix or a trailing number), lists them with their current and our art and how many tokens are placed, and puts our art on all the ticked ones. Everything not already ours starts ticked; the old art can be put back.
 - **Your modules:** a checklist of what the Vault can use in your world.
+- **Patron:** link your Patreon to unlock our own creatures and characters, for members of Diamond Dice Tavern. What you download stays yours if your membership ends. Everything for official books and adventures stays free in Browse.
+
+<p align="center">
+  <img src="docs/readme/vault-patron.webp" alt="The Vault's Patron tab: the membership card, a creatures and characters switch, and our premium tokens" width="100%">
+</p>
 
 Actors imported from D&D Beyond get their art back from it on the next import: apply ours again afterwards.
 
