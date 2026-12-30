@@ -162,7 +162,7 @@ test("the import hints say plainly that importing again resets the imported docu
 test("importPack: files, folders, items, actors, scenes and journal are created and flagged", async () => {
   reset();
   const calls = [], progress = [];
-  const { sources, ...n } = await pi.importPack(pack, { fetcher: fetcherFor(bundle(), calls), onProgress: (d, t) => progress.push([d, t]) });
+  const { sources, pregens: _p, ...n } = await pi.importPack(pack, { fetcher: fetcherFor(bundle(), calls), onProgress: (d, t) => progress.push([d, t]) });
   assert.deepEqual(sources.map((x) => x.from), ["recipe", "recipe", "recipe"]);
   assert.deepEqual(n, { items: 2, actors: 3, scenes: 1, journal: 1 });
   assert.ok(calls.every((c) => c.auth === "Bearer pass-1"), "every file is fetched with the pass");
@@ -402,4 +402,55 @@ test("the placed flag never records undefined (a token the GM added by hand has 
   scene.tokens.push({ id: "hand", name: "By hand", flags: {} });
   await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
   assert.ok(scene.flags["ddt-vault"].placed.every((x) => typeof x === "string"), JSON.stringify(scene.flags["ddt-vault"].placed));
+});
+
+const freeKey = (name, ext = "webp") => `t0/packs/starter/${name}-0123456789.${ext}`;
+const freeBundle = () => ({
+  schema: 1, slug: "starter", name: "Starter", tier: 0, files: { "map-a": freeKey("map-a") }, items: [],
+  actors: [{ key: "hero", srd: "Commoner", pregen: true, overrides: { name: "Torvi", bare: true } }, { key: "rat", srd: "Skeleton", overrides: { name: "Rat" } }],
+  scenes: [{ key: "s", name: "Road", background: "map-a", width: 1000, height: 1000, tokens: [{ actor: "hero", x: 100, y: 100 }] }], journal: [],
+});
+const freePack = { slug: "starter", name: "Starter", tier: 0, rev: "r7", files: { bundle: "t0/packs/starter/bundle-0123456789.json" } };
+const freeFetcher = (b, calls) => async (url, opts) => {
+  calls.push({ url, auth: opts?.headers?.Authorization });
+  return { status: 200, ok: true, blob: async () => new Blob([url.endsWith("bundle-0123456789.json") ? JSON.stringify(b) : "img"]) };
+};
+
+test("free pack: imported from the public bucket with no pass, even when no Patreon link exists", async () => {
+  reset(); pass = undefined;
+  const calls = [];
+  const out = await pi.importPack(freePack, { fetcher: freeFetcher(freeBundle(), calls) });
+  assert.ok(calls.length >= 2 && calls.every((c) => c.auth === undefined && c.url.startsWith("https://vault.woodlandwilds.com/packs/free/t0/packs/starter/")), "no pass, only the free bucket");
+  assert.deepEqual([out.actors, out.scenes], [2, 1]);
+  assert.ok(uploads.every((u) => u.dir === "ddt-vault/packs/starter"), "art goes to the module data folder");
+  assert.equal(world.scenes[0].tokens.length, 1);
+});
+
+test("free pack: pregenerated actors are flagged and reported, the revision is kept on the pack folders, importing again adds nothing", async () => {
+  reset(); pass = undefined;
+  const out = await pi.importPack(freePack, { fetcher: freeFetcher(freeBundle(), []) });
+  const torvi = world.actors.find((a) => a.name === "Torvi"), rat = world.actors.find((a) => a.name === "Rat");
+  assert.equal(torvi.flags["ddt-vault"].pregen, true);
+  assert.equal(rat.flags["ddt-vault"].pregen, undefined);
+  assert.deepEqual(out.pregens, [torvi.id]);
+  assert.ok(world.folders.filter((f) => f.flags["ddt-vault"].pack === "starter").every((f) => f.flags["ddt-vault"].rev === "r7"));
+  const before = [world.actors.length, world.folders.length, world.scenes.length];
+  await pi.importPack({ ...freePack, rev: "r8" }, { fetcher: freeFetcher(freeBundle(), []) });
+  assert.deepEqual([world.actors.length, world.folders.length, world.scenes.length], before);
+  assert.ok(world.folders.filter((f) => f.flags["ddt-vault"].pack === "starter").every((f) => f.flags["ddt-vault"].rev === "r8"));
+});
+
+test("free pack: the GM's own actor of that name is dressed, never replaced, and still counts as a pregen", async () => {
+  reset(); pass = undefined;
+  const mine = await Actor.create({ name: "Torvi", type: "character", system: { details: { cr: 3 } } });
+  const out = await pi.importPack(freePack, { fetcher: freeFetcher(freeBundle(), []) });
+  assert.equal(world.actors.filter((a) => a.name === "Torvi").length, 1);
+  assert.equal(mine.system.details.cr, 3, "their stats untouched");
+  assert.deepEqual(out.pregens, [mine.id]);
+});
+
+test("free pack: a bundle from the paid folder is refused", async () => {
+  reset(); pass = undefined;
+  const b = freeBundle(); b.files["map-a"] = key("map-a");
+  await assert.rejects(() => pi.importPack(freePack, { fetcher: freeFetcher(b, []) }), /could not be read/);
 });

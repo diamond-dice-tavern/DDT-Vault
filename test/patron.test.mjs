@@ -89,3 +89,42 @@ test("premium catalog: packs and actor recipes are read only when their keys are
   assert.deepEqual((await p.loadPremium({ fetcher: async () => res(404, {}) })).packs, [], "an unreachable catalog has no packs");
   p.resetPremium();
 });
+
+const freePack = { slug: "starter", name: "Starter", rev: "r1", tier: 0, files: { bundle: "t0/packs/starter/bundle-0123456789.json", thumb: "t0/packs/starter/thumb-0123456789.webp" } };
+
+test("validFreePack: tier 0 only, files inside its own t0 folder", () => {
+  assert.ok(p.validFreePack(freePack));
+  assert.ok(p.validFreePack({ ...freePack, files: { bundle: freePack.files.bundle } }), "the thumbnail is optional");
+  assert.ok(!p.validFreePack({ ...freePack, tier: 1 }), "a paid pack is never read from the free index");
+  assert.ok(!p.validFreePack({ ...freePack, files: { bundle: "t1/packs/starter/bundle-0123456789.json" } }));
+  assert.ok(!p.validFreePack({ ...freePack, files: { bundle: "t0/packs/other/bundle-0123456789.json" } }));
+  assert.ok(!p.validFreePack({ ...freePack, slug: "../x" }));
+  assert.ok(!p.validFreePack(null));
+});
+
+test("loadFree: keeps valid entries, and is empty (coming soon) when the index is missing or broken", async () => {
+  p.resetFree();
+  const urls = [];
+  const ok = await p.loadFree({ fetcher: async (u) => { urls.push(u); return res(200, { packs: [freePack, { ...freePack, tier: 2 }, { nope: 1 }] }); } });
+  assert.deepEqual(ok.packs.map((x) => x.slug), ["starter"]);
+  assert.deepEqual(urls, ["https://vault.woodlandwilds.com/packs/free/index.json"]);
+  for (const f of [async () => res(404), async () => { throw new Error("offline"); }, async () => res(200, { packs: "x" })]) {
+    p.resetFree();
+    assert.deepEqual((await p.loadFree({ fetcher: f })).packs, []);
+  }
+  p.resetFree();
+});
+
+test("fetchPack: tier 0 comes from the public bucket with no pass, paid tiers keep the pass", async () => {
+  saved = {};
+  let seen;
+  const blob = await p.fetchPack(freePack, "bundle", { fetcher: async (u, init) => { seen = { u, init }; return res(200); } });
+  assert.equal(seen.u, "https://vault.woodlandwilds.com/packs/free/t0/packs/starter/bundle-0123456789.json");
+  assert.equal(seen.init.headers, undefined, "no Authorization header");
+  assert.equal(await blob.text(), "x");
+  await assert.rejects(p.fetchPack(freePack, "bundle", { fetcher: async () => res(404) }), /HTTP 404/);
+  for (const bad of ["t1/packs/starter/b-0123456789.json", "t0/packs/starter/../../x.json", "https://evil.example/x.json"]) {
+    await assert.rejects(p.fetchPack({ tier: 0, files: { bundle: bad } }, "bundle", { fetcher: async () => res(200) }), /bad key/);
+  }
+  await assert.rejects(p.fetchPack({ tier: 1, files: { bundle: "t1/packs/x/bundle-0123456789.json" } }, "bundle", { fetcher: async () => res(200) }), /relink/, "a paid pack with no pass is refused");
+});

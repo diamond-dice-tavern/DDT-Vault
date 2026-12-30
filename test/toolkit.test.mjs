@@ -31,16 +31,17 @@ test("every toolkit string exists in en.json", () => {
   for (const t of tk.TIPS) assert.ok(get(lang, `DDTVAULT.${t}`), t);
 });
 
-test("toolkitTab: six cards with a button each, links open in a new tab safely, GM-only cards hidden for players", () => {
+test("toolkitTab: eight cards with a button each, links open in a new tab safely, GM-only cards hidden for players", () => {
   const html = tk.toolkitTab({ gm: true, patron: { linked: true, level: 1, expired: false } });
-  for (const a of ["tk-forge", "tk-decks", "tk-import", "tk-wards", "tk-automation", "tk-scan"]) assert.match(html, new RegExp(`data-action="${a}"`));
-  assert.equal([...html.matchAll(/<article/g)].length, 6);
+  for (const a of ["tk-forge", "tk-decks", "tk-import", "tk-starter", "tk-assign", "tk-wards", "tk-automation", "tk-scan"]) assert.match(html, new RegExp(`data-action="${a}"`));
+  assert.equal([...html.matchAll(/<article/g)].length, 8);
   assert.match(html, /target="_blank" rel="noopener"/);
   assert.match(html, /aria-labelledby/);
   const player = tk.toolkitTab({ gm: false, patron: { linked: false, level: -1 } });
   assert.doesNotMatch(player, /data-action="tk-forge"/);
   assert.doesNotMatch(player, /data-action="tk-decks"/);
   assert.doesNotMatch(player, /data-action="tk-automation"/, "the automation check is GM only");
+  assert.doesNotMatch(player, /tk-starter|tk-assign/, "importing and assigning are the GM's");
 });
 
 test("pack import card shows its gate and never offers a bypass", () => {
@@ -97,4 +98,24 @@ test("the Wards card refuses on scenes that are not pack scenes", () => {
   const body = src.slice(src.indexOf("#openTool(tk) {"), src.indexOf("this.state.tab = tk.tab"));
   assert.match(body, /isPackScene\(canvas\.scene\)/);
   assert.match(body, /L\("Wards\.NotHere"\)/);
+});
+
+test("starter card: coming soon until the free index lists a pack, then Import, Update, or Import again", () => {
+  const pack = { slug: "starter", rev: "r2" };
+  assert.deepEqual(tk.starterState(null, []), { mode: "soon", label: "Toolkit.Starter.Soon", disabled: true });
+  assert.equal(tk.starterState(pack, []).mode, "import");
+  assert.equal(tk.starterState(pack, [{ flags: { "ddt-vault": { pack: "other", rev: "r2" } } }]).mode, "import");
+  assert.equal(tk.starterState(pack, [{ flags: { "ddt-vault": { pack: "starter", rev: "r1" } } }]).mode, "update");
+  assert.equal(tk.starterState(pack, [{ flags: { "ddt-vault": { pack: "starter", rev: "r2" } } }]).mode, "again");
+  const busy = tk.starterState(pack, [], "Importing 3 of 9");
+  assert.deepEqual([busy.mode, busy.disabled, busy.text], ["busy", true, "Importing 3 of 9"]);
+  const soon = tk.toolkitTab({ gm: true, patron: { linked: false, level: -1 }, starter: {} });
+  assert.match(soon, /data-action="tk-starter"[^>]*disabled/);
+  assert.match(soon, /Coming soon/);
+  const ready = tk.toolkitTab({ gm: true, patron: { linked: false, level: -1 }, starter: { pack, folders: [] } });
+  assert.doesNotMatch(ready, /data-action="tk-starter"[^>]*disabled/);
+  assert.match(ready, /Import starter adventure/);
+  assert.doesNotMatch(ready, /Patreon.*starter|Needs a linked Patreon[^<]*<\/p>\s*<button[^>]*tk-starter/, "no Patreon gate on the free card");
+  assert.deepEqual(tk.target("tk-starter"), { starter: true });
+  assert.deepEqual(tk.target("tk-assign"), { assign: true });
 });

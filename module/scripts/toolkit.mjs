@@ -1,9 +1,9 @@
 /**
- * The Toolkit tab: one place for the GM's tools (Forge, pack import, Wards, compendium scan, Automation check) and the GM starter guide.
+ * The Toolkit tab: one place for the GM's tools (Forge, Decks, pack import, Starter adventure, Assign players, Wards, Automation check, compendium scan) and the GM starter guide.
  * Pure: it only builds HTML and says where each button goes; the Vault window does the opening, so every gate
  * (Patreon, GM-only) stays where it already is.
  */
-import { L, esc } from "./catalog.mjs";
+import { ID, L, esc } from "./catalog.mjs";
 
 const SITE = "https://tavern.woodlandwilds.com";
 export const GUIDE_LINKS = [
@@ -16,8 +16,10 @@ export const TIPS = ["Toolkit.Tip.One", "Toolkit.Tip.Two", "Toolkit.Tip.Three"];
 /** gm: only the GM sees it; gate: its Patreon gate state is shown on the card. */
 export const CARDS = [
   { id: "forge", action: "tk-forge", icon: "fa-hammer", title: "Toolkit.Forge.Title", text: "Toolkit.Forge.Text", button: "Toolkit.Forge.Button", gm: true },
-  { id: "import", action: "tk-import", icon: "fa-box-open", title: "Toolkit.Import.Title", text: "Toolkit.Import.Text", button: "Toolkit.Import.Button", gate: true },
   { id: "decks", action: "tk-decks", icon: "fa-clone", title: "Toolkit.Decks.Title", text: "Toolkit.Decks.Text", button: "Toolkit.Decks.Button", gm: true },
+  { id: "import", action: "tk-import", icon: "fa-box-open", title: "Toolkit.Import.Title", text: "Toolkit.Import.Text", button: "Toolkit.Import.Button", gate: true },
+  { id: "starter", action: "tk-starter", icon: "fa-map-location-dot", title: "Toolkit.Starter.Title", text: "Toolkit.Starter.Text", button: "Toolkit.Starter.Soon", gm: true, starter: true },
+  { id: "assign", action: "tk-assign", icon: "fa-user-group", title: "Toolkit.Assign.Title", text: "Toolkit.Assign.Text", button: "Toolkit.Assign.Button", gm: true },
   { id: "wards", action: "tk-wards", icon: "fa-book-sparkles", title: "Toolkit.Wards.Title", text: "Toolkit.Wards.Text", button: "Toolkit.Wards.Button" },
   { id: "automation", action: "tk-automation", icon: "fa-gears", title: "Toolkit.Automation.Title", text: "Toolkit.Automation.Text", button: "Toolkit.Automation.Button", gm: true },
   { id: "scan", action: "tk-scan", icon: "fa-magnifying-glass", title: "Toolkit.Scan.Title", text: "Toolkit.Scan.Text", button: "Toolkit.Scan.Button", gm: true },
@@ -32,6 +34,8 @@ export function target(action) {
     case "tk-scan": return { tab: "scan", source: "packs" };
     case "tk-wards": return { wards: true };
     case "tk-automation": return { automation: true };
+    case "tk-assign": return { assign: true };
+    case "tk-starter": return { starter: true };
     default: return null;
   }
 }
@@ -51,14 +55,30 @@ export function wardActor(controlled, character) {
   return controlled.map((t) => t.actor).find(has) ?? (has(character) ? character : null);
 }
 
-export function toolkitTab({ gm, patron }) {
+/**
+ * The starter adventure card's state from the free index: no pack yet is "soon"; a pack never imported is "import";
+ * one whose installed revision (kept on its root folders) differs is "update"; the same revision is "again".
+ * busy: the progress text while it imports.
+ */
+export function starterState(pack, folders = [], busy = "") {
+  if (!pack) return { mode: "soon", label: "Toolkit.Starter.Soon", disabled: true };
+  if (busy) return { mode: "busy", label: null, text: busy, disabled: true };
+  const mine = folders.filter((f) => f.flags?.[ID]?.pack === pack.slug);
+  if (!mine.length) return { mode: "import", label: "Toolkit.Starter.Import" };
+  return mine.some((f) => f.flags?.[ID]?.rev !== pack.rev) ? { mode: "update", label: "Toolkit.Starter.Update" } : { mode: "again", label: "Toolkit.Starter.Again" };
+}
+
+export function toolkitTab({ gm, patron, starter }) {
   const cards = CARDS.filter((c) => gm || !c.gm).map((c) => {
     const gate = c.gate ? importGate(patron) : null;
+    const st = c.starter ? starterState(starter?.pack, starter?.folders, starter?.busy) : null;
+    const label = st ? (st.text ?? L(st.label)) : L(c.button);
     return `<article class="ddt-vault-tk-card" aria-labelledby="ddt-tk-${c.id}">
       <h3 id="ddt-tk-${c.id}"><i class="fa-solid ${c.icon}" inert></i> ${esc(L(c.title))}</h3>
       <p>${esc(L(c.text))}</p>
       ${gate ? `<p class="ddt-vault-tk-gate" data-gate="${gate}"><i class="fa-solid ${gate === "Ready" ? "fa-circle-check" : "fa-lock"}" inert></i> ${esc(L(`Toolkit.Gate.${gate}`))}</p>` : ""}
-      <button type="button" data-action="${c.action}" aria-describedby="ddt-tk-${c.id}">${esc(L(c.button))}</button>
+      ${st?.mode === "soon" ? `<p class="ddt-vault-tk-gate">${esc(L("Toolkit.Starter.SoonText"))}</p>` : ""}
+      <button type="button" data-action="${c.action}" aria-describedby="ddt-tk-${c.id}"${st?.disabled ? " disabled" : ""}>${esc(label)}</button>
     </article>`;
   }).join("");
   return `<section class="ddt-vault-tk">
