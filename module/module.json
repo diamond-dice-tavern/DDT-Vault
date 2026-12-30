@@ -35,6 +35,7 @@
       }
     ]
   },
+  "socket": true,
   "esmodules": [
     "scripts/vault.mjs"
   ],
