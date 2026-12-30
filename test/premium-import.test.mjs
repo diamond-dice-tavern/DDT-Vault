@@ -10,7 +10,7 @@ const fmt = (k, d = {}) => Object.entries(d).reduce((t, [a, b]) => t.replace(`{$
 // A small in-memory world: documents with flags, embedded collections, a file picker and one SRD compendium.
 let seq = 0;
 const setAt = (o, path, v) => { const ks = path.split("."), last = ks.pop(); ks.reduce((x, k) => (x[k] ??= {}), o)[last] = v; };
-const EMBED = { Item: "items", Wall: "walls", AmbientLight: "lights", Region: "regions", Token: "tokens", Level: "levels", JournalEntryPage: "pages" };
+const EMBED = { Item: "items", Wall: "walls", AmbientLight: "lights", Region: "regions", Token: "tokens", Level: "levels", JournalEntryPage: "pages", Note: "notes" };
 function collection(world, name, extra = {}) {
   const docs = world[name] = [];
   return class Doc {
@@ -530,4 +530,133 @@ test("pregen import: the GM's own character of that name is dressed, never rebui
   assert.equal(world.actors.length, 1);
   assert.deepEqual(mine.items.map((i) => i.name), ["My Axe"]);
   assert.deepEqual(out.pregens, [mine.id]);
+});
+
+// ---- Pack fields: token as/elevation/rotation/light, scene notes/patrols/partyStart, itemEdits, SRD items, image pages ----
+const fieldBundle = () => {
+  const b = bundle();
+  b.journal = [{ key: "note", name: "GM note", pages: [{ name: "Act 1", html: "<p>One.</p>" }, { name: "Handout", image: "map-a", caption: "A map" }, { name: "Lost", image: "not-shipped" }] }];
+  b.scenes[0].tokens = [{ actor: "gatekeeper", x: 300, y: 300, unlinked: true, as: "Sleeping guard", elevation: 10, rotation: 62,
+    light: { bright: 20, dim: 40, color: "#ffa64d", alpha: 0.2, angle: 90, animation: { type: "torch", speed: 5, intensity: 5 } } }];
+  b.scenes[0].groups = [];
+  b.scenes[0].notes = [{ name: "The gate", x: 100, y: 200, page: "Act 1" }, { name: "Secret", x: 5, y: 6, page: "Act 1", gmOnly: true }];
+  b.scenes[0].patrols = [{ who: "Garrick", id: "P1", speed: 4, waypoints: [[10, 20], [30, 40]], pauses: { 0: 2 }, note: "Torch <moves> with him" }];
+  b.scenes[0].partyStart = [[100, 100], [200, 100], [100, 200], [200, 200]];
+  return b;
+};
+const pins = (scene) => scene.notes.map((n) => [n.text, n.x, n.y, !!n.entryId, n.flags["ddt-vault"].gmOnly ?? false]);
+
+test("pack fields: a token's as, elevation, rotation and light land on the placed token", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(fieldBundle()) });
+  const t = world.scenes[0].tokens[0];
+  assert.equal(t.name, "Sleeping guard"); assert.equal(t.elevation, 10); assert.equal(t.rotation, 62);
+  assert.deepEqual([t.light.bright, t.light.dim, t.light.angle, t.light.color, t.light.animation.type, t.light.animation.speed], [20, 40, 90, "#ffa64d", "torch", 5]);
+  assert.equal(t.actorLink, false);
+});
+
+test("pack fields: notes pin the imported journal pages, patrols and party start are stored, patrols get a GM-only journal", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(fieldBundle()) });
+  const scene = world.scenes[0], entry = world.journal.find((j) => j.name === "GM note"), page = entry.pages.find((p) => p.name === "Act 1");
+  assert.deepEqual(pins(scene), [["The gate", 150, 225, true, false], ["Secret", 55, 31, true, true], ["Party start", 200, 175, false, false]], "shifted by the scene padding; the start pin is the middle of the points");
+  assert.deepEqual([scene.notes[0].entryId, scene.notes[0].pageId], [entry.id, page.id]);
+  assert.equal(scene.flags["ddt-vault"].patrols[0].who, "Garrick");
+  assert.deepEqual(scene.flags["ddt-vault"].partyStart, [[100, 100], [200, 100], [100, 200], [200, 200]]);
+  const pj = world.journal.find((j) => j.name === "Demo Pack: guard patrols (GM)");
+  assert.equal(pj.ownership.default, 0);
+  assert.match(pj.pages[0].text.content, /Garrick \(P1\)/); assert.match(pj.pages[0].text.content, /10,20 &gt; 30,40|10,20 > 30,40/); assert.match(pj.pages[0].text.content, /&lt;moves>/);
+});
+
+test("pack fields: image pages use the pack's picture and a page whose picture is not shipped is skipped", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(fieldBundle()) });
+  const pages = world.journal.find((j) => j.name === "GM note").pages;
+  assert.deepEqual(pages.map((p) => [p.name, p.type]), [["Act 1", "text"], ["Handout", "image"]]);
+  assert.equal(pages[1].src, "ddt-vault/packs/demo/map-a-0123456789.webp"); assert.equal(pages[1].image.caption, "A map");
+});
+
+test("pack fields: importing again changes nothing twice (pins, patrol journal, start pin, pages)", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(fieldBundle()) });
+  await pi.importPack(pack, { fetcher: fetcherFor(fieldBundle()) });
+  const scene = world.scenes[0];
+  assert.equal(scene.notes.length, 3); assert.equal(world.journal.length, 2); assert.equal(world.scenes.length, 1); assert.equal(scene.tokens.length, 1);
+  assert.equal(world.journal.find((j) => j.name === "GM note").pages.length, 2);
+  assert.equal(world.journal.find((j) => /patrols/.test(j.name)).pages.length, 1);
+  assert.equal(scene.notes[0].entryId, world.journal.find((j) => j.name === "GM note").id, "pins follow the journal page ids of the second import");
+});
+
+test("pack fields: validBundle refuses bad token, note, patrol, start and page fields", () => {
+  const bad = (edit) => { const b = fieldBundle(); edit(b.scenes[0], b); return pi.validBundle(b, pack); };
+  assert.ok(pi.validBundle(fieldBundle(), pack));
+  assert.ok(!bad((s) => { s.tokens[0].as = ""; })); assert.ok(!bad((s) => { s.tokens[0].elevation = "10"; })); assert.ok(!bad((s) => { s.tokens[0].rotation = NaN; }));
+  assert.ok(!bad((s) => { s.tokens[0].light = "torch"; })); assert.ok(!bad((s) => { s.tokens[0].light.color = "orange"; })); assert.ok(!bad((s) => { s.tokens[0].light.dim = "40"; }));
+  assert.ok(!bad((s) => { s.tokens[0].light.animation = { speed: 1 }; }));
+  assert.ok(!bad((s) => { s.notes[0].page = "No such page"; }), "a pin must name a page of the bundle's journal");
+  assert.ok(!bad((s) => { s.notes[0].x = "1"; })); assert.ok(!bad((s) => { s.notes[0].name = ""; })); assert.ok(!bad((s) => { s.notes = "x"; }));
+  assert.ok(!bad((s) => { s.patrols[0].waypoints = [[1]]; })); assert.ok(!bad((s) => { s.patrols[0].speed = "4"; })); assert.ok(!bad((s) => { delete s.patrols[0].who; }));
+  assert.ok(!bad((s) => { s.patrols[0].pauses = { 0: "two" }; }));
+  assert.ok(!bad((s) => { s.partyStart = []; })); assert.ok(!bad((s) => { s.partyStart = [[1]]; }));
+  assert.ok(!bad((_s, b) => { b.journal[0].pages[1] = { name: "Handout" }; }), "a page needs html or an image");
+  assert.ok(bad((_s) => {}), "unchanged is fine");
+});
+
+const SPY = { _id: "spy1", name: "Spy", type: "npc", system: { details: { cr: 1 }, traits: {} }, img: "spy.webp", prototypeToken: { name: "Spy" }, items: [
+  { _id: "sw", name: "Shortsword", type: "weapon", system: { description: { value: "old" }, damage: { base: { number: 1, denomination: 6, types: ["piercing"] } }, activities: {
+    atk: { type: "attack", damage: { includeBase: true, parts: [{ number: 2, denomination: 6, types: ["poison"] }, { number: 1, denomination: 4, types: ["fire", "poison"] }] } } } } },
+  { _id: "mu", name: "Multiattack", type: "feat", system: { description: { value: "<p>two</p>" } } }] };
+const itemPack = (docs) => ({ getIndex: async () => docs.map(({ _id, name, type }) => ({ _id, name, type })), getDocument: async (id) => ({ toObject: () => structuredClone(docs.find((d) => d._id === id)) }) });
+const potion = { _id: "pot1", name: "Potion of Healing", type: "consumable", system: { quantity: 1 } };
+
+test("pack fields: itemEdits drop damage types and set descriptions on the actor's copy, never on the compendium", async () => {
+  reset(); SRD.push(SPY);
+  try {
+    const b = fieldBundle();
+    b.actors.push({ key: "magpie", srd: "Spy", overrides: { name: "The Magpie", itemEdits: [{ name: "Shortsword", dropDamage: ["poison"] }, { name: "Multiattack", description: "<p>one</p>" }, { name: "Nothing Here", description: "x" }] } });
+    await pi.importPack(pack, { fetcher: fetcherFor(b) });
+    const items = world.actors.find((a) => a.name === "The Magpie").items, sw = items.find((i) => i.name === "Shortsword");
+    assert.deepEqual(sw.system.activities.atk.damage.parts.map((p) => p.types), [["fire"]], "the all-poison part goes and poison leaves the mixed part");
+    assert.deepEqual(sw.system.damage.base.types, ["piercing"]);
+    assert.equal(items.find((i) => i.name === "Multiattack").system.description.value, "<p>one</p>");
+    assert.equal(SPY.items[0].system.activities.atk.damage.parts.length, 2, "the compendium document is untouched");
+  } finally { SRD.pop(); }
+});
+
+test("pack fields: itemEdits empties base damage that is only a dropped type, and validRecipe refuses an empty edit", () => {
+  const d = { items: [{ name: "Bite", system: { damage: { base: { number: 1, denomination: 4, types: ["poison"] } } } }] };
+  pi.applyItemEdits(d, [{ name: "Bite", dropDamage: ["poison"] }]);
+  assert.deepEqual([d.items[0].system.damage.base.number, d.items[0].system.damage.base.types], [null, []]);
+  assert.ok(!pi.validRecipe({ srd: "Spy", overrides: { itemEdits: [{ name: "Bite" }] } }), "an edit that changes nothing");
+  assert.ok(!pi.validRecipe({ srd: "Spy", overrides: { itemEdits: [{ name: "Bite", dropDamage: [] }] } }));
+  assert.ok(!pi.validRecipe({ srd: "Spy", overrides: { itemEdits: "x" } }));
+  assert.ok(pi.validRecipe({ srd: "Spy", overrides: { itemEdits: [{ name: "Bite", description: "<p>x</p>" }] } }));
+});
+
+test("pack fields: SRD items named by a bundle come from the GM's compendium, onto the actor or into the pack's Items folder, once", async () => {
+  reset(); game.packs.set("dnd5e.equipment24", itemPack([potion]));
+  const b = fieldBundle();
+  b.srdItems = [{ name: "Potion of Healing", qty: 3 }];
+  b.actors[1].overrides.srdItems = ["Potion of Healing"];
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  const loose = world.items.filter((i) => i.name === "Potion of Healing");
+  assert.equal(loose.length, 1, "one world item, updated in place"); assert.equal(loose[0].system.quantity, 3);
+  assert.equal(loose[0].flags["ddt-vault"].source, "srditem:Potion of Healing");
+  assert.deepEqual(world.actors.find((a) => a.name === "Ward").items.map((i) => i.name), ["Potion of Healing"], "on the named actor, and not doubled by the second import");
+});
+
+test("pack fields: an SRD item the GM's compendiums lack stops the import with a readable message", async () => {
+  reset(); game.packs.set("dnd5e.equipment24", itemPack([]));
+  const b = fieldBundle(); b.srdItems = ["Potion of Healing"];
+  await assert.rejects(pi.importPack(pack, { fetcher: fetcherFor(b) }), /Potion of Healing was not found|Potion of Healing/);
+  assert.ok(!pi.validBundle({ ...fieldBundle(), srdItems: [{ qty: 2 }] }, pack));
+});
+
+test("the real Dawnkeeper bundle validates and carries no field the importer ignores", () => {
+  const real = read("test/fixtures/dawnkeeper-bundle.json"), p = { slug: "dawnkeeper", name: real.name, tier: 0 };
+  assert.ok(pi.validBundle(real, p), "valid");
+  assert.deepEqual(pi.unknownFields(real), []);
+  const seen = JSON.parse(JSON.stringify(real)); seen.scenes[0].tokens[0].colour = "red"; seen.actors[0].mystery = 1;
+  assert.deepEqual(pi.unknownFields(seen), ["actors[0].mystery", "scenes[0].tokens[0].colour"], "an unknown field is named");
 });

@@ -35,21 +35,55 @@ function setAt(o, path, value) {
 const SLUG = /^[a-z0-9-]+$/;
 /** An actor recipe: { srd, pack?, also?: [aliases the GM's own actor may go by], overrides: { name, img, token, bare, system, union, itemRefs } }. */
 export const validRecipe = (r) => isObj(r) && typeof r.srd === "string" && r.srd.length > 0 && (r.overrides == null || isObj(r.overrides))
-  && (r.pack == null || /^[\w-]+\.[\w-]+$/.test(r.pack));
+  && (r.pack == null || /^[\w-]+\.[\w-]+$/.test(r.pack)) && validActorExtras(r);
+
+const str = (v) => typeof v === "string" && v.length > 0;
+/** itemEdits: [{ name, dropDamage?: [damage types], description? }]; srdItems: ["Name" | { name, qty? }]. Both live in overrides (or on the actor). */
+function validActorExtras(a) {
+  for (const o of [a, a.overrides ?? {}]) {
+    if (o.itemEdits != null && !(Array.isArray(o.itemEdits) && o.itemEdits.every((e) => isObj(e) && str(e.name) && (e.dropDamage != null || e.description != null)
+      && (e.dropDamage == null || (Array.isArray(e.dropDamage) && e.dropDamage.length > 0 && e.dropDamage.every(str))) && (e.description == null || typeof e.description === "string")))) return false;
+    if (o.srdItems != null && !validSrdItems(o.srdItems)) return false;
+  }
+  return true;
+}
+const validSrdItems = (l) => Array.isArray(l) && l.every((e) => str(e) || (isObj(e) && str(e.name) && (e.qty == null || (Number.isInteger(e.qty) && e.qty > 0))));
+const srdItemName = (e) => (typeof e === "string" ? e : e.name);
 
 const nums = (a, n) => Array.isArray(a) && (n == null || a.length === n) && a.every((v) => typeof v === "number" && Number.isFinite(v));
 const optList = (v) => v == null || Array.isArray(v);
 /** A scene's walls, lights, tokens and wake groups: the shapes makeScene reads, and actors the bundle really has. */
-function validScene(s, actorKeys) {
+function validScene(s, actorKeys, pageNames) {
   const has = (k) => typeof k === "string" && actorKeys.has(k);
   const placed = (t) => isObj(t) && has(t.actor) && nums([t.x, t.y]);
-  if (![s.walls, s.lights, s.tokens, s.groups].every(optList)) return false;
+  if (![s.walls, s.lights, s.tokens, s.groups, s.notes, s.patrols].every(optList)) return false;
   return (s.walls ?? []).every((w) => isObj(w) && nums(w.c, 4))
     && (s.lights ?? []).every((l) => isObj(l) && nums([l.x, l.y]))
-    && (s.tokens ?? []).every(placed)
+    && (s.tokens ?? []).every((t) => placed(t) && validTokenFields(t))
+    && (s.notes ?? []).every((n) => isObj(n) && str(n.name) && nums([n.x, n.y]) && (n.page == null || (typeof n.page === "string" && pageNames.has(n.page))) && (n.gmOnly == null || typeof n.gmOnly === "boolean"))
+    && (s.patrols ?? []).every(validPatrol)
+    && (s.partyStart == null || (Array.isArray(s.partyStart) && s.partyStart.length > 0 && s.partyStart.every((p) => nums(p, 2))))
     && (s.groups ?? []).every((g) => isObj(g) && typeof g.id === "string" && SLUG.test(g.id) && nums(g.trigger, 4)
       && Array.isArray(g.creatures) && g.creatures.every(placed));
 }
+
+/** A token's optional as (its name on the map), elevation, rotation and light (dim, bright, angle, alpha, color, animation). */
+function validTokenFields(t) {
+  if (t.as != null && !str(t.as)) return false;
+  if (t.elevation != null && !Number.isFinite(t.elevation)) return false;
+  if (t.rotation != null && !Number.isFinite(t.rotation)) return false;
+  const l = t.light;
+  if (l == null) return true;
+  if (!isObj(l) || !["dim", "bright", "angle", "alpha"].every((k) => l[k] == null || Number.isFinite(l[k]))) return false;
+  if (l.color != null && !/^#[0-9a-fA-F]{6}$/.test(l.color)) return false;
+  const a = l.animation;
+  return a == null || (isObj(a) && str(a.type) && ["speed", "intensity"].every((k) => a[k] == null || Number.isFinite(a[k])));
+}
+/** A guard route: who, id, speed, waypoints [[x, y]...], optional pauses { index: rounds }, rotations and a note. Stored and shown, never run. */
+const validPatrol = (p) => isObj(p) && str(p.who) && str(p.id) && Number.isFinite(p.speed) && Array.isArray(p.waypoints) && p.waypoints.every((w) => nums(w, 2))
+  && (p.pauses == null || (isObj(p.pauses) && Object.values(p.pauses).every(Number.isFinite))) && (p.rotations == null || Array.isArray(p.rotations)) && (p.note == null || typeof p.note === "string");
+/** A journal page is html text, or an image page: { name, image: <file name of the bundle>, caption? }. */
+const validPage = (p) => isObj(p) && typeof p.name === "string" && (typeof p.html === "string" || str(p.image)) && (p.caption == null || typeof p.caption === "string");
 
 /** A pack bundle, checked against its catalog entry before anything is fetched or created. */
 export function validBundle(b, pack) {
@@ -61,8 +95,40 @@ export function validBundle(b, pack) {
   if (!["scenes", "actors", "items", "journal"].every((k) => list(k) && unique(k))) return false;
   if (b.folders != null && !(Array.isArray(b.folders) && b.folders.every((f) => isObj(f) && SLUG.test(f.key ?? "") && ["Scene", "Actor", "Item", "JournalEntry"].includes(f.type) && typeof f.name === "string"))) return false;
   const actorKeys = new Set(b.actors.map((a) => a.key));
-  return b.actors.every((a) => validRecipe(a) || validPcActor(a)) && b.scenes.every((s) => validScene(s, actorKeys)) && b.scenes.every((s) => typeof s.name === "string" && typeof s.background === "string" && s.background in b.files
-    && Number.isFinite(s.width) && Number.isFinite(s.height)) && b.items.every((i) => isObj(i.data)) && b.journal.every((j) => Array.isArray(j.pages));
+  if (b.srdItems != null && !validSrdItems(b.srdItems)) return false;
+  if (!b.actors.every(validActorExtras)) return false;
+  const pageNames = new Set(b.journal.flatMap((j) => (Array.isArray(j.pages) ? j.pages : []).map((p) => p?.name)));
+  return b.actors.every((a) => validRecipe(a) || validPcActor(a)) && b.scenes.every((s) => validScene(s, actorKeys, pageNames)) && b.scenes.every((s) => typeof s.name === "string" && typeof s.background === "string" && s.background in b.files
+    && Number.isFinite(s.width) && Number.isFinite(s.height)) && b.items.every((i) => isObj(i.data)) && b.journal.every((j) => Array.isArray(j.pages) && j.pages.every(validPage));
+}
+
+/**
+ * Every field of a bundle that the importer does not read, as paths ("scenes[0].tokens[2].colour"). Empty for a bundle the
+ * importer handles in full. Free-form parts (item data, actor system patches, light and wall settings) are not listed.
+ */
+export function unknownFields(b) {
+  const out = [], K = (o, known, at) => { for (const k of Object.keys(o ?? {})) if (!known.includes(k)) out.push(`${at}.${k}`); };
+  K(b, ["schema", "slug", "name", "tier", "files", "folders", "items", "actors", "scenes", "journal", "srdItems"], "bundle");
+  (b.folders ?? []).forEach((f, i) => K(f, ["key", "type", "name"], `folders[${i}]`));
+  (b.items ?? []).forEach((x, i) => K(x, ["key", "data", "folder"], `items[${i}]`));
+  (b.actors ?? []).forEach((a, i) => {
+    K(a, ["key", "srd", "pack", "also", "folder", "overrides", "pregen", "pc", "ownership", "itemEdits", "srdItems"], `actors[${i}]`);
+    K(a.overrides, ["name", "tokenName", "img", "token", "bare", "system", "union", "itemRefs", "itemEdits", "srdItems", "biography"], `actors[${i}].overrides`);
+    K(a.overrides?.token, ["src", "scale", "squares", "lock"], `actors[${i}].overrides.token`);
+  });
+  (b.scenes ?? []).forEach((s, i) => {
+    const at = `scenes[${i}]`;
+    K(s, ["key", "name", "folder", "background", "width", "height", "grid", "darkness", "globalLight", "walls", "lights", "tokens", "groups", "notes", "patrols", "partyStart"], at);
+    K(s.grid, ["distance", "units"], `${at}.grid`);
+    (s.walls ?? []).forEach((w, j) => K(w, ["c", "door", "ds", "move", "sight", "light", "sound", "dir", "threshold"], `${at}.walls[${j}]`));
+    (s.lights ?? []).forEach((l, j) => K(l, ["x", "y", "walls", "hidden", "config"], `${at}.lights[${j}]`));
+    (s.tokens ?? []).forEach((t, j) => { K(t, ["actor", "x", "y", "hidden", "unlinked", "as", "elevation", "rotation", "light"], `${at}.tokens[${j}]`); K(t.light, ["dim", "bright", "angle", "alpha", "color", "animation"], `${at}.tokens[${j}].light`); });
+    (s.groups ?? []).forEach((g, j) => K(g, ["id", "label", "trigger", "creatures"], `${at}.groups[${j}]`));
+    (s.notes ?? []).forEach((n, j) => K(n, ["name", "x", "y", "page", "gmOnly"], `${at}.notes[${j}]`));
+    (s.patrols ?? []).forEach((p, j) => K(p, ["who", "id", "speed", "waypoints", "rotations", "pauses", "note"], `${at}.patrols[${j}]`));
+  });
+  (b.journal ?? []).forEach((j, i) => { K(j, ["key", "name", "folder", "ownership", "pages"], `journal[${i}]`); (j.pages ?? []).forEach((p, k) => K(p, ["name", "html", "image", "caption"], `journal[${i}].pages[${k}]`)); });
+  return out;
 }
 
 /**
@@ -85,6 +151,47 @@ export function applyRecipe(data, recipe, ctx = {}) {
   const own = (o.itemRefs ?? []).map((k) => ctx.item?.(k)).filter(Boolean).map((i) => { const x = plain(i); delete x._id; return x; });
   out.items = [...(o.bare ? [] : out.items ?? []), ...own];
   return out;
+}
+
+/**
+ * overrides.itemEdits on actor data (a copy, never a compendium document): the embedded item with that name loses the
+ * listed damage types (an activity's damage part made only of them goes; the item's base damage is emptied when it is
+ * only them) and/or gets a new description. An edit naming no item is skipped. Returns the data.
+ */
+export function applyItemEdits(data, edits) {
+  for (const e of edits ?? []) {
+    const drop = new Set(e.dropDamage ?? []);
+    for (const it of (data.items ?? []).filter((x) => x.name === e.name)) {
+      if (e.description != null) it.system = merge(it.system ?? {}, { description: { value: e.description } });
+      if (!drop.size) continue;
+      const only = (types) => (types ?? []).length > 0 && types.every((t) => drop.has(t));
+      const base = it.system?.damage?.base;
+      if (base) { if (only(base.types)) Object.assign(base, { number: null, denomination: 0, bonus: "", types: [], custom: { enabled: false, formula: "" } }); else base.types = (base.types ?? []).filter((t) => !drop.has(t)); }
+      for (const a of Object.values(it.system?.activities ?? {})) {
+        const d = a?.damage;
+        if (!Array.isArray(d?.parts)) continue;
+        d.parts = d.parts.filter((p) => !only(p.types));
+        for (const p of d.parts) p.types = (p.types ?? []).filter((t) => !drop.has(t));
+      }
+    }
+  }
+  return data;
+}
+
+/** The GM's own SRD item of this name (first of these compendiums that has it), as plain data with no _id; null when none has it. */
+export const SRD_ITEM_PACKS = ["dnd5e.equipment24", "dnd5e.items"];
+async function srdItemData(name, qty) {
+  for (const id of SRD_ITEM_PACKS) {
+    const pack = game.packs.get(id);
+    if (!pack) continue;
+    const hit = pickByName(await pack.getIndex(), name);
+    if (!hit) continue;
+    const x = plain((await pack.getDocument(hit._id)).toObject());
+    delete x._id;
+    if (qty) x.system = { ...(x.system ?? {}), quantity: qty };
+    return x;
+  }
+  return null;
 }
 
 const mine = (d, pack, source) => d.flags?.[ID]?.source === source && (d.flags?.[ID]?.pack ?? null) === (pack ?? null);
@@ -189,7 +296,7 @@ if (!event.data?.token?.actor?.hasPlayerOwner) return;
 await game.modules.get("${ID}")?.api?.wakeGroup?.(scene.uuid, behavior.uuid, ${JSON.stringify(group)});`;
 
 async function makeScene(def, ctx) {
-  const { pack, folder, paths, actorOf } = ctx, source = `scene:${def.key}`, bg = paths[def.background];
+  const { pack, folder, paths, actorOf, pages = {} } = ctx, source = `scene:${def.key}`, bg = paths[def.background];
   const tag = { [ID]: { pack, source } };
   let scene = game.scenes.find((s) => mine(s, pack, source));
   const fields = { name: def.name, folder, width: def.width, height: def.height, padding: 0.25, navigation: false, tokenVision: true, fog: { mode: 1 },
@@ -206,6 +313,7 @@ async function makeScene(def, ctx) {
   await scene.deleteEmbeddedDocuments("Wall", scene.walls.filter(ours).map((w) => w.id));
   await scene.deleteEmbeddedDocuments("AmbientLight", scene.lights.filter(ours).map((l) => l.id));
   await scene.deleteEmbeddedDocuments("Region", scene.regions.filter(ours).map((r) => r.id));
+  await scene.deleteEmbeddedDocuments("Note", (scene.notes ?? []).filter(ours).map((n) => n.id));
   const { sceneX: dx, sceneY: dy } = scene.dimensions ?? { sceneX: 0, sceneY: 0 };
   await scene.createEmbeddedDocuments("Wall", (def.walls ?? []).map((w) => ({ ...w, c: [w.c[0] + dx, w.c[1] + dy, w.c[2] + dx, w.c[3] + dy], flags: tag })));
   // KNOWN, NOT PREVENTED (first import logged 19 x "Cannot read properties of undefined (reading 'between')"): AmbientLight
@@ -218,15 +326,16 @@ async function makeScene(def, ctx) {
   const have = new Set(scene.tokens.map((t) => t.flags?.[ID]?.source).filter(Boolean));
   const before = scene.flags?.[ID]?.placed ?? [], seen = new Set([...have, ...before]);
   const tokens = [];
-  const place = async (actorKey, x, y, hidden, source2, extra = {}, unlinked = false) => {
+  const place = async (actorKey, x, y, hidden, source2, extra = {}, unlinked = false, t = {}) => {
     if (seen.has(source2)) return;
     const actor = actorOf(actorKey);
     if (!actor) return;
     const td = (await actor.getTokenDocument({ hidden })).toObject(), size = (td.width ?? 1) * 100;
     seen.add(source2);
-    tokens.push({ ...td, ...(unlinked ? { actorLink: false } : {}), x: x + dx - size / 2, y: y + dy - size / 2, hidden, flags: { ...td.flags, [ID]: { pack, source: source2, ...extra } } });
+    tokens.push({ ...td, ...(unlinked ? { actorLink: false } : {}), ...(t.as ? { name: t.as } : {}), ...(t.elevation != null ? { elevation: t.elevation } : {}),
+      ...(t.rotation != null ? { rotation: t.rotation } : {}), ...(t.light ? { light: { ...(td.light ?? {}), ...plain(t.light), ...(t.light.animation ? { animation: { ...(td.light?.animation ?? {}), ...t.light.animation } } : {}) } } : {}), x: x + dx - size / 2, y: y + dy - size / 2, hidden, flags: { ...td.flags, [ID]: { pack, source: source2, ...extra } } });
   };
-  for (const [i, t] of (def.tokens ?? []).entries()) await place(t.actor, t.x, t.y, !!t.hidden, `token:${def.key}:${i}`, {}, !!t.unlinked);
+  for (const [i, t] of (def.tokens ?? []).entries()) await place(t.actor, t.x, t.y, !!t.hidden, `token:${def.key}:${i}`, {}, !!t.unlinked, t);
   const regions = [];
   for (const g of def.groups ?? []) {
     for (const [i, c] of g.creatures.entries()) await place(c.actor, c.x, c.y, true, `wake:${def.key}:${g.id}:${i}`, { wakeGroup: g.id, wakeLabel: String(g.label ?? "") }, true);
@@ -236,9 +345,35 @@ async function makeScene(def, ctx) {
       behaviors: [{ name: "Wake the group", type: "executeScript", flags: { [ID]: { wakeGroup: g.id } }, system: { events: ["tokenEnter"], source: wakeScript(g.id) } }] });
   }
   if (tokens.length) await scene.createEmbeddedDocuments("Token", tokens);
-  await scene.update({ [`flags.${ID}.placed`]: [...seen].filter(Boolean) });
+  // Map pins: a note per entry, linked to the imported journal page of that name (a pin whose page is missing is a text pin).
+  const pins = (def.notes ?? []).map((n) => ({ x: n.x + dx, y: n.y + dy, text: n.name, fontSize: 32, iconSize: 40, texture: { src: "icons/svg/book.svg" },
+    ...(pages[n.page] ? { entryId: pages[n.page].entryId, pageId: pages[n.page].pageId } : {}), flags: { [ID]: { pack, source: `note:${def.key}`, ...(n.gmOnly ? { gmOnly: true } : {}) } } }));
+  const start = def.partyStart ?? [];
+  if (start.length) {
+    const cx = start.reduce((a, p) => a + p[0], 0) / start.length, cy = start.reduce((a, p) => a + p[1], 0) / start.length;
+    pins.push({ x: Math.round(cx) + dx, y: Math.round(cy) + dy, text: "Party start", fontSize: 32, iconSize: 40, texture: { src: "icons/svg/door-exit.svg" }, flags: { [ID]: { pack, source: `start:${def.key}` } } });
+  }
+  if (pins.length) await scene.createEmbeddedDocuments("Note", pins);
+  // Patrols and the party's start are stored on the scene for a GM to read; nothing here runs them.
+  await scene.update({ [`flags.${ID}.placed`]: [...seen].filter(Boolean), [`flags.${ID}.patrols`]: plain(def.patrols ?? []), [`flags.${ID}.partyStart`]: plain(start) });
   if (regions.length) await scene.createEmbeddedDocuments("Region", regions);
   return scene;
+}
+
+const esc = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
+/** One GM-only journal listing every guard route of the pack (who, speed, waypoints, pauses, note), a page per scene. Reading only: nothing moves by itself. */
+async function patrolJournal(pack, bundle, folder) {
+  const source = `patrols:${pack.slug}`, old = game.journal.find((d) => mine(d, pack.slug, source));
+  const pages = bundle.scenes.filter((s) => s.patrols?.length).map((s, i) => ({ name: s.name, type: "text", sort: i * 100,
+    text: { format: 1, content: s.patrols.map((p) => `<h3>${esc(p.who)} (${esc(p.id)})</h3><p>Speed ${p.speed} squares a round. Route (scene pixels): ${p.waypoints.map((w) => `${w[0]},${w[1]}`).join(" > ")}.`
+      + (p.pauses ? ` Pauses: ${Object.entries(p.pauses).map(([k, v]) => `${v} round(s) at stop ${k}`).join("; ")}.` : "") + `</p>${p.note ? `<p>${esc(p.note)}</p>` : ""}`).join("") } }));
+  if (!pages.length) return;
+  const name = `${pack.name}: guard patrols (GM)`;
+  if (old) {
+    await old.deleteEmbeddedDocuments("JournalEntryPage", old.pages.map((p) => p.id));
+    await old.update({ name, folder });
+    await old.createEmbeddedDocuments("JournalEntryPage", pages);
+  } else await JournalEntry.create({ name, folder, ownership: { default: 0 }, pages, flags: stamp(pack.slug, source) });
 }
 
 /**
@@ -303,6 +438,15 @@ export async function importPack(pack, { fetcher, onProgress } = {}) {
   for (const it of bundle.items.filter((x) => JSON.stringify(x.data).includes("@item:"))) {
     await game.items.find((d) => d.id === ids[it.key]).update(await itemDoc(it));
   }
+  // SRD items the bundle names: the GM's own copy of each, in the pack's Items folder (one per name, updated in place).
+  for (const e of bundle.srdItems ?? []) {
+    const name = srdItemName(e), data = await srdItemData(name, e.qty);
+    if (!data) throw new Error(L("Import.NoSrdItem", { name: pack.name, item: name }));
+    const source = `srditem:${name}`, old = game.items.find((d) => mine(d, pack.slug, source));
+    const doc = { ...data, folder: await folderOf("Item", null), flags: { ...(data.flags ?? {}), ...stamp(pack.slug, source) } };
+    if (old) await old.update(doc); else await Item.create(doc);
+    count.items++;
+  }
   const actors = {};
   const ctx = { path: (n) => paths[n], item: (k) => { const { folder: _f, ...x } = itemData[k] ?? {}; return itemData[k] ? x : null; } };
   const sources = [];
@@ -314,6 +458,12 @@ export async function importPack(pack, { fetcher, onProgress } = {}) {
       sources.push({ key: r.key, name: theirs.actor.name, from: theirs.from });
     } else {
       const data = r.pc ? await buildPc(r, pcContext(name, ctx)) : applyRecipe(await srdData(r, name), r, ctx);
+      applyItemEdits(data, [...(r.itemEdits ?? []), ...(r.overrides?.itemEdits ?? [])]);
+      for (const e of [...(r.srdItems ?? []), ...(r.overrides?.srdItems ?? [])]) {
+        const item = await srdItemData(srdItemName(e), e.qty);
+        if (!item) throw new Error(L("Import.NoSrdItem", { name, item: srdItemName(e) }));
+        data.items = [...(data.items ?? []), item];
+      }
       data.folder = folder;
       if (r.ownership != null) data.ownership = { default: r.ownership };
       actors[r.key] = await makeActor(data, { pack: pack.slug, source: `actor:${r.key}`, pregen: !!r.pregen });
@@ -322,21 +472,28 @@ export async function importPack(pack, { fetcher, onProgress } = {}) {
     }
     count.actors++; step();
   }
-  for (const s of bundle.scenes) {
-    await makeScene(s, { pack: pack.slug, folder: await folderOf("Scene", s.folder), paths, actorOf: (k) => actors[k] });
-    count.scenes++; step();
-  }
+  const pageIds = {};
   for (const j of bundle.journal) {
-    const pages = j.pages.map((p, i) => ({ name: p.name, type: "text", sort: i * 100, text: { content: p.html, format: 1 } }));
+    // An image page shows one of the pack's pictures; when that picture is not in the pack (art may be left out), the page is skipped.
+    const pages = j.pages.flatMap((p, i) => (p.image
+      ? (paths[p.image] ? [{ name: p.name, type: "image", sort: i * 100, src: paths[p.image], image: { caption: p.caption ?? "" } }] : [])
+      : [{ name: p.name, type: "text", sort: i * 100, text: { content: p.html, format: 1 } }]));
     const old = game.journal.find((d) => mine(d, pack.slug, `journal:${j.key}`));
     const folder = await folderOf("JournalEntry", j.folder), ownership = { default: j.ownership ?? 0 };
+    let entry = old;
     if (old) {
       await old.deleteEmbeddedDocuments("JournalEntryPage", old.pages.map((p) => p.id));
       await old.update({ name: j.name, folder, ownership });
       await old.createEmbeddedDocuments("JournalEntryPage", pages);
-    } else await JournalEntry.create({ name: j.name, folder, ownership, pages, flags: stamp(pack.slug, `journal:${j.key}`) });
+    } else entry = await JournalEntry.create({ name: j.name, folder, ownership, pages, flags: stamp(pack.slug, `journal:${j.key}`) });
+    for (const p of entry.pages) pageIds[p.name] ??= { entryId: entry.id, pageId: p.id };
     count.journal++; step();
   }
+  for (const s of bundle.scenes) {
+    await makeScene(s, { pack: pack.slug, folder: await folderOf("Scene", s.folder), paths, actorOf: (k) => actors[k], pages: pageIds });
+    count.scenes++; step();
+  }
+  await patrolJournal(pack, bundle, await folderOf("JournalEntry", null));
   // The installed revision is kept on the pack's root folders, so a card can tell Import from Update.
   for (const id of Object.values(roots)) await game.folders.find((f) => f.id === id)?.update({ [`flags.${ID}.rev`]: pack.rev });
   const pregens = bundle.actors.filter((r) => r.pregen && actors[r.key]).map((r) => actors[r.key].id);

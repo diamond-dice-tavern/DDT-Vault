@@ -276,6 +276,7 @@
       "NoPack": "{name}: your world has no compendium {pack}.",
       "NoSrd": "{name}: no creature called {srd} in your D&D 5e compendium.",
       "NoPcItem": "{name}: {item} was not found in {pack}. Your dnd5e version may name it differently, or the SRD 5.2 content is turned off.",
+      "NoSrdItem": "{name}: {item} was not found in your D&D 5e item compendiums. Your dnd5e version may name it differently, or the SRD content is turned off.",
       "BadRecipe": "{name}: the actor recipe could not be read.",
       "BadBundle": "{name}: the pack file could not be read.",
       "Relink": "{name}: link to Patreon again to import it.",
