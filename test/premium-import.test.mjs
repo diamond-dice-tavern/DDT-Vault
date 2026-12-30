@@ -387,7 +387,7 @@ test("wake group: tokens and the region trigger share one flag shape, and the re
     await run();
     assert.ok(scene.tokens.filter((t) => t.flags["ddt-vault"].wakeGroup === "g1").every((t) => !t.hidden), "revealed");
     assert.equal(made.length, 2, "added to combat");
-    assert.equal(inits[0].messageOptions?.messageMode ?? inits[0].messageOptions?.rollMode, "gm", "initiative is GM-only");
+    assert.equal(inits[0].messageMode, "gm", "initiative is GM-only (Combat#rollInitiative reads messageMode at the top level)");
     assert.equal(chats.length, 1); assert.match(chats[0].content, /The dead stir\./);
     assert.equal(b.disabled, true, "trigger off");
     await run();
