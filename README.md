@@ -28,6 +28,10 @@ Scanning compendiums comes in a later version.
 
 The **Decks** tab draws an encounter card for a setting (forest, road, cave, ruins, swamp, mountains, coast, city, crypt, deep caverns), a party level and size, and a difficulty. The XP budget follows the 2024 rules (SRD 5.2): easy, medium and hard use its Low, Moderate and High columns, and deadly is High plus a quarter. A card is a themed group of SRD creatures with a hook and a terrain tip. **Drop on scene** asks you to click a point, imports the creatures from your own dnd5e compendium into a *Vault Encounters* folder with our art, and places the tokens in a loose cluster; **Add to combat** adds them to the scene's combat. The NPC deck draws named NPCs with a quirk and a motive, and **Make actor** builds one through the Forge. The tables are ours; statistics always come from your own compendium.
 
+## Automation check
+
+In the Toolkit tab, the GM can open an Automation check. It compares your Midi QOL, Dynamic Active Effects, Automated Animations and their helper modules, plus 15 of their settings, with a setup we run on Foundry v14 and dnd5e 5.3, and gives a reason for each difference. Export saves your current values to a file. Apply recommended lists exactly what will change and waits for your confirm; it only changes world settings of modules you have enabled, and Undo puts the old values back unless you changed them again since. Only the settings named in the check are read or written. It is a starting point, not a rule: if you like confirming each roll yourself, keep your own values. It has not been tested on dnd5e 6 with every module version, so export first.
+
 ## Install
 
 In Foundry: **Add-on Modules › Install Module**, paste the manifest link from the latest release into **Manifest URL**, and press Install. Enable it in your world, then open the **Vault** button at the top of the Actors tab.

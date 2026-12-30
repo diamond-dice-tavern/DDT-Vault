@@ -349,6 +349,51 @@
         "deadly": "Deadly"
       }
     },
+    "Automation": {
+      "Title": "Automation check",
+      "Lead": "Compares your automation modules and a few key settings with a setup we have tested, and explains each difference. Nothing changes until you press Apply and confirm.",
+      "Checked": "Tested on Foundry {foundry} with dnd5e {dnd5e}.",
+      "Modules": "Modules",
+      "Module": "Module",
+      "RoleHead": "Needed?",
+      "Role": { "required": "Required", "recommended": "Recommended", "avoid": "Leave off" },
+      "Version": "Your version",
+      "Min": "needs {min} or newer",
+      "Status": "Status",
+      "Settings": "Settings",
+      "Setting": "Setting",
+      "Yours": "Yours",
+      "Recommended": "Recommended",
+      "On": "On",
+      "Off": "Off",
+      "State": {
+        "ok": "Good",
+        "match": "Matches",
+        "differs": "Differs",
+        "old": "Too old",
+        "inactive": "Not enabled",
+        "missing": "Not installed",
+        "avoid": "Enabled, turn it off",
+        "off": "Module not active",
+        "unavailable": "Not found here",
+        "client": "Per-player setting"
+      },
+      "Actions": "Automation actions",
+      "Export": "Export my current values",
+      "Apply": "Apply recommended ({count})",
+      "Undo": "Undo last apply",
+      "NothingToApply": "Everything you can change already matches.",
+      "NothingToUndo": "Nothing to undo: every value was changed since, or nothing was applied.",
+      "ConfirmTitle": "Apply the recommended settings?",
+      "ConfirmBody": "These {count} world settings will change:",
+      "ConfirmBackup": "The old values are kept, so you can undo this. Use Export first if you want a file copy.",
+      "Skipped": "{count} more were left alone (module not active, not found, or a per-player setting).",
+      "UndoTitle": "Undo the last apply?",
+      "UndoBody": "These {count} settings will go back:",
+      "UndoSkipped": "{count} were changed again by hand since and will be left as they are.",
+      "Done": "Applied {done}, failed {failed}.",
+      "Reload": "Reload the world (F5) so every module picks up the new values."
+    },
     "Toolkit": {
       "Open": "Toolkit",
       "Intro": "Tools for the GM, in one place. Each button opens the tool where it already lives.",
@@ -378,6 +423,11 @@
         "Title": "Compendium scan",
         "Text": "Look through an Actor compendium for our creatures and put our art on them, in place or on imported copies.",
         "Button": "Scan compendiums"
+      },
+      "Automation": {
+        "Title": "Automation check",
+        "Text": "See whether your Midi QOL, Dynamic Active Effects and animation set-up matches a tested one for Foundry v14 and dnd5e, with a reason for each difference.",
+        "Button": "Check my automation"
       },
       "Gate": {
         "NotLinked": "Needs a linked Patreon. Link it in the Patron tab.",
