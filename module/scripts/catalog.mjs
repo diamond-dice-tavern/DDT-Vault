@@ -214,15 +214,16 @@ export async function download(c) {
 
 const srcOf = (d) => d?.prototypeToken?.texture?.src ?? d?.texture?.src ?? "";
 
+/** The art an actor has now, in the shape flags.previous keeps it. */
+export const previousArt = (actor) => ({ img: actor.img, src: srcOf(actor), scaleX: actor.prototypeToken?.texture?.scaleX ?? 1, scaleY: actor.prototypeToken?.texture?.scaleY ?? 1,
+  lock: actor.prototypeToken?.lockRotation ?? false, ring: actor.prototypeToken?.ring?.enabled ?? false });
 /**
  * Our art on one actor (portrait, prototype token) and on its tokens in the given scenes. The actor's previous art is
  * kept in a flag the first time, so it can be put back. Returns the number of placed tokens changed.
  */
 export async function applyArt(c, actor, scenes, have) {
   const video = linkOf(c, have, "webm"), img = linkOf(c, have, "png");
-  const old = actor.flags?.[ID]?.previous;
-  const previous = old ?? { img: actor.img, src: srcOf(actor), scaleX: actor.prototypeToken?.texture?.scaleX ?? 1, scaleY: actor.prototypeToken?.texture?.scaleY ?? 1,
-    lock: actor.prototypeToken?.lockRotation ?? false, ring: actor.prototypeToken?.ring?.enabled ?? false };
+  const previous = actor.flags?.[ID]?.previous ?? previousArt(actor);
   await actor.update({
     img, [`flags.${ID}.art`]: c.slug, [`flags.${ID}.rev`]: c.rev, [`flags.${ID}.previous`]: previous,
     "prototypeToken.texture.src": video, "prototypeToken.texture.scaleX": c.scale, "prototypeToken.texture.scaleY": c.scale,

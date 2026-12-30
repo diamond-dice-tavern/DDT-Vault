@@ -5,7 +5,7 @@
  * created in folders named after the pack. Documents carry flags["ddt-vault"] { pack, source }, so importing again
  * updates them in place and never makes a second copy.
  */
-import { ID, L, download, applyArt, downloaded, isDownloaded, makeFolder, vaultFolder } from "./catalog.mjs";
+import { ID, L, download, applyArt, downloaded, isDownloaded, makeFolder, vaultFolder, previousArt } from "./catalog.mjs";
 import { fetchPremium } from "./patron.mjs";
 
 export const PACK_ROOT = "ddt-vault/packs";
@@ -135,7 +135,8 @@ async function findTheirs(r, key, packSlug, folder) {
 /** Only our portrait, prototype token and pack flag go onto the GM's actor; its stats, items and sheet are never touched. */
 async function dressTheirs(actor, r, ctx, packSlug, key) {
   const o = r.overrides ?? {}, t = o.token ?? {}, path = (v) => (typeof v === "string" && v.startsWith("@file:") ? ctx.path?.(v.slice(6)) ?? "" : v);
-  const up = { [`flags.${ID}`]: { ...(actor.flags?.[ID] ?? {}), pack: packSlug, source: `actor:${key}`, theirs: true } };
+  // The GM's own art is kept in flags.previous first (the same record applyArt keeps), so Scan > Restore can undo this.
+  const up = { [`flags.${ID}`]: { ...(actor.flags?.[ID] ?? {}), pack: packSlug, source: `actor:${key}`, theirs: true, previous: actor.flags?.[ID]?.previous ?? previousArt(actor) } };
   if (o.img) up.img = path(o.img);
   if (t.src) up["prototypeToken.texture.src"] = path(t.src);
   if (t.src || t.scale) { up["prototypeToken.texture.scaleX"] = t.scale ?? 1; up["prototypeToken.texture.scaleY"] = t.scale ?? 1; }
@@ -164,13 +165,14 @@ async function ensureFolder(type, name, parent, flag) {
   return found ?? Folder.create({ name, type, ...(parent ? { folder: parent } : {}), flags: { [ID]: flag } });
 }
 
-/** Wake group: the GM's client reveals the hidden creatures when a player's token enters the region. */
-const wakeScript = (group, label) => `if (!game.user.isGM || game.users.activeGM !== game.user) return;
+/**
+ * Wake group trigger. The region's script runs on GM clients only (its source is GM-only), so the active GM's client runs
+ * it. It hands over to the module's own wake path (wards.mjs wakeGroup): reveal, add to combat, GM-only initiative, the
+ * group's chat label once, trigger switched off. The tokens carry flags.ddt-vault.wakeGroup and .wakeLabel.
+ */
+const wakeScript = (group) => `if (!game.user.isGM || game.users.activeGM !== game.user) return;
 if (!event.data?.token?.actor?.hasPlayerOwner) return;
-const wake = scene.tokens.filter((t) => t.hidden && t.getFlag("${ID}", "wake") === ${JSON.stringify(group)}).map((t) => ({ _id: t.id, hidden: false }));
-if (!wake.length) return;
-await scene.updateEmbeddedDocuments("Token", wake);
-await ChatMessage.create({ content: ${JSON.stringify(`<p><em>${String(label).replace(/[<>&]/g, "")}</em></p>`)} });`;
+await game.modules.get("${ID}")?.api?.wakeGroup?.(scene.uuid, behavior.uuid, ${JSON.stringify(group)});`;
 
 async function makeScene(def, ctx) {
   const { pack, folder, paths, actorOf } = ctx, source = `scene:${def.key}`, bg = paths[def.background];
@@ -198,25 +200,29 @@ async function makeScene(def, ctx) {
   // scene's draw was interrupted). The lights are created with their final data and the error is harmless: the next draw
   // is clean. Not reproducible without a live world, and we never activate or view the scenes, so nothing here avoids it.
   await scene.createEmbeddedDocuments("AmbientLight", (def.lights ?? []).map((l) => ({ ...l, x: l.x + dx, y: l.y + dy, flags: tag })));
+  // Tokens the GM deleted stay deleted: every source id ever placed is recorded in a scene flag, and only ids never placed are added.
   const have = new Set(scene.tokens.map((t) => t.flags?.[ID]?.source));
+  const before = scene.flags?.[ID]?.placed ?? [], seen = new Set([...have, ...before]);
   const tokens = [];
   const place = async (actorKey, x, y, hidden, source2, extra = {}, unlinked = false) => {
-    if (have.has(source2)) return;
+    if (seen.has(source2)) return;
     const actor = actorOf(actorKey);
     if (!actor) return;
     const td = (await actor.getTokenDocument({ hidden })).toObject(), size = (td.width ?? 1) * 100;
+    seen.add(source2);
     tokens.push({ ...td, ...(unlinked ? { actorLink: false } : {}), x: x + dx - size / 2, y: y + dy - size / 2, hidden, flags: { ...td.flags, [ID]: { pack, source: source2, ...extra } } });
   };
   for (const [i, t] of (def.tokens ?? []).entries()) await place(t.actor, t.x, t.y, !!t.hidden, `token:${def.key}:${i}`, {}, !!t.unlinked);
   const regions = [];
   for (const g of def.groups ?? []) {
-    for (const [i, c] of g.creatures.entries()) await place(c.actor, c.x, c.y, true, `wake:${def.key}:${g.id}:${i}`, { wake: g.id }, true);
+    for (const [i, c] of g.creatures.entries()) await place(c.actor, c.x, c.y, true, `wake:${def.key}:${g.id}:${i}`, { wakeGroup: g.id, wakeLabel: String(g.label ?? "") }, true);
     const [x, y, w, h] = g.trigger;
     regions.push({ name: `Wake: ${g.id}`, color: "#6b3fa0", visibility: 0, flags: tag,
       shapes: [{ type: "rectangle", x: x + dx, y: y + dy, width: w, height: h, anchorX: 0, anchorY: 0, rotation: 0 }],
-      behaviors: [{ name: "Wake the group", type: "executeScript", system: { events: ["tokenEnter"], source: wakeScript(g.id, g.label ?? "") } }] });
+      behaviors: [{ name: "Wake the group", type: "executeScript", flags: { [ID]: { wakeGroup: g.id } }, system: { events: ["tokenEnter"], source: wakeScript(g.id) } }] });
   }
   if (tokens.length) await scene.createEmbeddedDocuments("Token", tokens);
+  await scene.update({ [`flags.${ID}.placed`]: [...seen] });
   if (regions.length) await scene.createEmbeddedDocuments("Region", regions);
   return scene;
 }

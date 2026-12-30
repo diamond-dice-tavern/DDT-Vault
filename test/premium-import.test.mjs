@@ -197,7 +197,7 @@ test("importPack: files, folders, items, actors, scenes and journal are created 
   assert.equal(world.journal[0].ownership.default, 0, "the GM note is for the GM");
 });
 
-test("importPack again updates in place: nothing is duplicated, moved tokens stay, removed walls come back once", async () => {
+test("importPack again updates in place: nothing is duplicated, moved tokens stay, removed walls come back once, a deleted token stays deleted", async () => {
   reset();
   await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
   const scene = world.scenes[0];
@@ -215,7 +215,7 @@ test("importPack again updates in place: nothing is duplicated, moved tokens sta
   assert.equal(uploads.length, before, "files already in the folder are not uploaded again");
   assert.equal(scene.walls.length, 1); assert.equal(scene.lights.length, 1); assert.equal(scene.regions.length, 1);
   assert.equal(scene.tokens.find((t) => t.flags["ddt-vault"].source === "token:gate:0").x, 9999, "a token the GM moved is left alone");
-  assert.equal(scene.tokens.filter((t) => t.flags["ddt-vault"].source === "token:gate:1").length, 1, "a deleted one is put back once");
+  assert.equal(scene.tokens.filter((t) => t.flags["ddt-vault"].source === "token:gate:1").length, 0, "a token the GM deleted is not placed again");
   assert.equal(world.folders.filter((f) => f.name === "Demo Pack").length, 4, "one root folder per document type, none doubled");
 });
 
@@ -332,4 +332,65 @@ test("theirs first: the second import finds the first import's copy by flag and 
 
 test("every Import key (L and sources) the scripts use exists in en.json", () => {
   for (const k of ["Import.SrcWorld", "Import.SrcCompendium", "Import.SrcRecipe", "Import.PackSources"]) assert.ok(get(lang.DDTVAULT, k) != null, k);
+});
+
+test("re-import places only tokens that were never placed: a deleted one stays gone, a new one in an updated bundle is added", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  const scene = world.scenes[0];
+  assert.deepEqual([...scene.flags["ddt-vault"].placed].sort(), ["token:gate:0", "token:gate:1", "wake:gate:g1:0", "wake:gate:g1:1"], "the first import records what it placed");
+  scene.tokens = scene.tokens.filter((t) => !["token:gate:1", "wake:gate:g1:0"].includes(t.flags["ddt-vault"].source));
+  const b = bundle(); b.scenes[0].tokens.push({ actor: "gatekeeper", x: 800, y: 800 });
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  const srcs = scene.tokens.map((t) => t.flags["ddt-vault"].source).sort();
+  assert.deepEqual(srcs, ["token:gate:0", "token:gate:2", "wake:gate:g1:1"]);
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  assert.equal(scene.tokens.length, 3, "and nothing is added on a third import");
+});
+
+test("dressTheirs: the GM's own art is stored in flags.previous exactly as applyArt does, so Restore can undo it", async () => {
+  reset();
+  const mine = await Actor.create(own("Gatekeeper", 123));
+  mine.prototypeToken.texture.scaleX = 0.9; mine.prototypeToken.texture.scaleY = 0.9; mine.prototypeToken.lockRotation = true; mine.prototypeToken.ring = { enabled: true };
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  assert.deepEqual(mine.flags["ddt-vault"].previous, { img: "own.webp", src: "own-token.webp", scaleX: 0.9, scaleY: 0.9, lock: true, ring: true });
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  assert.equal(mine.flags["ddt-vault"].previous.img, "own.webp", "a second import keeps the original, not our art");
+});
+
+test("wake group: tokens and the region trigger share one flag shape, and the region calls the same wake path", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  const scene = world.scenes[0];
+  const group = scene.tokens.filter((t) => t.hidden && t.flags["ddt-vault"].wakeGroup === "g1");
+  assert.equal(group.length, 2);
+  assert.ok(group.every((t) => t.flags["ddt-vault"].wakeLabel === "The dead stir."));
+  assert.ok(scene.tokens.every((t) => t.flags["ddt-vault"].wake === undefined), "the old flag is gone");
+  const behavior = scene.regions[0].behaviors[0];
+  // Run the region's own script on a GM client with the real wards.mjs behind the module api.
+  const chats = [], inits = [], made = [];
+  globalThis.Hooks = { on() {}, once() {} };
+  globalThis.ChatMessage = { create: (m) => chats.push(m) };
+  const combat = { id: "c1", scene: { id: scene.id }, createEmbeddedDocuments: async (_t, arr) => { made.push(...arr); return arr.map((_, i) => ({ id: `cb${i}` })); },
+    rollInitiative: async (ids, o) => { inits.push(o); } };
+  globalThis.getDocumentClass = () => ({ create: async () => combat });
+  const b = { uuid: "B", disabled: false, parent: { parent: { id: scene.id } }, system: behavior.system, getFlag: (m, k) => behavior.flags?.[m]?.[k], update: async (u) => Object.assign(b, u) };
+  scene.uuid = "S"; scene.parent = null;
+  scene.getFlag = (m, k) => scene.flags?.[m]?.[k];
+  globalThis.fromUuid = async (u) => (u === "S" ? scene : u === "B" ? b : null);
+  const savedUsers = game.users, savedCombats = game.combats, savedModules = game.modules;
+  game.users = Object.assign([game.user], { activeGM: game.user }); game.combats = [];
+  const w = await import("../module/scripts/wards.mjs");
+  game.modules = new Map([["ddt-vault", { api: { wakeGroup: w.wakeGroup } }]]);
+  try {
+    const run = () => new (Object.getPrototypeOf(async () => {}).constructor)("scene", "region", "behavior", "event", b.system.source)(scene, scene.regions[0], b, { data: { token: { actor: { hasPlayerOwner: true } } } });
+    await run();
+    assert.ok(scene.tokens.filter((t) => t.flags["ddt-vault"].wakeGroup === "g1").every((t) => !t.hidden), "revealed");
+    assert.equal(made.length, 2, "added to combat");
+    assert.equal(inits[0].messageOptions?.messageMode ?? inits[0].messageOptions?.rollMode, "gm", "initiative is GM-only");
+    assert.equal(chats.length, 1); assert.match(chats[0].content, /The dead stir\./);
+    assert.equal(b.disabled, true, "trigger off");
+    await run();
+    assert.equal(chats.length, 1, "the label is said once"); assert.equal(made.length, 2);
+  } finally { game.users = savedUsers; game.combats = savedCombats; game.modules = savedModules; }
 });
