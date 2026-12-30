@@ -5,13 +5,14 @@
  */
 import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, nameIndex, matchCreature, downloaded, forgetDownloads, isDownloaded, linkOf, download, applyArt, restoreArt, importSrd, resetCatalog, retryLive, thumbOf, outdated, catalogStatus, onCatalogPhase, checkCatalogNow } from "./catalog.mjs";
 import { moduleStatus } from "./modules.mjs";
+import { listActorPacks, compScanHtml, compScanAction, sourceSwitch } from "./compendium-scan.mjs";
 import { status as patronStatus, unlocked, link as patronLink, check as patronCheck, unlink as patronUnlink, autoCheck, loadPremium, resetPremium } from "./patron.mjs";
 
 const SIZE_KEYS = { tiny: "Tiny", sm: "Small", med: "Medium", lg: "Large", huge: "Huge", grg: "Gargantuan" };
 const cr = (v) => (v == null ? "" : v === 0.125 ? "1/8" : v === 0.25 ? "1/4" : v === 0.5 ? "1/2" : String(v));
 const sizeLabel = (s) => (SIZE_KEYS[s] ? L(`Size.${SIZE_KEYS[s]}`) : s ?? "");
 const REDUCED = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-const FOCUS_KEYS = ["data-focus", "data-filter", "data-pick", "data-tab", "data-action", "data-apply", "data-restore", "data-scan-tick"];
+const FOCUS_KEYS = ["data-focus", "data-filter", "data-pick", "data-tab", "data-action", "data-apply", "data-restore", "data-scan-tick", "data-source", "data-comp-pack"];
 const thumb = (c) => thumbOf(c);
 
 /**
@@ -242,12 +243,14 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
 
   #scan(list) {
     const s = this.state, rows = s.scan ? this.#scanRows(list) : [];
+    if (s.source === "packs") return sourceSwitch(s) + compScanHtml(s, listActorPacks(game.packs));
     const ticked = rows.filter((r) => s.ticked.has(r.actor.id));
     const applyN = ticked.filter((r) => r.status !== "ours").length, restoreN = ticked.filter((r) => r.actor.flags?.[ID]?.previous).length;
     const off = s.busy ? "disabled" : "";
     const art = (r) => (r.actor.img || "icons/svg/mystery-man.svg");
     const head = ["Tick", "Current", "Ours", "Actor", "Creature", "Placed", "Status"].map((k) => `<th scope="col">${esc(L(`Scan.Head.${k}`))}</th>`).join("");
     return `<section class="ddt-vault-scan">
+      ${sourceSwitch(s)}
       <p>${esc(L("Scan.Intro"))}</p>
       <div class="ddt-vault-actions">
         <button type="button" data-action="scan" ${off}><i class="fa-solid fa-magnifying-glass" inert></i> ${esc(L("Scan.Button"))}</button>
@@ -329,6 +332,13 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       if (t.type === "search" && e.type === "change") return; // typing already re-rendered
       this.state[t.dataset.filter] = t.type === "checkbox" ? t.checked : t.value;
       if (t.type === "search") this.#soon(); else this.render();
+    } else if (t.dataset.compPack != null && e.type === "change") {
+      const st = (this.state.comp ??= { packId: "", rows: null, ticked: new Set() });
+      st.packId = t.value; st.rows = null; st.ticked = new Set(); this.state.progress = "";
+      this.render();
+    } else if (t.dataset.scanTick != null && e.type === "change" && this.state.source === "packs") {
+      this.state.comp.ticked[t.checked ? "add" : "delete"](t.dataset.scanTick);
+      this.render();
     } else if (t.dataset.scanTick != null && e.type === "change") {
       this.state.ticked[t.checked ? "add" : "delete"](t.dataset.scanTick);
       this.render();
@@ -405,6 +415,10 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
         }
         ui.notifications.info(L("Update.Done", { actors, placed }));
       });
+    }
+    if (b.dataset.action === "scan-source") { this.state.source = b.dataset.source; this.state.progress = ""; return this.render(); }
+    if (b.dataset.action?.startsWith("scan") && (this.state.source === "packs" || b.dataset.action === "scan-comp" || b.dataset.action === "scan-import")) {
+      return compScanAction(this.state, b.dataset.action, { list, busy: (fn) => this.#busy(fn), render: () => this.render(), notify: ui.notifications, thumb: (c) => thumb(c) });
     }
     if (b.dataset.action?.startsWith("scan")) return this.#scanClick(b.dataset.action, list);
     if (!c) return;
