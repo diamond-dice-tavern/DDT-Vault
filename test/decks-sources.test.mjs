@@ -468,3 +468,61 @@ test("name hints: each is a word in an SRD name or in the small allowlist of gen
   }
   for (const w of ["bullywug", "drider", "ettercap"]) assert.ok(!JSON.stringify(data.SETTINGS).includes(`"${w}"`), w);
 });
+
+// ---- deck UX fixes from the live check -----------------------------------------------------------------------------
+test("picker search: typing asks for a debounced re-render, the text is kept; a change still re-renders at once", () => {
+  const s = D.newDecks(); s.pick = { name: "Wolf", target: "card", text: "w" };
+  assert.equal(D.decksInput(s, { dataset: { deck: "pickText" }, value: "og" }, "input"), "soon");
+  assert.equal(s.pick.text, "og");
+  assert.equal(D.decksInput(s, { dataset: { deck: "level" }, value: "5" }, "input"), false, "other controls ignore typing");
+  assert.equal(D.decksInput(s, { dataset: { deck: "pickText" }, value: "ogre" }, "change"), true);
+});
+
+test("rows: an unmatched row shows a neutral placeholder, not our thumbnail; after Choose art it shows the picked token", () => {
+  const s = D.newDecks();
+  s.card = cardOf([row({ name: "Highwayman", slug: null, src: { kind: "world", id: "w1" } })]);
+  const li = (h) => h.match(/<ul class="ddt-deck-members">(.*?)<\/ul>/s)[1];
+  const before = li(D.decksTab(s, { list: cat }));
+  assert.doesNotMatch(before, /<img/);
+  assert.match(before, /ddt-deck-noart/);
+  s.art = { Highwayman: { slug: "ogre", use: true } };
+  const after = li(D.decksTab(s, { list: cat }));
+  assert.match(after, /<img class="ddt-deck-art" src="[^"]*"/);
+  assert.doesNotMatch(after, /ddt-deck-noart/);
+});
+
+test("drop message: says how many world actors were used directly and how many copies went to Vault Encounters", async () => {
+  const deps = fakeDeps(), got = [];
+  const w = { id: "w3", name: "Bandit", flags: {}, prototypeToken: { width: 1, height: 1, texture: { src: "icons/svg/mystery-man.svg" } }, getTokenDocument: async (d) => (got.push(d), { toObject: () => d }) };
+  const cp = { id: "c1", name: "Goblin", flags: {}, prototypeToken: { width: 1, height: 1 }, getTokenDocument: async (d) => (got.push(d), { toObject: () => d }) };
+  globalThis.game.actors = { get: () => w, find: () => undefined };
+  fakeCanvas2();
+  const s = D.newDecks();
+  s.card = cardOf([row({ src: { kind: "world", id: "w3" } }), row({ name: "Goblin", slug: null, src: { kind: "pack", pack: "p", id: "g" } })]);
+  const orig = deps.create;
+  deps.create = async () => cp;
+  globalThis.game.packs = { get: () => ({ getDocument: async () => ({ toObject: () => ({ _id: "g", name: "Goblin", flags: {} }) }) }) };
+  globalThis.game.folders = [{ type: "Actor", name: D.FOLDER, id: "f1" }];
+  deps.folder = async () => ({ id: "f1" }); deps.create = async () => cp;
+  await D.dropEncounter(s, cat, { pick: async () => ({ x: 0, y: 0 }), deps });
+  assert.deepEqual(s.dropUsed, { world: 1, copies: 1 });
+  const msg = D.dropMessage(2, s.dropUsed);
+  assert.match(msg, /Placed 2/);
+  assert.match(msg, /1 world actor/);
+  assert.match(msg, /1 .*copy|1 .*cop/);
+  assert.match(msg, /Vault Encounters/);
+  void orig;
+});
+
+test("sources list: keeps open/closed across re-renders and hides sources with nothing in them", () => {
+  const s = D.newDecks();
+  s.sources = { creatures: [], stats: { world: 1, compendiums: 2, entries: 0, packs: [{ id: "a", title: "Full pack", count: 3, used: 3 }, { id: "b", title: "Empty pack", count: 0, used: 0 }] } };
+  const html = D.decksTab(s, { list: cat });
+  assert.match(html, /Full pack/);
+  assert.doesNotMatch(html, /Empty pack/);
+  assert.doesNotMatch(html, /<details[^>]*\sopen\s*>/);
+  assert.equal(D.decksInput(s, { dataset: { deckOpen: "sources" }, open: true }, "toggle"), false, "remembered without a re-render");
+  assert.match(D.decksTab(s, { list: cat }), /<details[^>]*data-deck-open="sources"[^>]*\sopen\s*>/);
+  D.decksInput(s, { dataset: { deckOpen: "sources" }, open: false }, "toggle");
+  assert.doesNotMatch(D.decksTab(s, { list: cat }), /<details[^>]*\sopen\s*>/);
+});

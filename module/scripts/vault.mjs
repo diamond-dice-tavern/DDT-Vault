@@ -333,6 +333,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     root.addEventListener("click", (e) => this.#click(e));
     root.addEventListener("input", (e) => this.#input(e));
     root.addEventListener("change", (e) => this.#input(e));
+    root.addEventListener("toggle", (e) => { if (e.target?.dataset?.deckOpen != null) decksInput(this.state.decks, e.target, "toggle"); }, true);
     root.addEventListener("focusin", (e) => { if (e.target.matches?.("input[data-path]")) e.target.select(); });
     root.addEventListener("keydown", (e) => this.#key(e));
   }
@@ -370,7 +371,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
 
   #input(e) {
     const t = e.target;
-    if (t.dataset.deck != null || t.dataset.deckArt != null || t.dataset.deckSrc != null) { if (decksInput(this.state.decks, t, e.type)) this.render(); return; }
+    if (t.dataset.deck != null || t.dataset.deckArt != null || t.dataset.deckSrc != null) { const r = decksInput(this.state.decks, t, e.type); if (r === "soon") this.#soon(250); else if (r) this.render(); return; }
     if (t.dataset.forge != null) { if (forgeInput(this.state.forge, t, e.type)) this.render(); return; }
     if (t.dataset.filter === "text" && e.type === "input") { this.state.sugOpen = true; this.state.sugIndex = 0; }
     if (t.dataset.filter) {

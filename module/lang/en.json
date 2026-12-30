@@ -314,7 +314,7 @@
       "Hidden": "Place tokens hidden",
       "Combat": "Add to combat",
       "PickPoint": "Click the scene where the group should appear. Escape cancels.",
-      "Dropped": "Placed {count} token(s). Their actors are in the Vault Encounters folder.",
+      "Dropped": "Placed {count} token(s). {world} world actor(s) were used directly; {copies} creature(s) were copied into the Vault Encounters folder.",
       "Cancelled": "Nothing was placed.",
       "Joined": "{count} token(s) added to combat.",
       "NoScene": "There is no scene to place tokens on.",

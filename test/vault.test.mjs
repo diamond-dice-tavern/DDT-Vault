@@ -363,3 +363,18 @@ test("window click path: opening the picker puts focus on its search input", asy
   await handlers.click({ target: { closest: () => b } });
   assert.deepEqual(focused, ['input[data-deck="pickText"]']);
 });
+
+test("window input path: typing in the picker re-renders after a pause, not per keystroke", async () => {
+  const app = new vault.VaultApp(), handlers = {};
+  let renders = 0;
+  app.render = () => { renders++; return Promise.resolve(); };
+  app.element = { dataset: {}, addEventListener: (n, f) => (handlers[n] = f), querySelector: () => null };
+  app._onRender({}, {});
+  app.state.decks.pick = { name: "Wolf", target: "card", text: "" };
+  for (const v of ["o", "og", "ogr"]) handlers.input({ target: { dataset: { deck: "pickText" }, value: v }, type: "input" });
+  assert.equal(renders, 0, "nothing yet");
+  await new Promise((r) => setTimeout(r, 400));
+  assert.equal(renders, 1, "one render after the pause");
+  assert.equal(app.state.decks.pick.text, "ogr");
+});
+

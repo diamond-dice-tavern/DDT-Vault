@@ -289,7 +289,13 @@ export async function dropEncounter(s, list, ctx = {}) {
     rows.set(a.id, row);
   }
   s.placed = [...rows.values()];
+  s.dropUsed = { world: s.card.members.filter((m) => m.src?.kind === "world").length, copies: s.card.members.filter((m) => m.src?.kind !== "world").length };
   return made.length;
+}
+
+/** The message after a drop: tokens placed, world actors used directly, copies made in the Vault Encounters folder. */
+export function dropMessage(count, used = { world: 0, copies: 0 }) {
+  return L("Decks.Dropped", { count, world: used.world, copies: used.copies });
 }
 
 /** Put one of our tokens on a creature that was just placed (its actor and the tokens on this scene); the previous art is kept, as elsewhere. Remembers the choice for the name. */
@@ -347,9 +353,10 @@ const opt = (v, label, sel) => `<option value="${esc(v)}" ${sel === v ? "selecte
 
 function encounterPanel(s, ctx, off) {
   const c = s.card, list = ctx.list ?? [], dis = off;
-  const shop = list.filter((x) => !x.premium), idx = list.length ? nameIndex(shop) : null;
+  const shop = list.filter((x) => !x.premium);
   if (s.stale && s.raw) { s.sources = composeSources(s.raw, shop, s.off, s.map); s.stale = false; }
-  const art = (m) => { const t = m.slug ? shop.find((x) => x.slug === m.slug) : idx && matchCreature(shop, m.name, idx); return t ? `<img class="ddt-deck-art" src="${esc(thumbOf(t))}" alt="">` : ""; };
+  // Our thumbnail only where the row will really get our art (matched, remembered or picked); otherwise a neutral placeholder.
+  const art = (m) => { const e = artFor(s, m), t = e.slug ? shop.find((x) => x.slug === e.slug) : null; return t ? `<img class="ddt-deck-art" src="${esc(thumbOf(t))}" alt="">` : `<span class="ddt-deck-art ddt-deck-noart" aria-hidden="true"></span>`; };
   const artControl = (m) => {
     const e = artFor(s, m);
     if (e.wears) return ` <span class="ddt-deck-badge" title="${esc(L("Decks.OursTip"))}"><i class="fa-solid fa-film" inert></i> ${esc(L("Scan.Status.ours"))}</span>`;
@@ -368,9 +375,9 @@ function encounterPanel(s, ctx, off) {
     <div class="ddt-deck-sources">
       <span class="ddt-deck-sourceline" role="status">${esc(st ? L("Decks.SourcesLine", { world: st.world, compendiums: st.compendiums }) : L("Decks.SourcesNone"))}</span>
       <button type="button" data-deck-act="rescan" ${dis}><i class="fa-solid fa-rotate" inert></i> ${esc(L("Decks.Rescan"))}</button>
-      ${st ? `<details><summary>${esc(L("Decks.SourcesPick"))}</summary>
+      ${st ? `<details data-deck-open="sources" ${s.srcOpen ? "open" : ""}><summary>${esc(L("Decks.SourcesPick"))}</summary>
         <div class="ddt-deck-check"><label><input type="checkbox" data-deck-src="world" ${offSet.has("world") ? "" : "checked"} ${dis}> ${esc(L("Decks.SourceWorld"))}</label></div>
-        ${st.packs.map((p) => `<div class="ddt-deck-check"><label><input type="checkbox" data-deck-src="${esc(p.id)}" ${offSet.has(p.id) ? "" : "checked"} ${dis}> ${esc(p.title)} (${p.count})${p.ddb ? ` ${esc(L("Decks.CopyOnly"))}` : ""}</label></div>`).join("")}
+        ${st.packs.filter((p) => p.count > 0).map((p) => `<div class="ddt-deck-check"><label><input type="checkbox" data-deck-src="${esc(p.id)}" ${offSet.has(p.id) ? "" : "checked"} ${dis}> ${esc(p.title)} (${p.count})${p.ddb ? ` ${esc(L("Decks.CopyOnly"))}` : ""}</label></div>`).join("")}
       </details>` : ""}
     </div>`;
   const controls = `<div class="ddt-deck-controls">
@@ -427,6 +434,10 @@ export function decksTab(s, ctx = {}) {
 
 /** A change in a control. Returns true when the window should re-render. */
 export function decksInput(s, el, type) {
+  // Typing in the picker's search: keep the text and ask for a re-render after a pause ("soon"), not on every key.
+  if (type === "input") { if (el.dataset.deck === "pickText" && s.pick) { s.pick.text = String(el.value ?? ""); return "soon"; } return false; }
+  // The sources list was opened or closed: remember it, no re-render needed.
+  if (type === "toggle") { if (el.dataset.deckOpen === "sources") s.srcOpen = !!el.open; return false; }
   if (type !== "change") return false;
   if (el.dataset.deckArt != null) { s.art ??= {}; s.art[el.dataset.deckArt] = { ...s.art[el.dataset.deckArt], use: el.checked }; return true; }
   if (el.dataset.deck === "pickText" && s.pick) { s.pick.text = String(el.value ?? ""); return true; }
@@ -490,7 +501,7 @@ export async function decksClick(s, b, ctx) {
   } else if (act === "drop") {
     await ctx.app?.minimize?.();
     ui.notifications.info(L("Decks.PickPoint"));
-    try { const n = await dropEncounter(s, ctx.list); s.msg = n ? L("Decks.Dropped", { count: n }) : L("Decks.Cancelled"); }
+    try { const n = await dropEncounter(s, ctx.list); s.msg = n ? dropMessage(n, s.dropUsed) : L("Decks.Cancelled"); }
     finally { await ctx.app?.maximize?.(); }
   } else if (act === "combat") {
     s.msg = L("Decks.Joined", { count: await addToCombat(s) });
@@ -518,6 +529,7 @@ export const DECKS_STYLE = `
 .ddt-deck-members { list-style:none; display:flex; flex-wrap:wrap; gap:10px 18px; margin:0; padding:0; }
 .ddt-deck-members li { display:flex; align-items:center; gap:8px; }
 .ddt-deck-art { width:48px; height:48px; object-fit:contain; }
+.ddt-deck-noart { display:inline-block; border:1px dashed var(--line); border-radius:4px; opacity:.5; }
 .ddt-deck-tip i { color:var(--brass); }
 .ddt-deck-warn { color:#e8b86a; }
 .ddt-deck-npcs { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; }
