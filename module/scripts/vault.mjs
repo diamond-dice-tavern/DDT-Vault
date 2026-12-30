@@ -8,6 +8,7 @@ import { moduleStatus } from "./modules.mjs";
 import { newForge, prepareForge, forgeTab, forgeInput, forgeClick, FORGE_STYLE } from "./forge.mjs";
 import { importCreation, importPack } from "./premium-import.mjs";
 import { registerWards, WardWindow, isPackScene } from "./wards.mjs";
+import { AutomationWindow, BACKUP_KEY } from "./automation.mjs";
 import { toolkitTab, TOOLKIT_STYLE, target as toolkitTarget, wardActor } from "./toolkit.mjs";
 import { listActorPacks, compScanHtml, compScanAction, sourceSwitch } from "./compendium-scan.mjs";
 import { status as patronStatus, unlocked, link as patronLink, check as patronCheck, unlink as patronUnlink, autoCheck, loadPremium, resetPremium } from "./patron.mjs";
@@ -130,6 +131,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
 
   /** A Toolkit card was pressed: go to the tab where the tool already lives, or open the Ward window. */
   #openTool(tk) {
+    if (tk.automation) return AutomationWindow.show();
     if (tk.wards) {
       if (!isPackScene(canvas.scene)) return ui.notifications.warn(L("Wards.NotHere"));
       const actor = wardActor(canvas.tokens?.controlled ?? [], game.user.character);
@@ -732,6 +734,8 @@ Hooks.once("init", () => {
   });
   // The Patreon pass is this browser's own (a client setting): it is never sent to players or saved in the world.
   game.settings.register(ID, "patron", { scope: "client", config: false, type: Object, default: {} });
+  // The last Automation check apply (old values, for Undo). World scope, so any GM can undo it.
+  game.settings.register(ID, BACKUP_KEY, { scope: "world", config: false, type: Object, default: {}, restricted: true });
   game.settings.registerMenu(ID, "vault", {
     name: "DDTVAULT.Title", label: "DDTVAULT.Open", hint: "DDTVAULT.Hint",
     icon: "fa-solid fa-vault", type: VaultApp, restricted: true,

@@ -1,5 +1,5 @@
 /**
- * The Toolkit tab: one place for the GM's tools (Forge, pack import, Wards, compendium scan) and the GM starter guide.
+ * The Toolkit tab: one place for the GM's tools (Forge, pack import, Wards, compendium scan, Automation check) and the GM starter guide.
  * Pure: it only builds HTML and says where each button goes; the Vault window does the opening, so every gate
  * (Patreon, GM-only) stays where it already is.
  */
@@ -18,16 +18,18 @@ export const CARDS = [
   { id: "forge", action: "tk-forge", icon: "fa-hammer", title: "Toolkit.Forge.Title", text: "Toolkit.Forge.Text", button: "Toolkit.Forge.Button", gm: true },
   { id: "import", action: "tk-import", icon: "fa-box-open", title: "Toolkit.Import.Title", text: "Toolkit.Import.Text", button: "Toolkit.Import.Button", gate: true },
   { id: "wards", action: "tk-wards", icon: "fa-book-sparkles", title: "Toolkit.Wards.Title", text: "Toolkit.Wards.Text", button: "Toolkit.Wards.Button" },
+  { id: "automation", action: "tk-automation", icon: "fa-gears", title: "Toolkit.Automation.Title", text: "Toolkit.Automation.Text", button: "Toolkit.Automation.Button", gm: true },
   { id: "scan", action: "tk-scan", icon: "fa-magnifying-glass", title: "Toolkit.Scan.Title", text: "Toolkit.Scan.Text", button: "Toolkit.Scan.Button", gm: true },
 ];
 
-/** Where a card's button goes: a Vault tab (with the Scan source), or the Ward window. Null for anything else. */
+/** Where a card's button goes: a Vault tab (with the Scan source), the Ward window, or the Automation check. Null for anything else. */
 export function target(action) {
   switch (action) {
     case "tk-forge": return { tab: "forge" };
     case "tk-import": return { tab: "patron" };
     case "tk-scan": return { tab: "scan", source: "packs" };
     case "tk-wards": return { wards: true };
+    case "tk-automation": return { automation: true };
     default: return null;
   }
 }

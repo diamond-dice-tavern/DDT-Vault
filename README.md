@@ -24,6 +24,10 @@ Actors imported from D&D Beyond get their art back from it on the next import: a
 
 Scanning compendiums comes in a later version.
 
+## Automation check
+
+In the Toolkit tab, the GM can open an Automation check. It compares your Midi QOL, Dynamic Active Effects, Automated Animations and their helper modules, plus 15 of their settings, with a setup we run on Foundry v14 and dnd5e 5.3, and gives a reason for each difference. Export saves your current values to a file. Apply recommended lists exactly what will change and waits for your confirm; it only changes world settings of modules you have enabled, and Undo puts the old values back unless you changed them again since. Only the settings named in the check are read or written. It is a starting point, not a rule: if you like confirming each roll yourself, keep your own values. It has not been tested on dnd5e 6 with every module version, so export first.
+
 ## Install
 
 In Foundry: **Add-on Modules › Install Module**, paste the manifest link from the latest release into **Manifest URL**, and press Install. Enable it in your world, then open the **Vault** button at the top of the Actors tab.

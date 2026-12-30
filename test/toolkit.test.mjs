@@ -31,14 +31,15 @@ test("every toolkit string exists in en.json", () => {
   for (const t of tk.TIPS) assert.ok(get(lang, `DDTVAULT.${t}`), t);
 });
 
-test("toolkitTab: four cards with a button each, links open in a new tab safely, GM-only cards hidden for players", () => {
+test("toolkitTab: five cards with a button each, links open in a new tab safely, GM-only cards hidden for players", () => {
   const html = tk.toolkitTab({ gm: true, patron: { linked: true, level: 1, expired: false } });
-  for (const a of ["tk-forge", "tk-import", "tk-wards", "tk-scan"]) assert.match(html, new RegExp(`data-action="${a}"`));
-  assert.equal([...html.matchAll(/<article/g)].length, 4);
+  for (const a of ["tk-forge", "tk-import", "tk-wards", "tk-automation", "tk-scan"]) assert.match(html, new RegExp(`data-action="${a}"`));
+  assert.equal([...html.matchAll(/<article/g)].length, 5);
   assert.match(html, /target="_blank" rel="noopener"/);
   assert.match(html, /aria-labelledby/);
   const player = tk.toolkitTab({ gm: false, patron: { linked: false, level: -1 } });
   assert.doesNotMatch(player, /data-action="tk-forge"/);
+  assert.doesNotMatch(player, /data-action="tk-automation"/, "the automation check is GM only");
 });
 
 test("pack import card shows its gate and never offers a bypass", () => {
@@ -56,6 +57,7 @@ test("pack import card shows its gate and never offers a bypass", () => {
 });
 
 test("targets: each card opens the existing entry point", () => {
+  assert.deepEqual(tk.target("tk-automation"), { automation: true });
   assert.deepEqual(tk.target("tk-forge"), { tab: "forge" });
   assert.deepEqual(tk.target("tk-scan"), { tab: "scan", source: "packs" });
   assert.deepEqual(tk.target("tk-import"), { tab: "patron" });
