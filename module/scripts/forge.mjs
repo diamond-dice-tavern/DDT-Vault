@@ -29,7 +29,7 @@ export const shipText = (t) => String(t ?? "").replace(/\bdrow\b/gi, "dark elf")
 
 /** Species words: the size they imply and a name table. They flavour a humanoid base; they do not change its numbers. */
 export const SPECIES = {
-  human: { names: "human" }, elf: { names: "elf" }, "wood elf": { names: "elf" }, "high elf": { names: "elf" }, drow: { names: "elf" },
+  human: { names: "human" }, elf: { names: "elf" }, "wood elf": { names: "elf" }, "high elf": { names: "elf" }, "dark elf": { names: "elf" }, drow: { names: "elf" },
   dwarf: { names: "dwarf" }, halfling: { size: "sm", names: "halfling" }, gnome: { size: "sm", names: "gnome" },
   orc: { names: "orc" }, "half-orc": { names: "orc" }, tiefling: { names: "tiefling" }, dragonborn: { names: "dragonborn" },
   "half-elf": { names: "human" }, goblin: { size: "sm", names: "goblin" }, kobold: { size: "sm", names: "goblin" },
@@ -41,14 +41,16 @@ export const ROLES = {
   bandit: ["Bandit", "Bandit Captain"], thief: ["Spy", "Bandit"], smuggler: ["Spy", "Bandit"], rogue: ["Spy", "Assassin"], spy: ["Spy"], assassin: ["Assassin"],
   scout: ["Scout"], ranger: ["Scout"], hunter: ["Scout"], archer: ["Scout"], tracker: ["Scout"],
   mage: ["Mage", "Archmage"], wizard: ["Mage", "Archmage"], sorcerer: ["Mage"], warlock: ["Mage"], sage: ["Mage"], archmage: ["Archmage"], apprentice: ["Priest Acolyte", "Mage"],
-  priest: ["Priest Acolyte", "Priest"], cleric: ["Priest Acolyte", "Priest"], acolyte: ["Priest Acolyte"], druid: ["Druid"], healer: ["Priest Acolyte", "Priest"],
+  priest: ["Priest Acolyte", "Priest"], priestess: ["Priest Acolyte", "Priest"], cleric: ["Priest Acolyte", "Priest"], acolyte: ["Priest Acolyte"], druid: ["Druid"], healer: ["Priest Acolyte", "Priest"],
   cultist: ["Cultist", "Cultist Fanatic"], fanatic: ["Cultist Fanatic"], knight: ["Knight"], paladin: ["Knight"], veteran: ["Warrior Veteran"],
   noble: ["Noble"], merchant: ["Commoner", "Noble"], innkeeper: ["Commoner"], commoner: ["Commoner"], peasant: ["Commoner"], farmer: ["Commoner"], villager: ["Commoner"],
   thug: ["Tough", "Tough Boss"], brute: ["Tough", "Tough Boss"], enforcer: ["Tough", "Tough Boss"], bouncer: ["Tough"], berserker: ["Berserker"], barbarian: ["Berserker"],
   gladiator: ["Gladiator"], champion: ["Gladiator", "Knight"], pirate: ["Pirate", "Pirate Captain"], sailor: ["Pirate"], captain: ["Guard Captain", "Bandit Captain", "Pirate Captain"],
 };
 
-const CASTERS = new Set(["mage", "wizard", "sorcerer", "warlock", "priest", "cleric", "druid"]);
+const CASTERS = new Set(["mage", "wizard", "sorcerer", "warlock", "priest", "priestess", "cleric", "druid"]);
+/** Species words that mean the dark elves (typed "dark elf" or "drow"): the actor's subtype says "Elf (dark elf)". */
+export const DARK_ELF = new Set(["dark elf", "drow"]);
 
 /** Creature words -> candidate SRD monster names (several spellings: the index decides which exist). */
 export const CREATURES = {
@@ -398,7 +400,7 @@ export async function createActors(f, plan, list, { choose = null, track = null 
     foundry.utils.setProperty(data, "system.details.cr", d.cr);
     foundry.utils.setProperty(data, "system.details.biography.value", biography(plan.parsed, { identity: id }, notes));
     foundry.utils.setProperty(data, `flags.${ID}.forge`, { request: shipText(plan.parsed.text), base: plan.base.name, seed: f.seed + i * 7919, cr: d.cr });
-    if (plan.parsed.species === "drow") foundry.utils.setProperty(data, "system.details.type.subtype", "Elf (dark elf)");
+    if (DARK_ELF.has(plan.parsed.species)) foundry.utils.setProperty(data, "system.details.type.subtype", "Elf (dark elf)");
     if (plan.parsed.flavour) {
       const dr = new Set(foundry.utils.getProperty(data, "system.traits.dr.value") ?? []);
       dr.add(plan.parsed.flavour);

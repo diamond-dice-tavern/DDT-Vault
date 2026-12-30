@@ -334,6 +334,16 @@ test("drow stays an accepted input word, but nothing the Forge creates says it",
   assert.match(a.system.details.biography.value, /dark elf/);
 });
 
+test("typed 'dark elf' is the dark-elf species too (subtype set, 'dark' not read as flavour), and a priestess is a caster", async () => {
+  const p = F.parseRequest("dark elf priestess");
+  assert.equal(p.species, "dark elf"); assert.equal(p.role, "priestess"); assert.deepEqual(p.extra, []);
+  const list = [tok("guard", "Guard", { cr: 0.125, scale: 1, lock: true, files: { png: "art/guard-bbbbbbbbbb.png" } })];
+  const f = F.newForge(); f.text = "a dark elf guard"; f.seed = 5;
+  const plan = F.makePlan(f, list, await F.loadIndex());
+  const { actors } = await F.createActors(f, plan, list);
+  assert.equal(actors[0].system.details.type.subtype, "Elf (dark elf)");
+});
+
 test("the Forge's main text input has an accessible name", async () => {
   const f = F.newForge(); f.text = "a guard";
   const html = F.forgeTab(f, await F.prepareForge(f, [tok("guard", "Guard", { cr: 0.125 })]), false);
