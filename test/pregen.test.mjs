@@ -106,6 +106,22 @@ test("buildPc: a name the GM's compendium lacks stops the import with a readable
   await assert.rejects(() => pg.buildPc(actor({ pc: pc({ equipment: ["Warhammer"] }) }), ctx()), /Warhammer/);
 });
 
+test("buildPc: dnd5e 6 names a subspecies as a species plus a lineage (\"Elf, High\" is Elf with High Elf) and keeps senses under ranges", async () => {
+  const D6 = { Elf: { _id: "el", name: "Elf", type: "race", system: { senses: { ranges: { darkvision: 60 } }, advancement: [] } },
+    "High Elf": { _id: "he", name: "High Elf", type: "feat", system: { type: { value: "race", subtype: "lineage" }, advancement: [{ _id: "hg", type: "ItemGrant", configuration: { items: [{ uuid: "Compendium.t.Item.pr" }] } }] } } };
+  const U6 = { "Compendium.t.Item.pr": { name: "Prestidigitation", type: "spell" } };
+  const c = ctx({ doc: async (kind, name) => { const d = kind === "species" ? (D6[name]?.type === "race" ? D6[name] : null) : kind === "lineage" ? (D6[name]?.type === "feat" ? D6[name] : null) : D[name];
+    if (!d) throw new Error(`missing ${kind} ${name}`); return { toObject: () => structuredClone(d), uuid: `Compendium.t.Item.${d._id}` }; },
+  uuid: async (u) => (U6[u] ? { toObject: () => structuredClone(U6[u]), uuid: u } : U[u] ? { toObject: () => structuredClone(U[u]), uuid: u } : null) });
+  const data = await pg.buildPc(actor({ pc: pc({ species: "Elf, High" }) }), c);
+  const names = data.items.map((i) => i.name);
+  assert.ok(["Elf", "High Elf", "Prestidigitation"].every((n) => names.includes(n)), names.join());
+  const ln = data.items.find((i) => i.name === "High Elf");
+  assert.equal(data.items.find((i) => i.name === "Prestidigitation").flags.dnd5e.advancementOrigin, `${ln._id}.hg`);
+  assert.deepEqual(data.prototypeToken.sight, { enabled: true, range: 60, visionMode: "darkvision" });
+  await assert.rejects(() => pg.buildPc(actor({ pc: pc({ species: "Elf, Moon" }) }), c), /Elf, Moon/, "no lineage either: the original name is in the error");
+});
+
 test("buildPc: biography text and a personal note land on the sheet", async () => {
   const data = await pg.buildPc(actor({ overrides: { name: "Torvi Ashgrip", biography: "<p>Stonebound.</p>" } }), ctx());
   assert.equal(data.system.details.biography.value, "<p>Stonebound.</p>");

@@ -16,9 +16,18 @@ const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"];
 export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
 /** The compendium each kind of name is looked up in. */
 export const PC_PACKS = { class: "dnd5e.classes24", subclass: "dnd5e.classes24", species: "dnd5e.origins24", background: "dnd5e.origins24",
-  equipment: "dnd5e.equipment24", spell: "dnd5e.spells24" };
+  equipment: "dnd5e.equipment24", spell: "dnd5e.spells24", lineage: "dnd5e.origins24" };
 /** The item type a kind must have (equipment is any kind of gear). */
-export const PC_TYPES = { class: "class", subclass: "subclass", species: "race", background: "background", equipment: null, spell: "spell" };
+export const PC_TYPES = { class: "class", subclass: "subclass", species: "race", background: "background", equipment: null, spell: "spell", lineage: "feat" };
+
+/** The species and, on dnd5e 6, its lineage: 5.x has the race "Elf, High", 6.x the race "Elf" plus the lineage feat "High Elf". */
+async function speciesDocs(ctx, name) {
+  try { return { species: await ctx.doc("species", name), lineage: null }; } catch (e) {
+    const m = /^(.+?), (.+)$/.exec(name ?? "");
+    if (!m) throw e;
+    try { return { species: await ctx.doc("species", m[1]), lineage: await ctx.doc("lineage", `${m[2]} ${m[1]}`) }; } catch { throw e; }
+  }
+}
 
 const nonEmpty = (v) => typeof v === "string" && v.trim().length > 0;
 const entryName = (e) => (typeof e === "string" ? e : e?.name);
@@ -92,7 +101,8 @@ export async function buildPc(recipe, ctx) {
     return list;
   };
 
-  const species = await ctx.doc("species", pc.species), clsDoc = await ctx.doc("class", pc.class), bgDoc = await ctx.doc("background", pc.background);
+  const { species, lineage } = await speciesDocs(ctx, pc.species);
+  const clsDoc = await ctx.doc("class", pc.class), bgDoc = await ctx.doc("background", pc.background);
   const items = [];
   const cls = { ...(await data(clsDoc)), _id: ctx.randomID() };
   cls.system = { ...cls.system, levels: level };
@@ -106,6 +116,7 @@ export async function buildPc(recipe, ctx) {
   }
   const sp = { ...(await data(species)), _id: ctx.randomID() };
   items.push(sp, ...await grants(species, sp._id));
+  if (lineage) { const ln = { ...(await data(lineage)), _id: ctx.randomID() }; items.push(ln, ...await grants(lineage, ln._id)); }
   const bg = { ...(await data(bgDoc)), _id: ctx.randomID() };
   items.push(bg, ...await grants(bgDoc, bg._id));
 
@@ -123,7 +134,7 @@ export async function buildPc(recipe, ctx) {
     items.push(it);
   }
 
-  const dv = species.toObject().system?.senses?.darkvision ?? 0;
+  const senses = species.toObject().system?.senses ?? {}, dv = senses.ranges?.darkvision ?? senses.darkvision ?? 0; // 6.x keeps ranges under senses.ranges
   const t = o.token ?? {}, path = (v) => (typeof v === "string" && v.startsWith("@file:") ? ctx.path(v.slice(6)) ?? "" : v);
   const saves = pc.saves ?? [];
   return { name: o.name, type: "character", img: o.img ? path(o.img) : "icons/svg/mystery-man.svg",
