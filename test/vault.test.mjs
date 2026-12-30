@@ -128,7 +128,7 @@ test("every DDTVAULT key the scripts use exists in en.json", () => {
   for (const s of ["ok", "warn", "missing"]) assert.ok(lang.DDTVAULT.Modules.State[s]);
 });
 
-test("registers the settings and the menu on init, and adds the Actors button for GMs only", () => {
+test("registers the settings and the menu on init, and adds the Vault and Toolkit buttons for GMs only", () => {
   const reg = [], menus = [];
   game.settings.register = (...a) => reg.push(a); game.settings.registerMenu = (...a) => menus.push(a);
   once.init();
@@ -139,9 +139,11 @@ test("registers the settings and the menu on init, and adds the Actors button fo
   globalThis.document = { createElement: () => ({ addEventListener() {}, set innerHTML(h) { this.h = h; } }) };
   const actions = { querySelector: () => null, append: (b) => made.push(b) };
   hooks.renderActorDirectory(null, { querySelector: () => actions });
-  assert.equal(made.length, 1);
+  assert.equal(made.length, 2, "a Vault button and a Toolkit button");
+  assert.match(made[0].h, /fa-vault/);
+  assert.match(made[1].h, /fa-toolbox/);
   game.user.isGM = false; hooks.renderActorDirectory(null, { querySelector: () => actions }); game.user.isGM = true;
-  assert.equal(made.length, 1);
+  assert.equal(made.length, 2);
 });
 
 test("SRD import: copies the system's actor into the Vault folder with our art; vehicles get Rideable when it is active; long tokens keep their size", async () => {
