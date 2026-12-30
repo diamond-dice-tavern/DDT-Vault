@@ -265,7 +265,9 @@ export class AutomationWindow extends Base {
     if (!ok) return;
     const res = await undoChanges(restore, io);
     await game.settings.set(ID, BACKUP_KEY, afterUndo(saved, res));
-    ui.notifications[res.failed.length ? "warn" : "info"](L("Automation.Done", { done: res.applied.length, failed: res.failed.length }));
+    const report = L("Automation.Done", { done: res.applied.length, failed: res.failed.length });
+    ui.notifications[res.failed.length ? "warn" : "info"](report);
     await this.render();
+    this.#say(`${report} ${L("Automation.Reload")}`);
   }
 }

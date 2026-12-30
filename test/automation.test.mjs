@@ -181,3 +181,9 @@ test("undo: only entries that restored successfully leave the saved list (all fa
   assert.deepEqual(A.afterUndo(saved, { applied: [{ id: "a" }], failed: [{ id: "b" }] }).applied.map((e) => e.id), ["b"]);
   assert.deepEqual(A.afterUndo(saved, { applied: [{ id: "a" }, { id: "b" }], failed: [] }), {});
 });
+
+test("window: apply and undo both leave a report line in the window that asks for a reload", () => {
+  const src = fs.readFileSync(new URL("../module/scripts/automation.mjs", import.meta.url), "utf8");
+  const body = (name) => src.slice(src.indexOf(`static async #${name}()`), src.indexOf("\n  }\n", src.indexOf(`static async #${name}()`)));
+  for (const name of ["apply", "undo"]) assert.match(body(name), /this\.#say\(`\$\{report\} \$\{L\("Automation\.Reload"\)\}`\)/, name);
+});
