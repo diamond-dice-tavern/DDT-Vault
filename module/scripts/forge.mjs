@@ -304,20 +304,31 @@ const addBonus = (old, n) => { if (!n) return old ?? ""; const o = String(old ??
  */
 export function scaleItems(data, d, flavour) {
   let attacks = 0, saves = 0;
+  const flavourPart = () => ({ number: 1, denomination: 6, bonus: "", types: [flavour], custom: { enabled: false, formula: "" }, scaling: { number: 1 } });
   for (const item of data.items ?? []) {
+    // A weapon's own damage lives on the item (system.damage.base) and an attack with includeBase rolls it; its
+    // activity parts are only riders (a spy's poison). The flat bonus goes once per hit: on the base when it is
+    // rolled, else on the first part. The item's base is moved once even if several attacks share it.
+    const base = item.system?.damage?.base;
+    let baseDone = false;
     for (const act of Object.values(item.system?.activities ?? {})) {
       if (act.type === "attack" && act.attack) {
         act.attack.bonus = addBonus(act.attack.bonus, d.attack);
-        for (const part of act.damage?.parts ?? []) part.bonus = addBonus(part.bonus, d.damage);
-        if (flavour && act.damage?.parts?.length) act.damage.parts.push({ number: 1, denomination: 6, bonus: "", types: [flavour], custom: { enabled: false, formula: "" }, scaling: { number: 1 } });
+        const parts = act.damage?.parts ?? [];
+        const usesBase = !!act.damage?.includeBase && !!base && (base.number || base.custom?.enabled);
+        if (usesBase) { if (!baseDone) { base.bonus = addBonus(base.bonus, d.damage); baseDone = true; } }
+        else if (parts.length) parts[0].bonus = addBonus(parts[0].bonus, d.damage);
+        if (flavour && (usesBase || parts.length)) (act.damage.parts ??= []).push(flavourPart());
         attacks++;
       } else if (act.type === "save" && act.save) {
         const dc = act.save.dc ?? (act.save.dc = {});
-        // A DC worked out from an ability keeps working: its own value plus the shift.
-        const calc = dc.calculation;
-        dc.formula = calc && calc !== "custom" ? `${calc === "spellcasting" ? "@attributes.spelldc" : `@abilities.${calc}.dc`} ${d.dc >= 0 ? "+" : "-"} ${Math.abs(d.dc)}` : addBonus(dc.formula, d.dc);
+        // A DC worked out from an ability keeps working: its own value plus the shift. (save.dc.bonus exists in
+        // dnd5e 6 but is not saved, so the shift goes into a formula.) "initial" means spellcasting on a spell.
+        const calc = dc.calculation === "initial" ? (item.type === "spell" ? "spellcasting" : "") : dc.calculation;
+        dc.formula = calc && calc !== "custom" ? `${calc === "spellcasting" ? "@attributes.spell.dc" : `@abilities.${calc}.dc`} ${d.dc >= 0 ? "+" : "-"} ${Math.abs(d.dc)}` : addBonus(dc.formula, d.dc);
         dc.calculation = "";
-        for (const part of act.damage?.parts ?? []) part.bonus = addBonus(part.bonus, d.damage);
+        const parts = act.damage?.parts ?? [];
+        if (parts.length) parts[0].bonus = addBonus(parts[0].bonus, d.damage);
         saves++;
       }
     }
@@ -385,10 +396,11 @@ export async function createActors(f, plan, list, { choose = null, track = null 
     }
     const actor = await Actor.create(data);
     track?.push(actor.id);
-    // Hit points and armour class are worked out by dnd5e from the copy, so they are moved after it exists.
+    // Hit points and armour class are worked out by dnd5e from the copy, so they are moved after it exists. dnd5e 6
+    // keeps a fixed AC in ac.override (ac.calc "flat" is an old path it only migrates).
     const hp = Math.max(1, Math.round((actor.system?.attributes?.hp?.max ?? 1) + d.hp));
     const ac = Math.max(1, Math.round((actor.system?.attributes?.ac?.value ?? 10) + d.ac));
-    await actor.update({ "system.attributes.hp.max": hp, "system.attributes.hp.value": hp, "system.attributes.hp.formula": "", "system.attributes.ac.calc": "flat", "system.attributes.ac.flat": ac });
+    await actor.update({ "system.attributes.hp.max": hp, "system.attributes.hp.value": hp, "system.attributes.hp.formula": "", "system.attributes.ac.override": ac });
     if (token) {
       try {
         if (!isDownloaded(token, await downloaded())) await download(token);
@@ -486,6 +498,8 @@ export async function forgeClick(f, b, list) {
       const { actors, warnings, token } = await createActors(f, plan, list, { choose: f.pick, track: fresh });
       if (prev.length) { f.last = prev; await undo(f); }
       f.last = fresh; done = true;
+      // The next Create gets new names (the set just made keeps its seeds in its flags); Re-roll still replaces it.
+      if (act === "create") f.seed = Math.floor(Math.random() * 2 ** 31);
       f.msg = [L("Forge.Made", { count: actors.length, names: actors.map((a) => a.name).join(", "), token: token?.name ?? "-" }), ...warnings].join(" ");
     } finally { if (!done) f.last = [...prev, ...fresh]; }
   }
@@ -498,9 +512,10 @@ export const FORGE_STYLE = `
 .ddt-forge-chips label { display:flex; flex-direction:column; gap:2px; font-size:12px; }
 .ddt-forge-kept, .ddt-forge-later { flex-basis:100%; margin:0; font-size:12px; opacity:.8; }
 .ddt-forge-grid { display:flex; flex-wrap:wrap; gap:10px; }
-.ddt-forge-pick { display:flex; flex-direction:column; align-items:center; gap:4px; width:120px; height:auto !important; padding:6px !important; }
-.ddt-forge-pick[aria-pressed="true"] { border-color:#f0d08c !important; background:#2b2620 !important; }
-.ddt-forge-pick img { width:96px; height:96px; object-fit:contain; }
+/* .ddt-forge-grid in front: the Vault's ".ddt-vault-grid button" (width:100%) would otherwise win. */
+.ddt-forge-grid .ddt-forge-pick { display:flex; flex-direction:column; align-items:center; gap:4px; width:120px; height:auto !important; padding:6px !important; }
+.ddt-forge-grid .ddt-forge-pick[aria-pressed="true"] { border-color:#f0d08c !important; background:#2b2620 !important; }
+.ddt-forge-grid .ddt-forge-pick img { width:96px; height:96px; object-fit:contain; }
 .ddt-forge-actions { display:flex; gap:8px; }
 .ddt-forge-warn { color:#e8b86a; margin:0; } .ddt-forge-msg { margin:0; }
 `;

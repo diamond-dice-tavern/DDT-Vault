@@ -176,7 +176,7 @@ test("create flow: a scaled, named actor in the Vault Forge folder with notes, a
   assert.equal(a.flags["ddt-vault"].forge.base, "Guard");
   const hp = a.updates.find((u) => "system.attributes.hp.max" in u);
   assert.ok(hp["system.attributes.hp.max"] > 11);
-  assert.equal(hp["system.attributes.ac.calc"], "flat");
+  assert.ok(Number.isInteger(hp["system.attributes.ac.override"])); assert.ok(!("system.attributes.ac.calc" in hp));
   const art = a.updates.find((u) => "prototypeToken.texture.src" in u);
   assert.ok(art && uploaded.includes("guard-aaaaaaaaaa.webm"));
   f.last = actors.map((x) => x.id);
@@ -224,10 +224,29 @@ test("names: no sample names from the player's handbook ship", () => {
   assert.ok(Object.keys(F.NAMES).includes("dragonborn") && F.NAMES.dragonborn.every((l) => l.length >= 7));
 });
 
+test("scaleItems: a weapon's own damage (includeBase) gets the bonus once, riders stay; flavour is added to base-only attacks", () => {
+  const data = { items: [
+    { system: { damage: { base: { number: 1, denomination: 6, bonus: "", types: ["piercing"] } }, activities: {
+      a: { type: "attack", attack: { bonus: "" }, damage: { includeBase: true, parts: [{ number: 2, denomination: 6, bonus: "", types: ["poison"] }] } },
+      b: { type: "attack", attack: { bonus: "" }, damage: { includeBase: true, parts: [] } } } } },
+    { system: { damage: { base: { number: 2, denomination: 6, bonus: "", types: ["piercing"] } }, activities: { a: { type: "attack", attack: { bonus: "" }, damage: { includeBase: true, parts: [] } } } } },
+    { system: { activities: { s: { type: "save", save: { dc: { calculation: "initial", formula: "" } }, damage: { parts: [{ bonus: "" }, { bonus: "" }] } } } }, type: "spell" },
+  ] };
+  F.scaleItems(data, { attack: 1, dc: 1, damage: 6 }, "cold");
+  const [spy, wolf, spell] = data.items;
+  assert.equal(spy.system.damage.base.bonus, "6");
+  assert.equal(spy.system.activities.a.damage.parts[0].bonus, "");
+  assert.deepEqual(spy.system.activities.a.damage.parts.at(-1).types, ["cold"]);
+  assert.equal(wolf.system.damage.base.bonus, "6");
+  assert.deepEqual(wolf.system.activities.a.damage.parts.map((p) => p.types[0]), ["cold"]);
+  const s = spell.system.activities.s;
+  assert.equal(s.save.dc.formula, "@attributes.spell.dc + 1"); assert.equal(s.damage.parts[0].bonus, "6"); assert.equal(s.damage.parts[1].bonus, "");
+});
+
 test("scaleItems: a spellcasting save DC maps to the actor's spell DC, not a missing ability key", () => {
   const data = { items: [{ system: { activities: { s: { type: "save", save: { dc: { calculation: "spellcasting", formula: "" } } } } } }] };
   F.scaleItems(data, { attack: 0, dc: 2, damage: 0 }, null);
-  assert.equal(data.items[0].system.activities.s.save.dc.formula, "@attributes.spelldc + 2");
+  assert.equal(data.items[0].system.activities.s.save.dc.formula, "@attributes.spell.dc + 2");
 });
 
 test("create flow: an actor that fails mid-group is still tracked, and a failed re-roll keeps the old set", async () => {
