@@ -32,7 +32,7 @@ function setAt(o, path, value) {
 }
 
 const SLUG = /^[a-z0-9-]+$/;
-/** An actor recipe: { srd, pack?, overrides: { name, img, token, bare, system, union, itemRefs } }. */
+/** An actor recipe: { srd, pack?, also?: [aliases the GM's own actor may go by], overrides: { name, img, token, bare, system, union, itemRefs } }. */
 export const validRecipe = (r) => isObj(r) && typeof r.srd === "string" && r.srd.length > 0 && (r.overrides == null || isObj(r.overrides))
   && (r.pack == null || /^[\w-]+\.[\w-]+$/.test(r.pack));
 
@@ -87,6 +87,7 @@ export function applyRecipe(data, recipe, ctx = {}) {
 }
 
 const mine = (d, pack, source) => d.flags?.[ID]?.source === source && (d.flags?.[ID]?.pack ?? null) === (pack ?? null);
+const fold = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const stamp = (pack, source, rev) => ({ [ID]: { ...(pack ? { pack } : {}), source, ...(rev ? { rev } : {}) } });
 
 /** The SRD actor's data from the GM's compendium. Throws a readable error when the pack or the actor is missing. */
@@ -101,13 +102,47 @@ async function srdData(recipe, name) {
 /** Create the actor, or update the one this recipe made before (matched by flag), replacing its items. */
 async function makeActor(data, { pack, source, rev }) {
   const flags = { ...(data.flags ?? {}), ...stamp(pack, source, rev) };
-  const old = game.actors.find((a) => mine(a, pack, source));
+  const old = game.actors.find((a) => mine(a, pack, source) && !a.flags?.[ID]?.theirs);
   if (!old) return Actor.create({ ...data, flags });
   const { items, ...rest } = data;
   await old.deleteEmbeddedDocuments("Item", old.items.map((i) => i.id));
   await old.update({ ...rest, flags });
   if (items?.length) await old.createEmbeddedDocuments("Item", items);
   return old;
+}
+
+/**
+ * THEIRS FIRST, the standard rule for every adventure pack. The GM's own actor with the recipe's name (or an alias in
+ * recipe.also) is used instead of our build: first the Actors tab, then Actor compendiums of the world and of other
+ * modules (never the game system's SRD pack, never ours). A compendium hit is imported as a copy into the pack folder.
+ * Actors our own recipes made (flagged, not "theirs") never count as the GM's. Returns { actor, from } or null.
+ */
+async function findTheirs(r, key, packSlug, folder) {
+  const names = new Set([r.overrides?.name ?? key, ...(r.also ?? [])].map(fold));
+  const flagged = (a) => a.flags?.[ID]?.source === `actor:${key}` && a.flags?.[ID]?.pack === packSlug && a.flags?.[ID]?.theirs;
+  const ours = (a) => a.flags?.[ID]?.source && !a.flags?.[ID]?.theirs;
+  const world = game.actors.find(flagged) ?? game.actors.find((a) => names.has(fold(a.name)) && !ours(a));
+  if (world) return { actor: world, from: "world" };
+  const packs = [...game.packs.values()].filter((p) => p.documentName === "Actor" && p.metadata?.packageType !== "system" && p.metadata?.packageName !== ID)
+    .sort((a, b) => (b.metadata?.packageType === "world") - (a.metadata?.packageType === "world"));
+  for (const p of packs) {
+    const hit = (await p.getIndex()).find((e) => names.has(fold(e.name)));
+    if (hit) return { actor: await game.actors.importFromCompendium(p, hit._id, { folder }), from: "compendium" };
+  }
+  return null;
+}
+
+/** Only our portrait, prototype token and pack flag go onto the GM's actor; its stats, items and sheet are never touched. */
+async function dressTheirs(actor, r, ctx, packSlug, key) {
+  const o = r.overrides ?? {}, t = o.token ?? {}, path = (v) => (typeof v === "string" && v.startsWith("@file:") ? ctx.path?.(v.slice(6)) ?? "" : v);
+  const up = { [`flags.${ID}`]: { ...(actor.flags?.[ID] ?? {}), pack: packSlug, source: `actor:${key}`, theirs: true } };
+  if (o.img) up.img = path(o.img);
+  if (t.src) up["prototypeToken.texture.src"] = path(t.src);
+  if (t.src || t.scale) { up["prototypeToken.texture.scaleX"] = t.scale ?? 1; up["prototypeToken.texture.scaleY"] = t.scale ?? 1; }
+  if (t.lock != null) up["prototypeToken.lockRotation"] = !!t.lock;
+  if (t.src) up["prototypeToken.ring.enabled"] = false;
+  await actor.update(up);
+  return actor;
 }
 
 /** Import one premium creation that has an actor recipe: its SRD actor with the recipe applied, then our token art. */
@@ -245,11 +280,20 @@ export async function importPack(pack, { fetcher, onProgress } = {}) {
   }
   const actors = {};
   const ctx = { path: (n) => paths[n], item: (k) => { const { folder: _f, ...x } = itemData[k] ?? {}; return itemData[k] ? x : null; } };
+  const sources = [];
   for (const r of bundle.actors) {
-    const data = applyRecipe(await srdData(r, r.overrides?.name ?? r.key), r, ctx);
-    data.folder = await folderOf("Actor", r.folder);
-    if (r.ownership != null) data.ownership = { default: r.ownership };
-    actors[r.key] = await makeActor(data, { pack: pack.slug, source: `actor:${r.key}` });
+    const name = r.overrides?.name ?? r.key, folder = await folderOf("Actor", r.folder);
+    const theirs = await findTheirs(r, r.key, pack.slug, folder);
+    if (theirs) {
+      actors[r.key] = await dressTheirs(theirs.actor, r, ctx, pack.slug, r.key);
+      sources.push({ key: r.key, name: theirs.actor.name, from: theirs.from });
+    } else {
+      const data = applyRecipe(await srdData(r, name), r, ctx);
+      data.folder = folder;
+      if (r.ownership != null) data.ownership = { default: r.ownership };
+      actors[r.key] = await makeActor(data, { pack: pack.slug, source: `actor:${r.key}` });
+      sources.push({ key: r.key, name, from: "recipe" });
+    }
     count.actors++; step();
   }
   for (const s of bundle.scenes) {
@@ -267,5 +311,5 @@ export async function importPack(pack, { fetcher, onProgress } = {}) {
     } else await JournalEntry.create({ name: j.name, folder, ownership, pages, flags: stamp(pack.slug, `journal:${j.key}`) });
     count.journal++; step();
   }
-  return count;
+  return { ...count, sources };
 }

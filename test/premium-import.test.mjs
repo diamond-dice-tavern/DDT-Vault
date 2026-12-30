@@ -53,9 +53,12 @@ globalThis.foundry = { utils: { getRoute: (p) => `/${p}` }, data: { operators: {
 } } } } };
 const srdPack = { title: "SRD", getIndex: async () => SRD.map(({ _id, name }) => ({ _id, name })), getDocument: async (id) => ({ type: "npc", toObject: () => structuredClone(SRD.find((s) => s._id === id)) }) };
 let pass = "pass-1", gate = null;
+const extraPacks = new Map();
+const actorsList = () => Object.assign(world.actors, { contents: world.actors,
+  importFromCompendium: async (pk, id, upd = {}) => { const d = await pk.getDocument(id); return Actor.create({ ...d.toObject(), ...upd }); } });
 globalThis.game = { user: { isGM: true }, i18n: { localize: (k) => fmt(k), format: fmt },
   settings: { get: (_m, k) => (k === "patron" ? { pass } : k === "folder" ? "ddt-vault/tokens" : undefined) },
-  packs: new Map([["dnd5e.actors24", srdPack]]), modules: new Map(), get actors() { return Object.assign(world.actors, { contents: world.actors }); },
+  packs: new Map([["dnd5e.actors24", srdPack]]), modules: new Map(), get actors() { return actorsList(); },
   get scenes() { return world.scenes; }, get items() { return world.items; }, get journal() { return world.journal; }, get folders() { return world.folders; } };
 globalThis.File = class extends Blob { constructor(parts, name, o) { super(parts, o); this.name = name; } };
 
@@ -87,7 +90,7 @@ const fetcherFor = (b, calls = []) => async (url, opts) => {
   const body = url.endsWith("bundle-0123456789.json") ? JSON.stringify(b) : url.endsWith(".json") ? JSON.stringify({ srd: "Mage", overrides: { name: "Varrin" } }) : "img";
   return { status: 200, ok: true, blob: async () => new Blob([body]) };
 };
-const reset = () => { for (const k of Object.keys(world)) world[k].length = 0; uploads.length = 0; dirs.clear(); gate = null; pass = "pass-1"; };
+const reset = () => { for (const k of Object.keys(world)) world[k].length = 0; uploads.length = 0; dirs.clear(); gate = null; pass = "pass-1"; extraPacks.clear(); game.packs = new Map([["dnd5e.actors24", srdPack], ...extraPacks]); };
 
 test("applyRecipe: name, system patch, trait union, token, own items, no _id; the SRD data is untouched", () => {
   const base = structuredClone(SRD[0]);
@@ -159,7 +162,8 @@ test("the import hints say plainly that importing again resets the imported docu
 test("importPack: files, folders, items, actors, scenes and journal are created and flagged", async () => {
   reset();
   const calls = [], progress = [];
-  const n = await pi.importPack(pack, { fetcher: fetcherFor(bundle(), calls), onProgress: (d, t) => progress.push([d, t]) });
+  const { sources, ...n } = await pi.importPack(pack, { fetcher: fetcherFor(bundle(), calls), onProgress: (d, t) => progress.push([d, t]) });
+  assert.deepEqual(sources.map((x) => x.from), ["recipe", "recipe", "recipe"]);
   assert.deepEqual(n, { items: 2, actors: 3, scenes: 1, journal: 1 });
   assert.ok(calls.every((c) => c.auth === "Bearer pass-1"), "every file is fetched with the pass");
   assert.deepEqual(uploads.map((u) => u.name).sort(), ["gatekeeper-token-0123456789.png", "map-a-0123456789.webp"]);
@@ -255,4 +259,77 @@ test("every Import key the scripts use exists in en.json", () => {
   const keys = [...src.matchAll(/\bL\("(Import\.\w+)"/g)].map((m) => m[1]);
   assert.ok(keys.length >= 10);
   for (const k of keys) assert.ok(get(lang.DDTVAULT, k) != null, `missing DDTVAULT.${k}`);
+});
+
+// ---- Theirs first: the GM's own actor (Actors tab, then their compendiums) wins over our recipe ----
+const actorPack = (collection, packageType, packageName, docs) => ({ collection, documentName: "Actor", metadata: { packageType, packageName, label: collection },
+  getIndex: async () => docs.map(({ _id, name }) => ({ _id, name })), getDocument: async (id) => ({ toObject: () => structuredClone(docs.find((d) => d._id === id)) }) });
+const addPack = (p) => { game.packs = new Map([...game.packs, [p.collection, p]]); };
+const own = (name, hp = 77) => ({ name, type: "npc", img: "own.webp", system: { attributes: { hp: { max: hp } } }, prototypeToken: { name, texture: { src: "own-token.webp" } }, items: [{ name: "Own Sword", type: "weapon" }], flags: { dnd5e: { x: 1 } } });
+
+test("theirs first: an actor of the same name in the Actors tab keeps its stats and gets only our art and the pack flag", async () => {
+  reset();
+  const mine = await Actor.create(own("Gatekeeper", 123));
+  const { sources, actors } = await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  assert.equal(world.actors.filter((a) => a.name === "Gatekeeper").length, 1, "no second Gatekeeper");
+  assert.equal(world.actors.find((a) => a.name === "Gatekeeper"), mine);
+  assert.equal(mine.system.attributes.hp.max, 123, "stats untouched");
+  assert.deepEqual(mine.items.map((i) => i.name), ["Own Sword"], "items untouched");
+  assert.equal(mine.img, "ddt-vault/packs/demo/gatekeeper-token-0123456789.png", "our portrait");
+  assert.equal(mine.prototypeToken.texture.src, "ddt-vault/packs/demo/gatekeeper-token-0123456789.png");
+  assert.equal(mine.prototypeToken.texture.scaleX, 1.4);
+  assert.equal(mine.prototypeToken.lockRotation, true);
+  assert.equal(mine.flags["ddt-vault"].pack, "demo");
+  assert.equal(actors, 3);
+  assert.deepEqual(sources.find((x) => x.key === "gatekeeper"), { key: "gatekeeper", name: "Gatekeeper", from: "world" });
+  assert.equal(world.scenes[0].tokens.find((t) => t.flags["ddt-vault"].source === "token:gate:0").actorId, mine.id, "the scene token is the GM's actor");
+});
+
+test("theirs first: an alias the recipe lists matches, case and accents ignored", async () => {
+  reset();
+  const b = bundle(); b.actors[0].also = ["Gâtekeeper the Old"];
+  const mine = await Actor.create(own("gatekeeper THE old", 5));
+  const { sources } = await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  assert.equal(sources[0].from, "world");
+  assert.equal(world.actors.filter((a) => a.flags["ddt-vault"]?.source === "actor:gatekeeper").length, 1);
+  assert.equal(mine.flags["ddt-vault"].pack, "demo");
+  assert.equal(mine.system.attributes.hp.max, 5);
+});
+
+test("theirs first: a compendium actor (not dnd5e's own, not ours) is imported as a copy into the pack folder, art only", async () => {
+  reset();
+  addPack(actorPack("world.ddb-monsters", "world", "world", [{ _id: "w1", ...own("Ward", 31) }]));
+  addPack(actorPack("dnd5e.monsters", "system", "dnd5e", [{ _id: "d1", ...own("Skeleton", 13) }]));
+  addPack(actorPack("ddt-vault.stuff", "module", "ddt-vault", [{ _id: "o1", ...own("Skeleton", 14) }]));
+  const { sources } = await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  const ward = world.actors.find((a) => a.name === "Ward");
+  assert.equal(ward.system.attributes.hp.max, 31, "the compendium's stats, not the recipe's bare SRD Commoner");
+  assert.deepEqual(ward.items.map((i) => i.name), ["Own Sword"]);
+  assert.equal(ward.folder, world.folders.find((f) => f.name === "Wards").id, "copy lands in the pack folder");
+  assert.equal(ward.flags["ddt-vault"].pack, "demo");
+  assert.deepEqual(sources.map((x) => x.from), ["recipe", "compendium", "recipe"], "the system's and our own packs are not searched");
+  assert.equal(world.actors.find((a) => a.name === "Skeleton").system.details.cr, 0.25, "recipe copy of the SRD Skeleton");
+});
+
+test("theirs first: nothing found uses the recipe; importing again neither duplicates nor treats our own copy as theirs", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  const { sources } = await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  assert.equal(world.actors.length, 3);
+  assert.deepEqual(sources.map((x) => x.from), ["recipe", "recipe", "recipe"]);
+  assert.equal(world.actors.find((a) => a.name === "Gatekeeper").items[0].name, "Fire Bolt");
+});
+
+test("theirs first: the second import finds the first import's copy by flag and does not import another; a missing SRD actor does not matter when theirs exists", async () => {
+  reset();
+  addPack(actorPack("world.ddb-monsters", "world", "world", [{ _id: "w1", ...own("Ward", 31) }]));
+  const b = bundle(); b.actors[1].srd = "Nonexistent";
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  const { sources } = await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  assert.equal(world.actors.filter((a) => a.name === "Ward").length, 1);
+  assert.equal(sources[1].from, "world");
+});
+
+test("every Import key (L and sources) the scripts use exists in en.json", () => {
+  for (const k of ["Import.SrcWorld", "Import.SrcCompendium", "Import.SrcRecipe", "Import.PackSources"]) assert.ok(get(lang.DDTVAULT, k) != null, k);
 });

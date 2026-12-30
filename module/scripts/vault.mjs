@@ -494,6 +494,8 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       try {
         const n = await importPack(pack, { onProgress: (done, total) => { s.progress = L("Import.Progress", { done, total }); this.render(); } });
         ui.notifications.info(L("Import.PackDone", { name: pack.name, scenes: n.scenes, actors: n.actors, items: n.items, journal: n.journal }));
+        const src = { world: "Import.SrcWorld", compendium: "Import.SrcCompendium", recipe: "Import.SrcRecipe" };
+        ui.notifications.info(L("Import.PackSources", { list: n.sources.map((x) => `${x.name} (${L(src[x.from])})`).join(", ") }));
       } finally { s.progress = ""; s.packBusy = null; }
     });
   }
