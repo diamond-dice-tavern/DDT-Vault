@@ -4,7 +4,7 @@
  * (unlocked for the change and locked again after). Module and system compendiums are read-only: for those we import a
  * copy into a world folder and put our art on the copy.
  */
-import { ID, L, esc, nameIndex, matchCreature, outdated, downloaded, isDownloaded, download, applyArt, restoreArt, vaultFolder } from "./catalog.mjs";
+import { ID, L, esc, nameIndex, matchCreature, outdated, downloaded, isDownloaded, download, applyArt, restoreArt, vaultFolder, rideableFlags } from "./catalog.mjs";
 
 /** Index fields that tell us what art an entry wears. */
 export const INDEX_FIELDS = ["img", "prototypeToken.texture.src", `flags.${ID}.art`, `flags.${ID}.rev`, `flags.${ID}.previous`];
@@ -81,6 +81,8 @@ export async function importCopies(rows, pack, { onProgress, ...deps } = {}) {
     const data = doc.toObject();
     delete data._id;
     data.folder = folder.id;
+    // Each import is a deliberate fresh copy, so importing twice makes two actors.
+    if (doc.type === "vehicle" && game.modules.get("Rideable")?.active) foundry.utils.setProperty(data, "prototypeToken.flags.Rideable", rideableFlags(doc));
     const actor = await create(data);
     await put(c, actor, [], await have());
   });
@@ -138,25 +140,25 @@ export async function compScanAction(s, action, ctx) {
   const pack = game.packs.get(st.packId), rows = st.rows ?? [];
   const progress = (n, total) => { s.progress = L("Scan.Progress", { n, total }); ctx.render(); };
   const report = (out, noun) => { s.progress = ""; if (out.failed.length) { for (const f of out.failed) console.error(`${ID} |`, f.row.entry.name, f.error); ctx.notify.warn(L("Scan.Failed", { count: out.failed.length, names: out.failed.map((f) => f.row.entry.name).join(", ") })); } return noun; };
+  if (!pack && action !== "scan-all" && action !== "scan-none") return undefined;
   const refresh = async () => { st.rows = await scanPack(ctx.list, pack, ctx.thumb); };
   if (action === "scan-comp") return ctx.busy(async () => { await refresh(); st.ticked = defaultTicks(st.rows); s.progress = ""; });
   if (action === "scan-all") { st.ticked = defaultTicks(rows); return ctx.render(); }
   if (action === "scan-none") { st.ticked = new Set(); return ctx.render(); }
-  if (!pack) return undefined;
   const picked = rows.filter((r) => st.ticked.has(r.id));
   if (action === "scan-apply") return ctx.busy(async () => {
     const out = await applyInPlace(picked.filter((r) => r.status !== "ours" && r.editable), pack, { onProgress: progress });
-    report(out); ctx.notify.info(L("CompScan.Done", { count: out.done }));
+    report(out); if (out.done) ctx.notify.info(L("CompScan.Done", { count: out.done }));
     await refresh(); st.ticked = new Set(out.failed.map((f) => f.row.id));
   });
   if (action === "scan-restore") return ctx.busy(async () => {
     const out = await restoreInPlace(picked.filter((r) => r.restorable && r.editable), pack, { onProgress: progress });
-    report(out); ctx.notify.info(L("CompScan.Restored", { count: out.done }));
+    report(out); if (out.done) ctx.notify.info(L("CompScan.Restored", { count: out.done }));
     await refresh(); st.ticked = new Set(out.failed.map((f) => f.row.id));
   });
   if (action === "scan-import") return ctx.busy(async () => {
     const out = await importCopies(picked.filter((r) => r.status !== "ours" && !r.editable), pack, { onProgress: progress });
-    report(out); ctx.notify.info(L("CompScan.Imported", { count: out.done }));
+    report(out); if (out.done) ctx.notify.info(L("CompScan.Imported", { count: out.done }));
     st.ticked = new Set(out.failed.map((f) => f.row.id));
   });
   return undefined;

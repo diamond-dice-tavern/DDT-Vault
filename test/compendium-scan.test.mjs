@@ -89,3 +89,37 @@ test("compScanHtml: world pack offers apply and restore, read-only offers import
   assert.match(b, /Import 1 copies/);
   for (const html of [a, b, cp.sourceSwitch({})]) assert.doesNotMatch(html, /DDTVAULT|CompScan\./);
 });
+
+test("importCopies: a vehicle copy gets the Rideable setup when Rideable is active", async () => {
+  const pack = mkPack("dnd5e.actors24", "system", true), seen = [];
+  pack.getDocument = async (id) => ({ id, type: "vehicle", system: { crew: { value: 0 }, details: {} }, toObject: () => ({ _id: id, name: id, prototypeToken: {} }) });
+  foundry.utils.setProperty = (o, k, v) => { const [a, b, c] = k.split("."); (o[a][b] ??= {})[c] = v; };
+  game.modules.set("Rideable", { active: true });
+  const d = { ...deps([]), folder: async () => ({ id: "F1" }), create: async (data) => { seen.push(data); return { name: "x" }; } };
+  try { await cp.importCopies(cp.scanEntries(list, [E("1", "Goblin")], pack), pack, d); } finally { game.modules.delete("Rideable"); }
+  assert.equal(seen[0].prototypeToken.flags.Rideable.issetRideableFlag, true);
+});
+
+const actionCtx = (log) => ({ list, busy: (fn) => fn(), render() {}, notify: { info: (m) => log.push(`info:${m}`), warn: (m) => log.push(`warn:${m}`) } });
+
+test("compScanAction: a pack that vanished since selection does not throw on scan", async () => {
+  game.packs = new Map();
+  const log = [], s = { comp: { packId: "gone.pack", rows: null, ticked: new Set() } };
+  await cp.compScanAction(s, "scan-comp", actionCtx(log));
+  assert.equal(s.comp.rows, null);
+});
+
+test("compScanAction: when every entry fails there is a warning and no success toast", async () => {
+  const pack = mkPack("world.mine", "world");
+  pack.getIndex = async () => [E("1", "Goblin")];
+  pack.getDocument = async () => null;
+  game.packs = new Map([["world.mine", pack]]);
+  const log = [], ctx = actionCtx(log), s = { comp: { packId: "world.mine", rows: null, ticked: new Set() } };
+  const err = console.error; console.error = () => {};
+  try {
+    await cp.compScanAction(s, "scan-comp", ctx);
+    await cp.compScanAction(s, "scan-apply", ctx);
+  } finally { console.error = err; }
+  assert.ok(log.some((m) => m.startsWith("warn:")));
+  assert.ok(!log.some((m) => m.startsWith("info:")), log.join("|"));
+});
