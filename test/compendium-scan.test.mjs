@@ -123,3 +123,35 @@ test("compScanAction: when every entry fails there is a warning and no success t
   assert.ok(log.some((m) => m.startsWith("warn:")));
   assert.ok(!log.some((m) => m.startsWith("info:")), log.join("|"));
 });
+
+test("D&D Beyond compendiums and entries are read-only: import copies, never edit in place", () => {
+  const ddb = mkPack("world.ddb-monsters", "world"), plain = mkPack("world.mine", "world");
+  assert.equal(cp.scanEntries(list, [E("1", "Goblin")], ddb)[0].editable, false, "a ddb pack");
+  assert.equal(cp.scanEntries(list, [E("1", "Goblin")], mkPack("ddb-importer.monsters", "module"))[0].editable, false);
+  const rows = cp.scanEntries(list, [E("1", "Goblin", { flags: { ddbimporter: { id: 1 } } }), E("2", "Owlbear")], plain);
+  assert.deepEqual(rows.map((r) => [r.entry._id, r.editable]), [["1", false], ["2", true]], "an entry with flags.ddbimporter");
+  assert.ok(cp.INDEX_FIELDS.includes("flags.ddbimporter"), "the index carries the flag");
+  assert.equal(cp.listActorPacks([ddb])[0].editable, false);
+  const packs = cp.listActorPacks([ddb]);
+  const html = cp.compScanHtml({ busy: false, progress: "", comp: { packId: ddb.collection, rows: cp.scanEntries(list, [E("1", "Goblin")], ddb), ticked: new Set(["Compendium.p.Actor.1"]) } }, packs);
+  assert.match(html, /scan-import/); assert.doesNotMatch(html, /scan-apply/);
+  const mixed = cp.compScanHtml({ busy: false, progress: "", comp: { packId: "world.mine", rows: rows, ticked: new Set(rows.map((r) => r.id)) } }, cp.listActorPacks([plain]));
+  assert.match(mixed, /scan-apply/); assert.match(mixed, /scan-import/, "a mixed pack offers both");
+});
+
+test("Import copies twice does not duplicate: imported rows are marked, unticked and skipped", async () => {
+  const pack = mkPack("dnd5e.actors24", "system", true), made = [];
+  pack.getIndex = async () => [E("1", "Goblin")];
+  pack.getDocument = async (id) => ({ id, toObject: () => ({ _id: id, name: id }) });
+  game.packs = new Map([["dnd5e.actors24", pack]]);
+  const log = [], s = { comp: { packId: "dnd5e.actors24", rows: null, ticked: new Set() } };
+  const ctx = { ...actionCtx(log), deps: { ...deps([]), folder: async () => ({ id: "F" }), create: async (d) => { made.push(d.name); return { name: d.name }; } } };
+  await cp.compScanAction(s, "scan-comp", ctx);
+  s.comp.ticked = new Set(s.comp.rows.map((r) => r.id));
+  await cp.compScanAction(s, "scan-import", ctx);
+  s.comp.ticked = new Set(s.comp.rows.map((r) => r.id)); // even ticked again by hand
+  await cp.compScanAction(s, "scan-import", ctx);
+  assert.equal(made.length, 1, "the second import made no second copy");
+  assert.equal(s.comp.rows[0].status, "imported");
+  assert.ok(!s.comp.ticked.has(s.comp.rows[0].id));
+});

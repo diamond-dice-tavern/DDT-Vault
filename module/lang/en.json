@@ -81,7 +81,7 @@
       "TickNamed": "Select {actor}",
       "Hint": "Your original art is kept, so it can be put back.",
       "Head": { "Tick": "Select", "Current": "Now", "Ours": "Ours", "Actor": "Actor", "Creature": "Creature", "Placed": "Placed tokens", "Status": "Status" },
-      "Status": { "new": "New", "newer": "Newer art", "ours": "Ours", "pack": "Ours (Lost Mine pack)" }
+      "Status": { "new": "New", "newer": "Newer art", "ours": "Ours", "pack": "Ours (Lost Mine pack)", "imported": "Copied to the world" }
     },
     "Filter": {
       "Search": "Search",
