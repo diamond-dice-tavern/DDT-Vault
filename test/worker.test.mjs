@@ -9,7 +9,8 @@ const kv = () => {
 const env = (extra = {}) => ({
   KV: kv(), PASS_KEY: "test-key", PATREON_CLIENT_ID: "cid", PATREON_CLIENT_SECRET: "secret", CAMPAIGN_ID: "c1", CREATOR_ID: "creator",
   TIERS: JSON.stringify({ free: 0, t1: 1, t2: 2 }), REDIRECT_URI: "https://patron.example/callback", PATREON_PAGE: "https://www.patreon.com/x",
-  PREMIUM: { get: async (k) => (k === "t1/art/gate-guardian-0123456789.webm" ? { body: "VIDEO", writeHttpMetadata: (h) => h.set("Content-Type", "video/webm") } : null) },
+  PREMIUM: { get: async (k) => (k === "t1/art/gate-guardian-0123456789.webm" ? { body: "VIDEO", writeHttpMetadata: (h) => h.set("Content-Type", "video/webm") }
+    : /^t[12]\/(packs\/lost-ancients\/(bundle|map-gate)|art\/varrin-actor)-0123456789\.(json|webp)$/.test(k) ? { body: k, writeHttpMetadata: (h) => h.set("Content-Type", k.endsWith(".json") ? "application/json" : "image/webp") } : null) },
   ...extra,
 });
 const call = (e, path, init) => worker.fetch(new Request(`https://patron.example${path}`, init), e);
@@ -118,6 +119,18 @@ test("art: needs a valid, unexpired pass at the file's level", async () => {
   assert.equal(r.headers.get("Access-Control-Allow-Origin"), "*");
   assert.equal((await call(e, "/art/t1/../secret.json", { headers: { Authorization: `Bearer ${ok}` } })).status, 404);
   assert.equal((await call(e, "/art/t1/art/missing-0123456789.webm", { headers: { Authorization: `Bearer ${ok}` } })).status, 404);
+});
+
+test("art: serves a pack's bundle and maps and a creation's actor recipe at their level", async () => {
+  const e = env(), ok = await makePass(e, "u", 1), auth = { headers: { Authorization: `Bearer ${ok}` } };
+  for (const key of ["t1/packs/lost-ancients/bundle-0123456789.json", "t1/packs/lost-ancients/map-gate-0123456789.webp", "t1/art/varrin-actor-0123456789.json"]) {
+    const r = await call(e, `/art/${key}`, auth);
+    assert.equal(r.status, 200, key);
+    assert.equal(await r.text(), key);
+  }
+  assert.equal((await call(e, "/art/t2/packs/lost-ancients/bundle-0123456789.json", auth)).status, 403, "a pack at a higher level needs that level");
+  assert.equal((await call(e, "/art/t1/packs/lost-ancients/bundle-0123456789.json")).status, 401);
+  assert.equal((await call(e, "/art/t1/packs/lost-ancients/bundle-0123456789.jpg", auth)).status, 404, "only the served kinds");
 });
 
 test("check: renews from the stored refresh token; unknown or very old passes must relink", async () => {
