@@ -353,8 +353,8 @@ function encounterPanel(s, ctx, off) {
   const artControl = (m) => {
     const e = artFor(s, m);
     if (e.wears) return ` <span class="ddt-deck-badge" title="${esc(L("Decks.OursTip"))}"><i class="fa-solid fa-film" inert></i> ${esc(L("Scan.Status.ours"))}</span>`;
-    if (e.slug) return ` <label class="ddt-deck-artuse"><input type="checkbox" data-deck-art="${esc(m.name)}" ${e.use ? "checked" : ""} ${dis}> ${esc(L("Decks.UseArt"))}</label>`;
-    return ` <button type="button" class="ddt-deck-artpick" data-deck-act="pick-open" data-name="${esc(m.name)}" data-target="card" ${dis}>${esc(L("Decks.ChooseArt"))}</button>`;
+    if (e.slug) return ` <label class="ddt-deck-artuse"><input type="checkbox" data-deck-art="${esc(m.name)}" ${e.use ? "checked" : ""} aria-label="${esc(L("Decks.UseArtNamed", { name: m.name }))}" ${dis}> ${esc(L("Decks.UseArt"))}</label>`;
+    return ` <button type="button" class="ddt-deck-artpick" data-deck-act="pick-open" data-name="${esc(m.name)}" data-target="card" aria-label="${esc(L("Decks.ChooseArtNamed", { name: m.name }))}" ${dis}>${esc(L("Decks.ChooseArt"))}</button>`;
   };
   const picker = !s.pick ? "" : `<fieldset class="ddt-deck-picker"><legend>${esc(L("Decks.PickFor", { name: s.pick.name }))}</legend>
       <label>${esc(L("Decks.PickSearch"))}<input type="search" data-deck="pickText" value="${esc(s.pick.text)}" ${dis}></label>

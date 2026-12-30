@@ -7,7 +7,7 @@
  */
 import { ID, fold, nameIndex, matchCreature } from "./catalog.mjs";
 import { listActorPacks, isDdbPack } from "./compendium-scan.mjs";
-import { XP_BY_CR } from "./decks-data.mjs";
+import { XP_BY_CR, HABITATS } from "./decks-data.mjs";
 
 export const SRD_PACK = "dnd5e.actors24";
 export const SETTING_KEY = "decksSources";
@@ -18,7 +18,7 @@ export const TOKEN_WEIGHT = 6;
 export const MIN_POOL = 3;
 
 /** Index fields: the type, CR, habitat (5.x) and the legacy environment, plus what tells us whose art an entry wears. */
-export const SOURCE_FIELDS = ["system.details.type.value", "system.details.type.subtype", "system.details.cr", "system.details.habitat.value", "system.details.environment", "img", "prototypeToken.texture.src", "flags.ddbimporter", `flags.${ID}.art`];
+export const SOURCE_FIELDS = ["system.details.type.value", "system.details.type.subtype", "system.details.cr", "system.details.habitat.value", "system.details.environment", "img", "prototypeToken.texture.src", "flags.ddbimporter.id", `flags.${ID}.art`];
 
 const lower = (v) => String(v ?? "").trim().toLowerCase();
 
@@ -43,6 +43,8 @@ export function readDetails(d) {
   const vals = d?.habitat?.value;
   if (vals) for (const h of (typeof vals[Symbol.iterator] === "function" ? vals : [])) add(h);
   if (typeof d?.environment === "string") for (const h of d.environment.split(/[,;/]/)) add(h);
+  // Free text ("Forest, swamp or hills") only when no habitat was picked from the list.
+  if (!habitats.length && typeof d?.habitat?.custom === "string") for (const h of HABITATS) if (new RegExp(`\\b${h}\\b`, "i").test(d.habitat.custom)) habitats.push(h);
   return { type: lower(typeof t === "string" ? t : t?.value), subtype: typeof t === "object" ? String(t?.subtype ?? "") : "", cr: crNum(d?.cr), habitats };
 }
 
@@ -61,7 +63,7 @@ function readActor(a) {
 }
 
 function readEntry(e, pack) {
-  return { name: e.name, ...readDetails(e.system?.details), img: e.img ?? "", origin: { kind: "pack", pack: pack.collection, id: e._id, ddb: isDdbPack(pack) || !!e.flags?.ddbimporter },
+  return { name: e.name, ...readDetails(e.system?.details), img: e.img ?? "", origin: { kind: "pack", pack: pack.collection, id: e._id, ddb: isDdbPack(pack) || e.flags?.ddbimporter?.id != null },
     art: e.flags?.[ID]?.art || fromLmop(e.img, e.prototypeToken?.texture?.src) ? "ours" : "pack" };
 }
 

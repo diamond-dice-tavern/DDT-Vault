@@ -295,3 +295,13 @@ test("NPC card: the Make button names the NPC for screen readers", () => {
   const s = D.newDecks(); s.kind = "npc"; s.npcs = [{ name: "Brannoch Vale", species: "Dwarf", role: "Smith", quirk: "q", motive: "m" }];
   assert.match(D.decksTab(s, {}), /data-deck-act="npc-make"[^>]*aria-label="Make actor: Brannoch Vale"/);
 });
+
+test("per-row art controls name the creature for screen readers", () => {
+  const s = D.newDecks();
+  const m1 = { name: "Wolf", count: 1, slug: "wolf" }, m2 = { name: "Zorg", count: 1 };
+  s.card = { members: [m1, m2], source: "srd", budget: 100, spent: 50, hook: "h", difficulty: "medium" };
+  s.art = { Wolf: { slug: "wolf", use: false } };
+  const html = D.decksTab(s, { list: creatures });
+  assert.match(html, /data-deck-art="Wolf"[^>]*aria-label="[^"]*Wolf/);
+  assert.match(html, /data-deck-act="pick-open"[^>]*aria-label="[^"]*Zorg/);
+});

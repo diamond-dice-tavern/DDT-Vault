@@ -335,6 +335,8 @@
       "NoTokens": "Too few creatures with our tokens fit this setting and budget, so this card also uses creatures without them.",
       "UseArt": "Use our token art",
       "OursTip": "Already wearing our art: a drop leaves it alone.",
+      "UseArtNamed": "Use our token art for {name}",
+      "ChooseArtNamed": "Choose our art for {name}",
       "ChooseArt": "Choose art…",
       "PickFor": "Choose one of our tokens for {name}",
       "PickSearch": "Search our tokens",

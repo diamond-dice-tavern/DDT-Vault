@@ -146,7 +146,7 @@ export const HABITATS = ["arctic", "coastal", "desert", "forest", "grassland", "
 const MATCH = {
   "forest/wolves": { strict: true, nameHints: ["wolf", "worg", "werewolf", "jackal", "hound"] },
   "forest/goblins": { strict: true, nameHints: ["goblin", "hobgoblin", "bugbear", "worg", "orc"] },
-  "forest/spiders": { strict: true, nameHints: ["spider", "ettercap", "drider", "arachnid"] },
+  "forest/spiders": { strict: true, nameHints: ["spider", "arachnid", "tarantula"] },
   "forest/old-wood": { types: ["plant", "fey"], habitats: ["forest"], nameHints: ["treant", "dryad", "satyr", "sprite", "owlbear", "shambling", "awakened", "unicorn", "pixie"] },
   "forest/wyrm": { types: ["dragon"], habitats: ["forest"], nameHints: ["troll", "treant", "ettin", "owlbear", "wyrm"] },
   "road/bandits": { strict: true, nameHints: ["bandit", "thug", "brigand", "highwayman", "robber", "scout", "spy", "tough", "pirate", "captain", "knight", "gladiator", "outlaw", "thief", "assassin", "mercenary", "veteran"] },
@@ -167,7 +167,7 @@ const MATCH = {
   "ruins/stone-watchers": { types: ["construct"], nameHints: ["armor", "gargoyle", "basilisk", "gorgon", "golem", "statue", "medusa", "earth", "guardian"] },
   "ruins/haunt": { strict: true, nameHints: ["shadow", "specter", "ghost", "wraith", "wisp", "spirit", "banshee", "vampire", "phantom", "poltergeist"] },
   "ruins/lurkers": { types: ["ooze", "aberration"], nameHints: ["ooze", "mimic", "cube", "nothic", "doppelganger", "stalker", "jelly"] },
-  "swamp/bog-hunters": { types: ["beast", "monstrosity"], habitats: ["swamp"], nameHints: ["frog", "toad", "crocodile", "snake", "troll", "lizardfolk", "bullywug"] },
+  "swamp/bog-hunters": { types: ["beast", "monstrosity"], habitats: ["swamp"], nameHints: ["frog", "toad", "crocodile", "snake", "troll", "lizardfolk"] },
   "swamp/bog-beasts": { types: ["beast"], habitats: ["swamp"], nameHints: ["frog", "toad", "snake", "crocodile", "hydra"] },
   "swamp/drowned-dead": { types: ["undead"], habitats: ["swamp", "coastal", "underwater"], nameHints: ["zombie", "ghoul", "ghast", "specter", "wisp", "wight"] },
   "swamp/mire": { types: ["plant", "fey", "monstrosity"], habitats: ["swamp"], nameHints: ["shrub", "tree", "mound", "merrow", "troll", "otyugh", "toad", "hag"] },

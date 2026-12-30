@@ -54,7 +54,7 @@ test("index only: one getIndex per pack with the type, CR and habitat fields, an
   const raw = await S.loadSourceData({ actors: world, packs });
   for (const p of packs) { assert.equal(p.log.index.length, 1); assert.equal(p.log.docs.length, 0, p.collection); }
   const f = packs[0].log.index[0].fields;
-  for (const k of ["system.details.type.value", "system.details.cr", "system.details.habitat.value", "img", "flags.ddbimporter"]) assert.ok(f.includes(k), k);
+  for (const k of ["system.details.type.value", "system.details.cr", "system.details.habitat.value", "img", "flags.ddbimporter.id"]) assert.ok(f.includes(k), k);
   assert.equal(raw.world.length, 3, "only npc actors, the hero is skipped");
 });
 
@@ -442,4 +442,29 @@ test("after the drop: each creature without our art offers Apply our art; the pi
   globalThis.game.settings = { get: () => "ddt-vault/tokens" };
   game.user.isGM = false;
   try { await assert.rejects(() => D.applyPlaced(s, "Highwayman", "ogre", cat, deps), /GM/); } finally { game.user.isGM = true; }
+});
+
+test("index fields: ddbimporter is indexed as a scalar, and a D&D Beyond entry is read from it", async () => {
+  assert.ok(!S.SOURCE_FIELDS.includes("flags.ddbimporter"), "not the whole object");
+  assert.ok(S.SOURCE_FIELDS.includes("flags.ddbimporter.id"));
+  const p = { collection: "world.x", title: "X", metadata: { type: "Actor", packageType: "world" }, getIndex: async () => [{ _id: "a", type: "npc", name: "Wolf", system: { details: { cr: 1, type: { value: "beast" } } }, flags: { ddbimporter: { id: 7 } } }] };
+  const raw = await S.loadSourceData({ actors: [], packs: [p] });
+  assert.equal(raw.packs[0].entries[0].origin.ddb, true);
+});
+
+test("details reader: habitat.custom free text is read when the habitat list is empty", () => {
+  const h = (d) => S.readDetails({ type: "beast", cr: 1, ...d }).habitats;
+  assert.deepEqual(h({ habitat: { value: [], custom: "Forest, Swamp or hills" } }), ["forest", "swamp"]);
+  assert.deepEqual(h({ habitat: { value: [], custom: "Underdark" } }), ["underdark"]);
+  assert.deepEqual(h({ habitat: { value: [{ type: "desert" }], custom: "Forest" } }), ["desert"], "the list wins");
+});
+
+test("name hints: each is a word in an SRD name or in the small allowlist of generic words", () => {
+  const names = read("test/fixtures/actors24-names.json").names.join(" ").toLowerCase();
+  const generic = new Set(["orc", "arachnid", "pixie", "wyrm", "thug", "brigand", "highwayman", "robber", "outlaw", "thief", "mercenary", "raider", "warlord", "barbarian", "marauder", "zealot", "cleric", "necromancer", "warlock", "commander", "champion", "general", "drake", "ant", "slime", "automaton", "tarantula", "smuggler", "statue", "banshee", "poltergeist", "lizardfolk", "leopard", "sailor", "buccaneer", "corsair", "lobster", "eel", "squid", "cutpurse", "rogue", "courtier", "impostor", "consul", "apprentice", "revenant", "burrower"]);
+  for (const [id, s] of Object.entries(data.SETTINGS)) for (const t of s.themes) for (const w of t.match.nameHints ?? []) {
+    const known = new RegExp(`\\b${w}(s|es)?\\b`).test(names) || generic.has(w);
+    assert.ok(known, `${id}/${t.id}: hint "${w}" is in no SRD name and not generic`);
+  }
+  for (const w of ["bullywug", "drider", "ettercap"]) assert.ok(!JSON.stringify(data.SETTINGS).includes(`"${w}"`), w);
 });

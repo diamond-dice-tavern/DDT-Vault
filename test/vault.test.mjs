@@ -335,3 +335,31 @@ test("search suggestions: creatures by any name (prefix first), then books and a
   assert.deepEqual(g[1].items[0], { kind: "adventure", label: "Storm King's Thunder", count: 2 });
   assert.equal(vault.suggestions(list, f, "monster")[0].items[0].count, 2);
 });
+
+test("window input path: the deck's art checkbox and source toggles reach decksInput and re-render", async () => {
+  const app = new vault.VaultApp();
+  const handlers = {};
+  let renders = 0;
+  app.render = () => { renders++; return Promise.resolve(); };
+  app.element = { dataset: {}, addEventListener: (n, f) => (handlers[n] = f), querySelector: () => null };
+  app._onRender({}, {});
+  const s = app.state.decks;
+  const el = (dataset, extra = {}) => ({ dataset, checked: true, value: "", ...extra });
+  const fire = (t, type = "change") => handlers[type]({ target: t, type });
+  fire(el({ deckArt: "Wolf" }));
+  assert.equal(s.art.Wolf.use, true, "art checkbox");
+  fire(el({ deckSrc: "world.my-monsters" }, { checked: false }));
+  assert.deepEqual(s.off, ["world.my-monsters"], "source toggle");
+  assert.ok(renders >= 2, "each re-rendered");
+});
+
+test("window click path: opening the picker puts focus on its search input", async () => {
+  const app = new vault.VaultApp();
+  const handlers = {}, focused = [];
+  app.render = async () => {};
+  app.element = { dataset: {}, addEventListener: (n, f) => (handlers[n] = f), querySelector: (q) => ({ focus: () => focused.push(q) }) };
+  app._onRender({}, {});
+  const b = { dataset: { deckAct: "pick-open", name: "Wolf", target: "card" }, disabled: false };
+  await handlers.click({ target: { closest: () => b } });
+  assert.deepEqual(focused, ['input[data-deck="pickText"]']);
+});

@@ -370,7 +370,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
 
   #input(e) {
     const t = e.target;
-    if (t.dataset.deck != null) { if (decksInput(this.state.decks, t, e.type)) this.render(); return; }
+    if (t.dataset.deck != null || t.dataset.deckArt != null || t.dataset.deckSrc != null) { if (decksInput(this.state.decks, t, e.type)) this.render(); return; }
     if (t.dataset.forge != null) { if (forgeInput(this.state.forge, t, e.type)) this.render(); return; }
     if (t.dataset.filter === "text" && e.type === "input") { this.state.sugOpen = true; this.state.sugIndex = 0; }
     if (t.dataset.filter) {
@@ -414,7 +414,10 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     if (b.dataset.suggest != null) return this.#pickSuggestion(this.#sugg[Number(b.dataset.suggest)]);
     if (b.dataset.size != null) { this.state.size = b.dataset.size; return this.render(); }
     if (b.dataset.forgeAct != null || b.dataset.forgePick != null) return this.#busy(async () => forgeClick(this.state.forge, b, await loadCatalog()));
-    if (b.dataset.deckAct != null || b.dataset.deckKind != null) return this.#busy(async () => decksClick(this.state.decks, b, { list: await loadCatalog(), app: this, suggest: suggestions }));
+    if (b.dataset.deckAct != null || b.dataset.deckKind != null) {
+      return this.#busy(async () => decksClick(this.state.decks, b, { list: await loadCatalog(), app: this, suggest: suggestions }))
+        .then(() => { if (this.state.decks.pick) this.element?.querySelector('input[data-deck="pickText"]')?.focus(); });
+    }
     if (b.dataset.premkind) { this.state.premKind = b.dataset.premkind; return this.render(); }
     if (b.dataset.action === "goto-actors") {
       const box = this.element.querySelector("input[data-actor-search]");
