@@ -8,6 +8,8 @@ import { ID, L, esc } from "./catalog.mjs";
 
 const OWNER = 3;
 const levelOf = (actor, userId) => actor.ownership?.[userId];
+/** Foundry's replace operator (v14), so an update swaps the whole object instead of merging into it. */
+const replaceOp = (v) => globalThis.foundry?.data?.operators?.ForcedReplacement?.create?.(v) ?? v;
 
 /** Actors to offer: those a pack flagged as pregenerated, else every player-character actor. */
 export function pregenActors(actors) {
@@ -64,7 +66,13 @@ export async function applyPlan(plan, get) {
 export async function undoPlan(done, get) {
   for (const c of done) {
     const actor = get.actor(c.actorId), user = get.user(c.userId);
-    if (actor) await actor.update({ [c.before.level == null ? `ownership.-=${c.userId}` : `ownership.${c.userId}`]: c.before.level == null ? null : c.before.level, ...(c.link ? { "prototypeToken.actorLink": c.before.link } : {}) });
+    if (actor) {
+      // v14 refuses an "ownership.-=id" key (the ownership field validates every key as a user id), so the whole map is
+      // replaced, the way core's own ownership window does it.
+      const ownership = { ...actor.ownership };
+      if (c.before.level == null) delete ownership[c.userId]; else ownership[c.userId] = c.before.level;
+      await actor.update({ ownership: replaceOp(ownership), ...(c.link ? { "prototypeToken.actorLink": c.before.link } : {}) });
+    }
     if (user) await user.update({ character: c.before.character });
   }
   return done.length;

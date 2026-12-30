@@ -8,8 +8,10 @@ const fmt = (k, d = {}) => Object.entries(d).reduce((t, [a, b]) => t.replace(`{$
 globalThis.game = { i18n: { localize: (k) => fmt(k), format: fmt } };
 const a = await import("../module/scripts/assign.mjs");
 
-// Stand-in documents: update() takes dotted paths like Foundry does, including the "-=" deletion key.
+// Stand-in documents: update() takes dotted paths like Foundry does. Like v14, an "ownership.-=id" key is refused (the
+// ownership field validates every key as a user id); a whole "ownership" object replaces the map.
 const setAt = (o, path, v) => {
+  if (/^ownership\.-=/.test(path)) throw new Error("ownership: is not a mapping of user IDs and document permission levels");
   const ks = path.split("."), last = ks.pop(), at = ks.reduce((x, k) => (x[k] ??= {}), o);
   if (last.startsWith("-=")) delete at[last.slice(2)]; else at[last] = v;
 };
