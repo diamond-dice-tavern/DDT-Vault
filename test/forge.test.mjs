@@ -286,3 +286,16 @@ test("typing does not re-render on blur, so a click on Create is not lost", () =
   assert.equal(f.text, "mage"); assert.deepEqual(f.over, {}); assert.equal(f.pick, null);
   assert.equal(F.forgeInput(f, el, "change"), false);
 });
+
+test("several role words: a caster role wins over a social or martial one, the others stay as description", () => {
+  const p = F.parseRequest("fire cultist mage");
+  assert.equal(p.role, "mage");
+  assert.equal(p.flavour, "fire");
+  assert.deepEqual(p.extra, ["cultist"]);
+  assert.equal(F.parseRequest("mage cultist").role, "mage");
+  assert.equal(F.parseRequest("noble priest").role, "priest");
+  assert.equal(F.parseRequest("guard druid").role, "druid");
+  assert.deepEqual(F.parseRequest("guard druid").extra, ["guard"]);
+  assert.equal(F.parseRequest("guard captain").role, "guard", "two martial words: the first still wins");
+  assert.equal(F.parseRequest("wizard sorcerer").role, "wizard", "two casters: the first");
+});

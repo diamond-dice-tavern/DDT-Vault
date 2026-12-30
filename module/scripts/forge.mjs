@@ -37,13 +37,15 @@ export const ROLES = {
   guard: ["Guard", "Guard Captain"], watchman: ["Guard", "Guard Captain"], sentry: ["Guard"], soldier: ["Warrior Infantry", "Warrior Veteran"],
   bandit: ["Bandit", "Bandit Captain"], thief: ["Spy", "Bandit"], smuggler: ["Spy", "Bandit"], rogue: ["Spy", "Assassin"], spy: ["Spy"], assassin: ["Assassin"],
   scout: ["Scout"], ranger: ["Scout"], hunter: ["Scout"], archer: ["Scout"], tracker: ["Scout"],
-  mage: ["Mage", "Archmage"], wizard: ["Mage", "Archmage"], sorcerer: ["Mage"], sage: ["Mage"], archmage: ["Archmage"], apprentice: ["Priest Acolyte", "Mage"],
+  mage: ["Mage", "Archmage"], wizard: ["Mage", "Archmage"], sorcerer: ["Mage"], warlock: ["Mage"], sage: ["Mage"], archmage: ["Archmage"], apprentice: ["Priest Acolyte", "Mage"],
   priest: ["Priest Acolyte", "Priest"], cleric: ["Priest Acolyte", "Priest"], acolyte: ["Priest Acolyte"], druid: ["Druid"], healer: ["Priest Acolyte", "Priest"],
   cultist: ["Cultist", "Cultist Fanatic"], fanatic: ["Cultist Fanatic"], knight: ["Knight"], paladin: ["Knight"], veteran: ["Warrior Veteran"],
   noble: ["Noble"], merchant: ["Commoner", "Noble"], innkeeper: ["Commoner"], commoner: ["Commoner"], peasant: ["Commoner"], farmer: ["Commoner"], villager: ["Commoner"],
   thug: ["Tough", "Tough Boss"], brute: ["Tough", "Tough Boss"], enforcer: ["Tough", "Tough Boss"], bouncer: ["Tough"], berserker: ["Berserker"], barbarian: ["Berserker"],
   gladiator: ["Gladiator"], champion: ["Gladiator", "Knight"], pirate: ["Pirate", "Pirate Captain"], sailor: ["Pirate"], captain: ["Guard Captain", "Bandit Captain", "Pirate Captain"],
 };
+
+const CASTERS = new Set(["mage", "wizard", "sorcerer", "warlock", "priest", "cleric", "druid"]);
 
 /** Creature words -> candidate SRD monster names (several spellings: the index decides which exist). */
 export const CREATURES = {
@@ -101,6 +103,8 @@ export function parseRequest(text) {
     if (sp && !out.species) { out.species = lookup(SPECIES, sp); if (sp === two) i++; continue; }
     const role = lookup(ROLES, w);
     if (role && !out.role) { out.role = role; if (LEADER.has(role)) out.leader = true; continue; }
+    // A caster role wins over a social or martial one ("fire cultist mage" is a Mage with fire flavour); the displaced word stays as description.
+    if (role && CASTERS.has(role) && !CASTERS.has(out.role)) { out.extra.push(out.role); out.role = role; out.leader = LEADER.has(role); continue; }
     const cre = lookup(CREATURES, w);
     if (cre && !out.creature) { out.creature = cre; continue; }
     const fl = lookup(FLAVOUR, w);
