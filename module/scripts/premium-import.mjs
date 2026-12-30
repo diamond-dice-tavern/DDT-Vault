@@ -201,7 +201,7 @@ async function makeScene(def, ctx) {
   // is clean. Not reproducible without a live world, and we never activate or view the scenes, so nothing here avoids it.
   await scene.createEmbeddedDocuments("AmbientLight", (def.lights ?? []).map((l) => ({ ...l, x: l.x + dx, y: l.y + dy, flags: tag })));
   // Tokens the GM deleted stay deleted: every source id ever placed is recorded in a scene flag, and only ids never placed are added.
-  const have = new Set(scene.tokens.map((t) => t.flags?.[ID]?.source));
+  const have = new Set(scene.tokens.map((t) => t.flags?.[ID]?.source).filter(Boolean));
   const before = scene.flags?.[ID]?.placed ?? [], seen = new Set([...have, ...before]);
   const tokens = [];
   const place = async (actorKey, x, y, hidden, source2, extra = {}, unlinked = false) => {
@@ -222,7 +222,7 @@ async function makeScene(def, ctx) {
       behaviors: [{ name: "Wake the group", type: "executeScript", flags: { [ID]: { wakeGroup: g.id } }, system: { events: ["tokenEnter"], source: wakeScript(g.id) } }] });
   }
   if (tokens.length) await scene.createEmbeddedDocuments("Token", tokens);
-  await scene.update({ [`flags.${ID}.placed`]: [...seen] });
+  await scene.update({ [`flags.${ID}.placed`]: [...seen].filter(Boolean) });
   if (regions.length) await scene.createEmbeddedDocuments("Region", regions);
   return scene;
 }

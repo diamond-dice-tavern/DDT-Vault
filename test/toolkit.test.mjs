@@ -45,6 +45,8 @@ test("pack import card shows its gate and never offers a bypass", () => {
   const gate = (p) => tk.importGate(p);
   assert.equal(gate({ linked: false, level: -1 }), "NotLinked");
   assert.equal(gate({ linked: true, level: -1 }), "NotMember");
+  assert.equal(gate({ linked: true, level: 0, expired: false }), "FreeMember", "a free member is not shown as ready");
+  assert.match(lang.DDTVAULT.Toolkit.Gate.FreeMember, /Patron tab/, "honest wording that points to the Patron tab");
   assert.equal(gate({ linked: true, level: 1, expired: true }), "Expired");
   assert.equal(gate({ linked: true, level: 1, expired: false }), "Ready");
   const locked = tk.toolkitTab({ gm: true, patron: { linked: false, level: -1 } });
@@ -84,4 +86,11 @@ test("openVault(tab): a new window starts on that tab; an open one is switched t
   assert.equal(made.at(-1).state.tab, "toolkit");
   vault.VaultApp.prototype.render = orig;
   globalThis.foundry.applications.instances.clear();
+});
+
+test("the Wards card refuses on scenes that are not pack scenes", () => {
+  const src = fs.readFileSync(new URL("../module/scripts/vault.mjs", import.meta.url), "utf8");
+  const body = src.slice(src.indexOf("#openTool(tk) {"), src.indexOf("this.state.tab = tk.tab"));
+  assert.match(body, /isPackScene\(canvas\.scene\)/);
+  assert.match(body, /L\("Wards\.NotHere"\)/);
 });

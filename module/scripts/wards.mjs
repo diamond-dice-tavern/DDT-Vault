@@ -69,7 +69,7 @@ async function wake(sceneUuid, behaviorUuid, group, label) {
   await scene.updateEmbeddedDocuments("Token", toks.map((t) => ({ _id: t.id, hidden: false })));
   const combat = game.combats.find((c) => c.scene?.id === scene.id) ?? await getDocumentClass("Combat").create({ scene: scene.id });
   const made = await combat.createEmbeddedDocuments("Combatant", toks.map((t) => ({ tokenId: t.id, sceneId: scene.id, actorId: t.actorId })));
-  await combat.rollInitiative(made.map((c) => c.id), { messageMode: "gm" }); // GM-only cards (v14: a top-level option; inside messageOptions it is ignored)
+  await combat.rollInitiative(made.map((c) => c.id), { messageMode: "gm" }); // GM-only cards (v14: a top-level option; the old messageOptions form is only mapped, with a deprecation warning)
   ChatMessage.create({ content: `<p><em>${esc(label)}</em></p>` });
   return true;
 }

@@ -36,6 +36,7 @@ export function target(action) {
 export function importGate(st) {
   if (!st?.linked) return "NotLinked";
   if (st.level < 0) return "NotMember";
+  if (st.level < 1) return "FreeMember";
   if (st.expired) return "Expired";
   return "Ready";
 }

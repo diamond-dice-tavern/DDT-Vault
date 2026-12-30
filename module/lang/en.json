@@ -321,6 +321,7 @@
       "Gate": {
         "NotLinked": "Needs a linked Patreon. Link it in the Patron tab.",
         "NotMember": "Your Patreon is linked, but has no active membership.",
+        "FreeMember": "You are a free member. Premium packs need a paid tier: see the Patron tab.",
         "Expired": "Your pass has run out. Check Patreon in the Patron tab.",
         "Ready": "Your membership is active."
       },

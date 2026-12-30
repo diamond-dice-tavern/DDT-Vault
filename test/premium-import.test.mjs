@@ -394,3 +394,12 @@ test("wake group: tokens and the region trigger share one flag shape, and the re
     assert.equal(chats.length, 1, "the label is said once"); assert.equal(made.length, 2);
   } finally { game.users = savedUsers; game.combats = savedCombats; game.modules = savedModules; }
 });
+
+test("the placed flag never records undefined (a token the GM added by hand has no source)", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  const scene = world.scenes[0];
+  scene.tokens.push({ id: "hand", name: "By hand", flags: {} });
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  assert.ok(scene.flags["ddt-vault"].placed.every((x) => typeof x === "string"), JSON.stringify(scene.flags["ddt-vault"].placed));
+});

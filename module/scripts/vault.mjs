@@ -7,7 +7,7 @@ import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, nameIn
 import { moduleStatus } from "./modules.mjs";
 import { newForge, prepareForge, forgeTab, forgeInput, forgeClick, FORGE_STYLE } from "./forge.mjs";
 import { importCreation, importPack } from "./premium-import.mjs";
-import { registerWards, WardWindow } from "./wards.mjs";
+import { registerWards, WardWindow, isPackScene } from "./wards.mjs";
 import { toolkitTab, TOOLKIT_STYLE, target as toolkitTarget, wardActor } from "./toolkit.mjs";
 import { listActorPacks, compScanHtml, compScanAction, sourceSwitch } from "./compendium-scan.mjs";
 import { status as patronStatus, unlocked, link as patronLink, check as patronCheck, unlink as patronUnlink, autoCheck, loadPremium, resetPremium } from "./patron.mjs";
@@ -131,6 +131,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
   /** A Toolkit card was pressed: go to the tab where the tool already lives, or open the Ward window. */
   #openTool(tk) {
     if (tk.wards) {
+      if (!isPackScene(canvas.scene)) return ui.notifications.warn(L("Wards.NotHere"));
       const actor = wardActor(canvas.tokens?.controlled ?? [], game.user.character);
       if (!actor) return ui.notifications.warn(L("Toolkit.Wards.NoBook"));
       return WardWindow.show(actor);
