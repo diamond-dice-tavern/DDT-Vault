@@ -14,6 +14,23 @@ const REDUCED = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)"
 const FOCUS_KEYS = ["data-focus", "data-filter", "data-pick", "data-tab", "data-action", "data-apply", "data-restore", "data-scan-tick"];
 const thumb = (c) => thumbOf(c);
 
+/**
+ * Search suggestions for the typed text: creatures (names first, then other names they go by), then books, then
+ * adventures, each with how many tokens it holds. [{ kind: "Creatures"|"Books"|"Adventures", items: [{ kind, label, slug?, count? }] }]
+ */
+export function suggestions(list, f, text, max = { creature: 6, book: 3, adventure: 3 }) {
+  const q = fold(text);
+  if (!q) return [];
+  const starts = (v) => fold(v).startsWith(q), has = (v) => fold(v).includes(q);
+  const rank = (a, b, name) => (starts(name(b)) - starts(name(a))) || name(a).localeCompare(name(b));
+  const creatures = list.filter((c) => [...namesOf(c)].some((n) => n.includes(q))).sort((a, b) => rank(a, b, (c) => c.name))
+    .slice(0, max.creature).map((c) => ({ kind: "creature", label: c.name, slug: c.slug }));
+  const tagged = (key, kind) => f[key].filter(has).sort((a, b) => rank(a, b, (v) => v)).slice(0, max[kind])
+    .map((v) => ({ kind, label: v, count: list.filter((c) => c[key]?.includes(v)).length }));
+  return [["Creatures", creatures], ["Books", tagged("books", "book")], ["Adventures", tagged("adventures", "adventure")]]
+    .filter(([, items]) => items.length).map(([kind, items]) => ({ kind, items }));
+}
+
 /** World actors wearing an older version of our art, each with its catalog entry. */
 export function staleActors(list, actors) {
   const bySlug = new Map(list.map((c) => [c.slug, c]));
@@ -75,10 +92,12 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     id: `${ID}-vault`,
     classes: ["ddt-vault"],
     window: { title: "DDTVAULT.Title", icon: "fa-solid fa-vault", resizable: true },
-    position: { width: 1000, height: 720 },
+    position: { width: 1120, height: 760 },
   };
 
-  state = { tab: "browse", text: "", book: "", adventure: "", type: "", size: "", inWorld: false, slug: null, actorText: "", busy: false, scan: null, ticked: new Set(), progress: "" };
+  state = { tab: "browse", text: "", book: "", adventure: "", type: "", size: "", inWorld: false, slug: null, actorText: "", busy: false, scan: null, ticked: new Set(), progress: "", sugOpen: false, sugIndex: 0, premKind: "all" };
+  /** The search suggestions on screen, in order (picked by index). */
+  #sugg = [];
 
   async _renderHTML() {
     const [list, have, prem] = await Promise.all([loadCatalog(), downloaded(), this.state.tab === "patron" ? loadPremium() : null]);
@@ -86,9 +105,10 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     root.className = "ddt-vault-root";
     const tabs = [["browse", "fa-images", "Tab.Browse"], ["scan", "fa-magnifying-glass", "Tab.Scan"], ["modules", "fa-puzzle-piece", "Tab.Modules"], ["patron", "fa-crown", "Tab.Patron"]];
     root.innerHTML = `<style>${STYLE}</style>
+      <header class="ddt-vault-head">${catalogLine(this.state.busy)}</header>
       <nav class="ddt-vault-tabs" role="tablist">${tabs.map(([t, icon, label]) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${this.state.tab === t}"><i class="fa-solid ${icon}" inert></i> ${esc(L(label))}</button>`).join("")}</nav>
-      ${this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}
-      <p class="ddt-vault-notice hint">${esc(L("Notice"))}</p>`;
+      <div class="ddt-vault-body">${this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
+      <p class="ddt-vault-notice">${esc(L("Notice"))}</p>`;
     return root;
   }
 
@@ -108,41 +128,57 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const shown = filterCreatures(list, { ...s, inWorld: worldNames });
     const pick = list.find((c) => c.slug === s.slug) ?? null;
     const stale = staleActors(list, game.actors.contents);
-    const opt = (key, values, label, fmt = (v) => v) => `<label>${esc(L(label))}<select data-filter="${key}"><option value="">${esc(L("Filter.Any"))}</option>${values.map((v) => `<option value="${esc(v)}" ${s[key] === v ? "selected" : ""}>${esc(fmt(v))}</option>`).join("")}</select></label>`;
+    const groups = s.sugOpen ? suggestions(list, f, s.text) : [];
+    const flat = groups.flatMap((g) => g.items);
+    this.#sugg = flat;
+    const active = flat.length ? Math.min(s.sugIndex ?? 0, flat.length - 1) : -1;
+    let n = -1;
+    const select = (key, values, fmt = (v) => v) => `<select data-filter="${key}" aria-label="${esc(L(`Filter.${key[0].toUpperCase() + key.slice(1)}`))}"><option value="">${esc(L("Filter.Any"))}</option>${values.map((v) => `<option value="${esc(v)}" ${s[key] === v ? "selected" : ""}>${esc(fmt(v))}</option>`).join("")}</select>`;
+    const summary = [s.type && s.type[0].toUpperCase() + s.type.slice(1), s.size && sizeLabel(s.size), s.book, s.adventure].filter(Boolean).join(" · ");
     return `<section class="ddt-vault-browse">
       <aside class="ddt-vault-filters">
-        <label>${esc(L("Filter.Search"))}<input type="search" data-filter="text" data-focus="text" value="${esc(s.text)}" placeholder="${esc(L("Filter.SearchHint"))}"></label>
-        ${opt("book", f.books, "Filter.Book")}${opt("adventure", f.adventures, "Filter.Adventure")}${opt("type", f.types, "Filter.Type", (v) => v[0].toUpperCase() + v.slice(1))}${opt("size", f.sizes, "Filter.Size", sizeLabel)}
+        <div class="ddt-vault-search">
+          <label for="ddt-vault-q" class="ddt-vault-legend">${esc(L("Filter.Search"))}</label>
+          <div class="ddt-vault-searchbox"><i class="fa-solid fa-magnifying-glass" inert></i>
+            <input id="ddt-vault-q" type="search" role="combobox" aria-autocomplete="list" aria-expanded="${flat.length > 0}" aria-controls="ddt-vault-sugg"${active >= 0 ? ` aria-activedescendant="ddt-vault-sugg-${active}"` : ""} autocomplete="off" spellcheck="false" data-filter="text" data-focus="text" value="${esc(s.text)}" placeholder="${esc(L("Filter.SearchHint"))}"></div>
+          ${flat.length ? `<ul id="ddt-vault-sugg" class="ddt-vault-sugg" role="listbox" aria-label="${esc(L("Suggest.Label"))}">${groups.map((g) => `<li class="ddt-vault-sugg-group" role="presentation">${esc(L(`Suggest.${g.kind}`))}</li>${g.items.map((it) => { n++; return `<li role="option" id="ddt-vault-sugg-${n}" aria-selected="${n === active}"><button type="button" tabindex="-1" data-suggest="${n}"><span class="ddt-vault-sugg-kind">${esc(L(`Suggest.One.${it.kind}`))}</span><span class="ddt-vault-sugg-label">${esc(it.label)}</span>${it.count ? `<span class="ddt-vault-sugg-count">${it.count}</span>` : ""}</button></li>`; }).join("")}`).join("")}<li class="ddt-vault-sugg-hint" role="presentation">${esc(L("Suggest.Keys"))}</li></ul>` : ""}
+        </div>
+        <fieldset><legend>${esc(L("Filter.Book"))}</legend>${select("book", f.books)}</fieldset>
+        <fieldset><legend>${esc(L("Filter.Adventure"))}</legend>${select("adventure", f.adventures)}</fieldset>
+        <fieldset><legend>${esc(L("Filter.Type"))}</legend>${select("type", f.types, (v) => v[0].toUpperCase() + v.slice(1))}</fieldset>
+        <fieldset><legend>${esc(L("Filter.Size"))}</legend><div class="ddt-vault-seg" role="group" aria-label="${esc(L("Filter.Size"))}">${["", ...Object.keys(SIZE_KEYS).filter((z) => f.sizes.includes(z))].map((z) => `<button type="button" data-size="${esc(z)}" aria-pressed="${s.size === z}">${esc(z ? sizeLabel(z) : L("Filter.Any"))}</button>`).join("")}</div></fieldset>
         <label class="ddt-vault-check"><input type="checkbox" data-filter="inWorld" ${s.inWorld ? "checked" : ""}> ${esc(L("Filter.InWorld"))}</label>
-        <p class="hint" aria-live="polite">${esc(L("Filter.Count", { shown: shown.length, total: list.length }))}</p>
-        ${catalogLine(s.busy)}
         ${stale.length ? `<div class="ddt-vault-stale"><p>${esc(L("Update.Count", { count: stale.length }))}</p><button type="button" data-action="update-all" ${s.busy ? "disabled" : ""}><i class="fa-solid fa-rotate" inert></i> ${esc(L("Update.All"))}</button></div>` : ""}
+        <p class="ddt-vault-count" aria-live="polite">${esc(L("Filter.Count", { shown: shown.length, total: list.length }))}</p>
       </aside>
-      <ul class="ddt-vault-grid" aria-label="${esc(L("Grid.Label"))}">${shown.map((c) => `<li><button type="button" data-pick="${esc(c.slug)}" aria-pressed="${c.slug === s.slug}" aria-label="${esc(isDownloaded(c, have) ? L("Grid.Downloaded", { name: c.name }) : c.name)}">
-          <img src="${esc(thumb(c))}" alt="" loading="lazy" width="96" height="96">${isDownloaded(c, have) ? `<i class="fa-solid fa-circle-down ddt-vault-have" inert aria-hidden="true"></i>` : ""}
-          <span>${esc(c.name)}</span></button></li>`).join("") || `<li class="hint">${esc(L("Grid.None"))}</li>`}</ul>
+      <section class="ddt-vault-gridwrap" aria-label="${esc(L("Grid.Label"))}">
+        <div class="ddt-vault-gridhead"><h2>${esc(L("Grid.Title"))}</h2>${summary ? `<span>${esc(summary)}</span>` : ""}</div>
+        <ul class="ddt-vault-grid">${shown.map((c) => `<li><button type="button" data-pick="${esc(c.slug)}" aria-pressed="${c.slug === s.slug}" aria-label="${esc(isDownloaded(c, have) ? L("Grid.Downloaded", { name: c.name }) : c.name)}">
+          <span class="ddt-vault-card-art"><img src="${esc(thumb(c))}" alt="" loading="lazy" width="96" height="96"></span>${isDownloaded(c, have) ? `<i class="fa-solid fa-circle-down ddt-vault-have" inert aria-hidden="true"></i>` : ""}
+          <span class="ddt-vault-card-name">${esc(c.name)}</span></button></li>`).join("") || `<li class="hint">${esc(L("Grid.None"))}</li>`}</ul>
+      </section>
       <aside class="ddt-vault-detail">${pick ? this.#detail(pick, have) : `<p class="hint">${esc(L("Detail.Pick"))}</p>`}</aside>
     </section>`;
   }
 
   #detail(c, have) {
-    const s = this.state, got = isDownloaded(c, have);
+    const s = this.state, got = isDownloaded(c, have), off = s.busy ? "disabled" : "";
     const meta = [c.type && c.type[0].toUpperCase() + c.type.slice(1), sizeLabel(c.size), c.cr != null && L("Detail.CR", { cr: cr(c.cr) })].filter(Boolean).join(" · ");
+    const tags = [...(c.books ?? []), ...(c.adventures ?? [])];
     const choices = actorChoices(c, game.actors.contents, s.actorText);
-    return `<h2>${esc(c.name)}</h2>
-      ${linkOf(c, have) ? `<video data-slug="${esc(c.slug)}" src="${esc(linkOf(c, have))}" poster="${esc(thumb(c))}" ${REDUCED() ? "controls" : "autoplay"} muted loop playsinline aria-label="${esc(L("Detail.Preview", { name: c.name }))}"></video>`
-    : `<img class="ddt-vault-still" src="${esc(thumb(c))}" alt="${esc(L("Detail.Preview", { name: c.name }))}">`}
-      <p>${esc(meta)}</p>
-      ${c.books?.length ? `<p class="hint">${esc(L("Detail.Books"))}: ${esc(c.books.join(", "))}</p>` : ""}
-      ${c.adventures?.length ? `<p class="hint">${esc(L("Detail.Adventures"))}: ${esc(c.adventures.join(", "))}</p>` : ""}
+    return `<div class="ddt-vault-preview">${linkOf(c, have) ? `<video data-slug="${esc(c.slug)}" src="${esc(linkOf(c, have))}" poster="${esc(thumb(c))}" ${REDUCED() ? "controls" : "autoplay"} muted loop playsinline aria-label="${esc(L("Detail.Preview", { name: c.name }))}"></video>`
+    : `<img class="ddt-vault-still" src="${esc(thumb(c))}" alt="${esc(L("Detail.Preview", { name: c.name }))}">`}</div>
+      <div><h2 class="ddt-vault-title">${esc(c.name)}</h2>${meta ? `<p class="ddt-vault-meta">${esc(meta)}</p>` : ""}</div>
+      ${tags.length ? `<ul class="ddt-vault-tags" aria-label="${esc(L("Detail.Books"))}">${tags.slice(0, 3).map((t) => `<li>${esc(t)}</li>`).join("")}${tags.length > 3 ? `<li title="${esc(tags.slice(3).join(", "))}">+${tags.length - 3}</li>` : ""}</ul>` : ""}
+      <button type="button" class="ddt-vault-primary" data-action="goto-actors" ${off}><i class="fa-solid fa-user-plus" inert></i> ${esc(L("Detail.PutOn"))}</button>
       <div class="ddt-vault-actions">
-        <button type="button" data-action="copy" ${s.busy ? "disabled" : ""} title="${esc(L("Detail.CopyHint"))}"><i class="fa-solid fa-link" inert></i> ${esc(L("Detail.Copy"))}</button>
-        ${c.srd ? `<button type="button" data-action="import" ${s.busy ? "disabled" : ""}><i class="fa-solid fa-file-import" inert></i> ${esc(L("Detail.Import"))}</button>` : ""}
         ${got ? `<span class="ddt-vault-ok"><i class="fa-solid fa-circle-check" inert></i> ${esc(L("Detail.Downloaded"))}</span>`
-    : `<button type="button" data-action="download" ${s.busy ? "disabled" : ""}><i class="fa-solid fa-download" inert></i> ${esc(L("Detail.Download"))}</button>`}
+    : `<button type="button" data-action="download" ${off}><i class="fa-solid fa-download" inert></i> ${esc(L("Detail.Download"))}</button>`}
+        <button type="button" data-action="copy" ${off} title="${esc(L("Detail.CopyHint"))}"><i class="fa-solid fa-link" inert></i> ${esc(L("Detail.Copy"))}</button>
+        ${c.srd ? `<button type="button" data-action="import" ${off}><i class="fa-solid fa-file-import" inert></i> ${esc(L("Detail.Import"))}</button>` : ""}
       </div>
       ${got ? `<label class="ddt-vault-path">${esc(L("Detail.Path"))}<input type="text" readonly data-path value="${esc(linkOf(c, have))}"></label>` : ""}
-      <h3>${esc(L("Apply.Title"))}</h3>
+      <fieldset class="ddt-vault-apply"><legend>${esc(L("Apply.Title"))}</legend>
       <p class="hint">${esc(L("Apply.Hint"))}</p>
       <input type="search" data-actor-search data-focus="actor" value="${esc(s.actorText)}" placeholder="${esc(L("Apply.Search"))}" aria-label="${esc(L("Apply.Search"))}">
       <ul class="ddt-vault-actors">${choices.map(({ actor, match }) => {
@@ -150,39 +186,47 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     return `<li><img src="${esc(actor.prototypeToken?.texture?.src?.match(/\.(webm|mp4)$/i) ? actor.img : actor.prototypeToken?.texture?.src || actor.img)}" alt="" width="32" height="32">
           <span>${esc(actor.name)}${match ? ` <em>(${esc(L("Apply.Match"))})</em>` : ""}</span>
           ${ours ? `<span class="ddt-vault-ok">${esc(L("Apply.Done"))}</span>`
-    : old ? `<button type="button" data-apply="${esc(actor.id)}" ${s.busy ? "disabled" : ""} title="${esc(L("Update.Hint"))}" aria-label="${esc(L("Update.ButtonNamed", { actor: actor.name }))}"><i class="fa-solid fa-rotate" inert></i> ${esc(L("Update.Button"))}</button>`
-    : `<button type="button" data-apply="${esc(actor.id)}" ${s.busy ? "disabled" : ""} aria-label="${esc(L("Apply.ButtonNamed", { name: c.name, actor: actor.name }))}">${esc(L("Apply.Button"))}</button>`}
-          ${prev ? `<button type="button" data-restore="${esc(actor.id)}" ${s.busy ? "disabled" : ""} title="${esc(L("Apply.RestoreHint"))}" aria-label="${esc(L("Apply.RestoreNamed", { actor: actor.name }))}">${esc(L("Apply.Restore"))}</button>` : ""}</li>`;
-  }).join("") || `<li class="hint">${esc(L(s.actorText ? "Apply.NoHits" : "Apply.NoMatch"))}</li>`}</ul>`;
+    : old ? `<button type="button" data-apply="${esc(actor.id)}" ${off} title="${esc(L("Update.Hint"))}" aria-label="${esc(L("Update.ButtonNamed", { actor: actor.name }))}"><i class="fa-solid fa-rotate" inert></i> ${esc(L("Update.Button"))}</button>`
+    : `<button type="button" data-apply="${esc(actor.id)}" ${off} aria-label="${esc(L("Apply.ButtonNamed", { name: c.name, actor: actor.name }))}">${esc(L("Apply.Button"))}</button>`}
+          ${prev ? `<button type="button" data-restore="${esc(actor.id)}" ${off} title="${esc(L("Apply.RestoreHint"))}" aria-label="${esc(L("Apply.RestoreNamed", { actor: actor.name }))}">${esc(L("Apply.Restore"))}</button>` : ""}</li>`;
+  }).join("") || `<li class="hint">${esc(L(s.actorText ? "Apply.NoHits" : "Apply.NoMatch"))}</li>`}</ul></fieldset>`;
   }
 
-  /** The Patron tab: the Patreon link, then our premium creations (greyed out with a label until the tier is in reach). */
+  /** The Patron tab: the membership card, a creatures/characters switch, then our premium creations (greyed out with the tier's name until it is in reach). */
   #patron(prem, have) {
     const s = this.state, st = patronStatus(), off = s.busy ? "disabled" : "";
     const tierName = (lv) => prem.tiers.find((t) => t.level === lv)?.title ?? L("Patron.Level", { level: lv });
     const when = (t) => new Date(t).toLocaleDateString(game.i18n.lang, { year: "numeric", month: "long", day: "numeric" });
+    const good = st.linked && !st.expired && st.level >= 0;
+    const title = !st.linked ? L("Patron.NotLinkedTitle") : st.level < 0 ? L("Patron.NotMemberTitle") : L("Patron.LinkedTitle");
     const line = !st.linked ? L("Patron.NotLinked") : st.level < 0 ? L("Patron.NotMember") : st.expired ? L("Patron.Expired")
-      : L("Patron.Linked", { tier: st.level === 0 ? L("Patron.Free") : tierName(st.level), date: when(st.exp) });
+      : L("Patron.Unlocked", { count: prem.creatures.filter((c) => unlocked(c, st)).length, date: when(st.exp) });
+    const kind = s.premKind ?? "all";
+    const count = (k) => prem.creatures.filter((c) => k === "all" || (c.kind ?? "character") === k).length;
+    const list = prem.creatures.filter((c) => kind === "all" || (c.kind ?? "character") === kind);
     const pick = prem.creatures.find((c) => c.slug === s.slug) ?? null;
     return `<section class="ddt-vault-patron">
-      <div class="ddt-vault-patron-head">
-        <p>${esc(L("Patron.Intro"))}</p>
-        <p class="ddt-vault-patron-status" aria-live="polite"><i class="fa-solid ${st.linked && !st.expired && st.level >= 0 ? "fa-circle-check" : "fa-circle-info"}" inert></i> ${esc(line)}</p>
-        <div class="ddt-vault-actions">
+      <div class="ddt-vault-member">
+        <div class="ddt-vault-member-text">
+          <p class="ddt-vault-member-title"><i class="fa-solid ${good ? "fa-circle-check" : "fa-circle-info"}" inert></i> ${esc(title)}${good ? ` <span class="ddt-vault-pill">${esc(st.level === 0 ? L("Patron.Free") : tierName(st.level))}</span>` : ""}</p>
+          <p aria-live="polite">${esc(line)}</p>
+          <p class="hint">${esc(L("Patron.Keep"))}</p>
+        </div>
+        <div class="ddt-vault-member-actions">
           ${st.linked ? `<button type="button" data-action="patron-check" ${off}><i class="fa-solid fa-rotate" inert></i> ${esc(L("Patron.Check"))}</button>
-          <button type="button" data-action="patron-unlink" ${off}>${esc(L("Patron.Unlink"))}</button>`
-    : `<button type="button" data-action="patron-link" ${off}><i class="fa-brands fa-patreon" inert></i> ${esc(L("Patron.Link"))}</button>`}
+          <button type="button" class="ddt-vault-quiet" data-action="patron-unlink" ${off}>${esc(L("Patron.Unlink"))}</button>`
+    : `<button type="button" class="ddt-vault-primary" data-action="patron-link" ${off}><i class="fa-brands fa-patreon" inert></i> ${esc(L("Patron.Link"))}</button>`}
           <a href="https://www.patreon.com/cw/DiamondDiceTavern" target="_blank" rel="noopener">${esc(L("Patron.Join"))}</a>
         </div>
-        <p class="hint">${esc(L("Patron.Keep"))}</p>
       </div>
-      ${prem.creatures.length ? `<div class="ddt-vault-browse ddt-vault-patron-body">
-        <ul class="ddt-vault-grid" aria-label="${esc(L("Patron.Grid"))}">${prem.creatures.map((c) => { const open = unlocked(c, st); return `<li class="${open ? "" : "ddt-vault-locked"}"><button type="button" data-pick="${esc(c.slug)}" aria-pressed="${c.slug === s.slug}" aria-label="${esc(open ? c.name : L("Patron.LockedNamed", { name: c.name, tier: tierName(c.tier) }))}">
-          <img src="${esc(thumb(c))}" alt="" loading="lazy" width="96" height="96">${open ? (isDownloaded(c, have) ? `<i class="fa-solid fa-circle-down ddt-vault-have" inert aria-hidden="true"></i>` : "") : `<span class="ddt-vault-premium" aria-hidden="true">${esc(L("Patron.Premium"))}</span>`}
-          <span>${esc(c.name)}</span></button></li>`; }).join("")}</ul>
-        <div class="ddt-vault-detail">${!pick ? `<p class="hint">${esc(L("Patron.Pick"))}</p>`
+      ${prem.creatures.length ? `<div class="ddt-vault-seg ddt-vault-seg-inline" role="group" aria-label="${esc(L("Patron.Show"))}">${["all", "creature", "character"].map((k) => `<button type="button" data-premkind="${k}" aria-pressed="${kind === k}">${esc(L(`Patron.Kind.${k}`))} ${count(k)}</button>`).join("")}</div>
+      <div class="ddt-vault-patron-body">
+        <ul class="ddt-vault-grid" aria-label="${esc(L("Patron.Grid"))}">${list.map((c) => { const open = unlocked(c, st); return `<li class="${open ? "" : "ddt-vault-locked"}"><button type="button" data-pick="${esc(c.slug)}" aria-pressed="${c.slug === s.slug}" aria-label="${esc(open ? c.name : L("Patron.LockedNamed", { name: c.name, tier: tierName(c.tier) }))}">
+          <span class="ddt-vault-card-art"><img src="${esc(thumb(c))}" alt="" loading="lazy" width="96" height="96">${open ? "" : `<span class="ddt-vault-premium" aria-hidden="true">${esc(tierName(c.tier))}</span>`}</span>${open && isDownloaded(c, have) ? `<i class="fa-solid fa-circle-down ddt-vault-have" inert aria-hidden="true"></i>` : ""}
+          <span class="ddt-vault-card-name">${esc(c.name)}</span></button></li>`; }).join("")}</ul>
+        <aside class="ddt-vault-detail">${!pick ? `<p class="hint">${esc(L("Patron.Pick"))}</p>`
     : unlocked(pick, st) || isDownloaded(pick, have) ? this.#detail(pick, have)
-      : `<h2>${esc(pick.name)}</h2><img class="ddt-vault-still" src="${esc(thumb(pick))}" alt=""><p>${esc(L("Patron.Needs", { tier: tierName(pick.tier) }))}</p>`}</div>
+      : `<div class="ddt-vault-preview"><img class="ddt-vault-still ddt-vault-dim" src="${esc(thumb(pick))}" alt=""></div><h2 class="ddt-vault-title">${esc(pick.name)}</h2><p>${esc(L("Patron.Needs", { tier: tierName(pick.tier) }))}</p>`}</aside>
       </div>` : `<p class="hint">${esc(L("Patron.Soon"))}</p>`}
     </section>`;
   }
@@ -243,10 +287,37 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     root.addEventListener("input", (e) => this.#input(e));
     root.addEventListener("change", (e) => this.#input(e));
     root.addEventListener("focusin", (e) => { if (e.target.matches?.("input[data-path]")) e.target.select(); });
+    root.addEventListener("keydown", (e) => this.#key(e));
+  }
+
+  /** Up and Down move through the suggestions, Enter picks one, Escape closes the list (and not the window). */
+  #key(e) {
+    if (!e.target.matches?.('input[data-filter="text"]')) return;
+    const s = this.state, n = this.#sugg.length;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!s.sugOpen) { s.sugOpen = true; s.sugIndex = 0; return this.render(); }
+      if (!n) return;
+      s.sugIndex = ((s.sugIndex ?? 0) + (e.key === "ArrowDown" ? 1 : n - 1)) % n;
+      return this.render();
+    }
+    if (e.key === "Enter" && s.sugOpen && n) { e.preventDefault(); return this.#pickSuggestion(this.#sugg[Math.min(s.sugIndex ?? 0, n - 1)]); }
+    if (e.key === "Escape" && s.sugOpen) { e.preventDefault(); e.stopPropagation(); s.sugOpen = false; return this.render(); }
+  }
+
+  #pickSuggestion(it) {
+    if (!it) return;
+    const s = this.state;
+    s.sugOpen = false; s.sugIndex = 0;
+    if (it.kind === "creature") { s.slug = it.slug; s.text = it.label; s.actorText = ""; }
+    else { s[it.kind === "book" ? "book" : "adventure"] = it.label; s.text = ""; }
+    // Keep typing where it was: the search box keeps focus after a pick.
+    return this.render().then(() => this.element?.querySelector("#ddt-vault-q")?.focus());
   }
 
   #input(e) {
     const t = e.target;
+    if (t.dataset.filter === "text" && e.type === "input") { this.state.sugOpen = true; this.state.sugIndex = 0; }
     if (t.dataset.filter) {
       if (t.type === "search" && e.type === "change") return; // typing already re-rendered
       this.state[t.dataset.filter] = t.type === "checkbox" ? t.checked : t.value;
@@ -274,8 +345,18 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
   }
 
   async #click(e) {
+    // A click anywhere outside the search closes its suggestions.
+    if (this.state.sugOpen && !e.target.closest(".ddt-vault-search")) { this.state.sugOpen = false; if (!e.target.closest("button")) this.render(); }
     const b = e.target.closest("button");
     if (!b || b.disabled) return;
+    if (b.dataset.suggest != null) return this.#pickSuggestion(this.#sugg[Number(b.dataset.suggest)]);
+    if (b.dataset.size != null) { this.state.size = b.dataset.size; return this.render(); }
+    if (b.dataset.premkind) { this.state.premKind = b.dataset.premkind; return this.render(); }
+    if (b.dataset.action === "goto-actors") {
+      const box = this.element.querySelector("input[data-actor-search]");
+      box?.scrollIntoView({ block: "center", behavior: REDUCED() ? "auto" : "smooth" }); box?.focus();
+      return;
+    }
     const list = await loadCatalog();
     const c = this.state.tab === "patron" ? (await loadPremium()).creatures.find((x) => x.slug === this.state.slug) : list.find((x) => x.slug === this.state.slug);
     if (b.dataset.tab) { this.state.tab = b.dataset.tab; this.state.slug = null; return this.render(); }
@@ -413,61 +494,116 @@ function catalogLine(busy) {
 }
 
 const STYLE = `
-.ddt-vault-root { display:flex; flex-direction:column; gap:8px; height:100%; }
-.ddt-vault-tabs { display:flex; gap:6px; }
-.ddt-vault-tabs button { flex:0 0 auto; width:auto; }
-.ddt-vault-tabs button[aria-selected="true"] { outline:2px solid var(--color-warm-2, #c9593f); }
-.ddt-vault-browse { display:grid; grid-template-columns:190px 1fr 300px; gap:10px; flex:1; min-height:0; }
-.ddt-vault-filters { display:flex; flex-direction:column; gap:8px; overflow:auto; }
-.ddt-vault-filters label { display:flex; flex-direction:column; gap:2px; font-size:0.85em; }
-.ddt-vault-filters .ddt-vault-check { flex-direction:row; align-items:center; gap:6px; }
-.ddt-vault-grid { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(110px, 1fr)); gap:8px; overflow:auto; align-content:start; }
-.ddt-vault-grid button { position:relative; display:flex; flex-direction:column; align-items:center; gap:4px; height:auto; padding:6px; width:100%; }
-.ddt-vault-grid button[aria-pressed="true"] { outline:2px solid var(--color-warm-2, #c9593f); }
-.ddt-vault-grid img { border:none; width:96px; height:96px; object-fit:contain; }
-.ddt-vault-grid span { font-size:0.8em; line-height:1.15; text-align:center; }
-.ddt-vault-stale { border:1px solid var(--color-warm-2, #c9593f); border-radius:4px; padding:6px; font-size:0.85em; }
-.ddt-vault-stale p { margin:0 0 4px; }
-.ddt-vault-path { display:flex; flex-direction:column; gap:2px; font-size:0.8em; margin-top:6px; }
-.ddt-vault-path input { font-family:monospace; font-size:0.95em; }
-.ddt-vault-catalog { font-size:0.85em; display:flex; flex-direction:column; gap:4px; }
-.ddt-vault-catalog p { margin:0; }
-.ddt-vault-status.ok { color:#4caf50; font-weight:bold; }
-.ddt-vault-status.work { color:#4fa3e0; font-style:italic; }
-.ddt-vault-status.warn { color:#e0a040; }
-.ddt-vault-status.off { opacity:0.75; }
-.ddt-vault-have { position:absolute; top:4px; right:4px; color:#4caf50; }
-.ddt-vault-detail { overflow:auto; }
-.ddt-vault-detail video { width:100%; aspect-ratio:1; object-fit:contain; background:rgba(0,0,0,0.35); border-radius:4px; }
-.ddt-vault-actions { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
-.ddt-vault-actions button { width:auto; flex:0 0 auto; }
-.ddt-vault-actors { list-style:none; margin:6px 0 0; padding:0; }
+.ddt-vault .window-content { padding:0; background:#17151a; color:#e9dfc8; }
+.ddt-vault-root { --brass:#c9a35a; --brass-hi:#e0bf7a; --brass-lo:#6b5636; --line:#3a3022; --line-hi:#5b4a2e; --ink:#e9dfc8; --dim:#a89a80; --panel:#1f1b23; --well:#100e12;
+  display:flex; flex-direction:column; height:100%; background:#17151a; color:var(--ink); font-family:var(--font-body, Signika, sans-serif); font-size:14px; }
+.ddt-vault-root h2, .ddt-vault-legend, .ddt-vault-root legend, .ddt-vault-tabs button { font-family:var(--font-h1, "Modesto Condensed", serif); letter-spacing:.04em; }
+.ddt-vault-root button { font-family:inherit; }
+.ddt-vault-root p { margin:0; }
+.ddt-vault-root .hint { color:var(--dim); font-size:12px; }
+.ddt-vault-head { display:flex; justify-content:flex-end; align-items:center; gap:8px; padding:6px 14px; background:#1c1920; border-bottom:1px solid var(--line-hi); }
+.ddt-vault-tabs { display:flex; gap:2px; padding:6px 14px 0; background:#1a171d; border-bottom:1px solid var(--line); }
+.ddt-vault-tabs button { flex:0 0 auto; width:auto; height:auto; padding:8px 16px 6px; margin-bottom:-1px; background:transparent; border:1px solid transparent; border-bottom:2px solid transparent; border-radius:4px 4px 0 0; color:#b3a78f; font-size:16px; box-shadow:none; }
+.ddt-vault-tabs button:hover { color:#f0d08c; background:transparent; }
+.ddt-vault-tabs button[aria-selected="true"] { background:#17151a; border-color:var(--line-hi); border-bottom:2px solid var(--brass); color:#f0e2c2; }
+.ddt-vault-body { flex:1; min-height:0; display:flex; flex-direction:column; }
+.ddt-vault-root button:not(.ddt-vault-tabs button):not(.ddt-vault-grid button):not(.ddt-vault-seg button):not(.ddt-vault-sugg button) { height:34px; padding:0 12px; background:#231f27; border:1px solid var(--brass-lo); border-radius:4px; color:var(--ink); }
+.ddt-vault-root button:not(:disabled):hover { border-color:var(--brass-hi); }
+.ddt-vault-root .ddt-vault-primary { height:40px !important; width:100%; background:linear-gradient(#c9a35a,#a8864a) !important; border:1px solid var(--brass-hi) !important; color:#17151a !important; font-weight:600; box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 0 0 3px #2a2318; }
+.ddt-vault-root .ddt-vault-quiet { background:transparent !important; border-color:#4a3f30 !important; color:#b3a78f !important; }
+.ddt-vault-root select, .ddt-vault-root input[type="search"], .ddt-vault-root input[type="text"] { background:var(--well); border:1px solid #4a3f30; border-radius:4px; color:var(--ink); }
+.ddt-vault-root fieldset { margin:0; border:1px solid var(--line); border-radius:4px; padding:6px 10px 10px; }
+.ddt-vault-root legend { padding:0 6px; color:var(--brass); font-size:15px; }
+.ddt-vault-legend { display:block; color:var(--brass); font-size:15px; margin-bottom:4px; }
+.ddt-vault-browse { flex:1; min-height:0; display:grid; grid-template-columns:230px minmax(0,1fr) 300px; }
+.ddt-vault-filters { display:flex; flex-direction:column; gap:12px; padding:12px; border-right:1px solid var(--line); overflow:auto; }
+.ddt-vault-filters select { width:100%; }
+.ddt-vault-search { position:relative; }
+.ddt-vault-searchbox { display:flex; align-items:center; gap:8px; padding:0 10px; height:36px; background:var(--well); border:1px solid #4a3f30; border-radius:4px; }
+.ddt-vault-searchbox:focus-within { border-color:var(--brass); box-shadow:0 0 0 3px rgba(201,163,90,.15); }
+.ddt-vault-searchbox i { color:var(--brass); }
+.ddt-vault-root .ddt-vault-searchbox input { flex:1; min-width:0; height:34px; padding:0; background:transparent !important; border:none !important; outline:none !important; box-shadow:none !important; }
+.ddt-vault-sugg { position:absolute; left:0; right:0; top:calc(100% + 4px); z-index:10; list-style:none; margin:0; padding:6px 0; background:var(--panel); border:1px solid var(--brass); border-radius:4px; box-shadow:0 10px 24px rgba(0,0,0,.55); max-height:340px; overflow:auto; }
+.ddt-vault-sugg-group { padding:6px 12px 2px; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); }
+.ddt-vault-sugg button { display:flex; align-items:center; gap:8px; width:100%; height:auto; padding:6px 12px; background:transparent; border:0; border-radius:0; color:var(--ink); font-size:13px; text-align:left; box-shadow:none; }
+.ddt-vault-sugg [aria-selected="true"] button, .ddt-vault-sugg button:hover { background:#2b2430; }
+.ddt-vault-sugg-kind { color:var(--brass); font-size:11px; min-width:62px; }
+.ddt-vault-sugg-label { flex:1; }
+.ddt-vault-sugg-count { color:var(--dim); font-size:12px; }
+.ddt-vault-sugg-hint { padding:6px 12px 2px; font-size:11px; color:var(--dim); }
+.ddt-vault-seg { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); border:1px solid #4a3f30; border-radius:4px; overflow:hidden; }
+.ddt-vault-seg-inline { display:inline-grid; grid-template-columns:repeat(3, auto); align-self:flex-start; }
+.ddt-vault-seg button { height:30px; padding:0 8px; background:transparent; border:0; border-left:1px solid #4a3f30; border-top:1px solid #4a3f30; border-radius:0; margin:-1px 0 0 -1px; color:#c8bca4; font-size:12px; box-shadow:none; }
+.ddt-vault-seg button[aria-pressed="true"] { background:var(--brass); color:#17151a; font-weight:600; }
+.ddt-vault-check { display:flex; align-items:center; gap:8px; font-size:13px; color:#c8bca4; }
+.ddt-vault-check input { accent-color:var(--brass); }
+.ddt-vault-count { margin-top:auto !important; font-size:12px; color:var(--dim); }
+.ddt-vault-stale { border:1px solid #a8622f; border-radius:4px; padding:8px; font-size:12.5px; background:#26190f; display:flex; flex-direction:column; gap:6px; }
+.ddt-vault-gridwrap { display:flex; flex-direction:column; gap:10px; padding:12px; min-height:0; }
+.ddt-vault-gridhead { display:flex; align-items:baseline; gap:10px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+.ddt-vault-gridhead h2 { margin:0; border:0; font-size:19px; color:#f0e2c2; }
+.ddt-vault-gridhead span { font-size:12px; color:var(--dim); }
+.ddt-vault-grid { list-style:none; margin:0; padding:2px; display:grid; grid-template-columns:repeat(auto-fill, minmax(118px, 1fr)); gap:10px; overflow:auto; align-content:start; min-height:0; }
+.ddt-vault-grid button { position:relative; display:flex; flex-direction:column; align-items:stretch; gap:6px; width:100%; height:auto; padding:6px; background:var(--panel); border:1px solid var(--line); border-radius:4px; color:var(--ink); box-shadow:none; }
+.ddt-vault-grid button:hover { border-color:#a8864a; }
+.ddt-vault-grid button[aria-pressed="true"] { border-color:var(--brass-hi); box-shadow:0 0 0 2px var(--line-hi), 0 0 14px rgba(224,191,122,.25); }
+.ddt-vault-card-art { position:relative; display:block; aspect-ratio:1; border-radius:3px; background:radial-gradient(circle at 50% 55%, #2a2530, #141216 70%); overflow:hidden; }
+.ddt-vault-card-art img { border:none; width:100%; height:100%; object-fit:contain; }
+.ddt-vault-card-name { font-size:12.5px; line-height:1.15; text-align:center; }
+.ddt-vault-have { position:absolute; top:9px; right:9px; color:#6fcf86; filter:drop-shadow(0 0 2px #000); }
+.ddt-vault-detail { display:flex; flex-direction:column; gap:10px; padding:12px; border-left:1px solid var(--line); background:#1a171d; overflow:auto; }
+.ddt-vault-preview { border:1px solid var(--line-hi); border-radius:4px; padding:6px; background:radial-gradient(circle at 50% 45%, #2c2733, #141216 72%); }
+.ddt-vault-preview video, .ddt-vault-preview img { display:block; width:100%; aspect-ratio:1; object-fit:contain; border:none; }
+.ddt-vault-dim { filter:grayscale(1) brightness(.55); }
+.ddt-vault-title { margin:0; border:0; font-size:22px; color:#f0e2c2; }
+.ddt-vault-meta { font-size:12.5px; color:var(--dim); margin-top:2px !important; }
+.ddt-vault-tags { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:6px; }
+.ddt-vault-tags li { padding:2px 8px; border:1px solid #4a3f30; border-radius:3px; font-size:11.5px; color:#c8bca4; }
+.ddt-vault-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.ddt-vault-actions button { flex:1 1 auto; width:auto; }
+.ddt-vault-path { display:flex; flex-direction:column; gap:2px; font-size:12px; color:var(--dim); }
+.ddt-vault-path input { font-family:monospace; font-size:12px; }
+.ddt-vault-apply { display:flex; flex-direction:column; gap:6px; }
+.ddt-vault-actors { list-style:none; margin:0; padding:0; }
 .ddt-vault-actors li { display:flex; gap:6px; align-items:center; margin:4px 0; }
 .ddt-vault-actors li span { flex:1; }
 .ddt-vault-actors img { border:none; object-fit:contain; }
-.ddt-vault-actors button { width:auto; flex:0 0 auto; }
-.ddt-vault-ok { color:#4caf50; }
-.ddt-vault-scan { display:flex; flex-direction:column; gap:6px; flex:1; min-height:0; }
-.ddt-vault-scan p { margin:0; }
-.ddt-vault-scan-table { overflow:auto; flex:1; min-height:0; }
-.ddt-vault-scan table { width:100%; }
-.ddt-vault-scan td, .ddt-vault-scan th { padding:3px 6px; text-align:start; vertical-align:middle; }
+.ddt-vault-actors button { flex:0 0 auto; width:auto; height:30px !important; }
+.ddt-vault-ok { color:#8fd19e; }
+.ddt-vault-catalog { display:flex; align-items:center; gap:8px; font-size:12px; }
+.ddt-vault-catalog p { display:flex; align-items:center; gap:6px; padding:3px 10px; border:1px solid var(--line-hi); border-radius:999px; background:#141216; }
+.ddt-vault-catalog p::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; opacity:.9; }
+.ddt-vault-catalog p:has(.ok) { color:#a9d8b2; border-color:#3f6b47; background:#1b2a1f; }
+.ddt-vault-catalog p:has(.warn) { color:#e8c27a; }
+.ddt-vault-catalog p:has(.work) { color:#8cc4ee; }
+.ddt-vault-root .ddt-vault-catalog button { height:26px !important; padding:0 10px !important; font-size:12px; }
+.ddt-vault-status { font-weight:500; }
+.ddt-vault-scan, .ddt-vault-modules, .ddt-vault-patron { display:flex; flex-direction:column; gap:10px; flex:1; min-height:0; padding:14px; }
+.ddt-vault-scan-table { overflow:auto; flex:1; min-height:0; border:1px solid var(--line); border-radius:4px; }
+.ddt-vault-scan table, .ddt-vault-modules table { width:100%; border-collapse:collapse; margin:0; background:transparent; border:0; }
+.ddt-vault-scan th, .ddt-vault-modules th { background:#1f1b23; color:var(--brass); font-family:var(--font-h1, serif); font-weight:normal; letter-spacing:.04em; text-align:start; padding:6px 8px; border-bottom:1px solid var(--line-hi); }
+.ddt-vault-scan td, .ddt-vault-modules td { padding:5px 8px; border-bottom:1px solid #2a2430; vertical-align:middle; text-align:start; }
 .ddt-vault-scan img { border:none; object-fit:contain; }
+.ddt-vault-root tbody tr { background:transparent; }
+.ddt-vault-root tbody tr:nth-child(even) { background:#1c1920; }
 tr.ddt-vault-scan-ours td { opacity:0.7; }
-.ddt-vault-modules table { width:100%; }
-.ddt-vault-modules td, .ddt-vault-modules th { padding:6px; vertical-align:top; text-align:start; }
-tr.ddt-vault-row-ok i { color:#4caf50; }
+tr.ddt-vault-row-ok i { color:#6fcf86; }
 tr.ddt-vault-row-warn i { color:#e0a030; }
-tr.ddt-vault-row-missing i { color:#d9534f; }
-.ddt-vault-notice { margin:0; font-size:0.7em; line-height:1.3; opacity:0.6; }
-.ddt-vault-patron { display:flex; flex-direction:column; gap:8px; flex:1; min-height:0; }
-.ddt-vault-patron-head p { margin:4px 0; }
-.ddt-vault-patron-status i { color:#d9a441; }
-.ddt-vault-patron-body { grid-template-columns:1fr 300px; flex:1; min-height:0; }
-.ddt-vault-locked img { filter:grayscale(1) brightness(0.55); }
-.ddt-vault-locked button { position:relative; }
-.ddt-vault-premium { position:absolute; left:50%; top:38%; transform:translate(-50%,-50%) rotate(-12deg); background:#7a2a1d; color:#f3e2c0; font-size:11px; letter-spacing:.08em; text-transform:uppercase; padding:2px 8px; border:1px solid #d9a441; }
-.ddt-vault-still { width:100%; max-width:320px; }
+tr.ddt-vault-row-missing i { color:#e07a6a; }
+.ddt-vault-member { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:16px; align-items:center; padding:12px 16px; border:1px solid var(--line-hi); border-radius:6px; background:var(--panel); box-shadow:inset 0 0 0 1px #2a2430; }
+.ddt-vault-member-text { display:flex; flex-direction:column; gap:4px; }
+.ddt-vault-member-title { font-family:var(--font-h1, serif); font-size:19px; color:#f0e2c2; display:flex; align-items:center; gap:8px; }
+.ddt-vault-member-title i { color:var(--brass); font-size:15px; }
+.ddt-vault-pill { font-family:var(--font-body, sans-serif); padding:1px 10px; border:1px solid var(--brass); border-radius:999px; background:#2a2318; color:#f0d08c; font-size:12px; font-weight:600; }
+.ddt-vault-member-actions { display:flex; gap:8px; align-items:center; }
+.ddt-vault-member-actions .ddt-vault-primary { width:auto; padding:0 16px !important; }
+.ddt-vault-member-actions a { color:#d9b46a; font-size:13px; }
+.ddt-vault-patron-body { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:0; border:1px solid var(--line); border-radius:4px; overflow:hidden; }
+.ddt-vault-patron-body .ddt-vault-grid { padding:10px; }
+.ddt-vault-locked img { filter:grayscale(1) brightness(0.5); }
+.ddt-vault-premium { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) rotate(-10deg); white-space:nowrap; background:#6e2418; color:#f6e7c6; font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; padding:2px 9px; border:1px solid #d9b46a; }
+.ddt-vault-notice { padding:5px 14px; border-top:1px solid var(--line); font-size:10px; line-height:1.3; color:#8f8676; }
+@media (prefers-reduced-motion: reduce) { .ddt-vault-root * { transition:none !important; } }
 `;
 
 /** One Vault window at a time. */

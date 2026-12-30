@@ -50,7 +50,8 @@
     "Grid": {
       "Label": "Tokens",
       "None": "No token matches these filters.",
-      "Downloaded": "{name} (in your data folder)"
+      "Downloaded": "{name} (in your data folder)",
+      "Title": "Tokens"
     },
     "Detail": {
       "Pick": "Pick a token to see it move, copy its link, download it or put it on your actors.",
@@ -67,7 +68,8 @@
       "Imported": "{actor} is in your Actors tab (folder Diamond Dice Tavern Vault), wearing our token. Its statistics come from your dnd5e system.",
       "CopyHint": "Downloads the token into your data folder (if it isn't there yet), then copies its path for any token's or actor's image field.",
       "Path": "Path in your data folder (click to select)",
-      "CopyBlocked": "{name}'s token is in your data folder, but your browser did not allow the copy: select the path shown under the buttons and copy it."
+      "CopyBlocked": "{name}'s token is in your data folder, but your browser did not allow the copy: select the path shown under the buttons and copy it.",
+      "PutOn": "Put on actors…"
     },
     "Apply": {
       "Title": "Put it on your actors",
@@ -111,12 +113,7 @@
         "jb2a": "The animation library. The Patreon edition unlocks more.",
         "rideable": "Lets tokens ride vehicles and mounts; vehicles you import from the Vault come ready for riders."
       },
-      "Head": {
-        "State": "State",
-        "Module": "Module",
-        "Why": "What it adds",
-        "Link": "Get it"
-      }
+      "Head": { "State": "State", "Module": "Module", "Why": "What it adds", "Link": "Get it" }
     },
     "Settings": {
       "Folder": "Download folder",
@@ -185,7 +182,29 @@
       "Offline": "Patreon could not be checked just now. Your access stays as it was; try again later.",
       "Unlinked": "Patreon unlinked from this browser.",
       "ErrorRelink": "{name}: link your Patreon again in the Patron tab first.",
-      "ErrorTier": "{name}: this creation needs a higher Patreon tier."
+      "ErrorTier": "{name}: this creation needs a higher Patreon tier.",
+      "NotLinkedTitle": "Not linked to Patreon",
+      "NotMemberTitle": "Not a member yet",
+      "LinkedTitle": "Linked to Patreon",
+      "Unlocked": "{count} premium creations unlocked. Next automatic check after {date}.",
+      "Show": "Show",
+      "Kind": {
+        "all": "All",
+        "creature": "Creatures",
+        "character": "Characters"
+      }
+    },
+    "Suggest": {
+      "Label": "Suggestions",
+      "Creatures": "Creatures",
+      "Books": "Books",
+      "Adventures": "Adventures",
+      "One": {
+        "creature": "Creature",
+        "book": "Book",
+        "adventure": "Adventure"
+      },
+      "Keys": "↑ ↓ to move · Enter to pick · Esc to close"
     }
   }
 }

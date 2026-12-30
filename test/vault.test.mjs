@@ -316,3 +316,19 @@ test("scan apply: downloads what is missing, and one failure does not stop the r
   assert.deepEqual(progress, [[1, 3], [2, 3], [3, 3]]);
   assert.deepEqual({ actors: out.actors, placed: out.placed, failed: out.failed.map((f) => f.actor.id) }, { actors: 2, placed: 4, failed: ["b"] });
 });
+
+test("search suggestions: creatures by any name (prefix first), then books and adventures with counts; nothing for an empty box", () => {
+  const list = [
+    { slug: "storm-giant", name: "Storm Giant", books: ["Monster Manual (2024)"], adventures: ["Storm King's Thunder"] },
+    { slug: "stone-giant", name: "Stone Giant", books: ["Monster Manual (2024)"], adventures: ["Storm King's Thunder"] },
+    { slug: "giant-storm-crow", name: "Giant Storm Crow", books: [], adventures: [] },
+    { slug: "wolf", name: "Wolf", also: ["Storm Wolf"], books: [], adventures: [] },
+  ];
+  const f = cat.facets(list);
+  assert.deepEqual(vault.suggestions(list, f, ""), []);
+  const g = vault.suggestions(list, f, "sto");
+  assert.deepEqual(g.map((x) => x.kind), ["Creatures", "Adventures"]);
+  assert.deepEqual(g[0].items.map((i) => i.label), ["Stone Giant", "Storm Giant", "Giant Storm Crow", "Wolf"], "names that start with it come first; aliases count");
+  assert.deepEqual(g[1].items[0], { kind: "adventure", label: "Storm King's Thunder", count: 2 });
+  assert.equal(vault.suggestions(list, f, "monster")[0].items[0].count, 2);
+});
