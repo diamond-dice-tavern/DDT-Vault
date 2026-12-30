@@ -284,7 +284,7 @@ test("the tab: sources line, rescan, the tokens toggle, a switch per source and 
   assert.match(html, /data-deck="onlyTokens"[^>]*checked/);
   assert.match(html, /data-deck-src="world"/);
   assert.match(html, /data-deck-src="dnd5e\.actors24"/);
-  assert.match(html, /ddt-deck-badge/);
+  assert.match(html, /data-deck-art="[^"]+" checked/, "an auto-matched creature has its box ticked");
   assert.equal(D.decksInput(s, { dataset: { deck: "onlyTokens" }, checked: false }, "change"), true);
   assert.equal(s.onlyTokens, false);
   D.decksInput(s, { dataset: { deckSrc: "world" }, checked: false }, "change");
@@ -302,7 +302,7 @@ test("the tab: the note when it fell back, and a card from the fixed pool shows 
 });
 
 test("every sources string used exists in en.json", () => {
-  const keys = ["Decks.SourcesLine", "Decks.Rescan", "Decks.OnlyTokens", "Decks.NoTokens", "Decks.SourcesPick", "Decks.SourceWorld", "Decks.OurToken", "Decks.Scanned", "Decks.NoActor"];
+  const keys = ["Decks.SourcesLine", "Decks.Rescan", "Decks.OnlyTokens", "Decks.NoTokens", "Decks.SourcesPick", "Decks.SourceWorld", "Decks.Scanned", "Decks.NoActor"];
   for (const k of keys) assert.ok(get(lang, `DDTVAULT.${k}`), k);
 });
 
@@ -321,4 +321,125 @@ test("rescan: reads the indexes again, and switching a source off recomposes wit
   assert.equal(ddb.log.index.length, 2);
   assert.ok(!s.sources.creatures.some((c) => c.origin.pack === "world.ddb-monsters"), "the switch survives a rescan");
   assert.equal(ddb.log.docs.length, 0);
+});
+
+// ---- art choice per creature, picker, remembered pick, apply after the drop ----------------------------------------
+const row = (over = {}) => ({ name: "Bandit", count: 1, cr: 0.125, xp: 25, slug: "bandit", src: { kind: "world", id: "w3" }, ...over });
+const cardOf = (members) => ({ setting: "road", theme: "bandits", hook: "h", tip: "t", budget: 100, xp: 50, fill: 1, members });
+
+test("art checkbox: ticked by default when matched by name, a Choose art button when not, the Scan tab's badge when already ours", () => {
+  const s = D.newDecks();
+  s.card = cardOf([row(), row({ name: "Highwayman", slug: null, src: { kind: "world", id: "w1" } }), row({ name: "Ogre", slug: "ogre", wears: true, src: { kind: "world", id: "w9" } })]);
+  const html = D.decksTab(s, { list: cat });
+  assert.match(html, /data-deck-art="Bandit" checked/);
+  assert.match(html, /data-deck-act="pick-open" data-name="Highwayman"/);
+  assert.doesNotMatch(html, /data-deck-art="Ogre"|data-name="Ogre"/, "already ours: no checkbox, no picker");
+  assert.match(html, /ddt-deck-badge[^>]*>[^<]*<i[^>]*><\/i> Ours/);
+  D.decksInput(s, { dataset: { deckArt: "Bandit" }, checked: false }, "change");
+  assert.doesNotMatch(D.decksTab(s, { list: cat }), /data-deck-art="Bandit" checked/);
+  assert.deepEqual(D.artFor(s, s.card.members[0]), { slug: "bandit", use: false, chosen: false, wears: false });
+  assert.deepEqual(D.artFor(s, s.card.members[2]), { slug: "ogre", use: false, chosen: false, wears: true });
+});
+
+test("already ours: the flag or the Lost Mine pack art counts like the Scan tab, as a token match, and a drop leaves it alone", async () => {
+  const raw = { world: [{ ...readA("Ogre", "giant", 2, { flags: { "ddt-vault": { art: "ogre" } }, src: "x/o.webm" }) }, { ...readA("Bandit", "humanoid", 0.125, { src: "modules/ddt-lmop/tokens/bandit.webm" }) }, { ...readA("Scout", "humanoid", 0.5, { src: "mine/own.webp" }) }], packs: [] };
+  const src = S.composeSources(raw, cat);
+  const by = (n) => src.creatures.find((c) => c.name === n);
+  assert.equal(by("Ogre").wears, true);
+  assert.equal(by("Bandit").wears, true, "Lost Mine pack art");
+  assert.equal(by("Scout").wears, false);
+  assert.ok(by("Ogre").ours && by("Bandit").ours, "counts for 'only our tokens'");
+  const rows = S.poolFor({ pool: [], match: { types: ["giant"], nameHints: ["ogre"] } }, src, { onlyTokens: true });
+  assert.equal(rows[0][3].wears, true);
+  // drop: no override, no art step, and it is shown as ours afterwards
+  const deps = fakeDeps(), got = [];
+  const a = { id: "w9", name: "Ogre", prototypeToken: { width: 1, height: 1 }, getTokenDocument: async (d) => (got.push(d), { toObject: () => d }) };
+  globalThis.game.actors = { get: () => a, find: () => undefined };
+  fakeCanvas2();
+  const s = D.newDecks(); s.card = cardOf([row({ name: "Ogre", slug: "ogre", wears: true, src: { kind: "world", id: "w9" } })]);
+  assert.equal(await D.dropEncounter(s, cat, { pick: async () => ({ x: 0, y: 0 }), deps }), 1);
+  assert.equal(got[0].texture, undefined);
+  assert.deepEqual(deps.arts, []);
+  assert.equal(s.placed[0].slug, "ogre");
+  assert.doesNotMatch(D.decksTab(s, { list: cat }), /data-deck-act="pick-open" data-name="Ogre" data-target="placed"/);
+});
+function readA(name, type, cr, extra = {}) {
+  const a = actor("x" + name, name, type, cr, [], extra);
+  return { name, type, subtype: "", cr, habitats: [], img: "", origin: { kind: "world", id: a.id }, art: extra.flags ? "ours" : /lmop/.test(extra.src ?? "") ? "ours" : extra.src ? "theirs" : "default" };
+}
+function fakeCanvas2() {
+  globalThis.canvas = { scene: { id: "sc", tokens: { filter: () => [], get: () => undefined }, createEmbeddedDocuments: async (_k, docs) => docs.map((d, i) => ({ id: `t${i}` })) }, grid: { size: 100 } };
+}
+
+test("drop respects the box: ticked puts our token on the placed token, unticked keeps their art; a hand-picked token is used even over their art", async () => {
+  const deps = fakeDeps(), got = {};
+  const mkA = (id, name, src) => ({ id, name, flags: {}, prototypeToken: { width: 1, height: 1, texture: { src } }, getTokenDocument: async (d) => (got[name] = d, { toObject: () => d }) });
+  const acts = { w1: mkA("w1", "Highwayman", "icons/svg/mystery-man.svg"), w2: mkA("w2", "Wolf", "worlds/x/own.webm"), w3: mkA("w3", "Bandit", "icons/svg/mystery-man.svg"), w4: mkA("w4", "Scout", "icons/svg/mystery-man.svg") };
+  globalThis.game.actors = { get: (id) => acts[id], find: () => undefined };
+  fakeCanvas2();
+  const s = D.newDecks();
+  s.card = cardOf([row({ src: { kind: "world", id: "w3" } }), row({ name: "Wolf", slug: null, src: { kind: "world", id: "w2" } }), row({ name: "Highwayman", slug: null, src: { kind: "world", id: "w1" } }), row({ name: "Scout", slug: "scout", src: { kind: "world", id: "w4" } })]);
+  s.art = { Wolf: { slug: "wolf", use: true }, Highwayman: { slug: "ogre", use: true }, Scout: { use: false } };
+  assert.equal(await D.dropEncounter(s, cat, { pick: async () => ({ x: 0, y: 0 }), deps }), 4);
+  assert.ok(got.Bandit.texture.src, "auto-matched and ticked");
+  assert.ok(got.Wolf.texture.src, "picked by hand: used even though their actor has its own art");
+  assert.ok(got.Highwayman.texture.src);
+  assert.equal(got.Scout.texture, undefined, "unticked: their art stays");
+  assert.deepEqual(s.placed.map((p) => [p.name, p.slug]), [["Bandit", "bandit"], ["Wolf", "wolf"], ["Highwayman", "ogre"], ["Scout", null]]);
+});
+
+test("picker: the Browse tab's suggestions find the tokens; the pick is used on the card and remembered by name", async () => {
+  const seen = [];
+  const suggest = (list, f, text) => { seen.push(text); return [{ kind: "Creatures", items: [{ kind: "creature", label: "Ogre", slug: "ogre" }, { kind: "creature", label: "Gone", slug: "nope" }] }]; };
+  assert.deepEqual(S && D.pickChoices(cat, "ogr", suggest).map((c) => c.slug), ["ogre"], "unknown slugs are dropped");
+  assert.deepEqual(D.pickChoices(cat, "   ", suggest), []);
+  assert.ok(D.pickChoices(cat, "goblin").some((c) => c.slug === "goblin-warrior"), "plain filter without suggest");
+  const saved = [];
+  globalThis.game.settings = { get: () => "x", set: async (...a) => saved.push(a) };
+  const s = D.newDecks(); s.card = cardOf([row({ name: "Highwayman", slug: null, src: { kind: "world", id: "w1" } })]);
+  await D.decksClick(s, { dataset: { deckAct: "pick-open", name: "Highwayman", target: "card" } }, { list: cat, suggest });
+  assert.match(D.decksTab(s, { list: cat, suggest }), /data-deck-act="pick-choose" data-slug="ogre"/);
+  D.decksInput(s, { dataset: { deck: "pickText" }, value: "ogre" }, "change");
+  assert.equal(s.pick.text, "ogre");
+  await D.decksClick(s, { dataset: { deckAct: "pick-choose", slug: "ogre" } }, { list: cat });
+  assert.deepEqual(s.art.Highwayman, { slug: "ogre", use: true });
+  assert.equal(s.pick, null);
+  assert.deepEqual(saved.at(-1), ["ddt-vault", "decksArt", { map: { highwayman: "ogre" } }]);
+  assert.match(D.decksTab(s, { list: cat }), /data-deck-art="Highwayman" checked/);
+  globalThis.game.settings = { get: () => "ddt-vault/tokens" };
+});
+
+test("remembered pick: the next draw matches the name to the chosen token (without overriding a real match)", () => {
+  const raw = { world: [readA("Highwayman", "humanoid", 2), readA("Bandit", "humanoid", 0.125)], packs: [] };
+  const src = S.composeSources(raw, cat, [], { highwayman: "ogre", bandit: "ogre" });
+  const h = src.creatures.find((c) => c.name === "Highwayman"), b = src.creatures.find((c) => c.name === "Bandit");
+  assert.equal(h.ours.slug, "ogre"); assert.equal(h.chosen, true);
+  assert.equal(b.ours.slug, "bandit", "a name match stands");
+  const rows = S.poolFor({ pool: [], match: { nameHints: ["highwayman"] } }, src, {});
+  assert.equal(rows[0][3].slug, "ogre"); assert.equal(rows[0][3].chosen, true);
+  assert.ok(S.readArtMap && typeof S.saveArtMap === "function");
+});
+
+test("after the drop: each creature without our art offers Apply our art; the picker applies it (previous kept by applyArt) and remembers it", async () => {
+  const deps = fakeDeps(), saved = [];
+  globalThis.game.settings = { get: () => "x", set: async (...a) => saved.push(a) };
+  const actorW = { id: "w1", name: "Highwayman" };
+  globalThis.game.actors = { get: (id) => (id === "w1" ? actorW : undefined) };
+  fakeCanvas2();
+  const s = D.newDecks(); s.card = cardOf([]);
+  s.placed = [{ name: "Highwayman", actorId: "w1", count: 2, slug: null }, { name: "Bandit", actorId: "w3", count: 1, slug: "bandit" }];
+  const html = D.decksTab(s, { list: cat });
+  assert.match(html, /data-deck-act="pick-open" data-name="Highwayman" data-target="placed"[^>]*aria-label="Apply our art to Highwayman"/);
+  assert.doesNotMatch(html, /data-name="Bandit" data-target="placed"/);
+  await D.decksClick(s, { dataset: { deckAct: "pick-open", name: "Highwayman", target: "placed" } }, { list: cat });
+  const calls = [];
+  await D.applyPlaced(s, "Highwayman", "ogre", cat, { ...deps, applyArt: async (c, a, scenes) => calls.push([c.slug, a.id, scenes.length]) });
+  assert.deepEqual(calls, [["ogre", "w1", 1]]);
+  assert.equal(s.placed[0].slug, "ogre");
+  assert.deepEqual(saved.at(-1), ["ddt-vault", "decksArt", { map: { highwayman: "ogre" } }]);
+  assert.doesNotMatch(D.decksTab(s, { list: cat }), /data-name="Highwayman" data-target="placed"/);
+  await assert.rejects(() => D.applyPlaced(s, "Nobody", "ogre", cat, deps), /Nobody/);
+  globalThis.game.settings = { get: () => "ddt-vault/tokens" };
+  game.user.isGM = false;
+  try { await assert.rejects(() => D.applyPlaced(s, "Highwayman", "ogre", cat, deps), /GM/); } finally { game.user.isGM = true; }
 });

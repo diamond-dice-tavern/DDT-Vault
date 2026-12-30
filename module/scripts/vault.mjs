@@ -115,7 +115,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     root.innerHTML = `<style>${STYLE}${FORGE_STYLE}${DECKS_STYLE}${TOOLKIT_STYLE}</style>
       <header class="ddt-vault-head">${catalogLine(this.state.busy)}</header>
       <nav class="ddt-vault-tabs" role="tablist">${tabs.map(([t, icon, label]) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${this.state.tab === t}"><i class="fa-solid ${icon}" inert></i> ${esc(L(label))}</button>`).join("")}</nav>
-      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus() }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
+      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy, suggest: suggestions }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus() }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
       <p class="ddt-vault-notice">${esc(L("Notice"))}</p>`;
     return root;
   }
@@ -410,7 +410,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     if (b.dataset.suggest != null) return this.#pickSuggestion(this.#sugg[Number(b.dataset.suggest)]);
     if (b.dataset.size != null) { this.state.size = b.dataset.size; return this.render(); }
     if (b.dataset.forgeAct != null || b.dataset.forgePick != null) return this.#busy(async () => forgeClick(this.state.forge, b, await loadCatalog()));
-    if (b.dataset.deckAct != null || b.dataset.deckKind != null) return this.#busy(async () => decksClick(this.state.decks, b, { list: await loadCatalog(), app: this }));
+    if (b.dataset.deckAct != null || b.dataset.deckKind != null) return this.#busy(async () => decksClick(this.state.decks, b, { list: await loadCatalog(), app: this, suggest: suggestions }));
     if (b.dataset.premkind) { this.state.premKind = b.dataset.premkind; return this.render(); }
     if (b.dataset.action === "goto-actors") {
       const box = this.element.querySelector("input[data-actor-search]");

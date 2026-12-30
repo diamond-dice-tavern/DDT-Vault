@@ -11,6 +11,7 @@ import { XP_BY_CR } from "./decks-data.mjs";
 
 export const SRD_PACK = "dnd5e.actors24";
 export const SETTING_KEY = "decksSources";
+export const ART_KEY = "decksArt";
 /** Weight of a creature we hold a token for, against one we do not (a plain match weighs 2, a hand-picked SRD row 1 to 6). */
 export const TOKEN_WEIGHT = 6;
 /** A theme needs at least this many different creatures to be drawn from. */
@@ -49,15 +50,19 @@ const defaultArt = (src) => !src || /^icons\//.test(src) || /mystery-man/.test(s
 /** Whether a world actor still wears Foundry's default token art (ours may then be put on its placed tokens). */
 export const wearsDefaultArt = (a) => defaultArt(a.prototypeToken?.texture?.src);
 
+/** Art from our Lost Mine of Phandelver pack is the same painting: the Scan tab counts it as ours, so do we. */
+const fromLmop = (...paths) => paths.some((p) => typeof p === "string" && p.startsWith("modules/ddt-lmop/"));
+
 /** A world actor, read cheaply from its data (no document work). `art`: "default" | "ours" | "theirs". */
 function readActor(a) {
   const src = a.prototypeToken?.texture?.src ?? "";
   return { name: a.name, ...readDetails(a.system?.details), img: a.img ?? "", origin: { kind: "world", id: a.id },
-    art: a.flags?.[ID]?.art ? "ours" : defaultArt(src) ? "default" : "theirs" };
+    art: a.flags?.[ID]?.art || fromLmop(a.img, src) ? "ours" : defaultArt(src) ? "default" : "theirs" };
 }
 
 function readEntry(e, pack) {
-  return { name: e.name, ...readDetails(e.system?.details), img: e.img ?? "", origin: { kind: "pack", pack: pack.collection, id: e._id, ddb: isDdbPack(pack) || !!e.flags?.ddbimporter }, art: "pack" };
+  return { name: e.name, ...readDetails(e.system?.details), img: e.img ?? "", origin: { kind: "pack", pack: pack.collection, id: e._id, ddb: isDdbPack(pack) || !!e.flags?.ddbimporter },
+    art: e.flags?.[ID]?.art || fromLmop(e.img, e.prototypeToken?.texture?.src) ? "ours" : "pack" };
 }
 
 /**
@@ -90,15 +95,18 @@ const keyOf = (name) => fold(name).replace(/\s*\([^)]*\)\s*$/, "").replace(/\s+#
  * `off`: ids switched off ("world" or a pack id). A creature without a CR in our table cannot be budgeted and is left out.
  * Returns { creatures, stats: { world, compendiums, entries, packs } }.
  */
-export function composeSources(raw, list, off = []) {
-  const idx = nameIndex(list), seen = new Set(), creatures = [], skip = new Set(off);
+export function composeSources(raw, list, off = [], map = {}) {
+  const idx = nameIndex(list), bySlug = new Map(list.map((c) => [c.slug, c])), seen = new Set(), creatures = [], skip = new Set(off);
   const take = (c) => {
     const key = keyOf(c.name), xp = XP_BY_CR[c.cr];
     if (!key || xp == null || seen.has(key)) return false;
     seen.add(key);
     const match = matchCreature(list, c.name, idx);
     const theirs = c.art === "theirs";
-    creatures.push({ ...c, key, xp, ours: theirs ? null : match, theirs });
+    // A token the GM chose for this name once (remembered) is used where nothing matched by name, or where they keep their own art.
+    const mapped = (!match || theirs) ? bySlug.get(map?.[key]) : null;
+    // Already wearing our art: what the Scan tab calls "ours" (flag art, or the Lost Mine pack's painting). It counts as a token match.
+    creatures.push({ ...c, key, xp, ours: mapped ?? (theirs ? null : match), theirs, chosen: !!mapped, wears: c.art === "ours" && !!match && !mapped });
     return true;
   };
   if (!skip.has("world")) for (const c of raw.world) take(c);
@@ -134,15 +142,22 @@ export function poolFor(theme, sources, { onlyTokens = false } = {}) {
     const cur = curated.get(c.key);
     if (cur == null && !ruleMatches(theme.match, c)) continue;
     if (onlyTokens && !c.ours) continue;
-    rows.push([c.name, c.cr, (cur ?? 2) * (c.ours ? TOKEN_WEIGHT : 1), { src: c.origin, slug: c.ours?.slug ?? null }]);
+    rows.push([c.name, c.cr, (cur ?? 2) * (c.ours ? TOKEN_WEIGHT : 1), { src: c.origin, slug: c.ours?.slug ?? null, chosen: !!c.chosen, wears: !!c.wears }]);
   }
   return rows;
 }
+
+export { keyOf };
+
+/** The tokens the GM picked by hand, remembered by creature name: { "<folded name>": "<slug>" }. */
+export const readArtMap = () => { try { const v = game.settings.get(ID, ART_KEY); return v?.map && typeof v.map === "object" ? { ...v.map } : {}; } catch { return {}; } };
+export const saveArtMap = (map) => { try { return game.settings.set(ID, ART_KEY, { map }); } catch { return undefined; } };
 
 /** The sources the GM switched off ("world" or pack ids), from the world setting. */
 export const readOff = () => { try { const v = game.settings.get(ID, SETTING_KEY); return Array.isArray(v?.off) ? v.off.map(String) : []; } catch { return []; } };
 export const saveOff = (off) => { try { return game.settings.set(ID, SETTING_KEY, { off }); } catch { return undefined; } };
 
 Hooks.once("init", () => {
+  game.settings.register(ID, ART_KEY, { scope: "world", config: false, type: Object, default: { map: {} }, restricted: true });
   game.settings.register(ID, SETTING_KEY, { scope: "world", config: false, type: Object, default: { off: [] }, restricted: true });
 });
