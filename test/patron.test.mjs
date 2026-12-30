@@ -73,3 +73,19 @@ test("premium catalog: only well-formed entries; files need the pass and the tie
   const blob = await p.fetchPremium(good, "webm", { fetcher: async (url, init) => { assert.equal(url, "https://patron.woodlandwilds.com/art/t1/art/gate-guardian-0123456789.webm"); assert.match(init.headers.Authorization, /^Bearer /); return res(200); } });
   assert.ok(blob instanceof Blob);
 });
+
+test("premium catalog: packs and actor recipes are read only when their keys are in the right folders", async () => {
+  const creature = (extra = {}) => ({ slug: "varrin", name: "Varrin", rev: "r", tier: 1, scale: 1, lock: true,
+    files: { webm: "t1/art/varrin-0123456789.webm", png: "t1/art/varrin-0123456789.png", thumb: "premium/varrin-0123456789.webp", ...extra } });
+  const packOf = (extra = {}) => ({ slug: "demo", name: "Demo", rev: "r", tier: 1, files: { bundle: "t1/packs/demo/bundle-0123456789.json", thumb: "premium/pack-demo-0123456789.webp", ...extra } });
+  p.resetPremium();
+  const body = { tiers: [], creatures: [creature(), creature({ actor: "t1/art/varrin-actor-0123456789.json" }), { ...creature({ actor: "t1/art/other-actor-0123456789.json" }), slug: "varrin" }, { ...creature({ actor: "https://x.example/a.json" }), slug: "varrin" }],
+    packs: [packOf(), packOf({ bundle: "t2/packs/demo/bundle-0123456789.json" }), { ...packOf({ bundle: "t1/packs/demo/../bundle-0123456789.json" }) }, { ...packOf(), slug: "Bad Slug" }] };
+  const out = await p.loadPremium({ fetcher: async () => res(200, body) });
+  assert.equal(out.creatures.length, 2, "a recipe key must be this creature's own, in its own level's art folder");
+  assert.equal(out.creatures[1].files.actor, "t1/art/varrin-actor-0123456789.json");
+  assert.equal(out.packs.length, 1);
+  p.resetPremium();
+  assert.deepEqual((await p.loadPremium({ fetcher: async () => res(404, {}) })).packs, [], "an unreachable catalog has no packs");
+  p.resetPremium();
+});

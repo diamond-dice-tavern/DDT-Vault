@@ -201,6 +201,24 @@
         "character": "Characters"
       }
     },
+    "Import": {
+      "Actor": "Import as actor",
+      "ActorHint": "Makes an actor from your own D&D 5e creatures, changed to match, with our art on it. Importing again updates it.",
+      "ActorDone": "{name} imported as {actor}.",
+      "Packs": "Packs",
+      "PacksHint": "A whole pack in one go: its scenes, actors, items and journal, in folders named after the pack. Importing again updates them and adds nothing twice.",
+      "Pack": "Import pack",
+      "Progress": "Importing {done} of {total}",
+      "PackDone": "{name} imported: {scenes} scenes, {actors} actors, {items} items, {journal} journal entries.",
+      "NoPack": "{name}: your world has no compendium {pack}.",
+      "NoSrd": "{name}: no creature called {srd} in your D&D 5e compendium.",
+      "BadRecipe": "{name}: the actor recipe could not be read.",
+      "BadBundle": "{name}: the pack file could not be read.",
+      "Relink": "{name}: link to Patreon again to import it.",
+      "Tier": "{name} needs a higher membership.",
+      "Network": "{name} could not be fetched ({reason}).",
+      "Upload": "{name}: could not copy {file} into your data folder."
+    },
     "Suggest": {
       "Label": "Suggestions",
       "Creatures": "Creatures",

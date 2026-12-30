@@ -1,0 +1,224 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+const read = (p) => JSON.parse(fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8"));
+const lang = read("module/lang/en.json");
+const get = (o, k) => k.split(".").reduce((v, p) => v?.[p], o);
+const fmt = (k, d = {}) => Object.entries(d).reduce((t, [a, b]) => t.replace(`{${a}}`, b), get(lang, k) ?? k);
+
+// A small in-memory world: documents with flags, embedded collections, a file picker and one SRD compendium.
+let seq = 0;
+const setAt = (o, path, v) => { const ks = path.split("."), last = ks.pop(); ks.reduce((x, k) => (x[k] ??= {}), o)[last] = v; };
+const EMBED = { Item: "items", Wall: "walls", AmbientLight: "lights", Region: "regions", Token: "tokens", Level: "levels", JournalEntryPage: "pages" };
+function collection(world, name, extra = {}) {
+  const docs = world[name] = [];
+  return class Doc {
+    constructor(d) {
+      Object.assign(this, structuredClone(d), { id: `${name}${++seq}` });
+      this.flags ??= {};
+      for (const c of Object.values(EMBED)) this[c] = (this[c] ?? []).map((x) => new Embedded(x));
+      Object.assign(this, extra);
+    }
+    static async create(d) { const x = new this(d); docs.push(x); return x; }
+    getFlag(m, k) { return this.flags?.[m]?.[k]; }
+    async update(u) { for (const [k, v] of Object.entries(u)) setAt(this, k, structuredClone(v)); }
+    async createEmbeddedDocuments(type, arr) { const made = arr.map((d) => new Embedded(d)); this[EMBED[type]].push(...made); return made; }
+    async deleteEmbeddedDocuments(type, ids) { this[EMBED[type]] = this[EMBED[type]].filter((e) => !ids.includes(e.id)); }
+    async updateEmbeddedDocuments(type, ups) { for (const u of ups) { const e = this[EMBED[type]].find((x) => x.id === u._id) ?? (this[EMBED[type]].push(new Embedded({ id: u._id })), this[EMBED[type]].at(-1)); for (const [k, v] of Object.entries(u)) if (k !== "_id") setAt(e, k, structuredClone(v)); } }
+    async getTokenDocument(o) { return { toObject: () => ({ name: this.name, actorId: this.id, width: this.prototypeToken?.width ?? 1, ...o, flags: {} }) }; }
+  };
+}
+class Embedded {
+  constructor(d) { Object.assign(this, structuredClone(d)); this.id = d.id ?? d._id ?? `e${++seq}`; this.flags ??= {}; }
+  getFlag(m, k) { return this.flags?.[m]?.[k]; }
+}
+
+const world = {}, uploads = [], dirs = new Set();
+const SRD = [
+  { _id: "m1", name: "Mage", type: "npc", system: { details: { cr: 6, biography: { public: "", value: "" } }, attributes: { hp: { max: 40 } }, traits: { dr: { value: [] }, size: "med" } },
+    img: "icons/mage.webp", prototypeToken: { name: "Mage", width: 1, height: 1, texture: { src: "icons/mage.webp" } }, items: [{ _id: "i1", name: "Fire Bolt", type: "spell" }] },
+  { _id: "c1", name: "Commoner", type: "npc", system: { details: { cr: 0 }, attributes: { hp: { max: 4 } }, traits: {} }, img: "x.webp", prototypeToken: { name: "Commoner" }, items: [{ _id: "i2", name: "Club", type: "weapon" }] },
+  { _id: "s1", name: "Skeleton", type: "npc", system: { details: { cr: 0.25 }, traits: {} }, img: "s.webp", prototypeToken: { name: "Skeleton" }, items: [] },
+];
+globalThis.Actor = collection(world, "actors");
+globalThis.Item = collection(world, "items");
+globalThis.Scene = collection(world, "scenes", { dimensions: { sceneX: 50, sceneY: 25 } });
+globalThis.JournalEntry = collection(world, "journal");
+globalThis.Folder = collection(world, "folders");
+globalThis.foundry = { utils: { getRoute: (p) => `/${p}` }, data: { operators: {} }, applications: { instances: new Map(), api: { ApplicationV2: class {} }, apps: { FilePicker: { implementation: {
+  browse: async (_s, dir) => ({ files: uploads.filter((u) => u.dir === dir).map((u) => `${dir}/${u.name}`) }),
+  upload: async (_s, dir, file) => { uploads.push({ dir, name: file.name }); return { path: `${dir}/${file.name}` }; },
+  createDirectory: async (_s, d) => { if (dirs.has(d)) throw new Error("EEXIST"); dirs.add(d); },
+} } } } };
+const srdPack = { title: "SRD", getIndex: async () => SRD.map(({ _id, name }) => ({ _id, name })), getDocument: async (id) => ({ type: "npc", toObject: () => structuredClone(SRD.find((s) => s._id === id)) }) };
+let pass = "pass-1", gate = null;
+globalThis.game = { user: { isGM: true }, i18n: { localize: (k) => fmt(k), format: fmt },
+  settings: { get: (_m, k) => (k === "patron" ? { pass } : k === "folder" ? "ddt-vault/tokens" : undefined) },
+  packs: new Map([["dnd5e.actors24", srdPack]]), modules: new Map(), get actors() { return Object.assign(world.actors, { contents: world.actors }); },
+  get scenes() { return world.scenes; }, get items() { return world.items; }, get journal() { return world.journal; }, get folders() { return world.folders; } };
+globalThis.File = class extends Blob { constructor(parts, name, o) { super(parts, o); this.name = name; } };
+
+const pi = await import("../module/scripts/premium-import.mjs");
+
+const key = (name, ext = "webp") => `t1/packs/demo/${name}-0123456789.${ext}`;
+const bundle = () => ({
+  schema: 1, slug: "demo", name: "Demo Pack", tier: 1,
+  files: { "map-a": key("map-a"), "gatekeeper-token": key("gatekeeper-token", "png") },
+  folders: [{ key: "wards", type: "Actor", name: "Wards" }],
+  items: [{ key: "staff", data: { name: "Staff", type: "feat", system: { description: { value: "<p>x</p>" } } } }],
+  actors: [
+    { key: "gatekeeper", srd: "Mage", overrides: { name: "Gatekeeper", img: "@file:gatekeeper-token", token: { src: "@file:gatekeeper-token", scale: 1.4, lock: true, squares: 1 },
+      system: { details: { cr: 9 } }, union: { "traits.dr.value": ["poison"] }, itemRefs: ["staff"] } },
+    { key: "ward", srd: "Commoner", folder: "wards", ownership: 1, overrides: { name: "Ward", bare: true } },
+    { key: "skeleton", srd: "Skeleton", overrides: {} },
+  ],
+  scenes: [{ key: "gate", name: "Inside the Gate", background: "map-a", width: 2000, height: 1000, darkness: 0.9,
+    walls: [{ c: [0, 0, 100, 0] }], lights: [{ x: 10, y: 20, config: { dim: 5 } }],
+    tokens: [{ actor: "gatekeeper", x: 300, y: 300 }, { actor: "ward", x: 400, y: 400, hidden: true }],
+    groups: [{ id: "g1", label: "The dead stir.", trigger: [0, 0, 50, 50], creatures: [{ actor: "skeleton", x: 600, y: 600 }, { actor: "skeleton", x: 700, y: 600 }] }] }],
+  journal: [{ key: "note", name: "GM note", pages: [{ name: "Who he was", html: "<p>A clerk.</p>" }] }],
+});
+const pack = { slug: "demo", name: "Demo Pack", tier: 1, rev: "r1", files: { bundle: "t1/packs/demo/bundle-0123456789.json", thumb: "premium/pack-demo-0123456789.webp" } };
+const fetcherFor = (b, calls = []) => async (url, opts) => {
+  calls.push({ url, auth: opts?.headers?.Authorization });
+  if (gate) return { status: gate, ok: false, blob: async () => new Blob([""]) };
+  const body = url.endsWith("bundle-0123456789.json") ? JSON.stringify(b) : url.endsWith(".json") ? JSON.stringify({ srd: "Mage", overrides: { name: "Varrin" } }) : "img";
+  return { status: 200, ok: true, blob: async () => new Blob([body]) };
+};
+const reset = () => { for (const k of Object.keys(world)) world[k].length = 0; uploads.length = 0; dirs.clear(); gate = null; pass = "pass-1"; };
+
+test("applyRecipe: name, system patch, trait union, token, own items, no _id; the SRD data is untouched", () => {
+  const base = structuredClone(SRD[0]);
+  const out = pi.applyRecipe(base, bundle().actors[0], { path: (n) => `ddt-vault/packs/demo/${n}.png`, item: (k) => ({ _id: "z", name: k, type: "feat" }) });
+  assert.equal(out.name, "Gatekeeper");
+  assert.equal(out.prototypeToken.name, "Gatekeeper");
+  assert.equal(out.system.details.cr, 9);
+  assert.equal(out.system.attributes.hp.max, 40, "the rest of the stat block stays the SRD's");
+  assert.deepEqual(out.system.traits.dr.value, ["poison"]);
+  assert.equal(out.img, "ddt-vault/packs/demo/gatekeeper-token.png");
+  assert.deepEqual([out.prototypeToken.texture.scaleX, out.prototypeToken.lockRotation, out.prototypeToken.ring.enabled], [1.4, true, false]);
+  assert.deepEqual(out.items.map((i) => i.name), ["Fire Bolt", "staff"]);
+  assert.equal(out.items[1]._id, undefined);
+  assert.equal(out._id, undefined);
+  assert.equal(base.name, "Mage"); assert.equal(base.system.details.cr, 6);
+  assert.deepEqual(pi.applyRecipe(base, { srd: "Mage", overrides: { bare: true } }).items, []);
+});
+
+test("merge ignores prototype-polluting keys", () => {
+  const o = pi.merge({}, JSON.parse('{"__proto__":{"bad":1},"a":{"constructor":{"x":1},"b":2}}'));
+  assert.equal({}.bad, undefined);
+  assert.deepEqual(o, { a: { b: 2 } });
+});
+
+test("validRecipe and validBundle accept good data and refuse bad data", () => {
+  assert.ok(pi.validRecipe({ srd: "Mage" }));
+  assert.ok(!pi.validRecipe({ srd: "" })); assert.ok(!pi.validRecipe(null)); assert.ok(!pi.validRecipe({ srd: "Mage", overrides: "x" }));
+  assert.ok(pi.validBundle(bundle(), pack));
+  assert.ok(!pi.validBundle({ ...bundle(), slug: "other" }, pack), "the bundle must be the pack the catalog named");
+  assert.ok(!pi.validBundle({ ...bundle(), schema: 2 }, pack));
+  assert.ok(!pi.validBundle({ ...bundle(), files: { "map-a": "https://evil.example/x.webp" } }, pack), "files must be keys in the pack's own folder");
+  assert.ok(!pi.validBundle({ ...bundle(), files: { "map-a": "t2/packs/demo/map-a-0123456789.webp" } }, pack), "and at the pack's own level");
+  assert.ok(!pi.validBundle({ ...bundle(), files: { "map-a": "t1/packs/demo/../x-0123456789.webp" } }, pack));
+  const dup = bundle(); dup.items.push(dup.items[0]);
+  assert.ok(!pi.validBundle(dup, pack), "duplicate keys would import twice");
+  const noBg = bundle(); noBg.scenes[0].background = "missing";
+  assert.ok(!pi.validBundle(noBg, pack));
+});
+
+test("importPack: files, folders, items, actors, scenes and journal are created and flagged", async () => {
+  reset();
+  const calls = [], progress = [];
+  const n = await pi.importPack(pack, { fetcher: fetcherFor(bundle(), calls), onProgress: (d, t) => progress.push([d, t]) });
+  assert.deepEqual(n, { items: 1, actors: 3, scenes: 1, journal: 1 });
+  assert.ok(calls.every((c) => c.auth === "Bearer pass-1"), "every file is fetched with the pass");
+  assert.deepEqual(uploads.map((u) => u.name).sort(), ["gatekeeper-token-0123456789.png", "map-a-0123456789.webp"]);
+  assert.ok(uploads.every((u) => u.dir === "ddt-vault/packs/demo"));
+  assert.deepEqual(progress.at(-1), [progress.at(-1)[1], progress.at(-1)[1]], "progress ends complete");
+  const root = world.folders.find((f) => f.name === "Demo Pack" && f.type === "Actor");
+  assert.ok(root && root.flags["ddt-vault"].pack === "demo", "a folder named after the pack");
+  assert.ok(world.folders.find((f) => f.name === "Wards" && f.folder === root.id), "a subfolder inside it");
+  const gk = world.actors.find((a) => a.name === "Gatekeeper");
+  assert.equal(gk.img, "ddt-vault/packs/demo/gatekeeper-token-0123456789.png");
+  assert.equal(gk.flags["ddt-vault"].pack, "demo");
+  assert.deepEqual(gk.items.map((i) => i.name), ["Fire Bolt", "Staff"]);
+  assert.equal(world.actors.find((a) => a.name === "Ward").items.length, 0, "a bare actor carries none of the SRD's items");
+  assert.equal(world.actors.find((a) => a.name === "Ward").ownership.default, 1);
+  const scene = world.scenes[0];
+  assert.equal(scene.levels[0].background.src, "ddt-vault/packs/demo/map-a-0123456789.webp");
+  assert.deepEqual(scene.walls[0].c, [50, 25, 150, 25], "shifted by the scene's padding");
+  assert.deepEqual([scene.lights[0].x, scene.lights[0].y], [60, 45]);
+  assert.equal(scene.tokens.length, 4, "two placed, two in the wake group");
+  assert.deepEqual(scene.tokens.filter((t) => t.hidden).length, 3);
+  assert.equal(scene.regions.length, 1);
+  const script = scene.regions[0].behaviors[0].system.source;
+  assert.match(script, /activeGM/);
+  assert.match(script, /"g1"/);
+  assert.equal(world.items[0].flags["ddt-vault"].source, "item:staff");
+  assert.equal(world.journal[0].pages[0].text.content, "<p>A clerk.</p>");
+  assert.equal(world.journal[0].ownership.default, 0, "the GM note is for the GM");
+});
+
+test("importPack again updates in place: nothing is duplicated, moved tokens stay, removed walls come back once", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  const scene = world.scenes[0];
+  scene.tokens[0].x = 9999; // the GM moved it
+  scene.tokens = scene.tokens.filter((t) => t.flags["ddt-vault"].source !== "token:gate:1"); // and deleted one
+  const b = bundle(); b.actors[0].overrides.name = "Gatekeeper II"; b.items[0].data.name = "Staff II"; b.journal[0].pages[0].html = "<p>Longer.</p>";
+  const before = uploads.length;
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  assert.equal(world.actors.length, 3); assert.equal(world.items.length, 1); assert.equal(world.scenes.length, 1); assert.equal(world.journal.length, 1);
+  assert.equal(world.actors.find((a) => a.flags["ddt-vault"].source === "actor:gatekeeper").name, "Gatekeeper II");
+  assert.deepEqual(world.actors.find((a) => a.name === "Gatekeeper II").items.map((i) => i.name), ["Fire Bolt", "Staff II"], "items are replaced, not doubled");
+  assert.equal(world.items[0].name, "Staff II");
+  assert.equal(world.journal[0].pages.length, 1);
+  assert.equal(world.journal[0].pages[0].text.content, "<p>Longer.</p>");
+  assert.equal(uploads.length, before, "files already in the folder are not uploaded again");
+  assert.equal(scene.walls.length, 1); assert.equal(scene.lights.length, 1); assert.equal(scene.regions.length, 1);
+  assert.equal(scene.tokens.find((t) => t.flags["ddt-vault"].source === "token:gate:0").x, 9999, "a token the GM moved is left alone");
+  assert.equal(scene.tokens.filter((t) => t.flags["ddt-vault"].source === "token:gate:1").length, 1, "a deleted one is put back once");
+  assert.equal(world.folders.filter((f) => f.name === "Demo Pack").length, 4, "one root folder per document type, none doubled");
+});
+
+test("importPack failures: not linked, tier too low, bad bundle, missing SRD actor", async () => {
+  reset(); pass = null;
+  await assert.rejects(() => pi.importPack(pack, { fetcher: fetcherFor(bundle()) }), /link to Patreon again/);
+  reset(); gate = 403;
+  await assert.rejects(() => pi.importPack(pack, { fetcher: fetcherFor(bundle()) }), /higher membership/);
+  reset(); gate = 401;
+  await assert.rejects(() => pi.importPack(pack, { fetcher: fetcherFor(bundle()) }), /link to Patreon again/);
+  reset();
+  await assert.rejects(() => pi.importPack(pack, { fetcher: fetcherFor({ ...bundle(), schema: 9 }) }), /could not be read/);
+  assert.equal(world.actors.length, 0, "nothing is created from a bundle that fails its check");
+  const b = bundle(); b.actors[0].srd = "Archmage";
+  await assert.rejects(() => pi.importPack(pack, { fetcher: fetcherFor(b) }), /no creature called Archmage/);
+  const savedPacks = game.packs; game.packs = new Map();
+  await assert.rejects(() => pi.importPack(pack, { fetcher: fetcherFor(bundle()) }), /no compendium dnd5e.actors24/);
+  game.packs = savedPacks;
+});
+
+test("importCreation: SRD actor with the recipe, in the Vault folder, matched by flag on the second import", async () => {
+  reset();
+  const c = { slug: "varrin", name: "Varrin Gearbrim", rev: "r1", scale: 1.45, lock: true, files: { actor: "t1/art/varrin-actor-0123456789.json", webm: "t1/art/varrin-0123456789.webm", png: "t1/art/varrin-0123456789.png" } };
+  const f = fetcherFor(bundle()), realFetch = globalThis.fetch;
+  globalThis.fetch = f; // the token files come through download(), which uses the page's fetch
+  const a = await pi.importCreation(c, { fetcher: f }).finally(() => { globalThis.fetch = realFetch; });
+  assert.equal(a.name, "Varrin");
+  assert.equal(a.flags["ddt-vault"].source, "creation:varrin");
+  assert.equal(a.img, "ddt-vault/tokens/varrin-0123456789.png", "our token art is applied after the import");
+  assert.equal(a.prototypeToken.texture.src, "ddt-vault/tokens/varrin-0123456789.webm");
+  assert.ok(world.folders.some((x) => x.name === "Diamond Dice Tavern Vault"));
+  globalThis.fetch = f;
+  await pi.importCreation(c, { fetcher: f }).finally(() => { globalThis.fetch = realFetch; });
+  assert.equal(world.actors.length, 1, "no duplicate");
+  assert.equal(a.items.length, 1);
+  await assert.rejects(() => pi.importCreation(c, { fetcher: async () => ({ status: 200, ok: true, blob: async () => new Blob(["{nope"]) }) }), /actor recipe could not be read/);
+});
+
+test("every Import key the scripts use exists in en.json", () => {
+  const src = ["premium-import.mjs", "vault.mjs"].map((f) => fs.readFileSync(new URL(`../module/scripts/${f}`, import.meta.url), "utf8")).join("\n");
+  const keys = [...src.matchAll(/\bL\("(Import\.\w+)"/g)].map((m) => m[1]);
+  assert.ok(keys.length >= 10);
+  for (const k of keys) assert.ok(get(lang.DDTVAULT, k) != null, `missing DDTVAULT.${k}`);
+});

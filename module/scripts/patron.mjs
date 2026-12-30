@@ -103,7 +103,14 @@ const valid = (c) => !!c && typeof c.slug === "string" && /^[a-z0-9-]+$/.test(c.
   && Number.isInteger(c.tier) && c.tier >= 0 && c.tier <= 9
   && ["webm", "png"].every((k) => typeof c.files?.[k] === "string" && new RegExp(`^t${c.tier}/art/${c.slug}-[0-9a-f]{10}\\.${k}$`).test(c.files[k]))
   && typeof c.files.thumb === "string" && new RegExp(`^premium/${c.slug}-[0-9a-f]{10}\\.webp$`).test(c.files.thumb)
-  && typeof c.scale === "number" && c.scale > 0 && c.scale <= 10 && typeof c.lock === "boolean";
+  && typeof c.scale === "number" && c.scale > 0 && c.scale <= 10 && typeof c.lock === "boolean"
+  // An actor recipe is optional: a creation without one still downloads its token.
+  && (c.files.actor == null || (typeof c.files.actor === "string" && new RegExp(`^t${c.tier}/art/${c.slug}-actor-[0-9a-f]{10}\\.json$`).test(c.files.actor)));
+/** A premium pack: its bundle (scenes, actors, items, journal) needs the pass; its thumbnail is public. */
+export const validPack = (p) => !!p && typeof p.slug === "string" && /^[a-z0-9-]+$/.test(p.slug) && typeof p.name === "string" && typeof p.rev === "string"
+  && Number.isInteger(p.tier) && p.tier >= 0 && p.tier <= 9
+  && typeof p.files?.bundle === "string" && new RegExp(`^t${p.tier}/packs/${p.slug}/bundle-[0-9a-f]{10}\\.json$`).test(p.files.bundle)
+  && typeof p.files.thumb === "string" && new RegExp(`^premium/pack-${p.slug}-[0-9a-f]{10}\\.webp$`).test(p.files.thumb);
 let premium;
 export async function loadPremium({ fetcher = fetch } = {}) {
   if (premium) return premium;
@@ -111,8 +118,9 @@ export async function loadPremium({ fetcher = fetch } = {}) {
     const res = await fetcher(PREMIUM_CATALOG, { cache: "no-cache" });
     const j = res.ok ? await res.json() : null;
     premium = { tiers: Array.isArray(j?.tiers) ? j.tiers.filter((t) => Number.isInteger(t?.level) && typeof t.title === "string") : [],
-      creatures: (Array.isArray(j?.creatures) ? j.creatures : []).filter(valid).map((c) => ({ ...c, premium: true })) };
-  } catch { premium = { tiers: [], creatures: [] }; }
+      creatures: (Array.isArray(j?.creatures) ? j.creatures : []).filter(valid).map((c) => ({ ...c, premium: true })),
+      packs: (Array.isArray(j?.packs) ? j.packs : []).filter(validPack) };
+  } catch { premium = { tiers: [], creatures: [], packs: [] }; }
   return premium;
 }
 export const resetPremium = () => { premium = undefined; };

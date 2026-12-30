@@ -177,7 +177,7 @@ export const isDownloaded = (c, have) => have.has(c.files.webm.split("/").pop())
 export const linkOf = (c, have, kind = "webm") => (isDownloaded(c, have) ? localPath(c, kind) : c.premium ? "" : remoteUrl(c, kind));
 
 /** Make each level of a folder in the data source; existing ones are fine. */
-async function makeFolder(path) {
+export async function makeFolder(path) {
   const FP = foundry.applications.apps.FilePicker.implementation;
   let at = "";
   for (const part of path.split("/")) {
