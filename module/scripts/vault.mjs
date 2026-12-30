@@ -301,7 +301,12 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       s.sugIndex = ((s.sugIndex ?? 0) + (e.key === "ArrowDown" ? 1 : n - 1)) % n;
       return this.render();
     }
-    if (e.key === "Enter" && s.sugOpen && n) { e.preventDefault(); return this.#pickSuggestion(this.#sugg[Math.min(s.sugIndex ?? 0, n - 1)]); }
+    if (e.key === "Enter" && s.sugOpen && n) {
+      e.preventDefault();
+      // Typed faster than the list refreshed: refresh first, so Enter picks from what the box says now.
+      if (e.target.value !== s.text) { s.text = e.target.value; s.sugIndex = 0; return this.render().then(() => this.#pickSuggestion(this.#sugg[0])); }
+      return this.#pickSuggestion(this.#sugg[Math.min(s.sugIndex ?? 0, n - 1)]);
+    }
     if (e.key === "Escape" && s.sugOpen) { e.preventDefault(); e.stopPropagation(); s.sugOpen = false; return this.render(); }
   }
 
@@ -346,7 +351,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
 
   async #click(e) {
     // A click anywhere outside the search closes its suggestions.
-    if (this.state.sugOpen && !e.target.closest(".ddt-vault-search")) { this.state.sugOpen = false; if (!e.target.closest("button")) this.render(); }
+    if (this.state.sugOpen && !e.target.closest(".ddt-vault-search")) { this.state.sugOpen = false; this.render(); }
     const b = e.target.closest("button");
     if (!b || b.disabled) return;
     if (b.dataset.suggest != null) return this.#pickSuggestion(this.#sugg[Number(b.dataset.suggest)]);
@@ -363,7 +368,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     if (b.dataset.action === "patron-link") {
       return this.#busy(async () => {
         try { await patronLink(); }
-        catch (e) { return ui.notifications.warn(L(e.message === "popup" ? "Patron.Popup" : e.message === "closed" ? "Patron.Closed" : "Patron.Timeout")); }
+        catch (e) { return ui.notifications.warn(L(e.message === "closed" ? "Patron.Closed" : e.message === "timeout" ? "Patron.Timeout" : "Patron.Failed")); }
         resetPremium();
         const st = patronStatus();
         ui.notifications.info(L(st.level < 0 ? "Patron.NotMember" : "Patron.Done"));

@@ -8,7 +8,9 @@
 const ID = "ddt-vault";
 export const AUTH = "https://patron.woodlandwilds.com";
 export const PREMIUM_CATALOG = "https://vault.woodlandwilds.com/premium.json";
-const POLL_MS = 2000, POLL_FOR = 5 * 60_000;
+// A pass can take up to a minute to become readable after the sign-in (Cloudflare KV caches a miss): keep asking
+// that long after the Patreon window closes.
+const POLL_MS = 2000, POLL_FOR = 5 * 60_000, AFTER_CLOSE = 70_000;
 
 const get = () => game.settings.get(ID, "patron") ?? {};
 const put = (v) => game.settings.set(ID, "patron", v);
@@ -36,12 +38,12 @@ const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 /**
  * Sign in at Patreon in a popup, then collect the pass the service leaves under our random code. Resolves with the new
- * status, or throws when the popup was blocked, closed, or the sign-in ran out of time.
+ * status, or throws when the window closed with no pass, or the sign-in ran out of time. The Foundry desktop app sends
+ * the address to the system browser and gives no window back: then it simply keeps asking until the pass comes.
  */
 export async function link({ open = (u) => window.open(u, "ddt-vault-patreon", "width=520,height=760"), fetcher = fetch } = {}) {
   const nonce = hex(16);
   const popup = open(`${AUTH}/login?nonce=${nonce}`);
-  if (!popup) throw new Error("popup");
   const until = Date.now() + POLL_FOR;
   let closedAt = 0;
   while (Date.now() < until) {
@@ -53,8 +55,8 @@ export async function link({ open = (u) => window.open(u, "ddt-vault-patreon", "
       await put({ pass, checkedAt: Date.now() });
       return status();
     }
-    // A closed popup may still have finished just before closing: give it two more polls.
-    if (popup.closed) { closedAt ||= Date.now(); if (Date.now() - closedAt > POLL_MS * 2) throw new Error("closed"); }
+    // A closed popup may have finished just before closing: keep asking for a while.
+    if (popup?.closed) { closedAt ||= Date.now(); if (Date.now() - closedAt > AFTER_CLOSE) throw new Error("closed"); }
   }
   throw new Error("timeout");
 }
@@ -66,7 +68,8 @@ export async function check({ fetcher = fetch } = {}) {
   let res;
   try { res = await fetcher(`${AUTH}/check`, { method: "POST", headers: { Authorization: `Bearer ${s.pass}` }, cache: "no-store" }); }
   catch { return "offline"; }
-  if (res.status === 401) { await put({}); return "relink"; }
+  // Refused: forget the pass only once it has run out (another tab may have renewed it a moment ago).
+  if (res.status === 401) { if (status().expired) await put({}); return "relink"; }
   if (!res.ok) return "offline";
   const { pass } = await res.json();
   if (!claims(pass)) return "offline";

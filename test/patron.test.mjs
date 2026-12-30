@@ -31,7 +31,11 @@ test("link: opens the sign-in with a random code, then stores the pass it collec
   assert.match(opened, /^https:\/\/patron\.woodlandwilds\.com\/login\?nonce=[0-9a-f]{32}$/);
   assert.equal(st.level, 1);
   assert.equal(p.claims(saved.pass).level, 1);
-  await assert.rejects(p.link({ open: () => null, fetcher }), /popup/);
+  // The desktop app opens the system browser and returns no window: keep asking until the pass comes.
+  saved = {}; polls = 0;
+  const desk = p.link({ open: () => null, fetcher });
+  for (let i = 0; i < 3; i++) { await Promise.resolve(); t.mock.timers.tick(2000); await new Promise((r) => setImmediate(r)); }
+  assert.equal((await desk).level, 1);
 });
 
 test("check: renews, forgets a dead link, and keeps access when Patreon is unreachable", async () => {
@@ -41,7 +45,10 @@ test("check: renews, forgets a dead link, and keeps access when Patreon is unrea
   assert.equal(await p.check({ fetcher: async () => { throw new Error("offline"); } }), "offline");
   assert.equal(p.status().level, 2, "offline keeps the pass");
   assert.equal(await p.check({ fetcher: async () => res(401, {}) }), "relink");
-  assert.equal(p.status().linked, false);
+  assert.equal(p.status().linked, true, "a refusal keeps a pass that is still good (another tab may have renewed it)");
+  saved = { pass: pass(1, Date.now() - 1) };
+  assert.equal(await p.check({ fetcher: async () => res(401, {}) }), "relink");
+  assert.equal(p.status().linked, false, "an expired, refused pass is forgotten");
 });
 
 test("premium catalog: only well-formed entries; files need the pass and the tier", async () => {

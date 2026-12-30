@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { makePass, readPass, membership } from "../worker/src/index.mjs";
+import worker, { makePass, readPass, membership, makeState, readState } from "../worker/src/index.mjs";
 
 const kv = () => {
   const m = new Map();
@@ -68,8 +68,25 @@ test("login -> callback -> pass: the nonce gets one pass, once", async () => {
   const { pass } = await r3.json();
   assert.equal((await readPass(e, pass)).level, 1);
   assert.equal((await call(e, `/pass?nonce=${nonce}`)).status, 202, "a pass is handed out once");
-  assert.equal((await call(e, `/callback?state=${state}&code=xyz`)).status, 400, "a state is used once");
   assert.equal(JSON.parse(e.KV.m.get("user:u1")).refresh, "rt2");
+  assert.equal([...e.KV.m.keys()].filter((k) => k.startsWith("state:")).length, 0, "/login stores nothing");
+});
+
+test("state: signed, expires in 10 minutes, and a changed state is refused; a reload before collection mints no second pass", async () => {
+  const e = env(), nonce = "ef".repeat(16);
+  const st = await makeState(e, nonce);
+  assert.equal(await readState(e, st), nonce);
+  assert.equal(await readState(e, st, Date.now() + 601_000), null, "expired");
+  assert.equal(await readState(env({ PASS_KEY: "other" }), st), null, "signed with another key");
+  const [, sig] = st.split(".");
+  assert.equal(await readState(e, `${Buffer.from(`${"00".repeat(16)}.${Date.now() + 1e6}`).toString("base64url")}.${sig}`), null, "another nonce, same signature");
+  patreon(identity("u1", [{ id: "m1", status: "active_patron", campaign: "c1", tiers: ["t1"] }]));
+  assert.equal((await call(e, `/callback?state=${st}&code=a`)).status, 200);
+  const first = e.KV.m.get(`nonce:${nonce}`);
+  assert.equal((await call(e, `/callback?state=${st}&code=a`)).status, 200);
+  assert.equal(e.KV.m.get(`nonce:${nonce}`), first, "the waiting pass is kept, not replaced");
+  assert.equal((await call(e, "/callback?state=garbage&code=a")).status, 400);
+  assert.equal((await call(e, "/art/%E0", {})).status, 404, "a malformed path is a plain 404");
 });
 
 test("login refuses a missing or malformed nonce", async () => {

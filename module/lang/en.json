@@ -176,6 +176,7 @@
       "Popup": "Your browser blocked the Patreon window. Allow pop-ups for this site and try again.",
       "Closed": "The Patreon window was closed before the link finished.",
       "Timeout": "The Patreon sign-in took too long. Try again.",
+      "Failed": "The Patreon link did not finish. Try again.",
       "Done": "Patreon linked.",
       "Checked": "Patreon checked: your access is up to date.",
       "Relink": "Your Patreon link has run out. Open the Vault's Patron tab and press Link Patreon.",

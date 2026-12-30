@@ -18,7 +18,6 @@ const enc = new TextEncoder();
 
 const b64u = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-const random = (n = 16) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 async function hmac(env, data) {
   const key = await crypto.subtle.importKey("raw", enc.encode(env.PASS_KEY), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -82,20 +81,35 @@ export async function membership(env, accessToken) {
   return { id, level, member: level >= 0 };
 }
 
+/** The OAuth state: the nonce and an expiry, signed. Nothing is stored before sign-in, so /login costs no KV write. */
+export async function makeState(env, nonce, now = Date.now()) {
+  const body = b64u(enc.encode(`${nonce}.${now + 600_000}`));
+  return `${body}.${await hmac(env, `state:${body}`)}`;
+}
+export async function readState(env, state, now = Date.now()) {
+  if (typeof state !== "string" || state.length > 300) return null;
+  const [body, sig] = state.split(".");
+  if (!body || !sig || !same(sig, await hmac(env, `state:${body}`))) return null;
+  try {
+    const [nonce, exp] = new TextDecoder().decode(unb64u(body)).split(".");
+    return NONCE.test(nonce) && Number(exp) > now ? nonce : null;
+  } catch { return null; }
+}
+
 async function login(req, env, url) {
   const nonce = url.searchParams.get("nonce") ?? "";
   if (!NONCE.test(nonce)) return page("Link failed", "This link is missing its code. Start again from the Vault in Foundry.", 400);
-  const state = random();
-  await env.KV.put(`state:${state}`, nonce, { expirationTtl: 600 });
+  const state = await makeState(env, nonce);
   const q = new URLSearchParams({ response_type: "code", client_id: env.PATREON_CLIENT_ID, redirect_uri: env.REDIRECT_URI, scope: "identity identity.memberships", state });
   return Response.redirect(`${PATREON}/oauth2/authorize?${q}`, 302);
 }
 
 async function callback(req, env, url) {
   const state = url.searchParams.get("state") ?? "", code = url.searchParams.get("code") ?? "";
-  const nonce = /^[0-9a-f]{32}$/.test(state) ? await env.KV.get(`state:${state}`) : null;
-  if (!nonce) return page("Link expired", "That sign-in took too long or was already used. Start again from the Vault in Foundry.", 400);
-  await env.KV.delete(`state:${state}`);
+  const nonce = await readState(env, state);
+  if (!nonce) return page("Link expired", "That sign-in took too long. Start again from the Vault in Foundry.", 400);
+  // A pass already waiting for this code means the sign-in finished once: a reload must not mint another.
+  if (await env.KV.get(`nonce:${nonce}`)) return page("Linked", "Your Patreon is linked. Close this window and go back to the Vault in Foundry.");
   if (!code) return page("Not linked", "Patreon did not allow the link. You can close this window.", 400);
   try {
     const t = await tokens(env, { grant_type: "authorization_code", code, redirect_uri: env.REDIRECT_URI });
@@ -136,7 +150,8 @@ async function check(req, env) {
 }
 
 async function art(req, env, url) {
-  const key = decodeURIComponent(url.pathname.slice("/art/".length));
+  let key;
+  try { key = decodeURIComponent(url.pathname.slice("/art/".length)); } catch { return json({ error: "not found" }, 404); }
   const m = /^t(\d)\/[a-z0-9-]+(\/[a-z0-9-]+)*\.(webm|png|webp|json)$/.exec(key);
   if (!m) return json({ error: "not found" }, 404);
   const claims = await readPass(env, bearer(req));
