@@ -7,6 +7,7 @@
  */
 import { ID, L, download, applyArt, downloaded, isDownloaded, makeFolder, vaultFolder, previousArt } from "./catalog.mjs";
 import { fetchPremium, fetchPack } from "./patron.mjs";
+import { validPcActor, buildPc, finishPc, pickByName, PC_PACKS, PC_TYPES } from "./pregen.mjs";
 
 export const PACK_ROOT = "ddt-vault/packs";
 const SRD_ACTORS = "dnd5e.actors24";
@@ -60,7 +61,7 @@ export function validBundle(b, pack) {
   if (!["scenes", "actors", "items", "journal"].every((k) => list(k) && unique(k))) return false;
   if (b.folders != null && !(Array.isArray(b.folders) && b.folders.every((f) => isObj(f) && SLUG.test(f.key ?? "") && ["Scene", "Actor", "Item", "JournalEntry"].includes(f.type) && typeof f.name === "string"))) return false;
   const actorKeys = new Set(b.actors.map((a) => a.key));
-  return b.actors.every((a) => validRecipe(a)) && b.scenes.every((s) => validScene(s, actorKeys)) && b.scenes.every((s) => typeof s.name === "string" && typeof s.background === "string" && s.background in b.files
+  return b.actors.every((a) => validRecipe(a) || validPcActor(a)) && b.scenes.every((s) => validScene(s, actorKeys)) && b.scenes.every((s) => typeof s.name === "string" && typeof s.background === "string" && s.background in b.files
     && Number.isFinite(s.width) && Number.isFinite(s.height)) && b.items.every((i) => isObj(i.data)) && b.journal.every((j) => Array.isArray(j.pages));
 }
 
@@ -98,6 +99,19 @@ async function srdData(recipe, name) {
   if (!entry) throw new Error(L("Import.NoSrd", { name, srd: recipe.srd }));
   return (await pack.getDocument(entry._id)).toObject();
 }
+
+/** What buildPc reads from: items of the GM's own SRD compendiums, found by name. A missing pack or name stops the import with a readable message. */
+const pcContext = (name, ctx) => ({
+  path: ctx.path, randomID: () => foundry.utils.randomID(),
+  uuid: async (u) => fromUuid(u),
+  doc: async (kind, item) => {
+    const id = PC_PACKS[kind], pack = game.packs.get(id);
+    if (!pack) throw new Error(L("Import.NoPack", { name, pack: id }));
+    const entry = pickByName(await pack.getIndex(), item, PC_TYPES[kind]);
+    if (!entry) throw new Error(L("Import.NoPcItem", { name, item, pack: id }));
+    return pack.getDocument(entry._id);
+  },
+});
 
 /** Create the actor, or update the one this recipe made before (matched by flag), replacing its items. */
 async function makeActor(data, { pack, source, rev, pregen }) {
@@ -299,10 +313,11 @@ export async function importPack(pack, { fetcher, onProgress } = {}) {
       actors[r.key] = await dressTheirs(theirs.actor, r, ctx, pack.slug, r.key);
       sources.push({ key: r.key, name: theirs.actor.name, from: theirs.from });
     } else {
-      const data = applyRecipe(await srdData(r, name), r, ctx);
+      const data = r.pc ? await buildPc(r, pcContext(name, ctx)) : applyRecipe(await srdData(r, name), r, ctx);
       data.folder = folder;
       if (r.ownership != null) data.ownership = { default: r.ownership };
       actors[r.key] = await makeActor(data, { pack: pack.slug, source: `actor:${r.key}`, pregen: !!r.pregen });
+      if (r.pc) await finishPc(actors[r.key]);
       sources.push({ key: r.key, name, from: "recipe" });
     }
     count.actors++; step();

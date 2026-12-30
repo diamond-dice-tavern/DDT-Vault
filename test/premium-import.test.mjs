@@ -454,3 +454,80 @@ test("free pack: a bundle from the paid folder is refused", async () => {
   const b = freeBundle(); b.files["map-a"] = key("map-a");
   await assert.rejects(() => pi.importPack(freePack, { fetcher: freeFetcher(b, []) }), /could not be read/);
 });
+
+// ---- Pregenerated characters: a "pc" bundle actor is assembled from the GM's own SRD 5.2 compendiums by name ----
+const pcDocs = {
+  "dnd5e.origins24": [{ _id: "phbspDwarf000000", name: "Dwarf", type: "race", system: { senses: { darkvision: 120 }, advancement: [{ _id: "sa", type: "ItemGrant", configuration: { items: [{ uuid: "Compendium.dnd5e.origins24.Item.res" }] } }] } },
+    { _id: "res", name: "Dwarven Resilience", type: "feat", system: {} },
+    { _id: "phbbgSoldier0000", name: "Soldier", type: "background", system: { advancement: [] } }],
+  "dnd5e.classes24": [{ _id: "phbftrFighter000", name: "Fighter", type: "class", system: { identifier: "fighter", advancement: [{ _id: "hp", type: "HitPoints" }] } }],
+  "dnd5e.equipment24": [{ _id: "phbarmShield0000", name: "Shield", type: "equipment", system: { type: { value: "shield" } } },
+    { _id: "dmgTorch", name: "Torch", type: "consumable", system: {} }, { _id: "phbagTorch000000", name: "Torch", type: "consumable", system: {} }],
+  "dnd5e.spells24": [],
+};
+const fakePack = (id) => ({ getIndex: async () => pcDocs[id].map(({ _id, name, type }) => ({ _id, name, type })),
+  getDocument: async (i) => { const d = pcDocs[id].find((x) => x._id === i); return { toObject: () => structuredClone(d), uuid: `Compendium.${id}.Item.${i}` }; } });
+const pcUuid = async (u) => { const [, scope, name, , id] = u.split("."), d = pcDocs[`${scope}.${name}`]?.find((x) => x._id === id); return d ? { toObject: () => structuredClone(d), uuid: u } : null; };
+const withPcPacks = () => { for (const id of Object.keys(pcDocs)) game.packs.set(id, fakePack(id)); globalThis.fromUuid = pcUuid; };
+foundry.utils.randomID = (() => { let n = 0; return () => `rid${++n}`; })();
+
+const pcBundle = () => {
+  const b = freeBundle();
+  b.files["torvi-token"] = freeKey("torvi-token", "webm");
+  b.actors = [{ key: "torvi", pregen: true, pc: { species: "Dwarf", class: "Fighter", background: "Soldier", level: 1, abilities: { str: 17, dex: 13, con: 15, int: 8, wis: 12, cha: 10 },
+    asi: { str: 2, con: 1 }, saves: ["str", "con"], equipment: ["Shield", { name: "Torch", qty: 3 }] }, overrides: { name: "Torvi Ashgrip", token: { src: "@file:torvi-token", scale: 1 }, biography: "<p>Dwarf.</p>" } }];
+  b.scenes[0].tokens = [{ actor: "torvi", x: 100, y: 100 }];
+  return b;
+};
+
+test("pregen bundle: a pc actor is valid, and a bad one (scores off the array) is refused before anything is made", () => {
+  assert.ok(pi.validBundle(pcBundle(), freePack));
+  const bad = pcBundle(); bad.actors[0].pc.abilities.str = 18;
+  assert.ok(!pi.validBundle(bad, freePack));
+  const noName = pcBundle(); delete noName.actors[0].overrides.name;
+  assert.ok(!pi.validBundle(noName, freePack));
+});
+
+test("pregen import: a character with class, species, background and gear from the GM's compendiums, flagged pregen, token art applied", async () => {
+  reset(); pass = undefined; withPcPacks();
+  const out = await pi.importPack(freePack, { fetcher: freeFetcher(pcBundle(), []) });
+  const torvi = world.actors.find((a) => a.name === "Torvi Ashgrip");
+  assert.equal(torvi.type, "character");
+  assert.equal(torvi.flags["ddt-vault"].pregen, true);
+  assert.deepEqual(out.pregens, [torvi.id]);
+  assert.deepEqual(torvi.items.map((i) => i.name), ["Fighter", "Dwarf", "Dwarven Resilience", "Soldier", "Shield", "Torch"]);
+  assert.equal(torvi.items.find((i) => i.name === "Torch").system.quantity, 3);
+  assert.equal(torvi.items.find((i) => i.name === "Torch")._stats.compendiumSource, "Compendium.dnd5e.equipment24.Item.phbagTorch000000", "our 2024 id wins the repeated name");
+  assert.equal(torvi.prototypeToken.texture.src, "ddt-vault/packs/starter/torvi-token-0123456789.webm");
+  assert.equal(torvi.system.details.biography.value, "<p>Dwarf.</p>");
+  assert.equal(world.scenes[0].tokens.length, 1, "the scene places the character like any other actor");
+});
+
+test("pregen import: importing again keeps one character and replaces its items", async () => {
+  reset(); pass = undefined; withPcPacks();
+  await pi.importPack(freePack, { fetcher: freeFetcher(pcBundle(), []) });
+  const first = world.actors[0];
+  await first.createEmbeddedDocuments("Item", [{ name: "Junk", type: "loot" }]);
+  await pi.importPack({ ...freePack, rev: "r8" }, { fetcher: freeFetcher(pcBundle(), []) });
+  assert.equal(world.actors.length, 1);
+  assert.deepEqual(world.actors[0].items.map((i) => i.name), ["Fighter", "Dwarf", "Dwarven Resilience", "Soldier", "Shield", "Torch"]);
+});
+
+test("pregen import: a name missing from the GM's compendium stops with a message naming it, and no character is made", async () => {
+  reset(); pass = undefined; withPcPacks();
+  const b = pcBundle(); b.actors[0].pc.equipment = ["Warhammer"];
+  await assert.rejects(() => pi.importPack(freePack, { fetcher: freeFetcher(b, []) }), /Warhammer.*dnd5e\.equipment24/);
+  assert.equal(world.actors.length, 0);
+  reset(); pass = undefined; withPcPacks(); game.packs.delete("dnd5e.spells24");
+  const b2 = pcBundle(); b2.actors[0].pc.spells = ["Light"];
+  await assert.rejects(() => pi.importPack(freePack, { fetcher: freeFetcher(b2, []) }), /dnd5e\.spells24/);
+});
+
+test("pregen import: the GM's own character of that name is dressed, never rebuilt", async () => {
+  reset(); pass = undefined; withPcPacks();
+  const mine = await Actor.create({ name: "Torvi Ashgrip", type: "character", system: { details: { level: 7 } }, items: [{ name: "My Axe", type: "weapon" }] });
+  const out = await pi.importPack(freePack, { fetcher: freeFetcher(pcBundle(), []) });
+  assert.equal(world.actors.length, 1);
+  assert.deepEqual(mine.items.map((i) => i.name), ["My Axe"]);
+  assert.deepEqual(out.pregens, [mine.id]);
+});
