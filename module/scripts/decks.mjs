@@ -40,7 +40,7 @@ const weighted = (r, items, w = (x) => x.w) => {
 };
 
 /** Fill one theme up to the budget: a real threat first, then more of the same kind, never over budget. */
-function fillTheme(theme, budget, r) {
+export function fillTheme(theme, budget, r) {
   const pool = theme.pool.map(([name, cr, w]) => ({ name, cr, xp: xpOf(cr), w }));
   const counts = new Map();
   let left = budget, n = 0;

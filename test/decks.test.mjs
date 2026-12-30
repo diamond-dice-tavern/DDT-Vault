@@ -227,3 +227,32 @@ test("drop and combat are refused for anyone but the GM", async () => {
     await assert.rejects(() => D.makeNpc({ npcs: [] }, 0, []), /GM/);
   } finally { game.user.isGM = true; }
 });
+
+const actors24 = new Set(read("test/fixtures/actors24-names.json").names);
+
+test("pools and hooks use only SRD 5.2 creatures (actors24 snapshot) that also have a catalog token", () => {
+  assert.ok(actors24.size > 300 && actors24.has("Wolf"));
+  const bad = [];
+  for (const [id, s] of Object.entries(data.SETTINGS)) for (const t of s.themes) for (const [name] of t.pool) {
+    if (!actors24.has(name)) bad.push(`${id}/${t.id}: ${name} is not in SRD 5.2 actors24`);
+    if (!all.has(name)) bad.push(`${id}/${t.id}: ${name} has no catalog token`);
+  }
+  assert.deepEqual(bad, []);
+  const text = JSON.stringify(data.SETTINGS) + JSON.stringify(lang.DDTVAULT.Decks);
+  assert.doesNotMatch(text, /mind flayer|illithid|beholder|elder brain|kuo-toa|githyanki|umber hulk|displacer|owlbear cub|drow\b/i, "no other publisher's creatures named in hooks");
+});
+
+test("every theme fills a medium budget for a party of 4 at the levels it is meant for", () => {
+  for (const [id, s] of Object.entries(data.SETTINGS)) for (const t of s.themes) {
+    const top = Math.max(...t.pool.map((p) => D.xpOf(p[1])));
+    const low = Math.min(...t.pool.map((p) => D.xpOf(p[1])));
+    const levels = [];
+    for (let l = 1; l <= 20; l++) { const b = D.budgetFor(l, 4, "medium"); if (low <= b * 0.5 && top >= b * 0.1 && b <= top * D.MAX_GROUP * 0.6) levels.push(l); }
+    assert.ok(levels.length >= 3, `${id}/${t.id}: meant for only ${levels.length} levels`);
+    for (const l of levels) for (const seed of [1, 2, 3, 4, 5]) {
+      const b = D.budgetFor(l, 4, "medium");
+      const r = D.fillTheme(t, b, forge.rng(seed * 101 + l));
+      assert.ok(r && r.xp / b >= 0.5, `${id}/${t.id} L${l} seed ${seed}: filled ${r ? (r.xp / b).toFixed(2) : "nothing"}`);
+    }
+  }
+});
