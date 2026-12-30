@@ -221,15 +221,15 @@ export function rankTokens(list, q, max = 5) {
 
 // ---------------------------------------------------------------- names and quirks (our own tables)
 
-const NAMES = {
-  halfling: [["Tobin", "Marigold", "Wick", "Perrin", "Dilly", "Ferdy", "Sorrel", "Nettle", "Hob", "Posy"], ["Underbough", "Thistledown", "Quickstep", "Brambleford", "Hollowtree", "Pennywhistle", "Lowmeadow"]],
-  dwarf: [["Brunna", "Torvald", "Hilda", "Dagrun", "Orsk", "Kelda", "Bardin", "Grimja", "Thrain", "Ysolda"], ["Stonehelm", "Ironvein", "Deepdelver", "Coalbeard", "Anvilborn", "Rockhammer", "Goldfold"]],
-  elf: [["Aelwen", "Faelar", "Sylvar", "Ithren", "Naeris", "Thalion", "Ielenna", "Caelith", "Veyra", "Orrin"], ["Moonwhisper", "Dawnleaf", "Starweave", "Nightbloom", "Silverbranch", "Duskwalker", "Mistwood"]],
-  gnome: [["Fizz", "Nimble", "Tilda", "Bodkin", "Zook", "Pim", "Wimble", "Ottoline", "Gadget", "Dabble"], ["Cogsworth", "Whirligig", "Tinkerbell", "Sparkgrind", "Fiddlewick", "Copperpot", "Brassbottom"]],
+export const NAMES = {
+  halfling: [["Tobin", "Marigold", "Wick", "Pip-Annet", "Dilly", "Ferdy", "Sorrel", "Nettle", "Hob", "Posy"], ["Thistledown", "Quickstep", "Brambleford", "Hollowtree", "Pennywhistle", "Lowmeadow", "Mossyhearth"]],
+  dwarf: [["Brunna", "Dagrun", "Orsk", "Kelda", "Bardin", "Grimja", "Hargen", "Ysolda", "Borga", "Tolmund"], ["Stonehelm", "Ironvein", "Deepdelver", "Coalbeard", "Anvilborn", "Rockhammer", "Goldfold"]],
+  elf: [["Aelwen", "Faelar", "Sylvar", "Ithren", "Naeris", "Corlan", "Vaelis", "Caelith", "Veyra", "Orrin"], ["Moonwhisper", "Dawnleaf", "Starweave", "Nightbloom", "Silverbranch", "Duskwalker", "Mistwood"]],
+  gnome: [["Fizz", "Nimble", "Tilda", "Bodkin", "Quibb", "Pim", "Wimble", "Ottoline", "Gadget", "Dabble"], ["Cogsworth", "Whirligig", "Tinkerbell", "Sparkgrind", "Fiddlewick", "Copperpot", "Brassbottom"]],
   orc: [["Gorsh", "Mazka", "Dukar", "Ulgra", "Brakk", "Shaza", "Torgul", "Varka", "Hruk", "Narga"], ["Bonecleaver", "Ironjaw", "Redtusk", "Skullsplitter", "Stormhide", "Blackmaw", "Grimfist"]],
   goblin: [["Snik", "Grizzle", "Nok", "Zibb", "Mogwa", "Skritch", "Bleek", "Tazz", "Wrix", "Gobb"], ["Sharptooth", "Rustknife", "Mudfoot", "Quickfinger", "Sootnose", "Ragbag", "Stinkwick"]],
-  tiefling: [["Ashira", "Cinder", "Lyra", "Mordai", "Vesper", "Kael", "Ravenna", "Zephyr", "Ember", "Sorrow"], ["Hollow", "Brightbane", "Nightfall", "Ashgrove", "Emberlight", "Thornwood", "Wilder"]],
-  dragonborn: [["Kriv", "Sarnath", "Medrash", "Tazir", "Ghesh", "Nala", "Rhogar", "Vyrel", "Balasar", "Kava"], ["Clethtinthiallor", "Daardendrian", "Kepeshkmolik", "Myastan", "Nemmonis", "Yarjerit", "Verthisathurgiesh"]],
+  tiefling: [["Ashira", "Cinder", "Lyra", "Vesper", "Kael", "Ravenna", "Zephyr", "Ember", "Solenne", "Dusk"], ["Hollow", "Brightbane", "Nightfall", "Ashgrove", "Emberlight", "Thornwood", "Wilder"]],
+  dragonborn: [["Havrok", "Sarnath", "Ixtel", "Tazir", "Orzhan", "Nala", "Vyrel", "Skorra", "Dravik", "Kava"], ["Emberscale", "Ashwing", "Stormcrest", "Goldenhorn", "Ironclaw", "Brightfang", "Cindermaw"]],
   human: [["Edda", "Corwin", "Mara", "Gideon", "Tamsin", "Roderic", "Isolde", "Barnaby", "Lenora", "Piers", "Wynn", "Hale"], ["Ashby", "Marlowe", "Thorne", "Fenwick", "Calloway", "Blackwood", "Harrow", "Penhallow", "Redfern"]],
 };
 const BEAST_A = ["Grey", "Old", "Red", "Ash", "Quick", "Scar", "Torn", "Hollow", "Dusk", "Rime", "Black", "Pale"], BEAST_B = ["fang", "claw", "hide", "eye", "tail", "step", "mane", "back", "tooth", "snout"];
@@ -315,7 +315,7 @@ export function scaleItems(data, d, flavour) {
         const dc = act.save.dc ?? (act.save.dc = {});
         // A DC worked out from an ability keeps working: its own value plus the shift.
         const calc = dc.calculation;
-        dc.formula = calc && calc !== "custom" ? `@abilities.${calc}.dc ${d.dc >= 0 ? "+" : "-"} ${Math.abs(d.dc)}` : addBonus(dc.formula, d.dc);
+        dc.formula = calc && calc !== "custom" ? `${calc === "spellcasting" ? "@attributes.spelldc" : `@abilities.${calc}.dc`} ${d.dc >= 0 ? "+" : "-"} ${Math.abs(d.dc)}` : addBonus(dc.formula, d.dc);
         dc.calculation = "";
         for (const part of act.damage?.parts ?? []) part.bonus = addBonus(part.bonus, d.damage);
         saves++;
@@ -344,10 +344,10 @@ const SQUARES = { lg: 2, huge: 3, grg: 4 };
  * actors (one per group member). A token that cannot be fetched leaves the actor made, with its message in `warnings`.
  * Group requests with a leader word make the first member the leader (a step above the rest).
  */
-export async function createActors(f, plan, list, { choose = null } = {}) {
+export async function createActors(f, plan, list, { choose = null, track = null } = {}) {
   const pack = game.packs.get(PACK);
   const doc = await pack.getDocument(plan.base.id);
-  const token = choose ? list.find((x) => x.slug === choose) : plan.tokens[0]?.c;
+  const token = plan.tokens.find((r) => r.c.slug === choose)?.c ?? plan.tokens[0]?.c;
   const made = [], warnings = [];
   const folderId = (await forgeFolder()).id;
   for (let i = 0; i < plan.parsed.count; i++) {
@@ -384,6 +384,7 @@ export async function createActors(f, plan, list, { choose = null } = {}) {
       foundry.utils.setProperty(data, "prototypeToken.width", sq); foundry.utils.setProperty(data, "prototypeToken.height", sq);
     }
     const actor = await Actor.create(data);
+    track?.push(actor.id);
     // Hit points and armour class are worked out by dnd5e from the copy, so they are moved after it exists.
     const hp = Math.max(1, Math.round((actor.system?.attributes?.hp?.max ?? 1) + d.hp));
     const ac = Math.max(1, Math.round((actor.system?.attributes?.ac?.value ?? 10) + d.ac));
@@ -443,7 +444,9 @@ export function forgeTab(f, prep, busy) {
 /** A typed change in the tab. Returns true when the window should re-render. */
 export function forgeInput(f, el, type) {
   const key = el.dataset.forge;
-  if (key === "text") { f.text = el.value; if (type === "change") { f.over = {}; f.pick = null; return true; } return false; }
+  // Typing only stores the text (the window is not re-rendered on blur, which would swallow a click on a button);
+  // Preview, Enter and Create read it from the state.
+  if (key === "text") { if (type === "input" && el.value !== f.text) { f.text = el.value; f.over = {}; f.pick = null; } return false; }
   if (type !== "change") return false;
   f.over[key] = key === "cr" ? parseCrText(el.value) : el.value;
   if (key === "base") f.pick = null;
@@ -471,18 +474,20 @@ export async function forgeClick(f, b, list) {
   if (act === "preview") { f.msg = ""; return; }
   if (act === "undo") { const n = await undo(f); f.msg = L("Forge.Undone", { count: n }); return; }
   const index = await loadIndex();
-  if (act === "reroll") {
-    const had = f.last.length > 0;
-    if (had) await undo(f);
-    f.seed = Math.floor(Math.random() * 2 ** 31);
-    if (!had) { f.msg = ""; return; } // nothing made yet: a new seed only changes the preview name
-  }
+  if (act === "reroll" && !f.last.length) { f.seed = Math.floor(Math.random() * 2 ** 31); f.msg = ""; return; } // nothing made yet: a new seed only changes the preview name
   if (act === "create" || act === "reroll") {
-    const plan = makePlan(f, list, index);
-    if (!plan.base) { f.msg = L("Forge.NoBase"); return; }
-    const { actors, warnings, token } = await createActors(f, plan, list, { choose: f.pick });
-    f.last = actors.map((a) => a.id);
-    f.msg = [L("Forge.Made", { count: actors.length, names: actors.map((a) => a.name).join(", "), token: token?.name ?? "-" }), ...warnings].join(" ");
+    // The new set is made first and tracked as it goes; the old set is removed only once the new one is complete.
+    const prev = act === "reroll" ? f.last : [], fresh = [];
+    let done = false;
+    try {
+      if (act === "reroll") f.seed = Math.floor(Math.random() * 2 ** 31);
+      const plan = makePlan(f, list, index);
+      if (!plan.base) { f.msg = L("Forge.NoBase"); done = true; return; }
+      const { actors, warnings, token } = await createActors(f, plan, list, { choose: f.pick, track: fresh });
+      if (prev.length) { f.last = prev; await undo(f); }
+      f.last = fresh; done = true;
+      f.msg = [L("Forge.Made", { count: actors.length, names: actors.map((a) => a.name).join(", "), token: token?.name ?? "-" }), ...warnings].join(" ");
+    } finally { if (!done) f.last = [...prev, ...fresh]; }
   }
 }
 

@@ -212,6 +212,58 @@ test("tab: understood chips, preview, buttons off while busy; unknown request as
   const el = (key, value) => ({ dataset: { forge: key }, value });
   const h = F.newForge();
   assert.equal(F.forgeInput(h, el("text", "mage"), "input"), false);
-  assert.equal(F.forgeInput(h, el("text", "mage"), "change"), true);
+  assert.equal(F.forgeInput(h, el("text", "mage"), "change"), false);
   assert.equal(F.forgeInput(h, el("cr", "1/2"), "change"), true); assert.equal(h.over.cr, 0.5);
+});
+
+test("names: no sample names from the player's handbook ship", () => {
+  const all = Object.values(F.NAMES).flat(2).map((n) => n.toLowerCase());
+  const banned = ["clethtinthiallor", "daardendrian", "kepeshkmolik", "myastan", "nemmonis", "yarjerit", "verthisathurgiesh", "kriv", "medrash", "rhogar", "balasar", "ghesh",
+    "underbough", "perrin", "zook", "mordai", "sorrow", "ielenna", "thrain", "torvald", "thalion"];
+  for (const b of banned) assert.ok(!all.includes(b), b);
+  assert.ok(Object.keys(F.NAMES).includes("dragonborn") && F.NAMES.dragonborn.every((l) => l.length >= 7));
+});
+
+test("scaleItems: a spellcasting save DC maps to the actor's spell DC, not a missing ability key", () => {
+  const data = { items: [{ system: { activities: { s: { type: "save", save: { dc: { calculation: "spellcasting", formula: "" } } } } } }] };
+  F.scaleItems(data, { attack: 0, dc: 2, damage: 0 }, null);
+  assert.equal(data.items[0].system.activities.s.save.dc.formula, "@attributes.spelldc + 2");
+});
+
+test("create flow: an actor that fails mid-group is still tracked, and a failed re-roll keeps the old set", async () => {
+  const f = F.newForge(); f.text = "pack of 3 wolf"; f.seed = 5;
+  const realCreate = globalThis.Actor.create;
+  let n = 0;
+  globalThis.Actor.create = async (d) => { if (++n === 3) throw new Error("boom"); return realCreate(d); };
+  const before = world.size;
+  await assert.rejects(F.forgeClick(f, { dataset: { forgeAct: "create" } }, []), /boom/);
+  assert.equal(f.last.length, 2); assert.equal(world.size, before + 2);
+  assert.equal(await F.undo(f), 2); assert.equal(world.size, before);
+  globalThis.Actor.create = realCreate;
+  await F.forgeClick(f, { dataset: { forgeAct: "create" } }, []);
+  const old = [...f.last]; assert.equal(old.length, 3);
+  n = 0; globalThis.Actor.create = async (d) => { if (++n === 2) throw new Error("boom"); return realCreate(d); };
+  await assert.rejects(F.forgeClick(f, { dataset: { forgeAct: "reroll" } }, []), /boom/);
+  globalThis.Actor.create = realCreate;
+  for (const id of old) assert.ok(world.has(id), "old set kept");
+  assert.equal(f.last.length, 4);
+  await F.undo(f); assert.equal(world.size, before);
+});
+
+test("token pick: premium, vehicle and stale slugs are ignored; a pick from the shown tokens is honoured", async () => {
+  const list = [tok("guard", "Guard", { cr: 0.125 }), tok("bandit", "Bandit", { cr: 0.125 }), tok("prem", "Guard Lord", { premium: true }), tok("ship", "Guard Ship", { type: "vehicle" })];
+  const f = F.newForge(); f.text = "guard"; f.seed = 2;
+  const plan = F.makePlan(f, list, await F.loadIndex());
+  const first = plan.tokens[0].c.slug;
+  for (const bad of ["prem", "ship", "nope"]) assert.equal((await F.createActors(f, plan, list, { choose: bad })).token.slug, first, bad);
+  const other = plan.tokens.find((r) => r.c.slug !== first).c.slug;
+  assert.equal((await F.createActors(f, plan, list, { choose: other })).token.slug, other);
+});
+
+test("typing does not re-render on blur, so a click on Create is not lost", () => {
+  const f = F.newForge(); f.over = { cr: 3 }; f.pick = "x";
+  const el = { dataset: { forge: "text" }, value: "mage" };
+  assert.equal(F.forgeInput(f, el, "input"), false);
+  assert.equal(f.text, "mage"); assert.deepEqual(f.over, {}); assert.equal(f.pick, null);
+  assert.equal(F.forgeInput(f, el, "change"), false);
 });

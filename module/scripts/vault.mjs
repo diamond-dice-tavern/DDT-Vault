@@ -296,6 +296,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
 
   /** Up and Down move through the suggestions, Enter picks one, Escape closes the list (and not the window). */
   #key(e) {
+    if (e.key === "Enter" && e.target.dataset?.forge === "text") { e.preventDefault(); return this.render(); }
     if (!e.target.matches?.('input[data-filter="text"]')) return;
     const s = this.state, n = this.#sugg.length;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
