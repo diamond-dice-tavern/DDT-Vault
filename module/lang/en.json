@@ -19,6 +19,8 @@
       "SwitchOn": "Switch On",
       "SwitchOff": "Switch Off",
       "None": "No wards on this scene.",
+      "Woke": "Something stirs.",
+      "NeedMidi": "Dormant-ward effect needs the midi-qol module, which is not active: switching wards off or on is disabled.",
       "Book": "The book",
       "Read": "Read Sweep the Halls",
       "Left": "{value} of {max} left until a long rest",

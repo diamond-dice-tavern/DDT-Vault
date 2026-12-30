@@ -61,7 +61,7 @@ test("wakeGroup: only on a pack scene, only a hidden group, and the trigger swit
   const mk = (flagScene) => ({ id: "s1", ...flagScene, tokens: { filter: (f) => toks.filter(f) }, updateEmbeddedDocuments: async (_t, u) => updates.push(u) });
   const combat = { scene: { id: "s1" }, createEmbeddedDocuments: async (_t, l) => l.map((x, i) => ({ id: `c${i}`, ...x })), rollInitiative: async () => {} };
   game.combats = [combat];
-  let scene = mk(pack), behavior = { disabled: false, parent: { parent: { id: "s1" } }, update: async (u) => { behavior.disabled = u.disabled; } };
+  let scene = mk(pack), behavior = { disabled: false, parent: { parent: { id: "s1" } }, getFlag: () => "wardens", update: async (u) => { behavior.disabled = u.disabled; } };
   globalThis.fromUuid = async (u) => (u === "S" ? scene : behavior);
   assert.equal(await w.wakeGroupAsGM("S", "B", "wardens", "They rise."), true);
   assert.equal(behavior.disabled, true);
@@ -70,7 +70,7 @@ test("wakeGroup: only on a pack scene, only a hidden group, and the trigger swit
   scene = mk(plain); behavior.disabled = false; updates.length = 0;
   assert.equal(await w.wakeGroupAsGM("S", "B", "wardens", "x"), false, "a scene without the pack flag never wakes");
   assert.equal(updates.length, 0);
-  scene = mk(pack); behavior = { disabled: false, parent: { parent: { id: "other" } }, update: async () => {} };
+  scene = mk(pack); behavior = { disabled: false, parent: { parent: { id: "other" } }, getFlag: () => "wardens", update: async () => {} };
   assert.equal(await w.wakeGroupAsGM("S", "B", "wardens", "x"), false, "a trigger from another scene is refused");
 });
 
@@ -106,4 +106,78 @@ test("manifest and strings: socket on, every window string exists", () => {
   for (const k of keys) assert.ok(get(lang, `DDTVAULT.Wards.${k}`), `missing DDTVAULT.Wards.${k}`);
   assert.ok(get(lang, "DDTVAULT.Wards.Title"));
   assert.doesNotMatch(src, /netherese|netheril|axeholm|mind flayer|illithid|claude|socketlib/i);
+});
+
+const mkScene = (toks, updates = []) => ({ id: "s1", ...pack, tokens: { filter: (f) => toks.filter(f) }, updateEmbeddedDocuments: async (_t, u) => updates.push(u) });
+const wakeTok = (id, extra = {}) => ({ id, actorId: `a${id}`, hidden: true, getFlag: (m, k) => (m === "ddt-vault" ? { wakeGroup: "wardens", wakeLabel: "The wardens rise.", ...extra }[k] : undefined) });
+
+test("wakeGroup: the behavior must be that group's own trigger", async () => {
+  const toks = [wakeTok("u1")];
+  const scene = mkScene(toks);
+  game.combats = [{ scene: { id: "s1" }, createEmbeddedDocuments: async (_t, l) => l.map((x, i) => ({ id: `c${i}`, ...x })), rollInitiative: async () => {} }];
+  const mkB = (flag, source = "") => ({ disabled: false, parent: { parent: { id: "s1" } }, system: { source }, getFlag: (m, k) => (m === "ddt-vault" && k === "wakeGroup" ? flag : undefined), update: async function (u) { this.disabled = u.disabled; } });
+  let b = mkB("other-group");
+  globalThis.fromUuid = async (u) => (u === "S" ? scene : b);
+  assert.equal(await w.wakeGroupAsGM("S", "B", "wardens", "x"), false, "a trigger for another group cannot wake this one");
+  assert.equal(b.disabled, false);
+  b = mkB("wardens");
+  assert.equal(await w.wakeGroupAsGM("S", "B", "wardens", "x"), true);
+});
+
+test("wakeGroup over the socket: the chat line comes from the tokens, not the message", async () => {
+  const toks = [wakeTok("u1")];
+  const scene = mkScene(toks);
+  game.combats = [{ scene: { id: "s1" }, createEmbeddedDocuments: async (_t, l) => l.map((x, i) => ({ id: `c${i}`, ...x })), rollInitiative: async () => {} }];
+  const b = { disabled: false, parent: { parent: { id: "s1" } }, getFlag: () => "wardens", update: async () => {} };
+  globalThis.fromUuid = async (u) => (u === "S" ? scene : b);
+  game.user = gm; game.users.activeGM = gm;
+  chats.length = 0;
+  assert.equal(await w.onSocket({ action: "wakeGroup", args: ["S", "B", "wardens", "<b>spoof</b>"] }, "p1"), true);
+  assert.match(chats.at(-1).content, /The wardens rise\./);
+  assert.doesNotMatch(chats.at(-1).content, /spoof/);
+});
+
+test("wakeGroup: two players crossing at once wake the group once", async () => {
+  const toks = [wakeTok("u1")];
+  const updates = [], made = [];
+  const scene = mkScene(toks, updates);
+  game.combats = [{ scene: { id: "s1" }, createEmbeddedDocuments: async (_t, l) => { await new Promise((r) => setTimeout(r, 5)); made.push(l); return l.map((x, i) => ({ id: `c${i}`, ...x })); }, rollInitiative: async () => {} }];
+  const b = { disabled: false, parent: { parent: { id: "s1" } }, getFlag: () => "wardens", update: async function (u) { await new Promise((r) => setTimeout(r, 5)); this.disabled = u.disabled; } };
+  globalThis.fromUuid = async (u) => (u === "S" ? scene : b);
+  const res = await Promise.all([w.wakeGroupAsGM("S", "B", "wardens", "x"), w.wakeGroupAsGM("S", "B", "wardens", "x")]);
+  assert.deepEqual(res.filter(Boolean).length, 1);
+  assert.equal(made.length, 1, "one set of combatants");
+});
+
+test("setDormant over the socket: only a ward the sender's book has studied; the name is the sender's own", async () => {
+  const book = { system: { identifier: "book-of-wards" }, getFlag: (m, k) => (k === "studied" ? ["t1"] : undefined) };
+  const sender = { id: "p1", name: "Real Name", isGM: false, character: null };
+  const mine = { items: [book], testUserPermission: (u) => u === sender };
+  game.users.get = (id) => (id === "p1" ? sender : undefined);
+  game.actors = { filter: (f) => [mine].filter(f) };
+  game.user = gm; game.users.activeGM = gm;
+  globalThis.fromUuidSync = () => ward(pack);
+  ward.made = false; chats.length = 0;
+  assert.equal(await w.onSocket({ action: "setDormant", args: ["t9", true, "Fake"] }, "p1"), false, "not studied: refused");
+  assert.equal(ward.made, false);
+  assert.equal(await w.onSocket({ action: "setDormant", args: ["t1", true, "Fake"] }, "nobody"), false, "unknown sender: refused");
+  assert.equal(await w.onSocket({ action: "setDormant", args: ["t1", true, "Fake"] }, "p1"), true);
+  assert.match(chats.at(-1).content, /Real Name/);
+  assert.doesNotMatch(chats.at(-1).content, /Fake/);
+});
+
+test("window: without midi-qol the switch buttons are disabled and a note says why", async () => {
+  game.user = gm;
+  game.modules = new Map([["ddt-vault", {}]]);
+  globalThis.canvas = { scene: pack };
+  const actor = { id: "x", items: [], getActiveTokens: () => [] };
+  const win = new w.WardWindow(actor);
+  Object.defineProperty(win, "book", { value: { getFlag: () => ["t1"], system: { uses: { value: 1, max: 1 } } } });
+  win.wards = () => [{ uuid: "t1", name: "Pyre", dormant: false, distance: 5 }];
+  const html = await win._renderHTML();
+  assert.match(html, /data-action="off"[^>]*disabled/);
+  assert.match(html, /Dormant-ward effect needs the midi-qol/i);
+  game.modules.set("midi-qol", { active: true });
+  const html2 = await win._renderHTML();
+  assert.doesNotMatch(html2, /data-action="off"[^>]*disabled/);
 });

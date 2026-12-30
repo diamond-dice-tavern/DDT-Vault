@@ -34,7 +34,8 @@ export function wardRows(wards, studied = [], unknown = "Unstudied ward") {
 /** What a study roll means: studied, failed, or set off (failing by 5 or more). */
 export const studyOutcome = (total) => (total >= DC ? "studied" : total <= DC - 5 ? "set off" : "failed");
 
-/** Run on a GM's client: put a ward to sleep or wake it. Only wards on a pack scene. */
+/** Run on a GM's client: put a ward to sleep or wake it. Only wards on a pack scene. Trust model: a request that came over
+ *  the socket was already checked in onSocket (the sender's own book must have studied this ward); the GM's own calls are trusted. */
 export async function setDormant(tokenUuid, dormant, who) {
   const token = fromUuidSync(tokenUuid), actor = token?.actor;
   if (!actor || !isPackScene(token.parent) || !isWardActor(actor)) return false;
@@ -50,11 +51,20 @@ export async function setDormant(tokenUuid, dormant, who) {
  * Wake a hidden group on a pack scene: reveal its tokens, add them to the combat tracker with initiative rolled, switch
  * the trigger off. Runs on a GM's client; a region script calls wakeGroup on the mover's client.
  */
+const waking = new Set(); // trigger uuids being woken right now, so two players crossing together wake the group once
+/** The behavior is this group's own trigger: its flag names the group, or its script mentions the group id. */
+const isTriggerFor = (behavior, group) => behavior.getFlag?.(ID, "wakeGroup") === group || String(behavior.system?.source ?? "").includes(JSON.stringify(group));
 export async function wakeGroupAsGM(sceneUuid, behaviorUuid, group, label) {
+  if (waking.has(behaviorUuid)) return false;
+  waking.add(behaviorUuid);
+  try { return await wake(sceneUuid, behaviorUuid, group, label); } finally { waking.delete(behaviorUuid); }
+}
+async function wake(sceneUuid, behaviorUuid, group, label) {
   const scene = await fromUuid(sceneUuid), behavior = await fromUuid(behaviorUuid);
-  if (!scene || !behavior || behavior.disabled || !isPackScene(scene) || behavior.parent?.parent?.id !== scene.id) return false;
+  if (!scene || !behavior || behavior.disabled || !isPackScene(scene) || behavior.parent?.parent?.id !== scene.id || !isTriggerFor(behavior, group)) return false;
   const toks = scene.tokens.filter((t) => t.getFlag(ID, "wakeGroup") === group && t.hidden);
   if (!toks.length) return false;
+  label ??= toks.map((t) => t.getFlag(ID, "wakeLabel")).find(Boolean) ?? L("Woke");
   await behavior.update({ disabled: true });
   await scene.updateEmbeddedDocuments("Token", toks.map((t) => ({ _id: t.id, hidden: false })));
   const combat = game.combats.find((c) => c.scene?.id === scene.id) ?? await getDocumentClass("Combat").create({ scene: scene.id });
@@ -64,7 +74,13 @@ export async function wakeGroupAsGM(sceneUuid, behaviorUuid, group, label) {
   return true;
 }
 
-const HANDLERS = { setDormant, wakeGroup: wakeGroupAsGM };
+/** The sender (a user) may switch this ward only if a book on an actor they own has studied it. */
+const senderStudied = (user, uuid) => !!user && game.actors.filter((a) => a.testUserPermission?.(user, "OWNER"))
+  .some((a) => a.items.some((i) => i.system?.identifier === BOOK && (i.getFlag?.(ID, "studied") ?? []).includes(uuid)));
+const HANDLERS = {
+  setDormant: (uuid, dormant, _who, sender) => (senderStudied(sender, uuid) ? setDormant(uuid, !!dormant, sender.character?.name ?? sender.name) : false),
+  wakeGroup: (sceneUuid, behaviorUuid, group) => wakeGroupAsGM(sceneUuid, behaviorUuid, group), // label comes from the tokens, never the message
+};
 /** Hand a request to the active GM over the module socket. Players never write to wards themselves. */
 function askGM(action, ...args) {
   if (!ACTIONS.includes(action) || !game.users.activeGM) return false;
@@ -72,10 +88,10 @@ function askGM(action, ...args) {
   return true;
 }
 /** The listener: only the active GM acts, only on a known action. */
-export async function onSocket(msg) {
+export async function onSocket(msg, senderId) {
   if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return false;
   if (!msg || !ACTIONS.includes(msg.action) || !Array.isArray(msg.args)) return false;
-  return HANDLERS[msg.action](...msg.args);
+  return HANDLERS[msg.action](...msg.args.slice(0, 3), game.users.get?.(senderId));
 }
 export async function wakeGroup(sceneUuid, behaviorUuid, group, label) {
   if (game.user.isGM) return wakeGroupAsGM(sceneUuid, behaviorUuid, group, label);
@@ -124,11 +140,12 @@ export class WardWindow extends Base {
   async _renderHTML() {
     const book = this.book;
     if (!book) return `<style>${STYLE}</style><div class="ddt-vault-root"><p>${esc(L("NoBook"))}</p></div>`;
+    const midi = !!game.modules.get("midi-qol")?.active;
     const rows = wardRows(this.wards(), book.getFlag(ID, "studied") ?? [], L("Unstudied")), u = book.system.uses;
     const b = (action, uuid, label, on) => `<button type="button" data-action="${action}" data-uuid="${uuid}" ${on ? "" : "disabled"}>${esc(label)}</button>`;
     const list = rows.map((r) => `<tr class="${r.dormant ? "dormant" : ""}"><td><a data-action="find" data-uuid="${r.uuid}" title="${esc(L("Find"))}">${esc(r.label)}</a></td>
       <td>${r.distance == null ? "" : `${r.distance} ft`}</td><td class="state">${esc(L(r.dormant ? "Dormant" : "Active"))}</td>
-      <td>${b("study", r.uuid, L("Study"), r.canStudy)}${r.canOn ? b("on", r.uuid, L("SwitchOn"), true) : b("off", r.uuid, L("SwitchOff"), r.canOff)}</td></tr>`).join("");
+      <td>${b("study", r.uuid, L("Study"), r.canStudy)}${r.canOn ? b("on", r.uuid, L("SwitchOn"), midi) : b("off", r.uuid, L("SwitchOff"), r.canOff && midi)}</td></tr>`).join("");
     return `<style>${STYLE}</style><div class="ddt-vault-root">
       <p class="ddt-vault-lead">${esc(L("Lead"))}</p>
       <table><thead><tr><th>${esc(L("Ward"))}</th><th>${esc(L("Distance"))}</th><th>${esc(L("State"))}</th><th></th></tr></thead><tbody>${list || `<tr><td colspan="4">${esc(L("None"))}</td></tr>`}</tbody></table>
@@ -136,7 +153,7 @@ export class WardWindow extends Base {
         <div class="ddt-vault-row"><button type="button" class="ddt-vault-primary" data-action="read" ${u?.value > 0 ? "" : "disabled"}>${esc(L("Read"))}</button><span>${esc(L("Left", { value: u?.value ?? 0, max: u?.max ?? 1 }))}</span></div>
         <div class="ddt-vault-row"><button type="button" data-action="name">${esc(L("WriteName"))}</button><span>${esc(L("WriteNameHint"))}</span></div>
       </fieldset>
-      <p class="hint">${esc(L("Hint", { dc: DC }))}</p>
+      <p class="hint">${esc(L("Hint", { dc: DC }))}</p>${midi ? "" : `<p class="hint">${esc(L("NeedMidi"))}</p>`}
       ${game.user.isGM ? `<div class="ddt-vault-gm"><button type="button" data-action="reset" title="${esc(L("ResetTip"))}">${esc(L("Reset"))}</button></div>` : ""}</div>`;
   }
   _replaceHTML(html, content) { content.innerHTML = html; }
@@ -206,7 +223,7 @@ export class WardWindow extends Base {
 /** Hook everything up. Every hook returns at once unless the scene is a pack scene (or a ward window is open). */
 export function registerWards() {
   Hooks.once("setup", () => {
-    game.socket.on(CHANNEL, onSocket);
+    game.socket.on(CHANNEL, (msg, senderId) => onSocket(msg, senderId));
     const m = game.modules.get(ID); if (m) m.api = { ...(m.api ?? {}), wakeGroup };
   });
   Hooks.on("dnd5e.preUseActivity", (activity) => {
