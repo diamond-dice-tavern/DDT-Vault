@@ -24,6 +24,9 @@ export const nearestCr = (v) => LADDER.reduce((best, x) => (Math.abs(x - v) < Ma
 export const stepCr = (cr, steps) => LADDER[Math.max(0, Math.min(LADDER.length - 1, LADDER.indexOf(nearestCr(cr)) + steps))];
 export const crLabel = (v) => (v == null ? "" : v === 0.125 ? "1/8" : v === 0.25 ? "1/4" : v === 0.5 ? "1/2" : String(v));
 
+/** What we write into an actor: "drow" is accepted as typed input (SRD 5.2.1 names the lineage) but never appears in created text. */
+export const shipText = (t) => String(t ?? "").replace(/\bdrow\b/gi, "dark elf");
+
 /** Species words: the size they imply and a name table. They flavour a humanoid base; they do not change its numbers. */
 export const SPECIES = {
   human: { names: "human" }, elf: { names: "elf" }, "wood elf": { names: "elf" }, "high elf": { names: "elf" }, drow: { names: "elf" },
@@ -344,13 +347,20 @@ const multiattacks = (data) => (data.items ?? []).some((i) => /multiattack/i.tes
 
 /** The biography text: a public line with the quirk, the request, and a GM-only note of every change plus the SRD attribution. */
 export function biography(parsed, plan, notes) {
-  const extra = parsed.extra.length ? `<p>${esc(parsed.extra.join(" "))}</p>` : "";
-  return `<p><em>${esc(plan.identity.quirk)}</em></p>${extra}<section class="secret"><h4>${esc(L("Forge.Notes"))}</h4><p>${esc(L("Forge.Request", { text: parsed.text }))}</p><ul>${notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul><p><small>${esc(ATTRIBUTION)}</small></p></section>`;
+  const extra = parsed.extra.length ? `<p>${esc(shipText(parsed.extra.join(" ")))}</p>` : "";
+  return `<p><em>${esc(plan.identity.quirk)}</em></p>${extra}<section class="secret"><h4>${esc(L("Forge.Notes"))}</h4><p>${esc(L("Forge.Request", { text: shipText(parsed.text) }))}</p><ul>${notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul><p><small>${esc(ATTRIBUTION)}</small></p></section>`;
 }
 
 /** The Vault Forge folder (created on first use). */
 export async function forgeFolder() {
   return game.folders.find((x) => x.type === "Actor" && x.name === FOLDER) ?? Folder.create({ name: FOLDER, type: "Actor" });
+}
+
+/** The update that fixes an actor's AC: ac.override where the schema has it (dnd5e 6), else flat calculation (dnd5e 5.3). */
+export function acUpdate(actor, ac) {
+  const schema = actor.system?.schema;
+  const hasOverride = schema?.getField ? !!schema.getField("attributes.ac.override") : Number.parseInt(game.system?.version) >= 6;
+  return hasOverride ? { "system.attributes.ac.override": ac } : { "system.attributes.ac.calc": "flat", "system.attributes.ac.flat": ac };
 }
 
 const SQUARES = { lg: 2, huge: 3, grg: 4 };
@@ -387,7 +397,8 @@ export async function createActors(f, plan, list, { choose = null, track = null 
     data.folder = folderId;
     foundry.utils.setProperty(data, "system.details.cr", d.cr);
     foundry.utils.setProperty(data, "system.details.biography.value", biography(plan.parsed, { identity: id }, notes));
-    foundry.utils.setProperty(data, `flags.${ID}.forge`, { request: plan.parsed.text, base: plan.base.name, seed: f.seed + i * 7919, cr: d.cr });
+    foundry.utils.setProperty(data, `flags.${ID}.forge`, { request: shipText(plan.parsed.text), base: plan.base.name, seed: f.seed + i * 7919, cr: d.cr });
+    if (plan.parsed.species === "drow") foundry.utils.setProperty(data, "system.details.type.subtype", "Elf (dark elf)");
     if (plan.parsed.flavour) {
       const dr = new Set(foundry.utils.getProperty(data, "system.traits.dr.value") ?? []);
       dr.add(plan.parsed.flavour);
@@ -400,11 +411,11 @@ export async function createActors(f, plan, list, { choose = null, track = null 
     }
     const actor = await Actor.create(data);
     track?.push(actor.id);
-    // Hit points and armour class are worked out by dnd5e from the copy, so they are moved after it exists. dnd5e 6
-    // keeps a fixed AC in ac.override (ac.calc "flat" is an old path it only migrates).
+    // Hit points and armour class are worked out by dnd5e from the copy, so they are moved after it exists. dnd5e 6 keeps a
+    // fixed AC in ac.override; dnd5e 5.3 has no such field and uses ac.calc "flat" with ac.flat.
     const hp = Math.max(1, Math.round((actor.system?.attributes?.hp?.max ?? 1) + d.hp));
     const ac = Math.max(1, Math.round((actor.system?.attributes?.ac?.value ?? 10) + d.ac));
-    await actor.update({ "system.attributes.hp.max": hp, "system.attributes.hp.value": hp, "system.attributes.hp.formula": "", "system.attributes.ac.override": ac });
+    await actor.update({ "system.attributes.hp.max": hp, "system.attributes.hp.value": hp, "system.attributes.hp.formula": "", ...acUpdate(actor, ac) });
     if (token) {
       try {
         if (!isDownloaded(token, await downloaded())) await download(token);

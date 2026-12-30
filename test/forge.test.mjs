@@ -23,9 +23,12 @@ globalThis.foundry = {
 globalThis.fetch = async () => ({ ok: true, blob: async () => new Blob(["x"]) });
 globalThis.Folder = { create: async (d) => { const f = { id: `f${folders.length}`, ...d }; folders.push(f); return f; } };
 const world = new Map();
+// The AC schema of the stand-in actor: dnd5e 6 has attributes.ac.override; dnd5e 5.3 has only calc and flat.
+let acShape = "override";
+const acSchema = () => ({ getField: (p) => (p === "attributes.ac.override" && acShape === "override" ? {} : undefined) });
 globalThis.Actor = { create: async (data) => {
   const actor = { id: `a${created.length}`, ...structuredClone(data), flags: data.flags ?? {}, prototypeToken: data.prototypeToken ?? {},
-    system: { attributes: { hp: { max: data.system.attributes.hp.max }, ac: { value: 12 } }, ...data.system },
+    system: { attributes: { hp: { max: data.system.attributes.hp.max }, ac: { value: 12 } }, ...data.system, schema: acSchema() },
     update: async (u) => { actor.updates.push(u); }, delete: async () => { world.delete(actor.id); }, updates: [] };
   created.push(actor); world.set(actor.id, actor); return actor;
 } };
@@ -298,4 +301,35 @@ test("several role words: a caster role wins over a social or martial one, the o
   assert.deepEqual(F.parseRequest("guard druid").extra, ["guard"]);
   assert.equal(F.parseRequest("guard captain").role, "guard", "two martial words: the first still wins");
   assert.equal(F.parseRequest("wizard sorcerer").role, "wizard", "two casters: the first");
+});
+
+test("AC: written to ac.override when the schema has it, else ac.calc flat + ac.flat (dnd5e 5.3)", async () => {
+  const list = [tok("guard", "Guard", { cr: 0.125, scale: 1, lock: true, files: { png: "art/guard-bbbbbbbbbb.png" } })];
+  const run = async (shape) => {
+    acShape = shape;
+    const f = F.newForge(); f.text = "a guard, cr 2"; f.seed = 3;
+    const plan = F.makePlan(f, list, await F.loadIndex());
+    const { actors } = await F.createActors(f, plan, list);
+    return actors[0].updates.find((u) => "system.attributes.hp.max" in u);
+  };
+  try {
+    const o = await run("override");
+    assert.ok(Number.isInteger(o["system.attributes.ac.override"])); assert.ok(!("system.attributes.ac.flat" in o));
+    const flat = await run("flat");
+    assert.equal(flat["system.attributes.ac.calc"], "flat"); assert.ok(Number.isInteger(flat["system.attributes.ac.flat"]));
+    assert.ok(!("system.attributes.ac.override" in flat));
+  } finally { acShape = "override"; }
+});
+
+test("drow stays an accepted input word, but nothing the Forge creates says it", async () => {
+  const p = F.parseRequest("a drow guard");
+  assert.equal(p.species, "drow"); assert.equal(p.role, "guard");
+  const list = [tok("guard", "Guard", { cr: 0.125, scale: 1, lock: true, files: { png: "art/guard-bbbbbbbbbb.png" } })];
+  const f = F.newForge(); f.text = "a Drow guard who hums"; f.seed = 5;
+  const plan = F.makePlan(f, list, await F.loadIndex());
+  const { actors } = await F.createActors(f, plan, list);
+  const a = actors[0];
+  assert.ok(!/drow/i.test(JSON.stringify({ name: a.name, system: a.system, flags: a.flags, updates: a.updates })), "no drow in the actor");
+  assert.equal(a.system.details.type.subtype, "Elf (dark elf)");
+  assert.match(a.system.details.biography.value, /dark elf/);
 });
