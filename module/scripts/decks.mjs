@@ -1,0 +1,344 @@
+/**
+ * The Decks: an Encounter deck (draw a themed, budgeted group of SRD creatures for a setting and a party, drop their
+ * tokens on the scene, add them to combat) and an NPC deck (draw named NPCs with a quirk and a motive, make one through
+ * the Forge). GM only. All tables are our own (decks-data.mjs); statistics are copied at run time from the GM's own
+ * dnd5e compendium by the existing SRD import path, exactly like the Forge does. Nothing here runs on a hook: it all
+ * happens when the GM presses a button.
+ */
+import { ID, L, esc, fold, matchCreature, nameIndex, thumbOf, importSrd } from "./catalog.mjs";
+import { PACK, NAMES, SPECIES, rng, loadIndex, makePlan, createActors } from "./forge.mjs";
+import { XP_BY_CR, BUDGET, BUDGET_SOURCE, DIFFICULTIES, SETTINGS, NPC_SPECIES, NPC_ROLES, NPC_QUIRKS, NPC_MOTIVES } from "./decks-data.mjs";
+
+export const SETTING_IDS = Object.keys(SETTINGS);
+export const MAX_GROUP = 12, MAX_SAME = 8, MAX_NPCS = 6;
+export const FOLDER = "Vault Encounters";
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v)) || lo));
+const requireGM = () => { if (!game.user?.isGM) throw new Error(L("Decks.GmOnly")); };
+
+export const xpOf = (cr) => XP_BY_CR[cr] ?? 0;
+
+// ---------------------------------------------------------------- budget (2024 rules, SRD 5.2)
+
+/** The XP budget for a party. Out-of-range input is clamped (level 1 to 20, size 1 to 8), an unknown difficulty reads as medium. */
+export function budgetFor(level, size, difficulty) {
+  const d = DIFFICULTIES[difficulty] ?? DIFFICULTIES.medium;
+  return Math.round(BUDGET[clamp(level, 1, 20)][d.col] * clamp(size, 1, 8) * d.mult);
+}
+
+// ---------------------------------------------------------------- drawing an encounter
+
+/** The themes of a setting, with their pools cut to the creatures the world's compendium holds (`have`: a Set of folded names, or null for no filter). */
+export function themesFor(setting, have = null) {
+  return (SETTINGS[setting]?.themes ?? []).map((t) => ({ ...t, pool: have ? t.pool.filter(([n]) => have.has(fold(n))) : t.pool })).filter((t) => t.pool.length);
+}
+
+const weighted = (r, items, w = (x) => x.w) => {
+  const total = items.reduce((s, x) => s + w(x), 0);
+  let at = r() * total;
+  for (const x of items) { at -= w(x); if (at < 0) return x; }
+  return items.at(-1);
+};
+
+/** Fill one theme up to the budget: a real threat first, then more of the same kind, never over budget. */
+function fillTheme(theme, budget, r) {
+  const pool = theme.pool.map(([name, cr, w]) => ({ name, cr, xp: xpOf(cr), w }));
+  const counts = new Map();
+  let left = budget, n = 0;
+  const add = (p) => { counts.set(p.name, (counts.get(p.name) ?? 0) + 1); left -= p.xp; n++; };
+  const affordable = pool.filter((p) => p.xp <= left);
+  if (!affordable.length) return null;
+  const strong = affordable.filter((p) => p.xp >= budget * 0.1);
+  add(weighted(r, strong.length ? strong : affordable));
+  while (n < MAX_GROUP && budget - left < budget * 0.9) {
+    const cands = pool.filter((p) => p.xp <= left && (counts.get(p.name) ?? 0) < MAX_SAME);
+    if (!cands.length) break;
+    // Prefer creatures big enough to use up what is left within the group cap, so a high budget is not spent on twelve rats.
+    const fit = cands.filter((p) => p.xp * (MAX_GROUP - n) >= left * 0.5);
+    add(weighted(r, fit.length ? fit : cands, (p) => p.w * Math.sqrt(p.xp + 1)));
+  }
+  const members = pool.filter((p) => counts.has(p.name)).map((p) => ({ name: p.name, cr: p.cr, xp: p.xp, count: counts.get(p.name) })).sort((a, b) => b.xp - a.xp || a.name.localeCompare(b.name));
+  return { members, xp: budget - left };
+}
+
+/**
+ * Draw one card. Deterministic for a seed. Returns null when nothing fits (no theme has a creature inside the budget, or the
+ * compendium holds none of them). Card: { setting, theme, hook, tip, budget, xp, fill, members:[{name, cr, xp, count}] }.
+ */
+export function drawEncounter({ setting, level, size, difficulty, seed, have = null }) {
+  const budget = budgetFor(level, size, difficulty);
+  const base = (Number(seed) || 0) >>> 0;
+  const tries = themesFor(setting, have).map((t, i) => ({ t, fill: fillTheme(t, budget, rng(base * 31 + i * 977 + 1)) })).filter((x) => x.fill);
+  if (!tries.length) return null;
+  const best = Math.max(...tries.map((x) => x.fill.xp));
+  const ok = tries.filter((x) => x.fill.xp >= best * 0.6);
+  const r = rng(base);
+  const pick = weighted(r, ok, (x) => x.t.w * (x.fill.xp / budget) ** 2);
+  const tips = SETTINGS[setting].tips;
+  return {
+    setting, theme: pick.t.id, hook: pick.t.hook, tip: tips[Math.floor(r() * tips.length)], budget,
+    xp: pick.fill.xp, fill: pick.fill.xp / budget, members: pick.fill.members,
+  };
+}
+
+// ---------------------------------------------------------------- placing tokens
+
+/**
+ * A loose cluster: cell positions (offsets from the clicked cell) for tokens of the given sizes in squares, each
+ * with its own cells, the biggest nearest the middle. Returns spots in input order as { col, row } (top-left cell).
+ */
+export function clusterLayout(sizes, seed) {
+  if (!sizes.length) return [];
+  const r = rng(seed), R = 8, cells = [];
+  for (let x = -R; x <= R; x++) for (let y = -R; y <= R; y++) cells.push({ x, y, k: x * x + y * y + r() * 1.5 });
+  cells.sort((a, b) => a.k - b.k);
+  const taken = new Set(), spots = new Array(sizes.length);
+  const order = sizes.map((s, i) => i).sort((a, b) => sizes[b].w * sizes[b].h - sizes[a].w * sizes[a].h || a - b);
+  for (const i of order) {
+    const { w, h } = sizes[i];
+    const free = (c, rw) => { for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) if (taken.has(`${c + x},${rw + y}`)) return false; return true; };
+    const at = cells.find((s) => free(s.x - Math.floor(w / 2), s.y - Math.floor(h / 2)));
+    const col = at.x - Math.floor(w / 2), row = at.y - Math.floor(h / 2);
+    for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) taken.add(`${col + x},${row + y}`);
+    spots[i] = { col, row };
+  }
+  return spots;
+}
+
+/** Cell offsets to scene pixels around a snapped origin. */
+export const placePoints = (spots, origin, grid) => spots.map((s) => ({ x: origin.x + s.col * grid, y: origin.y + s.row * grid }));
+
+// ---------------------------------------------------------------- the NPC deck
+
+/** N cards (1 to MAX_NPCS), each: species, role, name, quirk, motive. Names are never repeated within a draw. */
+export function drawNpcs({ count, seed }) {
+  const r = rng((Number(seed) || 0) >>> 0), n = clamp(count, 1, MAX_NPCS), out = [], names = new Set();
+  const pick = (a) => a[Math.floor(r() * a.length)];
+  while (out.length < n) {
+    const species = pick(NPC_SPECIES), [first, last] = NAMES[SPECIES[species]?.names ?? "human"];
+    const name = `${pick(first)} ${pick(last)}`;
+    if (names.has(name)) continue;
+    names.add(name);
+    out.push({ species, role: pick(NPC_ROLES), name, quirk: pick(NPC_QUIRKS), motive: pick(NPC_MOTIVES) });
+  }
+  return out;
+}
+
+/** The Forge's request state for one card: the card's own name, quirk and motive are kept. */
+export const npcForgeState = (card, level, seed) => ({
+  text: `${card.species} ${card.role}, level ${clamp(level, 1, 20)}`, over: {}, seed, pick: null, last: [], msg: "", shown: "",
+  identity: { name: card.name, quirk: card.quirk, motive: card.motive },
+});
+
+/** Make one NPC card into an actor with a token through the Forge. Returns the actor and any warnings. */
+export async function makeNpc(s, index, list) {
+  requireGM();
+  const card = s.npcs[index];
+  if (!card) throw new Error(L("Decks.NoCard"));
+  const f = npcForgeState(card, s.npcLevel, Math.floor(Math.random() * 2 ** 31));
+  const plan = makePlan(f, list, await loadIndex());
+  if (!plan.base) throw new Error(L("Forge.NoBase"));
+  const { actors, warnings } = await createActors(f, plan, list);
+  return { actor: actors[0], warnings };
+}
+
+// ---------------------------------------------------------------- the scene (Foundry only)
+
+/** Wait for the GM to click the scene. Resolves with a point in scene pixels, or null on Escape. Listeners are removed either way. */
+function pickPoint() {
+  return new Promise((resolve) => {
+    const stage = canvas.stage;
+    const done = (v) => { stage.off("pointerdown", onDown); window.removeEventListener("keydown", onKey, true); resolve(v); };
+    const onDown = (ev) => { const e = ev.data ?? ev; done(e.getLocalPosition ? e.getLocalPosition(stage) : { x: e.global.x, y: e.global.y }); };
+    const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); done(null); } };
+    stage.on("pointerdown", onDown);
+    window.addEventListener("keydown", onKey, true);
+  });
+}
+
+const snap = (p) => {
+  const g = canvas.grid;
+  try { const q = g.getSnappedPoint(p, { mode: CONST.GRID_SNAPPING_MODES.TOP_LEFT_CORNER ?? CONST.GRID_SNAPPING_MODES.VERTEX }); if (q) return q; } catch { /* fall through */ }
+  return { x: Math.round(p.x / g.size) * g.size, y: Math.round(p.y / g.size) * g.size };
+};
+
+async function encounterFolder() {
+  return game.folders.find((x) => x.type === "Actor" && x.name === FOLDER) ?? Folder.create({ name: FOLDER, type: "Actor" });
+}
+
+/** The world actor for one SRD creature in the Vault Encounters folder (made once, with our art, then reused). */
+export async function ensureActor(name, list) {
+  const folder = await encounterFolder();
+  const have = game.actors.find((a) => a.folder?.id === folder.id && a.flags?.[ID]?.deck === name);
+  if (have) return have;
+  const token = matchCreature(list.filter((c) => !c.premium), name, nameIndex(list.filter((c) => !c.premium)));
+  if (!token) throw new Error(L("Error.NoSrd", { name, pack: PACK }));
+  const actor = await importSrd({ ...token, srd: { pack: PACK, name } }, FOLDER);
+  await actor.setFlag(ID, "deck", name);
+  return actor;
+}
+
+/**
+ * Drop the card's creatures on the current scene: the GM clicks a point, the tokens go around it in a loose cluster.
+ * Records the token ids in s.dropped. Returns how many tokens were placed (0 when the GM cancelled).
+ */
+export async function dropEncounter(s, list, ctx = {}) {
+  requireGM();
+  const scene = canvas?.scene;
+  if (!scene) throw new Error(L("Decks.NoScene"));
+  if (!s.card?.members?.length) throw new Error(L("Decks.NoCard"));
+  const point = await (ctx.pick ?? pickPoint)();
+  if (!point) return 0;
+  const origin = snap(point), grid = canvas.grid.size;
+  const actors = new Map();
+  for (const m of s.card.members) actors.set(m.name, await ensureActor(m.name, list));
+  const flat = s.card.members.flatMap((m) => Array.from({ length: m.count }, () => actors.get(m.name)));
+  const sizes = flat.map((a) => ({ w: Math.max(1, Math.round(a.prototypeToken?.width ?? 1)), h: Math.max(1, Math.round(a.prototypeToken?.height ?? 1)) }));
+  const pts = placePoints(clusterLayout(sizes, s.seed), origin, grid);
+  const docs = [];
+  for (const [i, a] of flat.entries()) docs.push((await a.getTokenDocument({ x: pts[i].x, y: pts[i].y, hidden: !!s.hidden })).toObject());
+  const made = await scene.createEmbeddedDocuments("Token", docs);
+  s.dropped = made.map((t) => t.id);
+  s.droppedScene = scene.id;
+  return made.length;
+}
+
+/** Put the tokens last dropped into the scene's combat (made if there is none). Returns how many joined. */
+export async function addToCombat(s) {
+  requireGM();
+  const scene = canvas?.scene;
+  const ids = (s.droppedScene === scene?.id ? s.dropped : []).filter((id) => scene.tokens.get(id));
+  if (!ids.length) throw new Error(L("Decks.NothingDropped"));
+  const combat = game.combats.find((c) => c.scene?.id === scene.id) ?? await getDocumentClass("Combat").create({ scene: scene.id, active: true });
+  const joined = new Set(combat.combatants.map((c) => c.tokenId));
+  const rows = ids.filter((id) => !joined.has(id)).map((id) => ({ tokenId: id, sceneId: scene.id, actorId: scene.tokens.get(id).actorId, hidden: scene.tokens.get(id).hidden }));
+  if (rows.length) await combat.createEmbeddedDocuments("Combatant", rows);
+  return rows.length;
+}
+
+// ---------------------------------------------------------------- the tab
+
+export const newDecks = () => ({
+  kind: "encounter", setting: "forest", level: 3, size: 4, difficulty: "medium", seed: Math.floor(Math.random() * 2 ** 31), card: null,
+  hidden: false, dropped: [], droppedScene: null, msg: "", npcCount: 3, npcLevel: 3, npcs: [], made: {},
+});
+
+const opt = (v, label, sel) => `<option value="${esc(v)}" ${sel === v ? "selected" : ""}>${esc(label)}</option>`;
+
+function encounterPanel(s, ctx, off) {
+  const c = s.card, list = ctx.list ?? [];
+  const idx = list.length ? nameIndex(list.filter((x) => !x.premium)) : null;
+  const art = (name) => { const t = idx && matchCreature(list.filter((x) => !x.premium), name, idx); return t ? `<img class="ddt-deck-art" src="${esc(thumbOf(t))}" alt="">` : ""; };
+  const controls = `<div class="ddt-deck-controls">
+      <label>${esc(L("Decks.SettingLabel"))}<select data-deck="setting" ${off}>${SETTING_IDS.map((id) => opt(id, L(`Decks.Setting.${id}`), s.setting)).join("")}</select></label>
+      <label>${esc(L("Decks.Level"))}<input type="number" min="1" max="20" data-deck="level" value="${clamp(s.level, 1, 20)}" ${off}></label>
+      <label>${esc(L("Decks.Size"))}<input type="number" min="1" max="8" data-deck="size" value="${clamp(s.size, 1, 8)}" ${off}></label>
+      <label>${esc(L("Decks.DifficultyLabel"))}<select data-deck="difficulty" ${off}>${Object.keys(DIFFICULTIES).map((d) => opt(d, L(`Decks.Difficulty.${d}`), s.difficulty)).join("")}</select></label>
+    </div>
+    <p class="ddt-deck-budget">${esc(L("Decks.Budget", { xp: budgetFor(s.level, s.size, s.difficulty), source: BUDGET_SOURCE }))}</p>`;
+  const card = c ? `<article class="ddt-deck-card" aria-labelledby="ddt-deck-title">
+      <h3 id="ddt-deck-title">${esc(L(`Decks.Setting.${c.setting}`))}: ${esc(L("Decks.Spent", { xp: c.xp, budget: c.budget }))}</h3>
+      <p class="ddt-deck-hook"><em>${esc(c.hook)}</em></p>
+      <ul class="ddt-deck-members">${c.members.map((m) => `<li>${art(m.name)}<span>${esc(m.count > 1 ? `${m.count} × ${m.name}` : m.name)}<small> ${esc(L("Decks.CrXp", { cr: m.cr === 0.125 ? "1/8" : m.cr === 0.25 ? "1/4" : m.cr === 0.5 ? "1/2" : m.cr, xp: m.xp }))}</small></span></li>`).join("")}</ul>
+      <p class="ddt-deck-tip"><i class="fa-solid fa-mountain" inert></i> ${esc(c.tip)}</p>
+      ${c.fill < 0.6 ? `<p class="ddt-deck-warn">${esc(L("Decks.Light"))}</p>` : ""}
+    </article>
+    <div class="ddt-deck-actions">
+      <button type="button" class="ddt-vault-primary" data-deck-act="drop" ${off}><i class="fa-solid fa-location-crosshairs" inert></i> ${esc(L("Decks.Drop"))}</button>
+      <label class="ddt-deck-check"><input type="checkbox" data-deck="hidden" ${s.hidden ? "checked" : ""} ${off}> ${esc(L("Decks.Hidden"))}</label>
+      <button type="button" data-deck-act="combat" ${s.dropped.length ? off : "disabled"}><i class="fa-solid fa-swords" inert></i> ${esc(L("Decks.Combat"))}</button>
+    </div>` : "";
+  return `${controls}
+    <div class="ddt-deck-actions">
+      <button type="button" class="${c ? "" : "ddt-vault-primary"}" data-deck-act="draw" ${off}><i class="fa-solid fa-clone" inert></i> ${esc(L("Decks.Draw"))}</button>
+      <button type="button" data-deck-act="redraw" ${c ? off : "disabled"}><i class="fa-solid fa-dice" inert></i> ${esc(L("Decks.Redraw"))}</button>
+    </div>${card}`;
+}
+
+function npcPanel(s, off) {
+  return `<div class="ddt-deck-controls">
+      <label>${esc(L("Decks.NpcCount"))}<input type="number" min="1" max="${MAX_NPCS}" data-deck="npcCount" value="${clamp(s.npcCount, 1, MAX_NPCS)}" ${off}></label>
+      <label>${esc(L("Decks.NpcLevel"))}<input type="number" min="1" max="20" data-deck="npcLevel" value="${clamp(s.npcLevel, 1, 20)}" ${off}></label>
+    </div>
+    <div class="ddt-deck-actions"><button type="button" class="ddt-vault-primary" data-deck-act="npc-draw" ${off}><i class="fa-solid fa-clone" inert></i> ${esc(L("Decks.NpcDraw"))}</button></div>
+    <div class="ddt-deck-npcs">${s.npcs.map((n, i) => `<article class="ddt-deck-card" aria-labelledby="ddt-npc-${i}">
+      <h3 id="ddt-npc-${i}">${esc(n.name)}</h3>
+      <p><strong>${esc(n.species)} ${esc(n.role)}</strong></p>
+      <p><em>${esc(n.quirk)}</em></p>
+      <p>${esc(L("Decks.Motive", { motive: n.motive }))}</p>
+      <button type="button" data-deck-act="npc-make" data-index="${i}" ${s.made[n.name] ? "disabled" : off}><i class="fa-solid fa-hammer" inert></i> ${esc(s.made[n.name] ? L("Decks.NpcMade") : L("Decks.NpcMake"))}</button>
+    </article>`).join("")}</div>`;
+}
+
+export function decksTab(s, ctx = {}) {
+  const off = ctx.busy ? "disabled" : "";
+  const kinds = [["encounter", "fa-swords", "Decks.Encounter"], ["npc", "fa-user-group", "Decks.Npc"]];
+  return `<section class="ddt-deck"><p>${esc(L("Decks.Intro"))}</p>
+    <div role="group" aria-label="${esc(L("Decks.Kind"))}" class="ddt-deck-kinds">${kinds.map(([k, icon, label]) => `<button type="button" data-deck-kind="${k}" aria-pressed="${s.kind === k}" ${off}><i class="fa-solid ${icon}" inert></i> ${esc(L(label))}</button>`).join("")}</div>
+    ${s.kind === "npc" ? npcPanel(s, off) : encounterPanel(s, ctx, off)}
+    <p class="ddt-deck-msg" role="status" aria-live="polite">${esc(s.msg)}</p>
+    <p class="ddt-deck-later">${esc(L("Decks.Note"))}</p></section>`;
+}
+
+/** A change in a control. Returns true when the window should re-render. */
+export function decksInput(s, el, type) {
+  if (type !== "change") return false;
+  const key = el.dataset.deck;
+  if (key === "hidden") s.hidden = el.checked;
+  else if (key === "setting") s.setting = SETTINGS[el.value] ? el.value : s.setting;
+  else if (key === "difficulty") s.difficulty = DIFFICULTIES[el.value] ? el.value : s.difficulty;
+  else if (key === "level" || key === "npcLevel") s[key] = clamp(el.value, 1, 20);
+  else if (key === "size") s.size = clamp(el.value, 1, 8);
+  else if (key === "npcCount") s.npcCount = clamp(el.value, 1, MAX_NPCS);
+  else return false;
+  return true;
+}
+
+/** A click in the tab. `ctx`: { list, app } (app is minimised while the GM picks a point on the scene). */
+export async function decksClick(s, b, ctx) {
+  if (b.dataset.deckKind) { s.kind = b.dataset.deckKind === "npc" ? "npc" : "encounter"; s.msg = ""; return; }
+  const act = b.dataset.deckAct;
+  if (act === "draw" || act === "redraw") {
+    requireGM();
+    s.seed = Math.floor(Math.random() * 2 ** 31);
+    const have = new Set((await loadIndex()).map((e) => fold(e.name)));
+    if (!have.size) { s.msg = L("Decks.NoPack", { pack: PACK }); return; }
+    s.card = drawEncounter({ setting: s.setting, level: s.level, size: s.size, difficulty: s.difficulty, seed: s.seed, have });
+    s.dropped = []; s.droppedScene = null;
+    s.msg = s.card ? "" : L("Decks.NothingFits");
+  } else if (act === "drop") {
+    await ctx.app?.minimize?.();
+    ui.notifications.info(L("Decks.PickPoint"));
+    try { const n = await dropEncounter(s, ctx.list); s.msg = n ? L("Decks.Dropped", { count: n }) : L("Decks.Cancelled"); }
+    finally { await ctx.app?.maximize?.(); }
+  } else if (act === "combat") {
+    s.msg = L("Decks.Joined", { count: await addToCombat(s) });
+  } else if (act === "npc-draw") {
+    requireGM();
+    s.npcs = drawNpcs({ count: s.npcCount, seed: Math.floor(Math.random() * 2 ** 31) }); s.made = {}; s.msg = "";
+  } else if (act === "npc-make") {
+    const i = Number(b.dataset.index), card = s.npcs[i];
+    const { actor, warnings } = await makeNpc(s, i, ctx.list);
+    s.made[card.name] = actor.id;
+    s.msg = [L("Decks.NpcDone", { name: actor.name }), ...warnings].join(" ");
+  }
+}
+
+export const DECKS_STYLE = `
+.ddt-deck { display:flex; flex-direction:column; gap:12px; padding:14px; overflow:auto; height:100%; }
+.ddt-deck p { margin:0; }
+.ddt-deck-kinds, .ddt-deck-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.ddt-deck-kinds button[aria-pressed="true"] { border-color:#f0d08c; background:#2b2620; }
+.ddt-deck-controls { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:end; }
+.ddt-deck-controls label { display:flex; flex-direction:column; gap:2px; font-size:12px; }
+.ddt-deck-budget, .ddt-deck-later { font-size:12px; opacity:.8; }
+.ddt-deck-card { border:1px solid var(--line); border-radius:4px; padding:10px 14px 14px; background:#1a171d; display:flex; flex-direction:column; gap:8px; }
+.ddt-deck-card h3 { margin:0; border:0; font-size:18px; color:#f0e2c2; }
+.ddt-deck-members { list-style:none; display:flex; flex-wrap:wrap; gap:10px 18px; margin:0; padding:0; }
+.ddt-deck-members li { display:flex; align-items:center; gap:8px; }
+.ddt-deck-art { width:48px; height:48px; object-fit:contain; }
+.ddt-deck-tip i { color:var(--brass); }
+.ddt-deck-warn { color:#e8b86a; }
+.ddt-deck-npcs { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; }
+.ddt-deck-npcs button { margin-top:auto; }
+.ddt-deck-check { display:flex; flex-direction:row !important; align-items:center; gap:6px !important; }
+`;

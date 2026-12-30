@@ -8,6 +8,7 @@ import { moduleStatus } from "./modules.mjs";
 import { newForge, prepareForge, forgeTab, forgeInput, forgeClick, FORGE_STYLE } from "./forge.mjs";
 import { importCreation, importPack } from "./premium-import.mjs";
 import { registerWards, WardWindow, isPackScene } from "./wards.mjs";
+import { decksTab, decksInput, decksClick, newDecks, DECKS_STYLE } from "./decks.mjs";
 import { toolkitTab, TOOLKIT_STYLE, target as toolkitTarget, wardActor } from "./toolkit.mjs";
 import { listActorPacks, compScanHtml, compScanAction, sourceSwitch } from "./compendium-scan.mjs";
 import { status as patronStatus, unlocked, link as patronLink, check as patronCheck, unlink as patronUnlink, autoCheck, loadPremium, resetPremium } from "./patron.mjs";
@@ -16,7 +17,7 @@ const SIZE_KEYS = { tiny: "Tiny", sm: "Small", med: "Medium", lg: "Large", huge:
 const cr = (v) => (v == null ? "" : v === 0.125 ? "1/8" : v === 0.25 ? "1/4" : v === 0.5 ? "1/2" : String(v));
 const sizeLabel = (s) => (SIZE_KEYS[s] ? L(`Size.${SIZE_KEYS[s]}`) : s ?? "");
 const REDUCED = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-const FOCUS_KEYS = ["data-focus", "data-filter", "data-pick", "data-tab", "data-action", "data-apply", "data-restore", "data-scan-tick", "data-forge", "data-forge-act", "data-forge-pick", "data-source", "data-comp-pack"];
+const FOCUS_KEYS = ["data-focus", "data-filter", "data-pick", "data-tab", "data-action", "data-apply", "data-restore", "data-scan-tick", "data-forge", "data-forge-act", "data-forge-pick", "data-deck", "data-deck-act", "data-deck-kind", "data-source", "data-comp-pack"];
 const thumb = (c) => thumbOf(c);
 
 /**
@@ -100,7 +101,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     position: { width: 1120, height: 760 },
   };
 
-  state = { tab: "browse", text: "", book: "", adventure: "", type: "", size: "", inWorld: false, slug: null, actorText: "", busy: false, scan: null, ticked: new Set(), progress: "", sugOpen: false, sugIndex: 0, premKind: "all", forge: newForge() };
+  state = { tab: "browse", text: "", book: "", adventure: "", type: "", size: "", inWorld: false, slug: null, actorText: "", busy: false, scan: null, ticked: new Set(), progress: "", sugOpen: false, sugIndex: 0, premKind: "all", forge: newForge(), decks: newDecks() };
   /** The search suggestions on screen, in order (picked by index). */
   #sugg = [];
 
@@ -108,12 +109,12 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const [list, have, prem] = await Promise.all([loadCatalog(), downloaded(), this.state.tab === "patron" ? loadPremium() : null]);
     const root = document.createElement("div");
     root.className = "ddt-vault-root";
-    const tabs = [["browse", "fa-images", "Tab.Browse"], ["scan", "fa-magnifying-glass", "Tab.Scan"], ["modules", "fa-puzzle-piece", "Tab.Modules"], ["patron", "fa-crown", "Tab.Patron"], ["toolkit", "fa-toolbox", "Tab.Toolkit"], ...(game.user.isGM ? [["forge", "fa-hammer", "Forge.Tab"]] : [])];
+    const tabs = [["browse", "fa-images", "Tab.Browse"], ["scan", "fa-magnifying-glass", "Tab.Scan"], ["modules", "fa-puzzle-piece", "Tab.Modules"], ["patron", "fa-crown", "Tab.Patron"], ["toolkit", "fa-toolbox", "Tab.Toolkit"], ...(game.user.isGM ? [["forge", "fa-hammer", "Forge.Tab"], ["decks", "fa-clone", "Decks.Tab"]] : [])];
     const forge = this.state.tab === "forge" ? forgeTab(this.state.forge, await prepareForge(this.state.forge, list), this.state.busy) : "";
-    root.innerHTML = `<style>${STYLE}${FORGE_STYLE}${TOOLKIT_STYLE}</style>
+    root.innerHTML = `<style>${STYLE}${FORGE_STYLE}${DECKS_STYLE}${TOOLKIT_STYLE}</style>
       <header class="ddt-vault-head">${catalogLine(this.state.busy)}</header>
       <nav class="ddt-vault-tabs" role="tablist">${tabs.map(([t, icon, label]) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${this.state.tab === t}"><i class="fa-solid ${icon}" inert></i> ${esc(L(label))}</button>`).join("")}</nav>
-      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus() }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
+      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus() }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
       <p class="ddt-vault-notice">${esc(L("Notice"))}</p>`;
     return root;
   }
@@ -363,6 +364,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
 
   #input(e) {
     const t = e.target;
+    if (t.dataset.deck != null) { if (decksInput(this.state.decks, t, e.type)) this.render(); return; }
     if (t.dataset.forge != null) { if (forgeInput(this.state.forge, t, e.type)) this.render(); return; }
     if (t.dataset.filter === "text" && e.type === "input") { this.state.sugOpen = true; this.state.sugIndex = 0; }
     if (t.dataset.filter) {
@@ -406,6 +408,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     if (b.dataset.suggest != null) return this.#pickSuggestion(this.#sugg[Number(b.dataset.suggest)]);
     if (b.dataset.size != null) { this.state.size = b.dataset.size; return this.render(); }
     if (b.dataset.forgeAct != null || b.dataset.forgePick != null) return this.#busy(async () => forgeClick(this.state.forge, b, await loadCatalog()));
+    if (b.dataset.deckAct != null || b.dataset.deckKind != null) return this.#busy(async () => decksClick(this.state.decks, b, { list: await loadCatalog(), app: this }));
     if (b.dataset.premkind) { this.state.premKind = b.dataset.premkind; return this.render(); }
     if (b.dataset.action === "goto-actors") {
       const box = this.element.querySelector("input[data-actor-search]");
