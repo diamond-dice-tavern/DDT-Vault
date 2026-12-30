@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+let saved = {};
+globalThis.game = { settings: { get: (_m, k) => (k === "patron" ? saved : undefined), set: async (_m, _k, v) => { saved = v; } } };
+const p = await import("../module/scripts/patron.mjs");
+const pass = (level, exp = Date.now() + 864e5) => `${Buffer.from(JSON.stringify({ sub: "u", level, iat: Date.now(), exp })).toString("base64url")}.sig`;
+const res = (status, body) => ({ status, ok: status >= 200 && status < 300, json: async () => body, blob: async () => new Blob(["x"]) });
+
+test("status and unlocked follow the pass: level, expiry, not linked", () => {
+  saved = {};
+  assert.equal(p.status().linked, false);
+  saved = { pass: pass(1) };
+  assert.deepEqual([p.status().linked, p.status().level, p.status().expired], [true, 1, false]);
+  assert.equal(p.unlocked({ tier: 1 }), true);
+  assert.equal(p.unlocked({ tier: 2 }), false);
+  saved = { pass: pass(2, Date.now() - 1) };
+  assert.equal(p.unlocked({ tier: 1 }), false, "an expired pass unlocks nothing until checked");
+  saved = { pass: "garbage" };
+  assert.equal(p.status().linked, false);
+});
+
+test("link: opens the sign-in with a random code, then stores the pass it collects", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
+  saved = {};
+  let opened, polls = 0;
+  const fetcher = async (url) => { assert.match(url, /\/pass\?nonce=[0-9a-f]{32}$/); return ++polls < 2 ? res(202, { pending: true }) : res(200, { pass: pass(1, 9e12) }); };
+  const done = p.link({ open: (u) => { opened = u; return { closed: false }; }, fetcher });
+  for (let i = 0; i < 3; i++) { await Promise.resolve(); t.mock.timers.tick(2000); await new Promise((r) => setImmediate(r)); }
+  const st = await done;
+  assert.match(opened, /^https:\/\/patron\.woodlandwilds\.com\/login\?nonce=[0-9a-f]{32}$/);
+  assert.equal(st.level, 1);
+  assert.equal(p.claims(saved.pass).level, 1);
+  await assert.rejects(p.link({ open: () => null, fetcher }), /popup/);
+});
+
+test("check: renews, forgets a dead link, and keeps access when Patreon is unreachable", async () => {
+  saved = { pass: pass(1) };
+  assert.equal(await p.check({ fetcher: async (_u, init) => { assert.match(init.headers.Authorization, /^Bearer /); return res(200, { pass: pass(2) }); } }), "ok");
+  assert.equal(p.status().level, 2);
+  assert.equal(await p.check({ fetcher: async () => { throw new Error("offline"); } }), "offline");
+  assert.equal(p.status().level, 2, "offline keeps the pass");
+  assert.equal(await p.check({ fetcher: async () => res(401, {}) }), "relink");
+  assert.equal(p.status().linked, false);
+});
+
+test("premium catalog: only well-formed entries; files need the pass and the tier", async () => {
+  p.resetPremium();
+  const good = { slug: "gate-guardian", name: "Gate Guardian", rev: "1", tier: 1, scale: 1.4, lock: true, files: { webm: "t1/art/gate-guardian-0123456789.webm", png: "t1/art/gate-guardian-0123456789.png", thumb: "premium/gate-guardian-0123456789.webp" } };
+  const bad = { ...good, slug: "sneaky", files: { ...good.files, webm: "art/sneaky-0123456789.webm" } };
+  const cat = await p.loadPremium({ fetcher: async () => res(200, { tiers: [{ level: 1, title: "Adventurer" }], creatures: [good, bad] }) });
+  assert.deepEqual(cat.creatures.map((c) => c.slug), ["gate-guardian"]);
+  assert.equal(cat.creatures[0].premium, true);
+  saved = {};
+  await assert.rejects(p.fetchPremium(good, "webm", { fetcher: async () => res(200) }), /relink/);
+  saved = { pass: pass(1) };
+  await assert.rejects(p.fetchPremium(good, "webm", { fetcher: async () => res(403) }), /tier/);
+  const blob = await p.fetchPremium(good, "webm", { fetcher: async (url, init) => { assert.equal(url, "https://patron.woodlandwilds.com/art/t1/art/gate-guardian-0123456789.webm"); assert.match(init.headers.Authorization, /^Bearer /); return res(200); } });
+  assert.ok(blob instanceof Blob);
+});

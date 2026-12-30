@@ -132,7 +132,8 @@ test("registers the settings and the menu on init, and adds the Actors button fo
   const reg = [], menus = [];
   game.settings.register = (...a) => reg.push(a); game.settings.registerMenu = (...a) => menus.push(a);
   once.init();
-  assert.deepEqual(reg.map((r) => r[1]), ["folder", "live"]);
+  assert.deepEqual(reg.map((r) => r[1]), ["folder", "live", "patron"]);
+  assert.equal(reg[2][2].scope, "client", "the Patreon pass stays in this browser, never in the world");
   assert.equal(menus[0][1], "vault");
   const made = [];
   globalThis.document = { createElement: () => ({ addEventListener() {}, set innerHTML(h) { this.h = h; } }) };

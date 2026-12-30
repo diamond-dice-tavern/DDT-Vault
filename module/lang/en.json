@@ -7,7 +7,8 @@
     "Tab": {
       "Browse": "Browse",
       "Scan": "Scan",
-      "Modules": "Your modules"
+      "Modules": "Your modules",
+      "Patron": "Patron"
     },
     "Scan": {
       "Intro": "Find every actor in your world whose name matches one of our creatures (extra words in brackets and trailing numbers are ignored), and put our art on them in one go.",
@@ -155,6 +156,36 @@
       "ButtonNamed": "Update the art on {actor}",
       "Hint": "This token was repainted since you applied it. Updating puts on the new art with our token size and scale; your original art is kept, so Restore still works.",
       "Done": "Updated the art on {actors} actor(s) and {placed} placed token(s)."
+    },
+    "Patron": {
+      "Intro": "Our own creations (creatures, characters and maps we invented) are for patrons of Diamond Dice Tavern on Patreon. Everything for official books and adventures stays free in Browse.",
+      "NotLinked": "Not linked to Patreon yet.",
+      "NotMember": "Linked, but not a member of Diamond Dice Tavern on Patreon yet.",
+      "Expired": "Your link needs a check: press Check Patreon.",
+      "Linked": "Linked: {tier}. Next automatic check after {date}.",
+      "Free": "free member",
+      "Level": "Tier {level}",
+      "Link": "Link Patreon",
+      "Check": "Check Patreon",
+      "Unlink": "Unlink",
+      "Join": "Join on Patreon",
+      "Keep": "Anything you download or put on actors stays in your world, even if your membership ends. Your link is kept in this browser only.",
+      "Grid": "Premium creations",
+      "Premium": "Premium",
+      "LockedNamed": "{name} (premium, {tier})",
+      "Pick": "Pick a creation to see it.",
+      "Needs": "Unlocks with {tier} on Patreon. Link or check your Patreon above.",
+      "Soon": "Our first premium creations are on their way.",
+      "Popup": "Your browser blocked the Patreon window. Allow pop-ups for this site and try again.",
+      "Closed": "The Patreon window was closed before the link finished.",
+      "Timeout": "The Patreon sign-in took too long. Try again.",
+      "Done": "Patreon linked.",
+      "Checked": "Patreon checked: your access is up to date.",
+      "Relink": "Your Patreon link has run out. Open the Vault's Patron tab and press Link Patreon.",
+      "Offline": "Patreon could not be checked just now. Your access stays as it was; try again later.",
+      "Unlinked": "Patreon unlinked from this browser.",
+      "ErrorRelink": "{name}: link your Patreon again in the Patron tab first.",
+      "ErrorTier": "{name}: this creation needs a higher Patreon tier."
     }
   }
 }

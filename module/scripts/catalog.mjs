@@ -4,6 +4,8 @@
  * full token files (cross-origin reads allowed), so new tokens appear without a module update. "Download" copies them
  * into the GM's own data folder, so tokens keep working after a module update or uninstall.
  */
+import { fetchPremium } from "./patron.mjs";
+
 export const ID = "ddt-vault";
 
 export const fold = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -95,7 +97,7 @@ export async function checkCatalogNow() {
 }
 
 /** A creature's grid picture: the hosted thumbnail with the live catalog, else the one shipped in the module. */
-export const thumbOf = (c) => (source === "live" && c.files?.thumb ? `${ART_HOST}${c.files.thumb}` : foundry.utils.getRoute(`modules/${ID}/${c.thumb}`));
+export const thumbOf = (c) => (c.premium || (source === "live" && c.files?.thumb) ? `${ART_HOST}${c.files.thumb}` : foundry.utils.getRoute(`modules/${ID}/${c.thumb}`));
 
 /** An actor wears an older version of our art for this creature (the art was repainted since it was applied). */
 export const outdated = (c, actor) => actor?.flags?.[ID]?.art === c.slug && !!actor.flags[ID].rev && actor.flags[ID].rev !== c.rev;
@@ -172,7 +174,7 @@ export const forgetDownloads = () => { present = undefined; };
 export const isDownloaded = (c, have) => have.has(c.files.webm.split("/").pop()) && have.has(c.files.png.split("/").pop());
 
 /** The path to paste into a token's image field: the downloaded copy when there is one, else the hosted file. */
-export const linkOf = (c, have, kind = "webm") => (isDownloaded(c, have) ? localPath(c, kind) : remoteUrl(c, kind));
+export const linkOf = (c, have, kind = "webm") => (isDownloaded(c, have) ? localPath(c, kind) : c.premium ? "" : remoteUrl(c, kind));
 
 /** Make each level of a folder in the data source; existing ones are fine. */
 async function makeFolder(path) {
@@ -189,13 +191,21 @@ export async function download(c) {
   const FP = foundry.applications.apps.FilePicker.implementation;
   await makeFolder(folder());
   for (const kind of ["png", "webm"]) {
-    const url = remoteUrl(c, kind);
-    let res;
-    // Content-named files never change, so normal caching is right.
-    try { res = await fetch(url); } catch (e) { throw new Error(L("Error.Network", { name: c.name, reason: e.message }), { cause: e }); }
-    if (!res.ok) throw new Error(L("Error.Http", { name: c.name, status: res.status }));
+    let blob;
+    if (c.premium) {
+      // Premium files come from our sign-in service, with the patron's pass.
+      try { blob = await fetchPremium(c, kind); }
+      catch (e) { throw new Error(L(e.message === "relink" ? "Patron.ErrorRelink" : e.message === "tier" ? "Patron.ErrorTier" : "Error.Network", { name: c.name, reason: e.message }), { cause: e }); }
+    } else {
+      const url = remoteUrl(c, kind);
+      let res;
+      // Content-named files never change, so normal caching is right.
+      try { res = await fetch(url); } catch (e) { throw new Error(L("Error.Network", { name: c.name, reason: e.message }), { cause: e }); }
+      if (!res.ok) throw new Error(L("Error.Http", { name: c.name, status: res.status }));
+      blob = await res.blob();
+    }
     const name = c.files[kind].split("/").pop();
-    const file = new File([await res.blob()], name, { type: kind === "webm" ? "video/webm" : "image/png" });
+    const file = new File([blob], name, { type: kind === "webm" ? "video/webm" : "image/png" });
     const r = await FP.upload("data", folder(), file, {}, { notify: false });
     if (!r?.path && r?.status !== "success") throw new Error(L("Error.Upload", { name: c.name }));
   }

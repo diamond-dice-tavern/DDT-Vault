@@ -5,6 +5,7 @@
  */
 import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, nameIndex, matchCreature, downloaded, forgetDownloads, isDownloaded, linkOf, download, applyArt, restoreArt, importSrd, resetCatalog, retryLive, thumbOf, outdated, catalogStatus, onCatalogPhase, checkCatalogNow } from "./catalog.mjs";
 import { moduleStatus } from "./modules.mjs";
+import { status as patronStatus, unlocked, link as patronLink, check as patronCheck, unlink as patronUnlink, autoCheck, loadPremium, resetPremium } from "./patron.mjs";
 
 const SIZE_KEYS = { tiny: "Tiny", sm: "Small", med: "Medium", lg: "Large", huge: "Huge", grg: "Gargantuan" };
 const cr = (v) => (v == null ? "" : v === 0.125 ? "1/8" : v === 0.25 ? "1/4" : v === 0.5 ? "1/2" : String(v));
@@ -80,13 +81,13 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
   state = { tab: "browse", text: "", book: "", adventure: "", type: "", size: "", inWorld: false, slug: null, actorText: "", busy: false, scan: null, ticked: new Set(), progress: "" };
 
   async _renderHTML() {
-    const [list, have] = await Promise.all([loadCatalog(), downloaded()]);
+    const [list, have, prem] = await Promise.all([loadCatalog(), downloaded(), this.state.tab === "patron" ? loadPremium() : null]);
     const root = document.createElement("div");
     root.className = "ddt-vault-root";
-    const tabs = [["browse", "fa-images", "Tab.Browse"], ["scan", "fa-magnifying-glass", "Tab.Scan"], ["modules", "fa-puzzle-piece", "Tab.Modules"]];
+    const tabs = [["browse", "fa-images", "Tab.Browse"], ["scan", "fa-magnifying-glass", "Tab.Scan"], ["modules", "fa-puzzle-piece", "Tab.Modules"], ["patron", "fa-crown", "Tab.Patron"]];
     root.innerHTML = `<style>${STYLE}</style>
       <nav class="ddt-vault-tabs" role="tablist">${tabs.map(([t, icon, label]) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${this.state.tab === t}"><i class="fa-solid ${icon}" inert></i> ${esc(L(label))}</button>`).join("")}</nav>
-      ${this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.#modules()}
+      ${this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}
       <p class="ddt-vault-notice hint">${esc(L("Notice"))}</p>`;
     return root;
   }
@@ -129,7 +130,8 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const meta = [c.type && c.type[0].toUpperCase() + c.type.slice(1), sizeLabel(c.size), c.cr != null && L("Detail.CR", { cr: cr(c.cr) })].filter(Boolean).join(" · ");
     const choices = actorChoices(c, game.actors.contents, s.actorText);
     return `<h2>${esc(c.name)}</h2>
-      <video data-slug="${esc(c.slug)}" src="${esc(linkOf(c, have))}" poster="${esc(thumb(c))}" ${REDUCED() ? "controls" : "autoplay"} muted loop playsinline aria-label="${esc(L("Detail.Preview", { name: c.name }))}"></video>
+      ${linkOf(c, have) ? `<video data-slug="${esc(c.slug)}" src="${esc(linkOf(c, have))}" poster="${esc(thumb(c))}" ${REDUCED() ? "controls" : "autoplay"} muted loop playsinline aria-label="${esc(L("Detail.Preview", { name: c.name }))}"></video>`
+    : `<img class="ddt-vault-still" src="${esc(thumb(c))}" alt="${esc(L("Detail.Preview", { name: c.name }))}">`}
       <p>${esc(meta)}</p>
       ${c.books?.length ? `<p class="hint">${esc(L("Detail.Books"))}: ${esc(c.books.join(", "))}</p>` : ""}
       ${c.adventures?.length ? `<p class="hint">${esc(L("Detail.Adventures"))}: ${esc(c.adventures.join(", "))}</p>` : ""}
@@ -152,6 +154,37 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     : `<button type="button" data-apply="${esc(actor.id)}" ${s.busy ? "disabled" : ""} aria-label="${esc(L("Apply.ButtonNamed", { name: c.name, actor: actor.name }))}">${esc(L("Apply.Button"))}</button>`}
           ${prev ? `<button type="button" data-restore="${esc(actor.id)}" ${s.busy ? "disabled" : ""} title="${esc(L("Apply.RestoreHint"))}" aria-label="${esc(L("Apply.RestoreNamed", { actor: actor.name }))}">${esc(L("Apply.Restore"))}</button>` : ""}</li>`;
   }).join("") || `<li class="hint">${esc(L(s.actorText ? "Apply.NoHits" : "Apply.NoMatch"))}</li>`}</ul>`;
+  }
+
+  /** The Patron tab: the Patreon link, then our premium creations (greyed out with a label until the tier is in reach). */
+  #patron(prem, have) {
+    const s = this.state, st = patronStatus(), off = s.busy ? "disabled" : "";
+    const tierName = (lv) => prem.tiers.find((t) => t.level === lv)?.title ?? L("Patron.Level", { level: lv });
+    const when = (t) => new Date(t).toLocaleDateString(game.i18n.lang, { year: "numeric", month: "long", day: "numeric" });
+    const line = !st.linked ? L("Patron.NotLinked") : st.level < 0 ? L("Patron.NotMember") : st.expired ? L("Patron.Expired")
+      : L("Patron.Linked", { tier: st.level === 0 ? L("Patron.Free") : tierName(st.level), date: when(st.exp) });
+    const pick = prem.creatures.find((c) => c.slug === s.slug) ?? null;
+    return `<section class="ddt-vault-patron">
+      <div class="ddt-vault-patron-head">
+        <p>${esc(L("Patron.Intro"))}</p>
+        <p class="ddt-vault-patron-status" aria-live="polite"><i class="fa-solid ${st.linked && !st.expired && st.level >= 0 ? "fa-circle-check" : "fa-circle-info"}" inert></i> ${esc(line)}</p>
+        <div class="ddt-vault-actions">
+          ${st.linked ? `<button type="button" data-action="patron-check" ${off}><i class="fa-solid fa-rotate" inert></i> ${esc(L("Patron.Check"))}</button>
+          <button type="button" data-action="patron-unlink" ${off}>${esc(L("Patron.Unlink"))}</button>`
+    : `<button type="button" data-action="patron-link" ${off}><i class="fa-brands fa-patreon" inert></i> ${esc(L("Patron.Link"))}</button>`}
+          <a href="https://www.patreon.com/cw/DiamondDiceTavern" target="_blank" rel="noopener">${esc(L("Patron.Join"))}</a>
+        </div>
+        <p class="hint">${esc(L("Patron.Keep"))}</p>
+      </div>
+      ${prem.creatures.length ? `<div class="ddt-vault-browse ddt-vault-patron-body">
+        <ul class="ddt-vault-grid" aria-label="${esc(L("Patron.Grid"))}">${prem.creatures.map((c) => { const open = unlocked(c, st); return `<li class="${open ? "" : "ddt-vault-locked"}"><button type="button" data-pick="${esc(c.slug)}" aria-pressed="${c.slug === s.slug}" aria-label="${esc(open ? c.name : L("Patron.LockedNamed", { name: c.name, tier: tierName(c.tier) }))}">
+          <img src="${esc(thumb(c))}" alt="" loading="lazy" width="96" height="96">${open ? (isDownloaded(c, have) ? `<i class="fa-solid fa-circle-down ddt-vault-have" inert aria-hidden="true"></i>` : "") : `<span class="ddt-vault-premium" aria-hidden="true">${esc(L("Patron.Premium"))}</span>`}
+          <span>${esc(c.name)}</span></button></li>`; }).join("")}</ul>
+        <div class="ddt-vault-detail">${!pick ? `<p class="hint">${esc(L("Patron.Pick"))}</p>`
+    : unlocked(pick, st) || isDownloaded(pick, have) ? this.#detail(pick, have)
+      : `<h2>${esc(pick.name)}</h2><img class="ddt-vault-still" src="${esc(thumb(pick))}" alt=""><p>${esc(L("Patron.Needs", { tier: tierName(pick.tier) }))}</p>`}</div>
+      </div>` : `<p class="hint">${esc(L("Patron.Soon"))}</p>`}
+    </section>`;
   }
 
   /** The scan results, rebuilt from the world each render so statuses follow applies and restores. */
@@ -243,8 +276,26 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
   async #click(e) {
     const b = e.target.closest("button");
     if (!b || b.disabled) return;
-    const list = await loadCatalog(), c = list.find((x) => x.slug === this.state.slug);
-    if (b.dataset.tab) { this.state.tab = b.dataset.tab; return this.render(); }
+    const list = await loadCatalog();
+    const c = this.state.tab === "patron" ? (await loadPremium()).creatures.find((x) => x.slug === this.state.slug) : list.find((x) => x.slug === this.state.slug);
+    if (b.dataset.tab) { this.state.tab = b.dataset.tab; this.state.slug = null; return this.render(); }
+    if (b.dataset.action === "patron-link") {
+      return this.#busy(async () => {
+        try { await patronLink(); }
+        catch (e) { return ui.notifications.warn(L(e.message === "popup" ? "Patron.Popup" : e.message === "closed" ? "Patron.Closed" : "Patron.Timeout")); }
+        resetPremium();
+        const st = patronStatus();
+        ui.notifications.info(L(st.level < 0 ? "Patron.NotMember" : "Patron.Done"));
+      });
+    }
+    if (b.dataset.action === "patron-check") {
+      return this.#busy(async () => {
+        const r = await patronCheck();
+        resetPremium();
+        ui.notifications[r === "ok" ? "info" : "warn"](L(r === "ok" ? "Patron.Checked" : r === "relink" ? "Patron.Relink" : "Patron.Offline"));
+      });
+    }
+    if (b.dataset.action === "patron-unlink") { await patronUnlink(); ui.notifications.info(L("Patron.Unlinked")); return this.render(); }
     if (b.dataset.pick) { this.state.slug = b.dataset.pick; this.state.actorText = ""; return this.render(); }
     if (b.dataset.action === "check-catalog") {
       return this.#busy(async () => {
@@ -409,6 +460,14 @@ tr.ddt-vault-row-ok i { color:#4caf50; }
 tr.ddt-vault-row-warn i { color:#e0a030; }
 tr.ddt-vault-row-missing i { color:#d9534f; }
 .ddt-vault-notice { margin:0; }
+.ddt-vault-patron { display:flex; flex-direction:column; gap:8px; flex:1; min-height:0; }
+.ddt-vault-patron-head p { margin:4px 0; }
+.ddt-vault-patron-status i { color:#d9a441; }
+.ddt-vault-patron-body { flex:1; min-height:0; }
+.ddt-vault-locked img { filter:grayscale(1) brightness(0.55); }
+.ddt-vault-locked button { position:relative; }
+.ddt-vault-premium { position:absolute; left:50%; top:38%; transform:translate(-50%,-50%) rotate(-12deg); background:#7a2a1d; color:#f3e2c0; font-size:11px; letter-spacing:.08em; text-transform:uppercase; padding:2px 8px; border:1px solid #d9a441; }
+.ddt-vault-still { width:100%; max-width:320px; }
 `;
 
 /** One Vault window at a time. */
@@ -430,6 +489,8 @@ Hooks.once("init", () => {
     scope: "world", config: true, type: Boolean, default: true, restricted: true,
     onChange: () => { resetCatalog(); foundry.applications.instances?.get(`${ID}-vault`)?.render(); },
   });
+  // The Patreon pass is this browser's own (a client setting): it is never sent to players or saved in the world.
+  game.settings.register(ID, "patron", { scope: "client", config: false, type: Object, default: {} });
   game.settings.registerMenu(ID, "vault", {
     name: "DDTVAULT.Title", label: "DDTVAULT.Open", hint: "DDTVAULT.Hint",
     icon: "fa-solid fa-vault", type: VaultApp, restricted: true,
@@ -447,4 +508,10 @@ Hooks.on("renderActorDirectory", (_app, html) => {
   button.innerHTML = `<i class="fa-solid fa-vault" inert></i> <span>${esc(L("Open"))}</span>`;
   button.addEventListener("click", () => openVault());
   actions.append(button);
+});
+
+/** Renew a GM's Patreon pass once it has run out (about every two weeks), without asking. */
+Hooks.once("ready", () => {
+  if (!game.user.isGM) return;
+  autoCheck().then((r) => { if (r === "relink") ui.notifications.warn(L("Patron.Relink")); }).catch(() => {});
 });

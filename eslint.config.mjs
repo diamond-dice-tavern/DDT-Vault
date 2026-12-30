@@ -14,6 +14,11 @@ export default [
     languageOptions: { ecmaVersion: 2024, sourceType: "module", globals: { ...globals.browser, ...foundry } },
   },
   {
+    // The Patreon sign-in service runs on Cloudflare Workers (web-standard globals, no Foundry).
+    files: ["worker/**/*.mjs"],
+    languageOptions: { ecmaVersion: 2024, sourceType: "module", globals: { ...globals.serviceworker } },
+  },
+  {
     files: ["test/**/*.mjs", "tools/**/*.mjs", "eslint.config.mjs"],
     // Tests build their own stand-ins for Foundry's globals.
     languageOptions: { ecmaVersion: 2024, sourceType: "module", globals: { ...globals.node, ...Object.fromEntries(Object.keys(foundry).map((g) => [g, "writable"])) } },

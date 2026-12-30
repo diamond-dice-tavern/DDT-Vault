@@ -1,0 +1,114 @@
+/**
+ * The Patreon link. Premium tokens are our own creations, for patrons of Diamond Dice Tavern; everything built on
+ * official material stays free in the main catalog. The module holds only a signed pass from our sign-in service
+ * (patron.woodlandwilds.com): never a Patreon password or token. The pass names a level (0 free member, 1 and up for
+ * paid tiers) and lasts two weeks; the Vault renews it quietly when it runs out, and "Check Patreon" renews it now.
+ * What a GM downloaded while linked stays in their data folder after a membership ends.
+ */
+const ID = "ddt-vault";
+export const AUTH = "https://patron.woodlandwilds.com";
+export const PREMIUM_CATALOG = "https://vault.woodlandwilds.com/premium.json";
+const POLL_MS = 2000, POLL_FOR = 5 * 60_000;
+
+const get = () => game.settings.get(ID, "patron") ?? {};
+const put = (v) => game.settings.set(ID, "patron", v);
+
+/** The pass's claims, read without checking the signature (the server checks it on every use). */
+export function claims(pass) {
+  try {
+    const body = String(pass).split(".")[0].replace(/-/g, "+").replace(/_/g, "/");
+    const c = JSON.parse(atob(body));
+    return typeof c.level === "number" && typeof c.exp === "number" ? c : null;
+  } catch { return null; }
+}
+
+/** { linked, level, exp, expired, checkedAt } for the window. Level -1: linked but not a member. */
+export function status(now = Date.now()) {
+  const s = get(), c = s.pass ? claims(s.pass) : null;
+  if (!c) return { linked: false, level: -1 };
+  return { linked: true, level: c.level, exp: c.exp, expired: c.exp <= now, checkedAt: s.checkedAt ?? c.iat };
+}
+/** The level a creature needs is in reach. */
+export const unlocked = (c, st = status()) => st.linked && !st.expired && st.level >= (c.tier ?? 1);
+
+const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, "0")).join("");
+const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
+
+/**
+ * Sign in at Patreon in a popup, then collect the pass the service leaves under our random code. Resolves with the new
+ * status, or throws when the popup was blocked, closed, or the sign-in ran out of time.
+ */
+export async function link({ open = (u) => window.open(u, "ddt-vault-patreon", "width=520,height=760"), fetcher = fetch } = {}) {
+  const nonce = hex(16);
+  const popup = open(`${AUTH}/login?nonce=${nonce}`);
+  if (!popup) throw new Error("popup");
+  const until = Date.now() + POLL_FOR;
+  let closedAt = 0;
+  while (Date.now() < until) {
+    await wait(POLL_MS);
+    const res = await fetcher(`${AUTH}/pass?nonce=${nonce}`, { cache: "no-store" }).catch(() => null);
+    if (res?.status === 200) {
+      const { pass } = await res.json();
+      if (!claims(pass)) throw new Error("bad pass");
+      await put({ pass, checkedAt: Date.now() });
+      return status();
+    }
+    // A closed popup may still have finished just before closing: give it two more polls.
+    if (popup.closed) { closedAt ||= Date.now(); if (Date.now() - closedAt > POLL_MS * 2) throw new Error("closed"); }
+  }
+  throw new Error("timeout");
+}
+
+/** Renew the pass from the service (membership re-read at Patreon). "relink" when the link no longer works. */
+export async function check({ fetcher = fetch } = {}) {
+  const s = get();
+  if (!s.pass) return "relink";
+  let res;
+  try { res = await fetcher(`${AUTH}/check`, { method: "POST", headers: { Authorization: `Bearer ${s.pass}` }, cache: "no-store" }); }
+  catch { return "offline"; }
+  if (res.status === 401) { await put({}); return "relink"; }
+  if (!res.ok) return "offline";
+  const { pass } = await res.json();
+  if (!claims(pass)) return "offline";
+  await put({ pass, checkedAt: Date.now() });
+  return "ok";
+}
+
+export const unlink = () => put({});
+
+/** On load: renew a pass that has run out, quietly (about every two weeks). */
+export async function autoCheck() {
+  const st = status();
+  if (st.linked && st.expired) return check();
+  return null;
+}
+
+/** The premium catalog (public: names, levels and thumbnails only; the token files need a pass). */
+const valid = (c) => !!c && typeof c.slug === "string" && /^[a-z0-9-]+$/.test(c.slug) && typeof c.name === "string" && typeof c.rev === "string"
+  && Number.isInteger(c.tier) && c.tier >= 0 && c.tier <= 9
+  && ["webm", "png"].every((k) => typeof c.files?.[k] === "string" && new RegExp(`^t${c.tier}/art/${c.slug}-[0-9a-f]{10}\\.${k}$`).test(c.files[k]))
+  && typeof c.files.thumb === "string" && new RegExp(`^premium/${c.slug}-[0-9a-f]{10}\\.webp$`).test(c.files.thumb)
+  && typeof c.scale === "number" && c.scale > 0 && c.scale <= 10 && typeof c.lock === "boolean";
+let premium;
+export async function loadPremium({ fetcher = fetch } = {}) {
+  if (premium) return premium;
+  try {
+    const res = await fetcher(PREMIUM_CATALOG, { cache: "no-cache" });
+    const j = res.ok ? await res.json() : null;
+    premium = { tiers: Array.isArray(j?.tiers) ? j.tiers.filter((t) => Number.isInteger(t?.level) && typeof t.title === "string") : [],
+      creatures: (Array.isArray(j?.creatures) ? j.creatures : []).filter(valid).map((c) => ({ ...c, premium: true })) };
+  } catch { premium = { tiers: [], creatures: [] }; }
+  return premium;
+}
+export const resetPremium = () => { premium = undefined; };
+
+/** One premium token file, with the pass. Throws "relink" or "tier" so the window can say why. */
+export async function fetchPremium(c, kind, { fetcher = fetch } = {}) {
+  const { pass } = get();
+  if (!pass) throw new Error("relink");
+  const res = await fetcher(`${AUTH}/art/${c.files[kind]}`, { headers: { Authorization: `Bearer ${pass}` } });
+  if (res.status === 401) throw new Error("relink");
+  if (res.status === 403) throw new Error("tier");
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.blob();
+}
