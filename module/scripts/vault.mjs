@@ -6,6 +6,7 @@
 import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, nameIndex, matchCreature, downloaded, forgetDownloads, isDownloaded, linkOf, download, applyArt, restoreArt, importSrd, resetCatalog, retryLive, thumbOf, outdated, catalogStatus, onCatalogPhase, checkCatalogNow } from "./catalog.mjs";
 import { moduleStatus } from "./modules.mjs";
 import { newForge, prepareForge, forgeTab, forgeInput, forgeClick, FORGE_STYLE } from "./forge.mjs";
+import { importCreation, importPack } from "./premium-import.mjs";
 import { status as patronStatus, unlocked, link as patronLink, check as patronCheck, unlink as patronUnlink, autoCheck, loadPremium, resetPremium } from "./patron.mjs";
 
 const SIZE_KEYS = { tiny: "Tiny", sm: "Small", med: "Medium", lg: "Large", huge: "Huge", grg: "Gargantuan" };
@@ -229,10 +230,27 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
           <span class="ddt-vault-card-art"><img src="${esc(thumb(c))}" alt="" loading="lazy" width="96" height="96">${open ? "" : `<span class="ddt-vault-premium" aria-hidden="true">${esc(tierName(c.tier))}</span>`}</span>${open && isDownloaded(c, have) ? `<i class="fa-solid fa-circle-down ddt-vault-have" inert aria-hidden="true"></i>` : ""}
           <span class="ddt-vault-card-name">${esc(c.name)}</span></button></li>`; }).join("")}</ul>
         <aside class="ddt-vault-detail">${!pick ? `<p class="hint">${esc(L("Patron.Pick"))}</p>`
-    : unlocked(pick, st) || isDownloaded(pick, have) ? this.#detail(pick, have)
+    : unlocked(pick, st) || isDownloaded(pick, have) ? this.#detail(pick, have) + this.#actorImport(pick, st, off)
       : `<div class="ddt-vault-preview"><img class="ddt-vault-still ddt-vault-dim" src="${esc(thumb(pick))}" alt=""></div><h2 class="ddt-vault-title">${esc(pick.name)}</h2><p>${esc(L("Patron.Needs", { tier: tierName(pick.tier) }))}</p>`}</aside>
       </div>` : `<p class="hint">${esc(L("Patron.Soon"))}</p>`}
+      ${this.#packs(prem, st, off, tierName)}
     </section>`;
+  }
+
+  /** "Import as actor" under a premium creation that carries an actor recipe (its SRD actor, changed, with our art). */
+  #actorImport(c, st, off) {
+    if (!c.files?.actor || !unlocked(c, st)) return "";
+    return `<div class="ddt-vault-import"><button type="button" class="ddt-vault-primary" data-action="import-actor" ${off}><i class="fa-solid fa-user-plus" inert></i> ${esc(L("Import.Actor"))}</button><p class="hint">${esc(L("Import.ActorHint"))}</p></div>`;
+  }
+
+  /** The Packs section of the Patron tab: whole packs (scenes, actors, items, journal) in one go. */
+  #packs(prem, st, off, tierName) {
+    if (!prem.packs?.length) return "";
+    return `<fieldset class="ddt-vault-packs"><legend>${esc(L("Import.Packs"))}</legend><p class="hint">${esc(L("Import.PacksHint"))}</p>
+      <ul class="ddt-vault-grid" aria-label="${esc(L("Import.Packs"))}">${prem.packs.map((p) => { const open = unlocked(p, st); return `<li class="${open ? "" : "ddt-vault-locked"}">
+        <span class="ddt-vault-card-art"><img src="${esc(thumb({ ...p, premium: true }))}" alt="" loading="lazy" width="96" height="96">${open ? "" : `<span class="ddt-vault-premium" aria-hidden="true">${esc(tierName(p.tier))}</span>`}</span>
+        <span class="ddt-vault-card-name">${esc(p.name)}</span>
+        ${open ? `<button type="button" class="ddt-vault-primary" data-action="import-pack" data-pack="${esc(p.slug)}" ${off}>${esc(this.state.progress && this.state.packBusy === p.slug ? this.state.progress : L("Import.Pack"))}</button>` : `<span class="hint">${esc(L("Patron.Needs", { tier: tierName(p.tier) }))}</span>`}</li>`; }).join("")}</ul></fieldset>`;
   }
 
   /** The scan results, rebuilt from the world each render so statuses follow applies and restores. */
@@ -411,9 +429,14 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
         ui.notifications.info(L("Update.Done", { actors, placed }));
       });
     }
+    if (b.dataset.action === "import-pack") return this.#importPack(b.dataset.pack);
     if (b.dataset.action?.startsWith("scan")) return this.#scanClick(b.dataset.action, list);
     if (!c) return;
     await this.#busy(async () => {
+      if (b.dataset.action === "import-actor") {
+        const actor = await importCreation(c);
+        return ui.notifications.info(L("Import.ActorDone", { name: c.name, actor: actor.name }));
+      }
       if (b.dataset.action === "copy") {
         // Download first, so the copied link is a path in the GM's own data folder that keeps working offline.
         if (!isDownloaded(c, await downloaded())) await download(c);
@@ -444,6 +467,19 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
         const placed = await restoreArt(actor, game.scenes.contents);
         ui.notifications.info(L("Apply.Restored", { actor: actor.name, placed }));
       }
+    });
+  }
+
+  async #importPack(slug) {
+    const pack = (await loadPremium()).packs.find((p) => p.slug === slug);
+    if (!pack) return;
+    const s = this.state;
+    return this.#busy(async () => {
+      s.packBusy = slug;
+      try {
+        const n = await importPack(pack, { onProgress: (done, total) => { s.progress = L("Import.Progress", { done, total }); this.render(); } });
+        ui.notifications.info(L("Import.PackDone", { name: pack.name, scenes: n.scenes, actors: n.actors, items: n.items, journal: n.journal }));
+      } finally { s.progress = ""; s.packBusy = null; }
     });
   }
 
@@ -628,6 +664,9 @@ tr.ddt-vault-row-missing i { color:#e07a6a; }
 .ddt-vault-member-actions a { color:#d9b46a; font-size:13px; }
 .ddt-vault-patron-body { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:0; border:1px solid var(--line); border-radius:4px; overflow:hidden; }
 .ddt-vault-patron-body .ddt-vault-grid { padding:10px; }
+.ddt-vault-import { padding:0 12px 12px; display:flex; flex-direction:column; gap:6px; }
+.ddt-vault-packs { border:1px solid var(--line); border-radius:4px; padding:6px 10px 10px; }
+.ddt-vault-packs li { display:flex; flex-direction:column; align-items:center; gap:4px; }
 .ddt-vault-locked img { filter:grayscale(1) brightness(0.5); }
 .ddt-vault-premium { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) rotate(-10deg); white-space:nowrap; background:#6e2418; color:#f6e7c6; font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; padding:2px 9px; border:1px solid #d9b46a; }
 .ddt-vault-notice { padding:5px 14px; border-top:1px solid var(--line); font-size:10px; line-height:1.3; color:#8f8676; }
