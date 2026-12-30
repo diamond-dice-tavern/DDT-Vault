@@ -1,16 +1,16 @@
 /**
  * The Vault window. Browse: filter our token art by book, adventure, type and size; preview a token; copy its link,
  * download it into your data folder, or put it on actors of your choosing (search your Actors tab). Your modules: what
- * the Vault can use in this world. Scan and replace comes in a later version.
+ * the Vault can use in this world. Scan: find every world actor that matches our catalog and put our art on them in one go.
  */
-import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, downloaded, forgetDownloads, isDownloaded, linkOf, download, applyArt, restoreArt, importSrd, resetCatalog, retryLive, thumbOf, outdated, catalogStatus, onCatalogPhase, checkCatalogNow } from "./catalog.mjs";
+import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, nameIndex, matchCreature, downloaded, forgetDownloads, isDownloaded, linkOf, download, applyArt, restoreArt, importSrd, resetCatalog, retryLive, thumbOf, outdated, catalogStatus, onCatalogPhase, checkCatalogNow } from "./catalog.mjs";
 import { moduleStatus } from "./modules.mjs";
 
 const SIZE_KEYS = { tiny: "Tiny", sm: "Small", med: "Medium", lg: "Large", huge: "Huge", grg: "Gargantuan" };
 const cr = (v) => (v == null ? "" : v === 0.125 ? "1/8" : v === 0.25 ? "1/4" : v === 0.5 ? "1/2" : String(v));
 const sizeLabel = (s) => (SIZE_KEYS[s] ? L(`Size.${SIZE_KEYS[s]}`) : s ?? "");
 const REDUCED = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-const FOCUS_KEYS = ["data-focus", "data-filter", "data-pick", "data-tab", "data-action", "data-apply", "data-restore"];
+const FOCUS_KEYS = ["data-focus", "data-filter", "data-pick", "data-tab", "data-action", "data-apply", "data-restore", "data-scan-tick"];
 const thumb = (c) => thumbOf(c);
 
 /** World actors wearing an older version of our art, each with its catalog entry. */
@@ -27,6 +27,48 @@ export function actorChoices(creature, actors, search) {
   return [...match.map((a) => ({ actor: a, match: true })), ...hits.map((a) => ({ actor: a, match: false }))].slice(0, 30);
 }
 
+/**
+ * Scan the world's actors against the catalog. One row per matching actor, sorted by creature then actor name:
+ * { actor, c, status: "new" | "newer" | "ours", placed } where placed counts the tokens on the given scenes.
+ */
+export function scanActors(list, actors, scenes = []) {
+  const index = nameIndex(list);
+  const rows = [];
+  for (const actor of actors) {
+    const c = matchCreature(list, actor.name, index);
+    if (!c) continue;
+    const mine = actor.flags?.[ID]?.art === c.slug;
+    // Art from our Lost Mine of Phandelver pack is the same painting: count it as ours, so a scan does not offer it again.
+    const fromPack = [actor.img, actor.prototypeToken?.texture?.src].some((p) => typeof p === "string" && p.startsWith("modules/ddt-lmop/"));
+    const status = mine && outdated(c, actor) ? "newer" : mine ? "ours" : fromPack ? "pack" : "new";
+    const placed = scenes.reduce((n, sc) => n + sc.tokens.filter((t) => t.actorId === actor.id).length, 0);
+    rows.push({ actor, c, status, placed });
+  }
+  return rows.sort((a, b) => a.c.name.localeCompare(b.c.name) || a.actor.name.localeCompare(b.actor.name));
+}
+
+/** Rows that start ticked: every one that is not already wearing our current art (from the Vault or our Lost Mine pack). */
+export const defaultTicks = (rows) => new Set(rows.filter((r) => r.status !== "ours" && r.status !== "pack").map((r) => r.actor.id));
+
+/**
+ * Put our art on each row, one after the other; a failure is kept and the rest go on. `deps` lets tests stand in for
+ * Foundry. Returns { actors, placed, failed: [{ actor, error }] }.
+ */
+export async function applyRows(rows, scenes, { onProgress, ...deps } = {}) {
+  const dl = deps.download ?? download, have = deps.downloaded ?? downloaded, put = deps.applyArt ?? applyArt, got = deps.isDownloaded ?? isDownloaded;
+  const out = { actors: 0, placed: 0, failed: [] };
+  let i = 0;
+  for (const { actor, c } of rows) {
+    onProgress?.(++i, rows.length);
+    try {
+      if (!got(c, await have())) await dl(c);
+      out.placed += await put(c, actor, scenes, await have());
+      out.actors++;
+    } catch (error) { out.failed.push({ actor, error }); }
+  }
+  return out;
+}
+
 export class VaultApp extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
     id: `${ID}-vault`,
@@ -35,16 +77,16 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     position: { width: 1000, height: 720 },
   };
 
-  state = { tab: "browse", text: "", book: "", adventure: "", type: "", size: "", inWorld: false, slug: null, actorText: "", busy: false };
+  state = { tab: "browse", text: "", book: "", adventure: "", type: "", size: "", inWorld: false, slug: null, actorText: "", busy: false, scan: null, ticked: new Set(), progress: "" };
 
   async _renderHTML() {
     const [list, have] = await Promise.all([loadCatalog(), downloaded()]);
     const root = document.createElement("div");
     root.className = "ddt-vault-root";
-    const tabs = [["browse", "fa-images", "Tab.Browse"], ["modules", "fa-puzzle-piece", "Tab.Modules"]];
+    const tabs = [["browse", "fa-images", "Tab.Browse"], ["scan", "fa-magnifying-glass", "Tab.Scan"], ["modules", "fa-puzzle-piece", "Tab.Modules"]];
     root.innerHTML = `<style>${STYLE}</style>
       <nav class="ddt-vault-tabs" role="tablist">${tabs.map(([t, icon, label]) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${this.state.tab === t}"><i class="fa-solid ${icon}" inert></i> ${esc(L(label))}</button>`).join("")}</nav>
-      ${this.state.tab === "browse" ? this.#browse(list, have) : this.#modules()}
+      ${this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.#modules()}
       <p class="ddt-vault-notice hint">${esc(L("Notice"))}</p>`;
     return root;
   }
@@ -112,6 +154,41 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
   }).join("") || `<li class="hint">${esc(L(s.actorText ? "Apply.NoHits" : "Apply.NoMatch"))}</li>`}</ul>`;
   }
 
+  /** The scan results, rebuilt from the world each render so statuses follow applies and restores. */
+  #scanRows(list) {
+    const bySlug = new Map(list.map((c) => [c.slug, c]));
+    const wanted = new Map((this.state.scan ?? []).map((id) => [id, true]));
+    return scanActors(list, game.actors.contents.filter((a) => wanted.has(a.id)), game.scenes.contents).filter((r) => bySlug.has(r.c.slug));
+  }
+
+  #scan(list) {
+    const s = this.state, rows = s.scan ? this.#scanRows(list) : [];
+    const ticked = rows.filter((r) => s.ticked.has(r.actor.id));
+    const applyN = ticked.filter((r) => r.status !== "ours").length, restoreN = ticked.filter((r) => r.actor.flags?.[ID]?.previous).length;
+    const off = s.busy ? "disabled" : "";
+    const art = (r) => (r.actor.img || "icons/svg/mystery-man.svg");
+    const head = ["Tick", "Current", "Ours", "Actor", "Creature", "Placed", "Status"].map((k) => `<th scope="col">${esc(L(`Scan.Head.${k}`))}</th>`).join("");
+    return `<section class="ddt-vault-scan">
+      <p>${esc(L("Scan.Intro"))}</p>
+      <div class="ddt-vault-actions">
+        <button type="button" data-action="scan" ${off}><i class="fa-solid fa-magnifying-glass" inert></i> ${esc(L("Scan.Button"))}</button>
+        ${rows.length ? `<button type="button" data-action="scan-all" ${off}>${esc(L("Scan.SelectAll"))}</button>
+        <button type="button" data-action="scan-none" ${off}>${esc(L("Scan.UnselectAll"))}</button>
+        <button type="button" data-action="scan-apply" ${off || applyN ? off : "disabled"}><i class="fa-solid fa-wand-magic-sparkles" inert></i> ${esc(L("Scan.Apply", { count: applyN }))}</button>
+        <button type="button" data-action="scan-restore" ${off || restoreN ? off : "disabled"}><i class="fa-solid fa-rotate-left" inert></i> ${esc(L("Scan.Restore", { count: restoreN }))}</button>` : ""}
+      </div>
+      <p class="hint" aria-live="polite">${esc(s.progress || (s.scan ? L("Scan.Found", { count: rows.length }) : ""))}</p>
+      ${s.scan && !rows.length ? `<p class="hint">${esc(L("Scan.None"))}</p>` : ""}
+      ${rows.length ? `<div class="ddt-vault-scan-table"><table><thead><tr>${head}</tr></thead><tbody>${rows.map((r) => `<tr class="ddt-vault-scan-${r.status}">
+        <td><input type="checkbox" data-scan-tick="${esc(r.actor.id)}" ${s.ticked.has(r.actor.id) ? "checked" : ""} ${off} aria-label="${esc(L("Scan.TickNamed", { actor: r.actor.name }))}"></td>
+        <td><img src="${esc(art(r))}" alt="" width="40" height="40" loading="lazy"></td>
+        <td><img src="${esc(thumb(r.c))}" alt="" width="40" height="40" loading="lazy"></td>
+        <td>${esc(r.actor.name)}</td><td>${esc(r.c.name)}</td><td>${r.placed}</td>
+        <td>${esc(L(`Scan.Status.${r.status}`))}</td></tr>`).join("")}</tbody></table></div>` : ""}
+      <p class="hint">${esc(L("Scan.Hint"))}</p>
+    </section>`;
+  }
+
   #modules() {
     const icon = { ok: "fa-circle-check", warn: "fa-triangle-exclamation", missing: "fa-circle-xmark" };
     return `<section class="ddt-vault-modules"><p>${esc(L("Modules.Intro"))}</p><table><thead><tr><th scope="col">${esc(L("Modules.Head.State"))}</th><th scope="col">${esc(L("Modules.Head.Module"))}</th><th scope="col">${esc(L("Modules.Head.Why"))}</th><th scope="col">${esc(L("Modules.Head.Link"))}</th></tr></thead><tbody>${moduleStatus().map((m) => `<tr class="ddt-vault-row-${m.state}">
@@ -141,6 +218,9 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       if (t.type === "search" && e.type === "change") return; // typing already re-rendered
       this.state[t.dataset.filter] = t.type === "checkbox" ? t.checked : t.value;
       if (t.type === "search") this.#soon(); else this.render();
+    } else if (t.dataset.scanTick != null && e.type === "change") {
+      this.state.ticked[t.checked ? "add" : "delete"](t.dataset.scanTick);
+      this.render();
     } else if (t.dataset.actorSearch != null && e.type === "input") {
       this.state.actorText = t.value;
       this.#soon();
@@ -185,6 +265,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
         ui.notifications.info(L("Update.Done", { actors, placed }));
       });
     }
+    if (b.dataset.action?.startsWith("scan")) return this.#scanClick(b.dataset.action, list);
     if (!c) return;
     await this.#busy(async () => {
       if (b.dataset.action === "copy") {
@@ -218,6 +299,44 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
         ui.notifications.info(L("Apply.Restored", { actor: actor.name, placed }));
       }
     });
+  }
+
+  async #scanClick(action, list) {
+    const s = this.state;
+    if (action === "scan") {
+      return this.#busy(async () => {
+        const rows = scanActors(list, game.actors.contents, game.scenes.contents);
+        s.scan = rows.map((r) => r.actor.id);
+        s.ticked = defaultTicks(rows);
+        s.progress = "";
+      });
+    }
+    const rows = this.#scanRows(list);
+    if (action === "scan-all") { s.ticked = defaultTicks(rows); return this.render(); }
+    if (action === "scan-none") { s.ticked = new Set(); return this.render(); }
+    if (action === "scan-apply") {
+      const todo = rows.filter((r) => s.ticked.has(r.actor.id) && r.status !== "ours");
+      return this.#busy(async () => {
+        const out = await applyRows(todo, game.scenes.contents, { onProgress: (n, total) => { s.progress = L("Scan.Progress", { n, total }); this.render(); } });
+        s.progress = "";
+        ui.notifications.info(L("Scan.Done", { actors: out.actors, placed: out.placed }));
+        if (out.failed.length) {
+          for (const f of out.failed) console.error(`${ID} |`, f.actor.name, f.error);
+          ui.notifications.warn(L("Scan.Failed", { count: out.failed.length, names: out.failed.map((f) => f.actor.name).join(", ") }));
+        }
+        s.ticked = new Set([...s.ticked].filter((id) => out.failed.some((f) => f.actor.id === id)));
+      });
+    }
+    if (action === "scan-restore") {
+      const todo = rows.filter((r) => s.ticked.has(r.actor.id) && r.actor.flags?.[ID]?.previous);
+      return this.#busy(async () => {
+        let actors = 0, placed = 0;
+        for (const r of todo) {
+          try { placed += await restoreArt(r.actor, game.scenes.contents); actors++; s.ticked.delete(r.actor.id); } catch (err) { console.error(`${ID} |`, err); ui.notifications.warn(L("Scan.Failed", { count: 1, names: r.actor.name })); }
+        }
+        ui.notifications.info(L("Scan.Restored", { actors, placed }));
+      });
+    }
   }
 
   /** Run one action with the buttons disabled; report a failure instead of throwing. */
@@ -277,6 +396,13 @@ const STYLE = `
 .ddt-vault-actors img { border:none; object-fit:contain; }
 .ddt-vault-actors button { width:auto; flex:0 0 auto; }
 .ddt-vault-ok { color:#4caf50; }
+.ddt-vault-scan { display:flex; flex-direction:column; gap:6px; flex:1; min-height:0; }
+.ddt-vault-scan p { margin:0; }
+.ddt-vault-scan-table { overflow:auto; flex:1; min-height:0; }
+.ddt-vault-scan table { width:100%; }
+.ddt-vault-scan td, .ddt-vault-scan th { padding:3px 6px; text-align:start; vertical-align:middle; }
+.ddt-vault-scan img { border:none; object-fit:contain; }
+tr.ddt-vault-scan-ours td { opacity:0.7; }
 .ddt-vault-modules table { width:100%; }
 .ddt-vault-modules td, .ddt-vault-modules th { padding:6px; vertical-align:top; text-align:start; }
 tr.ddt-vault-row-ok i { color:#4caf50; }

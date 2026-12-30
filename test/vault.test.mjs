@@ -271,3 +271,47 @@ test("check again: reads the live catalog now, counts new and repainted tokens, 
   served = live2;
   assert.deepEqual([(await cat.checkCatalogNow()).added, (await cat.checkCatalogNow()).changed], [0, 0]);
 });
+
+test("scan matcher: names, aliases, accents, bracket suffixes and trailing numbers; anything else is no match", () => {
+  const list = [{ slug: "goblin", name: "Goblin", also: ["Gobelin Éclaireur"] }, { slug: "owlbear", name: "Owlbear", also: [] }];
+  const m = (n) => cat.matchCreature(list, n)?.slug ?? null;
+  assert.equal(m("goblin"), "goblin");
+  assert.equal(m("GOBELIN eclaireur"), "goblin", "alias, accents and case ignored");
+  assert.equal(m("Goblin (Warrior)"), "goblin");
+  assert.equal(m("Goblin 2"), "goblin");
+  assert.equal(m("Goblin (Warrior) 12"), "goblin");
+  assert.equal(m("Owlbear #3"), "owlbear");
+  assert.equal(m("Goblin Boss"), null);
+  assert.equal(m("Goblins"), null);
+  assert.equal(m(""), null);
+});
+
+test("scan: ours is shown but unticked; new and newer-art rows start ticked", () => {
+  const list = [{ slug: "goblin", name: "Goblin", also: [], rev: "r2" }, { slug: "owlbear", name: "Owlbear", also: [], rev: "r1" }];
+  const mk = (id, name, flags = {}) => ({ id, name, flags: { "ddt-vault": flags } });
+  const actors = [mk("1", "Owlbear 2"), mk("2", "Goblin", { art: "goblin", rev: "r1" }), mk("3", "Goblin (Archer)", { art: "goblin", rev: "r2" }), mk("4", "Bob")];
+  const scene = { tokens: [{ actorId: "1" }, { actorId: "1" }, { actorId: "3" }] };
+  const rows = vault.scanActors(list, actors, [scene]);
+  assert.deepEqual(rows.map((r) => [r.actor.id, r.status, r.placed]), [["2", "newer", 0], ["3", "ours", 1], ["1", "new", 2]]);
+  assert.deepEqual([...vault.defaultTicks(rows)].sort(), ["1", "2"]);
+  // Art from our Lost Mine pack counts as ours: shown, not ticked.
+  const packActor = { id: "9", name: rows[0].c.name, img: "modules/ddt-lmop/assets/tokens/x-token.png", prototypeToken: { texture: { src: "modules/ddt-lmop/assets/tokens/x-token.webm" } }, flags: {} };
+  const packRows = vault.scanActors(list, [packActor], []);
+  assert.equal(packRows[0].status, "pack");
+  assert.equal(vault.defaultTicks(packRows).size, 0);
+});
+
+test("scan apply: downloads what is missing, and one failure does not stop the rest", async () => {
+  const c = (slug) => ({ slug, name: slug });
+  const rows = ["a", "b", "c"].map((id) => ({ actor: { id, name: id }, c: c(id) }));
+  const downloads = [], progress = [];
+  const out = await vault.applyRows(rows, [], {
+    isDownloaded: (x) => x.slug === "c", downloaded: async () => new Set(),
+    download: async (x) => { downloads.push(x.slug); },
+    applyArt: async (x) => { if (x.slug === "b") throw new Error("boom"); return 2; },
+    onProgress: (n, total) => progress.push([n, total]),
+  });
+  assert.deepEqual(downloads, ["a", "b"]);
+  assert.deepEqual(progress, [[1, 3], [2, 3], [3, 3]]);
+  assert.deepEqual({ actors: out.actors, placed: out.placed, failed: out.failed.map((f) => f.actor.id) }, { actors: 2, placed: 4, failed: ["b"] });
+});

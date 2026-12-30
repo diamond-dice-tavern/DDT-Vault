@@ -6,7 +6,26 @@
     "Notice": "Diamond Dice Tavern Vault is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.",
     "Tab": {
       "Browse": "Browse",
+      "Scan": "Scan",
       "Modules": "Your modules"
+    },
+    "Scan": {
+      "Intro": "Find every actor in your world whose name matches one of our creatures (extra words in brackets and trailing numbers are ignored), and put our art on them in one go.",
+      "Button": "Scan my world",
+      "SelectAll": "Select all",
+      "UnselectAll": "Unselect all",
+      "Apply": "Apply to {count} selected",
+      "Restore": "Put the old art back ({count})",
+      "Found": "{count} actor(s) found.",
+      "None": "No actor in your world matches one of our creatures.",
+      "Progress": "Applying {n} of {total}…",
+      "Done": "Put our art on {actors} actor(s) and {placed} placed token(s).",
+      "Failed": "{count} actor(s) could not be changed: {names}. See the console (F12) for the reason.",
+      "Restored": "Put the old art back on {actors} actor(s) and {placed} placed token(s).",
+      "TickNamed": "Select {actor}",
+      "Hint": "Only actors in your world are scanned in this version; compendiums come later. Your original art is kept, so it can be put back.",
+      "Head": { "Tick": "Select", "Current": "Now", "Ours": "Ours", "Actor": "Actor", "Creature": "Creature", "Placed": "Placed tokens", "Status": "Status" },
+      "Status": { "new": "New", "newer": "Newer art", "ours": "Ours", "pack": "Ours (Lost Mine pack)" }
     },
     "Filter": {
       "Search": "Search",

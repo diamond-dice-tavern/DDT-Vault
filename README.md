@@ -8,11 +8,12 @@ Free animated token art for official D&D monsters and SRD vehicles, for Foundry 
 - **Put it on your actors:** actors with the creature's name come first, or search your Actors tab for any other. The old art is kept, so you can put it back.
 - **Vehicles:** the SRD ships and the Apparatus of the Crab as long, animated top-down tokens (oars rowing, sails stirring). **Import with our art** copies the vehicle from your own dnd5e compendium into your world wearing our token, ready for riders when Rideable is installed.
 - **Always current:** the token list is read live from the Vault's server, so new tokens show up without a module update (offline, the list inside the module is used). When a token is repainted, actors wearing the old version get an **Update art** button; nothing changes until you press it.
+- **Scan:** one button finds every actor in your world that matches one of our creatures (also with a "(Warrior)" suffix or a trailing number), lists them with their current and our art and how many tokens are placed, and puts our art on all the ticked ones. Everything not already ours starts ticked; the old art can be put back.
 - **Your modules:** a checklist of what the Vault can use in your world.
 
 Actors imported from D&D Beyond get their art back from it on the next import: apply ours again afterwards.
 
-Scanning your world and compendiums to replace art in bulk comes in a later version.
+Scanning compendiums comes in a later version.
 
 ## Install
 

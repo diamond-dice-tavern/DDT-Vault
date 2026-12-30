@@ -103,6 +103,28 @@ export const outdated = (c, actor) => actor?.flags?.[ID]?.art === c.slug && !!ac
 /** Every name a creature answers to, folded (accents and case ignored). */
 export const namesOf = (c) => new Set([c.name, ...(c.also ?? [])].map(fold));
 
+/** Folded name -> creature for the whole catalog (the first creature wins a shared name). */
+export function nameIndex(list) {
+  const index = new Map();
+  for (const c of list) for (const n of namesOf(c)) if (!index.has(n)) index.set(n, c);
+  return index;
+}
+
+/**
+ * The catalog creature an actor name stands for, or null. Accents and case are ignored; a name or alias matches, and so
+ * does the name with a trailing "(Warrior)" style suffix and/or a trailing number ("Goblin 2", "Goblin #2") removed.
+ * Pass a prebuilt `index` (nameIndex) when matching many names.
+ */
+export function matchCreature(list, name, index = nameIndex(list)) {
+  const n = fold(name);
+  const noParen = (x) => x.replace(/\s*\([^)]*\)\s*$/, "").trim();
+  const noNum = (x) => x.replace(/\s+#?\d+$/, "").trim();
+  for (const cand of [n, noParen(n), noNum(n), noNum(noParen(n)), noParen(noNum(n))]) {
+    if (cand && index.has(cand)) return index.get(cand);
+  }
+  return null;
+}
+
 /**
  * Filter the catalog. `f`: { text, book, adventure, type, size, inWorld } where inWorld is a Set of folded world actor
  * names (or null). Text matches any of the creature's names.
