@@ -192,6 +192,11 @@ async function makeScene(def, ctx) {
   await scene.deleteEmbeddedDocuments("Region", scene.regions.filter(ours).map((r) => r.id));
   const { sceneX: dx, sceneY: dy } = scene.dimensions ?? { sceneX: 0, sceneY: 0 };
   await scene.createEmbeddedDocuments("Wall", (def.walls ?? []).map((w) => ({ ...w, c: [w.c[0] + dx, w.c[1] + dy, w.c[2] + dx, w.c[3] + dy], flags: tag })));
+  // KNOWN, NOT PREVENTED (first import logged 19 x "Cannot read properties of undefined (reading 'between')"): AmbientLight
+  // _isLightSourceDisabled() calls canvas.darknessLevel.between(...), and darknessLevel is still undefined while the canvas
+  // is drawing the scene that was just made (Foundry draws a new scene when it is the viewed one, e.g. after the previous
+  // scene's draw was interrupted). The lights are created with their final data and the error is harmless: the next draw
+  // is clean. Not reproducible without a live world, and we never activate or view the scenes, so nothing here avoids it.
   await scene.createEmbeddedDocuments("AmbientLight", (def.lights ?? []).map((l) => ({ ...l, x: l.x + dx, y: l.y + dy, flags: tag })));
   const have = new Set(scene.tokens.map((t) => t.flags?.[ID]?.source));
   const tokens = [];
