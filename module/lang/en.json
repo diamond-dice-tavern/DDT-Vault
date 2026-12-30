@@ -212,6 +212,37 @@
         "adventure": "Adventure"
       },
       "Keys": "↑ ↓ to move · Enter to pick · Esc to close"
+    },
+    "Forge": {
+      "Tab": "Forge",
+      "Intro": "Type who you need, like \"a nervous halfling smuggler, level 4\" or \"pack of 4 frost wolves\", and the Forge makes ready actors in your world: a base from your own SRD compendium, scaled to the level, with a name, a quirk and the best matching token.",
+      "Placeholder": "a nervous halfling smuggler, level 4",
+      "PreviewButton": "Preview",
+      "Understood": "Understood as (change anything)",
+      "Chip": { "Base": "Base creature", "Cr": "Challenge rating", "Count": "How many", "Flavour": "Flavour", "Size": "Size" },
+      "None": "none",
+      "Kept": "Kept as description: {words}",
+      "NoBase": "No SRD base fits that. Type a base creature name (for example Guard, Mage or Wolf) in the first box above.",
+      "Tokens": "Tokens",
+      "Preview": "{name}: {base}, challenge rating {cr}, size {size}.",
+      "Closest": "Nothing fits well, so this is the closest token: {name}.",
+      "NoToken": "No token fits. The actor is still made, with the default art.",
+      "Exact": "exact match",
+      "Create": "Create",
+      "Reroll": "Re-roll",
+      "Undo": "Undo ({count})",
+      "Undone": "Removed {count} actor(s).",
+      "Made": "Made {count}: {names}. Token: {token}.",
+      "Notes": "Vault Forge notes",
+      "Request": "Request: {text}",
+      "Base": "Base: {base}, challenge rating {from} moved to {to}.",
+      "Capped": "The move was limited to {max} challenge ratings from the base.",
+      "Delta": "Changes: hit points {hp}, armour class {ac}, attack bonus {attack}, save DC {dc}, damage per hit {damage}.",
+      "Counts": "{attacks} attack(s) and {saves} save power(s) adjusted.",
+      "Flavour": "Added {type} damage to attacks and resistance to {type}.",
+      "Leader": "Leader of the group: one step above the others.",
+      "Size": "Size changed to {size}.",
+      "Later": "Version 1 makes NPCs and creatures only. Items, spells and player characters come later."
     }
   }
 }
