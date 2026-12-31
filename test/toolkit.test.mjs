@@ -283,5 +283,17 @@ test("window footer: one small line, sized to its text, never stretched", () => 
   assert.match(rule, /flex:\s*none/);
   assert.match(rule, /font-size:\s*10px/);
   assert.doesNotMatch(rule, /min-height|(?<!line-)height:\s*\d/);
-  assert.match(src.match(/\.ddt-vault-root\s*\{[^}]*\}/)[0], /position:\s*relative;[^}]*overflow:\s*clip/, "an anchor or focus scroll cannot slide the root up and leave a band under the footer");
+  assert.match(src.match(/\.ddt-vault-main\s*\{[^}]*\}/)[0], /position:\s*relative;[^}]*overflow:\s*clip/, "an anchor or focus scroll cannot slide the root up and leave a band under the footer");
+  assert.match(src, /root\.className = "ddt-vault-root ddt-vault-main"/);
+});
+
+test("the shared root class never clips: Report, Automation and Wards windows reuse it and must scroll while the Vault is open", () => {
+  const src = fs.readFileSync(new URL("../module/scripts/vault.mjs", import.meta.url), "utf8");
+  const rule = src.match(/\.ddt-vault-root\s*\{([^}]*)\}/)[1];
+  assert.doesNotMatch(rule, /overflow|(?<![\w-])height\s*:/);
+  for (const f of ["report", "automation", "wards"]) {
+    const other = fs.readFileSync(new URL(`../module/scripts/${f}.mjs`, import.meta.url), "utf8");
+    assert.match(other, /class="ddt-vault-root/, `${f} still shares the root class`);
+    assert.doesNotMatch(other, /ddt-vault-main/, `${f} is not held to its window's height`);
+  }
 });
