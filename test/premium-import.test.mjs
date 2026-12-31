@@ -1587,3 +1587,19 @@ test("Update and Reset texts say plainly what is refreshed and what is kept", ()
   assert.match(all, /refreshes the pack's walls, lights and roofs \(doors you opened or locked stay as they are\)/);
   assert.match(all, /puts the pack's walls, lights and roofs back as we made them/);
 });
+
+test("levels: a pin on a level is created on it, at that level's elevation; a pin naming an unknown level is refused", async () => {
+  reset();
+  const b = levelBundle();
+  b.journal = [{ key: "gm", name: "GM note", pages: [{ name: "Act 1", html: "<p>x</p>" }] }];
+  b.scenes[0].notes = [{ name: "Floor", x: 10, y: 10, page: "Act 1" }, { name: "Bridge", x: 20, y: 20, page: "Act 1", level: UP }];
+  assert.ok(pi.validBundle(b, pack));
+  assert.deepEqual(pi.unknownFields(b), []);
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  const notes = world.scenes[0].notes;
+  const bridge = notes.find((n) => n.text === "Bridge"), floor = notes.find((n) => n.text === "Floor");
+  assert.deepEqual([...bridge.levels], [UP]); assert.equal(bridge.elevation, 20);
+  assert.ok(!floor.levels || [...floor.levels].length === 0, "a pin with no level is left as it was");
+  const bad = structuredClone(b); bad.scenes[0].notes[1].level = "nope"; assert.ok(!pi.validBundle(bad, pack));
+  const bad2 = structuredClone(b); bad2.scenes[0].notes[1].level = 5; assert.ok(!pi.validBundle(bad2, pack));
+});
