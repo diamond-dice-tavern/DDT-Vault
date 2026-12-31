@@ -13,7 +13,7 @@ const isO = (v) => v && typeof v === "object" && !Array.isArray(v);
 // Like Foundry's update: objects merge into what is there; a ForcedReplacement operator replaces that key wholesale (the legacy "==key" is not modelled).
 const FR = { create: (value) => ({ __forced: value }) };
 const setAt = (o, path, v) => { const ks = path.split("."), last = ks.pop(), host = ks.reduce((x, k) => (x[k] ??= {}), o);
-  if (isO(v) && "__forced" in v) host[last] = v.__forced; else if (isO(v) && isO(host[last]) && ks[0] !== undefined) host[last] = { ...host[last], ...v }; else host[last] = v; };
+  if (last.startsWith("-=")) delete host[last.slice(2)]; else if (isO(v) && "__forced" in v) host[last] = v.__forced; else if (isO(v) && isO(host[last]) && ks[0] !== undefined) host[last] = { ...host[last], ...v }; else host[last] = v; };
 const EMBED = { Item: "items", Wall: "walls", AmbientLight: "lights", Region: "regions", Token: "tokens", Level: "levels", JournalEntryPage: "pages", Note: "notes", Tile: "tiles", Drawing: "drawings" };
 function collection(world, name, extra = {}) {
   const docs = world[name] = [];
@@ -1831,4 +1831,99 @@ test("itemEdits flags: unknownFields names a stray field of an item edit", () =>
   const b = fieldBundle();
   b.actors.push({ key: "v", srd: "Dragon", overrides: { itemEdits: [BREATH_EDIT, { name: "Bite", description: "x", mystery: 1 }] } });
   assert.deepEqual(pi.unknownFields(b), [`actors[${b.actors.length - 1}].overrides.itemEdits[1].mystery`]);
+});
+
+// ---- Update (keep) refreshes the pack's own items' fx flags ----
+const FX1 = { "*": { cast: "bolt.one" } }, FX2 = { "*": { cast: "bolt.two", sound: "sound.two" } };
+const fxBundle = (fx) => {
+  const b = gBundle();
+  for (const k of ["book", "staff"]) b.items.find((i) => i.key === k).data.flags = fx ? { "ddt-vault": { fx }, autoanimations: AA_OFF } : {};
+  return b;
+};
+const wItem = (name) => world.items.find((i) => i.name === name);
+const aItem = (name) => world.actors.find((a) => a.name === "Gatekeeper").items.find((i) => i.name === name);
+
+test("fx refresh: a fresh import stamps pack fx on bundle items and on build-actor items", async () => {
+  reset();
+  await pi.importPack(gPack, { fetcher: fetcherFor(fxBundle(FX1)) });
+  for (const it of [wItem("Book"), aItem("Staff")]) {
+    const f = it.flags["ddt-vault"];
+    assert.deepEqual(f.fx, FX1);
+    assert.equal(f.fxFromPack, "demo");
+    assert.equal(f.fxPackHash, pi.fxHash(FX1));
+    assert.deepEqual(it.flags.autoanimations, AA_OFF);
+  }
+});
+
+test("fx refresh: Update replaces unedited pack fx wholesale on bundle items and build-actor items", async () => {
+  reset();
+  await pi.importPack(gPack, { fetcher: fetcherFor(fxBundle(FX1)) });
+  await pi.importPack(gPack, { fetcher: fetcherFor(fxBundle(FX2)) });
+  for (const it of [wItem("Book"), aItem("Staff")]) {
+    assert.deepEqual(it.flags["ddt-vault"].fx, FX2, "no stale step left");
+    assert.equal(it.flags["ddt-vault"].fxPackHash, pi.fxHash(FX2));
+    assert.deepEqual(it.flags.autoanimations, AA_OFF);
+  }
+});
+
+test("fx refresh: Update gives an item with no fx the bundle's, and touches nothing else of it", async () => {
+  reset();
+  await pi.importPack(gPack, { fetcher: fetcherFor(fxBundle(null)) });
+  wItem("Book").system.note = "gm wrote this"; aItem("Staff").system.note = "gm wrote this";
+  await pi.importPack(gPack, { fetcher: fetcherFor(fxBundle(FX1)) });
+  for (const it of [wItem("Book"), aItem("Staff")]) { assert.deepEqual(it.flags["ddt-vault"].fx, FX1); assert.equal(it.system.note, "gm wrote this"); }
+});
+
+test("fx refresh: a hand-edited pack fx flag is kept and logged once", async () => {
+  reset();
+  await pi.importPack(gPack, { fetcher: fetcherFor(fxBundle(FX1)) });
+  const EDITED = { "*": { cast: "bolt.gm" } };
+  wItem("Book").flags["ddt-vault"].fx = EDITED; aItem("Staff").flags["ddt-vault"].fx = EDITED;
+  const logs = [], info = console.info; console.info = (m) => logs.push(String(m));
+  try { await pi.importPack(gPack, { fetcher: fetcherFor(fxBundle(FX2)) }); } finally { console.info = info; }
+  for (const it of [wItem("Book"), aItem("Staff")]) { assert.deepEqual(it.flags["ddt-vault"].fx, EDITED); assert.equal(it.flags["ddt-vault"].fxPackHash, pi.fxHash(FX1)); }
+  assert.equal(logs.filter((l) => l.includes("Staff")).length, 1);
+});
+
+test("fx refresh: fx the GM set themselves (no fxFromPack) is kept", async () => {
+  reset();
+  await pi.importPack(gPack, { fetcher: fetcherFor(fxBundle(null)) });
+  const GM = { "*": { cast: "mine" } };
+  for (const it of [wItem("Book"), aItem("Staff")]) it.flags["ddt-vault"] = { ...it.flags["ddt-vault"], fx: GM };
+  await pi.importPack(gPack, { fetcher: fetcherFor(fxBundle(FX1)) });
+  for (const it of [wItem("Book"), aItem("Staff")]) { assert.deepEqual(it.flags["ddt-vault"].fx, GM); assert.equal(it.flags["ddt-vault"].fxFromPack, undefined); assert.equal(it.flags.autoanimations, undefined); }
+});
+
+test("fx refresh: fx the bundle dropped is removed when unedited (with the opt-out the pack set), kept when edited or the GM's", async () => {
+  reset();
+  await pi.importPack(gPack, { fetcher: fetcherFor(fxBundle(FX1)) });
+  aItem("Staff").flags["ddt-vault"].fx = { "*": { cast: "gm" } }; // edited
+  await pi.importPack(gPack, { fetcher: fetcherFor(fxBundle(null)) });
+  const book = wItem("Book").flags;
+  assert.equal(book["ddt-vault"].fx, undefined);
+  assert.equal(book["ddt-vault"].fxFromPack, undefined);
+  assert.equal(book["ddt-vault"].fxPackHash, undefined);
+  assert.equal(book.autoanimations, undefined, "the opt-out the pack set goes with it");
+  assert.equal(book["ddt-vault"].pack, "demo", "the pack stamp stays");
+  assert.deepEqual(aItem("Staff").flags["ddt-vault"].fx, { "*": { cast: "gm" } });
+  assert.deepEqual(aItem("Staff").flags.autoanimations, AA_OFF);
+});
+
+test("fx refresh: a GM's own opt-out stays when removed pack fx never set one", async () => {
+  reset();
+  const b = fxBundle(FX1); delete b.items[0].data.flags.autoanimations;
+  await pi.importPack(gPack, { fetcher: fetcherFor(b) });
+  wItem("Book").flags.autoanimations = { killAnim: false, version: 5 };
+  await pi.importPack(gPack, { fetcher: fetcherFor(fxBundle(null)) });
+  assert.equal(wItem("Book").flags["ddt-vault"].fx, undefined);
+  assert.deepEqual(wItem("Book").flags.autoanimations, { killAnim: false, version: 5 });
+});
+
+test("fx refresh: Reset to ours still rebuilds the items with the bundle's fx", async () => {
+  reset();
+  await pi.importPack(gPack, { fetcher: fetcherFor(fxBundle(FX1)) });
+  wItem("Book").flags["ddt-vault"].fx = { "*": { cast: "gm" } };
+  await pi.importPack(gPack, { fetcher: fetcherFor(fxBundle(FX2)), reset: true });
+  assert.deepEqual(wItem("Book").flags["ddt-vault"].fx, FX2);
+  assert.deepEqual(aItem("Staff").flags["ddt-vault"].fx, FX2);
 });

@@ -376,7 +376,9 @@ const mine = (d, pack, source) => d.flags?.[ID]?.source === source && (d.flags?.
 const fold = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const stamp = (pack, source, rev) => ({ [ID]: { ...(pack ? { pack } : {}), source, ...(rev ? { rev } : {}) } });
 /** flags with our stamp added inside the ddt-vault namespace, keeping the document's own ddt-vault flags (an item light, a note). */
-const stamped = (flags, pack, source) => ({ ...(flags ?? {}), [ID]: { ...(flags?.[ID] ?? {}), ...stamp(pack, source)[ID] } });
+const stamped = (flags, pack, source) => ({ ...(flags ?? {}), [ID]: { ...(flags?.[ID] ?? {}), ...stamp(pack, source)[ID],
+  // an item the bundle gives an fx flag is marked as pack-written (what an Update compares against), and so is the AA opt-out that came with it
+  ...(flags?.[ID]?.fx !== undefined ? { fxFromPack: pack, fxPackHash: fxHash(flags[ID].fx), ...(flags.autoanimations !== undefined ? { aaFromPack: true } : {}) } : {}) } });
 
 /** The SRD actor's data from the GM's compendium. Throws a readable error when the pack or the actor is missing. */
 async function srdData(recipe, name) {
@@ -406,6 +408,50 @@ const pcContext = (name, ctx) => ({
 const ART = { actor: ["name", "img", "prototypeToken.texture.src"], item: ["name", "img"], scene: ["name"] };
 const dig = (o, path) => path.split(".").reduce((v, k) => v?.[k], o);
 const pick = (o, fields) => Object.fromEntries(fields.map((f) => [f, dig(o, f)]).filter(([, v]) => v !== undefined));
+/**
+ * Update (keep): the update for one existing item so its fx flag and AA opt-out follow the bundle's copy `want` (null: nothing
+ * to change). Pack-written fx (fxFromPack names this pack, fxPackHash still matches what is there) is replaced wholesale, or
+ * removed when the bundle no longer has it; fx the GM set (no fxFromPack) or edited (hash differs) is left and logged once per
+ * item name (a GM-set one silently). A flag from before the stamp whose fx equals the bundle's is adopted. Nothing else of the item is touched.
+ */
+function fxRefreshUp(doc, want, slug, warned) {
+  const w = want?.flags?.[ID], c = doc.flags?.[ID], FR = globalThis.foundry?.data?.operators?.ForcedReplacement;
+  if (!want || (w?.fx === undefined && c?.fx === undefined)) return null;
+  const mineFx = c?.fx !== undefined && c.fxFromPack === slug;
+  if (mineFx && c.fxPackHash !== undefined && c.fxPackHash !== fxHash(c.fx)) {
+    if (!warned.has(doc.name)) { warned.add(doc.name); console.info(`${ID} | ${doc.name}: fx flag was edited by hand, left as it is`); }
+    return null;
+  }
+  const u = {};
+  if (w?.fx !== undefined) {
+    const h = fxHash(w.fx);
+    if (c?.fx !== undefined && !mineFx) {
+      if (c.fxFromPack || fxHash(c.fx) !== h) return null; // the GM's own (or another pack's)
+      u[`flags.${ID}.fxFromPack`] = slug; u[`flags.${ID}.fxPackHash`] = h; // from before the stamp and identical: adopted
+    } else if (!mineFx || c.fxPackHash !== h || (c.fxPackHash === undefined && fxHash(c.fx) !== h)) {
+      if (FR?.create) u[`flags.${ID}.fx`] = FR.create(structuredClone(w.fx)); else u[`flags.${ID}.==fx`] = structuredClone(w.fx);
+      u[`flags.${ID}.fxFromPack`] = slug; u[`flags.${ID}.fxPackHash`] = h;
+    }
+    if (want.flags.autoanimations !== undefined) {
+      if ((c?.fx === undefined || mineFx) && JSON.stringify(doc.flags?.autoanimations) !== JSON.stringify(want.flags.autoanimations)) { u["flags.autoanimations"] = structuredClone(want.flags.autoanimations); u[`flags.${ID}.aaFromPack`] = true; }
+    } else if (c?.aaFromPack) { u["flags.-=autoanimations"] = null; u[`flags.${ID}.-=aaFromPack`] = null; }
+  } else if (mineFx) { // the bundle's item no longer has fx: unedited pack fx goes, with the opt-out only if the pack set it
+    u[`flags.${ID}.-=fx`] = null; u[`flags.${ID}.-=fxFromPack`] = null; u[`flags.${ID}.-=fxPackHash`] = null;
+    if (c.aaFromPack) { u["flags.-=autoanimations"] = null; u[`flags.${ID}.-=aaFromPack`] = null; }
+  }
+  return Object.keys(u).length ? u : null;
+}
+
+/** keep mode, build actors: each of the actor's items whose name a bundle item (`wanted`, the new actor data's items) shares gets fxRefreshUp. */
+async function refreshOwnFx(actor, wanted, slug) {
+  const ups = [], warned = new Set();
+  for (const it of actor.items) {
+    const u = fxRefreshUp(it, (wanted ?? []).find((x) => x.name === it.name), slug, warned);
+    if (u) ups.push({ _id: it.id, ...u });
+  }
+  if (ups.length) await actor.updateEmbeddedDocuments("Item", ups);
+}
+
 /** A short content hash (53-bit, hex) so the world setting keeps a fingerprint of a page, never its text. */
 export function hashText(str) {
   let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
@@ -438,6 +484,7 @@ async function makeActor(data, { pack, source, rev, pregen, recorded = null, kee
   const ok = (a) => (pack == null ? true : recorded ? recorded.includes(a.id) : safeToAdopt(a));
   const old = pregen ? null : game.actors.find((a) => mine(a, pack, source) && !a.flags?.[ID]?.theirs && ok(a));
   if (!old) { const made = await Actor.create({ ...data, flags }); written?.(pick(data, ART.actor)); return made; }
+  if (keep && pack) await refreshOwnFx(old, data.items, pack); // the pack's own items follow the new bundle's effects, the GM's never overwritten
   if (keep && !prev && seed) { written?.(pick(old, ART.actor)); return old; } // first Update after an older import: the current values become the baseline, nothing is overwritten
   if (keep) { // Update: the GM's actor keeps its stats, items, name, biography and ownership; only art it still has as we wrote it is refreshed
     const { up, w } = refreshed(old, ART.actor, data, prev);
@@ -833,6 +880,7 @@ export async function importPack(pack, { fetcher, onProgress, reset = false } = 
     if (old && keep) {
       const { up, w } = refreshed(old, ART.item, data, wprev[wk]);
       if ("img" in up && data.flags[ID].icon) up[`flags.${ID}.icon`] = data.flags[ID].icon; // a refreshed animated img keeps its still beside it
+      Object.assign(up, fxRefreshUp(old, data, pack.slug, new Set()) ?? {});
       if (Object.keys(up).length) await old.update(up);
       wset(wk)(w); ids[it.key] = old.id;
     } else {
