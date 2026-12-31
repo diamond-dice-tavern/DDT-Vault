@@ -87,6 +87,9 @@ export function deliveryChoice(pack, record, pending) {
   return { modes, mode: modes.includes(wanted) ? wanted : "download" };
 }
 
+/** The pregenerated heroes one imported pack made (a row's Assign players offers only these). */
+export const packPregenIds = (actors, slug) => actors.filter((a) => a.flags?.[ID]?.pack === slug && a.flags?.[ID]?.pregen === true).map((a) => a.id);
+
 /** The "Adventures" library: one row per pack of the free index. Optional fields: category, description, sizeMB, order, pregens, delivery. records: the world's pack records (guide, mode); delivery: pending choices by slug. */
 export function adventuresSection({ packs = [], folders = [], busy = "", busySlug = null, lmop = false, records = {}, delivery = {} } = {}) {
   const rows = sortPacks(packs).map((p) => {
@@ -111,9 +114,9 @@ export function adventuresSection({ packs = [], folders = [], busy = "", busySlu
         ${typeof p.notice === "string" && p.notice ? `<p class="ddt-vault-tk-notice">${esc(p.notice)}</p>` : ""}
       </div>
       <div class="ddt-vault-tk-adv-act">
-        <button type="button" data-action="tk-adv-import" data-pack="${esc(p.slug)}" aria-describedby="ddt-tk-adv-${esc(p.slug)}"${st.disabled ? " disabled" : ""}>${esc(label)}</button>
-        ${done && rec?.guide ? `<button type="button" data-action="tk-adv-guide" data-pack="${esc(p.slug)}" aria-describedby="ddt-tk-adv-${esc(p.slug)}"><i class="fa-solid fa-compass" inert></i> ${esc(L("Toolkit.Adventures.OpenGuide"))}</button>` : ""}
-        ${done && p.pregens ? `<button type="button" data-action="tk-assign" aria-describedby="ddt-tk-adv-${esc(p.slug)}">${esc(L("Toolkit.Assign.Button"))}</button>` : ""}
+        <button type="button" data-action="tk-adv-import" data-pack="${esc(p.slug)}" aria-label="${esc(L("Toolkit.Adventures.ImportAria", { action: label, name: p.name }))}"${st.disabled ? " disabled" : ""}>${esc(label)}</button>
+        ${done && rec?.guide ? `<button type="button" data-action="tk-adv-guide" data-pack="${esc(p.slug)}" aria-label="${esc(L("Toolkit.Adventures.GuideAria", { name: p.name }))}"><i class="fa-solid fa-compass" inert></i> ${esc(L("Toolkit.Adventures.OpenGuide"))}</button>` : ""}
+        ${done && p.pregens ? `<button type="button" data-action="tk-assign" data-pack="${esc(p.slug)}" aria-label="${esc(L("Toolkit.Adventures.AssignAria", { name: p.name }))}">${esc(L("Toolkit.Assign.Button"))}</button>` : ""}
       </div>
     </li>`;
   }).join("");

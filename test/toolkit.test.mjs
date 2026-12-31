@@ -121,7 +121,7 @@ test("adventures library: every pack of the index is listed in order, with its o
   const packs = [P("lmop", { order: 2, category: "official", description: "Goblins and a lost mine.", sizeMB: 410 }), P("dawnkeeper", { order: 1, category: "starter", pregens: true, rev: "r5" }), P("zed")];
   const folders = [...F("dawnkeeper", "r4"), ...F("lmop", "r2")];
   const html = tk.toolkitTab({ gm: true, patron: pt, adventures: { packs, folders } });
-  assert.deepEqual([...html.matchAll(/data-pack="([a-z]+)"/g)].map((m) => m[1]), ["dawnkeeper", "lmop", "zed"], "order field first, then name");
+  assert.deepEqual([...html.matchAll(/data-action="tk-adv-import" data-pack="([a-z]+)"/g)].map((m) => m[1]), ["dawnkeeper", "lmop", "zed"], "order field first, then name");
   assert.match(html, /Update available/);
   assert.match(html, /Imported, revision r2/);
   assert.match(html, /Not imported/);
@@ -134,6 +134,17 @@ test("adventures library: every pack of the index is listed in order, with its o
   const assign = [...html.matchAll(/data-action="tk-assign"/g)].length;
   assert.equal(assign, 2, "one Assign players on the card list's own card plus the dawnkeeper row (it has pregens and is imported)");
   assert.doesNotMatch(html, /Needs a linked Patreon[^<]*<\/p>\s*<button[^>]*tk-adv/, "no Patreon gate");
+});
+
+test("adventures row: Assign players carries its pack, and every row button's name says which pack (a11y)", () => {
+  const packs = [P("dawnkeeper", { name: "Dawnkeeper", pregens: true, rev: "r5" })];
+  const html = tk.adventuresSection({ packs, folders: F("dawnkeeper", "r5"), records: { dawnkeeper: { guide: { title: "g", stages: [] } } } });
+  assert.match(html, /data-action="tk-assign" data-pack="dawnkeeper" aria-label="Assign players for Dawnkeeper"/);
+  assert.match(html, /data-action="tk-adv-import" data-pack="dawnkeeper" aria-label="Import again \(resets it to ours\): Dawnkeeper"/);
+  assert.match(html, /data-action="tk-adv-guide" data-pack="dawnkeeper" aria-label="Open the guide for Dawnkeeper"/);
+  const actors = [{ id: "a1", type: "character", flags: { "ddt-vault": { pack: "dawnkeeper", pregen: true } } }, { id: "a2", type: "npc", flags: { "ddt-vault": { pack: "dawnkeeper" } } },
+    { id: "a3", type: "character", flags: { "ddt-vault": { pack: "other", pregen: true } } }, { id: "a4", type: "character", flags: {} }];
+  assert.deepEqual(tk.packPregenIds(actors, "dawnkeeper"), ["a1"], "only that pack's pregens are offered");
 });
 
 test("adventures library: empty index says so, players do not see it, busy pack is disabled", () => {

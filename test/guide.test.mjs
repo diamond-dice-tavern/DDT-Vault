@@ -123,6 +123,16 @@ test("PackGuideWindow: GM only, needs a guide in the record; ticks are saved to 
   assert.deepEqual(store.packs.demo.ticks, ["book"]);
 });
 
+test("saveRecord with an updater reads the record at write time, so a tick saved meanwhile is kept", async () => {
+  for (const k of Object.keys(store)) delete store[k];
+  store.packs = { demo: { mode: "download", ticks: ["book"] }, other: { mode: "stream", ticks: ["x"] } };
+  const stale = gd.getRecord("demo");
+  store.packs = { ...store.packs, demo: { ...store.packs.demo, ticks: ["book", "notes"] } }; // another GM ticked "notes"
+  await gd.saveRecord("demo", (cur) => ({ mode: "stream", ticks: cur.ticks }));
+  assert.deepEqual(store.packs.demo.ticks, ["book", "notes"]); assert.equal(stale.ticks.length, 1);
+  assert.equal(store.packs.demo.mode, "stream"); assert.deepEqual(store.packs.other.ticks, ["x"], "other packs untouched");
+});
+
 const pack = (extra = {}) => ({ slug: "demo", name: "Demo Pack", rev: "r1", tier: 0, files: {}, ...extra });
 const folders = [{ flags: { "ddt-vault": { pack: "demo", rev: "r1" } } }];
 

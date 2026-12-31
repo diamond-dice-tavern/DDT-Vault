@@ -7,7 +7,7 @@
  */
 import { ID, L, download, applyArt, downloaded, isDownloaded, makeFolder, vaultFolder, previousArt } from "./catalog.mjs";
 import { fetchPremium, fetchPack } from "./patron.mjs";
-import { validDelivery, validGuide, effectiveMode, pathMap, swapPaths, stepsOf, GUIDE_FIELDS, getRecord, saveRecord } from "./guide-data.mjs";
+import { validDelivery, validGuide, effectiveMode, pathMap, swapPaths, stepsOf, GUIDE_FIELDS, GUIDE_SOURCE, getRecord, saveRecord } from "./guide-data.mjs";
 import { validPcActor, buildPc, finishPc, pickByName, PC_PACKS, PC_TYPES } from "./pregen.mjs";
 
 export const PACK_ROOT = "ddt-vault/packs";
@@ -592,6 +592,19 @@ async function patrolJournal(pack, bundle, folder) {
   } else await JournalEntry.create({ name, folder, ownership: { default: 0 }, pages, flags: stamp(pack.slug, source) });
 }
 
+/**
+ * The pack's guide, kept in the flags of one GM-only journal (not in the world setting, which every client receives on each
+ * change). Updated in place on a new import; removed when the bundle no longer has a guide.
+ */
+async function guideJournal(pack, guide, folder) {
+  const source = GUIDE_SOURCE(pack.slug), old = game.journal.find((d) => mine(d, pack.slug, source));
+  if (!guide) { if (old) await old.delete?.(); return; }
+  const name = `${pack.name}: setup guide (GM)`, data = plain(guide);
+  const pages = [{ name: "Setup guide", type: "text", sort: 0, text: { format: 1, content: "<p>The Vault keeps this pack's setup guide here. Open it from the Vault's Adventures card.</p>" } }];
+  if (old) await old.update({ name, folder, ownership: { default: 0 }, [`flags.${ID}.guide`]: data });
+  else await JournalEntry.create({ name, folder, ownership: { default: 0 }, pages, flags: { [ID]: { ...stamp(pack.slug, source)[ID], guide: data } } });
+}
+
 /** The pack's bundle, fetched and checked. Throws a readable error. */
 async function loadBundle(pack, fetcher) {
   let blob;
@@ -631,8 +644,7 @@ async function copyFiles(pack, bundle, { fetcher, step = () => {} } = {}) {
  */
 export async function importPack(pack, { fetcher, onProgress, delivery } = {}) {
   const bundle = await loadBundle(pack, fetcher);
-  const previous = getRecord(pack.slug);
-  const mode = effectiveMode(bundle, delivery ?? previous?.mode, pack.tier);
+  const mode = effectiveMode(bundle, delivery ?? getRecord(pack.slug)?.mode, pack.tier);
 
   const names = Object.keys(bundle.files), total = names.length + 1 + bundle.items.length + bundle.actors.length + bundle.scenes.length + bundle.journal.length;
   let done = 0;
@@ -745,9 +757,11 @@ export async function importPack(pack, { fetcher, onProgress, delivery } = {}) {
   // The installed revision is kept on the pack's root folders, so a card can tell Import from Update.
   for (const id of Object.values(roots)) await game.folders.find((f) => f.id === id)?.update({ [`flags.${ID}.rev`]: pack.rev });
   const pregens = bundle.actors.filter((r) => r.pregen && actors[r.key]).map((r) => actors[r.key].id);
-  // What the guide window needs later, kept for this world: the guide, the delivery choice, the revision, and the steps already ticked.
+  // What the guide window needs later, kept for this world: the guide in its GM-only journal; in the world setting only the
+  // delivery choice, the revision and the ticks. Ticks are read at write time (a GM may tick a step while the import runs).
+  await guideJournal(pack, bundle.guide ?? null, await folderOf("JournalEntry", null));
   const stepIds = new Set(stepsOf(bundle.guide).map((x) => x.id));
-  await saveRecord(pack.slug, { guide: bundle.guide ?? null, delivery: bundle.delivery ?? null, mode, rev: pack.rev, bundle: pack.files?.bundle ?? null, ticks: (previous?.ticks ?? []).filter((id) => stepIds.has(id)) });
+  await saveRecord(pack.slug, (cur) => ({ guide: null, delivery: bundle.delivery ?? null, mode, rev: pack.rev, bundle: pack.files?.bundle ?? null, ticks: (cur.ticks ?? []).filter((id) => stepIds.has(id)) }));
   return { ...count, sources, pregens, mode, guide: !!bundle.guide };
 }
 
@@ -789,7 +803,7 @@ export async function applyPackArt(pack, target, { fetcher } = {}) {
   return out;
 }
 
-/** Re-point the pack's documents: every image path that is exactly a key of `map` becomes its value. Only documents flagged as the pack's are touched. Returns how many documents changed. */
+/** Re-point the pack's documents: every image path that is exactly a key of `map` becomes its value. Only documents flagged as the pack's, and tokens of the pack's actors, are touched. Returns how many documents changed. */
 async function repoint(slug, map) {
   const own = (d) => d.flags?.[ID]?.pack === slug;
   let n = 0;
@@ -802,16 +816,22 @@ async function repoint(slug, map) {
     const ups = coll.filter(only).map((e) => { const up = swapOf(e, fields); return up && { _id: e.id, ...up }; }).filter(Boolean);
     if (ups.length) { await doc.updateEmbeddedDocuments(type, ups); n++; }
   };
+  // Tokens follow their actor: a token of one of the pack's actors is re-pointed on any scene, the GM's own included
+  // (only its exact old path changes, so a token the GM gave other art keeps it). Other tokens on the GM's scenes are left alone.
+  const packActors = new Set(game.actors.filter(own).map((a) => a.id));
+  const packToken = (t) => own(t) || packActors.has(t.actorId);
   for (const a of game.actors.filter(own)) {
     const up = swapOf(a, ["img", "prototypeToken"]);
     if (up) { await a.update(up); n++; }
     await embedded(a, "Item", a.items, ["img"]);
   }
   for (const i of game.items.filter(own)) { const up = swapOf(i, ["img"]); if (up) { await i.update(up); n++; } }
-  for (const s of game.scenes.filter(own)) {
-    await embedded(s, "Level", s.levels, ["background"]);
-    await embedded(s, "Token", s.tokens, ["texture"], own);
-    await embedded(s, "Tile", s.tiles, ["texture"], own);
+  for (const s of game.scenes) {
+    if (own(s)) {
+      await embedded(s, "Level", s.levels, ["background"]);
+      await embedded(s, "Tile", s.tiles, ["texture"], own);
+    }
+    await embedded(s, "Token", s.tokens ?? [], ["texture"], packToken);
   }
   for (const j of game.journal.filter(own)) await embedded(j, "JournalEntryPage", j.pages, ["src"], (p) => p.type === "image");
   return n;

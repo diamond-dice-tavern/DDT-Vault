@@ -65,6 +65,7 @@ globalThis.game = { user: { isGM: true }, i18n: { localize: (k) => fmt(k), forma
 globalThis.File = class extends Blob { constructor(parts, name, o) { super(parts, o); this.name = name; } };
 
 const pi = await import("../module/scripts/premium-import.mjs");
+const gd = await import("../module/scripts/guide-data.mjs");
 
 const key = (name, ext = "webp") => `t1/packs/demo/${name}-0123456789.${ext}`;
 const bundle = () => ({
@@ -1074,7 +1075,10 @@ test("importPack downloads by default and records the guide, delivery, mode and 
   assert.equal(uploads.length, 2);
   const rec = store.packs.demo;
   assert.equal(rec.mode, "download"); assert.equal(rec.rev, "r1");
-  assert.equal(rec.guide.title, "Demo: setup");
+  assert.equal(rec.guide, undefined, "the guide text is not kept in the world setting");
+  assert.equal(gd.getRecord("demo").guide.title, "Demo: setup", "it is read from the pack's GM-only guide journal");
+  const gj = world.journal.find((j) => j.flags?.["ddt-vault"]?.source === "guide:demo");
+  assert.equal(gj.ownership.default, 0, "the guide journal is for the GM");
   assert.deepEqual(rec.delivery, { modes: ["download", "stream"], default: "download" });
   assert.equal(rec.bundle, "t0/packs/demo/bundle-0123456789.json");
   assert.equal(world.scenes[0].levels[0].background.src, "ddt-vault/packs/demo/map-a-0123456789.webp");
@@ -1093,6 +1097,26 @@ test("importing again keeps the ticked steps that still exist and drops the ones
   store.packs.demo.ticks = ["book", "place", "gone"];
   await pi.importPack(gPack, { fetcher: fetcherFor(gBundle()) });
   assert.deepEqual(store.packs.demo.ticks, ["book", "place"]);
+});
+
+test("a step ticked while an import runs is kept: the record is re-read right before the write", async () => {
+  reset();
+  await pi.importPack(gPack, { fetcher: fetcherFor(gBundle()) });
+  store.packs.demo.ticks = ["book"];
+  let once = false;
+  await pi.importPack(gPack, { fetcher: fetcherFor(gBundle()), onProgress: () => { if (!once) { once = true; store.packs = { ...store.packs, demo: { ...store.packs.demo, ticks: ["book", "place"] } }; } } });
+  assert.deepEqual(store.packs.demo.ticks.sort(), ["book", "place"]);
+});
+
+test("the packs world setting stays small: a large guide is not copied into it, and a second import keeps one guide journal", async () => {
+  reset();
+  const b = gBundle(); b.guide.intro = `<p>${"Long setup text. ".repeat(1000)}</p>`;
+  await pi.importPack(gPack, { fetcher: fetcherFor(b) });
+  await pi.importPack(gPack, { fetcher: fetcherFor(b) });
+  assert.ok(JSON.stringify(store.packs).length < 1024, `packs setting is ${JSON.stringify(store.packs).length} bytes`);
+  assert.equal(world.journal.filter((j) => j.flags?.["ddt-vault"]?.source === "guide:demo").length, 1);
+  assert.match(gd.getRecord("demo").guide.intro, /Long setup text/);
+  await assert.rejects(() => gd.saveRecord("demo", { guide: b.guide }), /guide/, "saveRecord refuses guide text");
 });
 
 test("stream: nothing is copied; scenes, actors, items and journal pages point at the Vault; the record says stream", async () => {
@@ -1169,6 +1193,18 @@ test("switchDelivery: tokens placed on the scene move with it; a mode the pack d
   await assert.rejects(() => pi.switchDelivery(gPack, "stream", { fetcher: fetcherFor(b) }), /does not offer/);
   assert.equal(store.packs.demo.mode, "download");
   await assert.rejects(() => pi.switchDelivery({ ...pack }, "stream", { fetcher: fetcherFor(bundle()) }), /does not offer|free/);
+});
+
+test("switchDelivery also re-points tokens of the pack's actors on the GM's own scenes, and only those", async () => {
+  reset();
+  const f = fetcherFor(gBundle());
+  await pi.importPack(gPack, { delivery: "stream", fetcher: f });
+  const gk = world.actors.find((a) => a.name === "Gatekeeper"), gm = await Actor.create({ name: "GM Own" });
+  const streamed = `${GFREE}t0/packs/demo/gatekeeper-token-0123456789.png`;
+  const mine = await Scene.create({ name: "Mine", tokens: [{ id: "t1", actorId: gk.id, texture: { src: streamed } }, { id: "t2", actorId: gm.id, texture: { src: streamed } }] });
+  await pi.switchDelivery(gPack, "download", { fetcher: f });
+  assert.equal(mine.tokens.find((t) => t.id === "t1").texture.src, "ddt-vault/packs/demo/gatekeeper-token-0123456789.png");
+  assert.equal(mine.tokens.find((t) => t.id === "t2").texture.src, streamed, "a token of the GM's own actor is left alone");
 });
 
 test("placePackTokens puts back only tokens never placed, once, and keeps the GM's moved and deleted ones", async () => {

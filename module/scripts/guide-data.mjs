@@ -127,12 +127,30 @@ export function toggled(guide, ticks, id, on) {
   return [...set];
 }
 
-/** Per-world pack records live in one world setting: { <slug>: { guide, delivery, mode, ticks, rev, bundle } }. GM writes only. */
-export const getRecords = () => game.settings.get(ID, "packs") ?? {};
-export const getRecord = (slug) => getRecords()[slug] ?? null;
+/**
+ * Per-world pack records live in one world setting: { <slug>: { delivery, mode, ticks, rev, bundle } }. GM writes only.
+ * The setting is sent to every client on each change (each tick), so it holds no bulky text: a pack's guide is kept in
+ * the flags of the pack's GM-only guide journal (source "guide:<slug>") and joined in when a record is read. A record
+ * written by an older Vault may still hold its guide; it is used until the next import moves it.
+ */
+export const GUIDE_SOURCE = (slug) => `guide:${slug}`;
+const guideOf = (slug) => globalThis.game?.journal?.find?.((j) => j.flags?.[ID]?.pack === slug && j.flags?.[ID]?.source === GUIDE_SOURCE(slug))?.flags?.[ID]?.guide ?? null;
+const withGuide = (slug, rec) => { const guide = guideOf(slug) ?? rec.guide ?? null; return guide ? { ...rec, guide } : rec; };
+const stored = () => game.settings.get(ID, "packs") ?? {};
+export const getRecords = () => Object.fromEntries(Object.entries(stored()).map(([slug, rec]) => [slug, withGuide(slug, rec ?? {})]));
+export const getRecord = (slug) => { const rec = stored()[slug]; return rec ? withGuide(slug, rec) : null; };
+/**
+ * Merge a patch into one pack's record. patch may be a function of the record as it is at write time (re-read from the
+ * setting right before the write, with nothing awaited between), so a tick saved by another GM meanwhile is kept.
+ * Guide text is refused: it belongs in the guide journal.
+ */
 export async function saveRecord(slug, patch) {
-  const all = { ...getRecords() };
-  all[slug] = { ...(all[slug] ?? {}), ...patch };
+  const all = { ...stored() }, cur = all[slug] ?? {};
+  const p = typeof patch === "function" ? patch(cur) : patch;
+  if (p && Object.hasOwn(p, "guide") && p.guide != null) throw new Error("saveRecord: guide text belongs in the pack's guide journal");
+  const next = { ...cur, ...p };
+  if (next.guide == null) delete next.guide;
+  all[slug] = next;
   await game.settings.set(ID, "packs", all);
-  return all[slug];
+  return next;
 }

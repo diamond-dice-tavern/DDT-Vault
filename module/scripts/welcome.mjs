@@ -4,16 +4,45 @@
  * one claim card; a player's Claim click is only a request over the module socket, and the active GM's client checks it
  * and does the writing (players cannot set ownership). First claim wins. Every hook here returns at once unless the chat
  * card is ours, and non-GM clients never write anything.
+ *
+ * Trust: a chat message's flags are written by its author, so a player can post a card that looks like ours. Nothing is
+ * read from a card's flags. A card counts only when a GM is its author AND the GM's client wrote its entry in the
+ * GM-only world setting `claims` ({ [messageId]: { ids, claims: { [actorId]: { userId, userName, change } } } }). The
+ * heroes on offer, who claimed what and the Undo data all come from that entry, and each hero must still be a pack's
+ * pregen or a player character when it is given. The claimer is the user the server says sent the socket message.
  */
 import { ID, L, esc } from "./catalog.mjs";
 import { buildPlan, applyPlan, undoPlan } from "./assign.mjs";
 
 const CHANNEL = `module.${ID}`;
 const OWNER = 3;
-const replaceOp = (v) => globalThis.foundry?.data?.operators?.ForcedReplacement?.create?.(v) ?? v;
 const gmIds = () => game.users.contents.filter((u) => u.isGM).map((u) => u.id);
 const plainText = (html) => String(html ?? "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 const getFlag = (doc) => doc?.flags?.[ID];
+const CLAIMS_KEY = "claims", KEEP_CARDS = 20;
+/** Only these can be handed out from a claim card: a pack's pregen, or a player-character actor. Never a plain NPC. */
+export const claimable = (actor) => !!actor && (actor.flags?.[ID]?.pregen === true || actor.type === "character");
+/** True when a GM posted this message (only then can it be a claim card). */
+const byGM = (message) => message?.author?.isGM === true;
+const readClaims = () => { try { const v = game.settings.get(ID, CLAIMS_KEY); return v && typeof v === "object" ? v : {}; } catch { return {}; } };
+/** The GM-only entry of a claim card, or null when the card is not a GM's claim card. */
+export function claimEntry(message) {
+  if (!byGM(message) || !getFlag(message)?.claim || typeof message.id !== "string") return null;
+  const e = readClaims()[message.id];
+  return e && Array.isArray(e.ids) ? { ids: e.ids.filter((x) => typeof x === "string"), claims: e.claims && typeof e.claims === "object" ? e.claims : {} } : null;
+}
+/** GM: write one card's entry, re-reading the setting first; the oldest cards are dropped so the setting stays small. */
+async function saveEntry(messageId, entry) {
+  const all = { ...readClaims() };
+  if (entry) { delete all[messageId]; all[messageId] = entry; } else delete all[messageId];
+  const keys = Object.keys(all);
+  for (const k of keys.slice(0, Math.max(0, keys.length - KEEP_CARDS))) delete all[k];
+  await game.settings.set(ID, CLAIMS_KEY, all);
+}
+/** Register the GM-only setting (world scope: only a GM can write it). */
+export function registerClaimSetting() {
+  game.settings.register(ID, CLAIMS_KEY, { scope: "world", config: false, type: Object, default: {}, restricted: true });
+}
 
 /** Species, class and level as one line, and the first lines of the biography as plain text. Missing parts are left out, never invented. */
 export function heroInfo(actor) {
@@ -45,19 +74,23 @@ export function claimCardHtml(actors, claims = {}) {
   const row = (a) => { const c = claims[a.id], { line } = heroInfo(a);
     return `<li><img src="${esc(a.img)}" alt=""><span><strong>${esc(a.name)}</strong>${line ? `<em>${esc(line)}</em>` : ""}</span>${c
       ? `<span class="taken">${esc(L("Assign.ClaimedBy", { player: c.userName }))}</span>`
-      : `<button type="button" data-ddt-claim="${esc(a.id)}">${esc(L("Assign.Claim"))}</button>`}</li>`; };
+      : `<button type="button" data-ddt-claim="${esc(a.id)}" aria-label="${esc(L("Assign.ClaimHero", { actor: a.name }))}">${esc(L("Assign.Claim"))}</button>`}</li>`; };
   return `<div class="ddt-welcome ddt-claim"><style>${STYLE}</style><h3>${esc(L("Assign.ClaimTitle"))}</h3><p>${esc(L("Assign.ClaimIntro"))}</p><ul>${actors.map(row).join("")}</ul></div>`;
 }
 
-/** GM: post the claim card for these heroes. */
+/** GM: post the claim card for these heroes (only pregens and player characters), and record it in the GM-only setting. */
 export async function postClaimCard(actors) {
-  return ChatMessage.create({ content: claimCardHtml(actors), flags: { [ID]: { claim: { ids: actors.map((a) => a.id), claims: {} } } } });
+  if (!game.user?.isGM) return null;
+  const offer = actors.filter(claimable), ids = offer.map((a) => a.id);
+  const message = await ChatMessage.create({ content: claimCardHtml(offer), flags: { [ID]: { claim: { ids } } } });
+  if (message?.id) await saveEntry(message.id, { ids, claims: {} });
+  return message;
 }
 
 const tell = (user, key, data) => ChatMessage.create({ whisper: [user.id], content: `<p class="ddt-welcome-note">${esc(L(key, data))}</p>` });
 const get = { user: (id) => game.users.get(id), actor: (id) => game.actors.get(id) };
 const playerOwns = (actor) => game.users.contents.some((u) => !u.isGM && actor.ownership?.[u.id] === OWNER);
-const redraw = (message, claim) => message.update({ content: claimCardHtml(claim.ids.map((id) => game.actors.get(id)).filter(Boolean), claim.claims), flags: { [ID]: { claim: replaceOp(claim) } } });
+const redraw = (message, entry) => message.update({ content: claimCardHtml(entry.ids.map((id) => game.actors.get(id)).filter(claimable), entry.claims) });
 
 let queue = Promise.resolve();
 /**
@@ -71,28 +104,34 @@ export function handleClaim(req, sender, { message } = {}) {
 }
 async function claimNow(req, sender, message) {
   if (sender?.isGM) return "gm";
-  const claim = getFlag(message)?.claim, actor = get.actor(req?.actorId);
-  if (!sender || !claim || !actor || !claim.ids.includes(actor.id)) return "unknown";
-  if (claim.claims[actor.id] || playerOwns(actor)) { await tell(sender, "Assign.Taken", { actor: actor.name }); return "taken"; }
+  const entry = claimEntry(message), actor = get.actor(req?.actorId);
+  if (!sender || !entry || !actor || !entry.ids.includes(actor.id) || !claimable(actor)) return "unknown";
+  if (entry.claims[actor.id] || playerOwns(actor)) { await tell(sender, "Assign.Taken", { actor: actor.name }); return "taken"; }
   if (sender.character) { await tell(sender, "Assign.HasHero", { actor: sender.character.name }); return "hasHero"; }
+  // The plan is for the socket's sender only: nothing in the request names a user.
   const plan = buildPlan(game.users.contents, [actor], { [sender.id]: actor.id }, { link: false });
   const done = await applyPlan(plan, get);
   if (!done.length) return "unknown";
-  const next = { ids: claim.ids, claims: { ...claim.claims, [actor.id]: { userId: sender.id, userName: sender.name, change: done[0] } } };
-  claim.claims = next.claims;
+  const next = { ids: entry.ids, claims: { ...entry.claims, [actor.id]: { userId: sender.id, userName: sender.name, change: done[0] } } };
+  await saveEntry(message.id, next);
   await redraw(message, next);
   await postWelcome(sender, actor);
   return "ok";
 }
 
-/** GM: take a claim back (Undo for a claim): the old ownership and character return, and the hero is free again. */
+/**
+ * GM: take a claim back (Undo for a claim): the old ownership and character return, and the hero is free again. The Undo
+ * data is the GM-only setting's, recorded by the GM's client at claim time; the card's flags are never read.
+ */
 export async function releaseClaim(message, actorId) {
-  const claim = getFlag(message)?.claim, c = claim?.claims?.[actorId];
-  if (!c) return false;
+  if (!game.user?.isGM) return false;
+  const entry = claimEntry(message), c = entry?.claims?.[actorId];
+  if (!c?.change || c.change.actorId !== actorId || c.change.userId !== c.userId) return false;
   await undoPlan([c.change], get);
-  const claims = { ...claim.claims }; delete claims[actorId];
-  claim.claims = claims;
-  await redraw(message, { ids: claim.ids, claims });
+  const claims = { ...entry.claims }; delete claims[actorId];
+  const next = { ids: entry.ids, claims };
+  await saveEntry(message.id, next);
+  await redraw(message, next);
   return true;
 }
 
@@ -122,12 +161,14 @@ export function registerWelcome() {
       const actor = game.actors.get(b.dataset.ddtOpen);
       if (canOpen(actor, game.user)) actor.sheet.render(true); else ui.notifications.warn(L("Assign.NotYou"));
     }));
+    // A card a player posted is not ours, however it looks: its buttons stay dead.
+    if (f.claim && !byGM(message)) return;
     html.querySelectorAll("[data-ddt-claim]").forEach((b) => b.addEventListener("click", () => {
       if (game.user.isGM) return ui.notifications.info(L("Assign.GMNoClaim"));
       if (!requestClaim(b.dataset.ddtClaim, message.id)) ui.notifications.warn(L("Assign.NoGM"));
       else b.disabled = true;
     }));
-    if (f.claim && game.user.isGM) for (const [id, c] of Object.entries(f.claim.claims ?? {})) {
+    if (f.claim && game.user.isGM) for (const [id, c] of Object.entries(claimEntry(message)?.claims ?? {})) {
       const b = document.createElement("button");
       b.type = "button"; b.textContent = `${L("Assign.Release")}: ${c.userName}`;
       b.addEventListener("click", async () => { if (await releaseClaim(message, id)) ui.notifications.info(L("Assign.Released")); });

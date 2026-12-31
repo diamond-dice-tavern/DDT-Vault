@@ -99,9 +99,10 @@ export class PackGuideWindow extends Base {
 
   static async #tick(_event, target) {
     if (!game.user.isGM) return;
-    const rec = getRecord(this.slug);
-    if (!rec?.guide) return;
-    await saveRecord(this.slug, { ticks: toggled(rec.guide, rec.ticks ?? [], target.dataset.step, target.checked) });
+    const guide = getRecord(this.slug)?.guide;
+    if (!guide) return;
+    // Ticks are toggled on the record as it is at write time, so another GM's tick saved meanwhile is kept.
+    await saveRecord(this.slug, (cur) => ({ ticks: toggled(guide, cur.ticks ?? [], target.dataset.step, target.checked) }));
     return this.render();
   }
 

@@ -12,10 +12,10 @@ import { getRecords, getRecord } from "./guide-data.mjs";
 import { openAssign } from "./assign.mjs";
 import { registerWards, WardWindow, isPackScene } from "./wards.mjs";
 import { registerLights } from "./lights.mjs";
-import { registerWelcome } from "./welcome.mjs";
+import { registerWelcome, registerClaimSetting } from "./welcome.mjs";
 import { decksTab, decksInput, decksClick, newDecks, DECKS_STYLE } from "./decks.mjs";
 import { AutomationWindow, BACKUP_KEY } from "./automation.mjs";
-import { toolkitTab, TOOLKIT_STYLE, target as toolkitTarget, wardActor } from "./toolkit.mjs";
+import { toolkitTab, TOOLKIT_STYLE, target as toolkitTarget, wardActor, packPregenIds } from "./toolkit.mjs";
 import { listActorPacks, compScanHtml, compScanAction, sourceSwitch } from "./compendium-scan.mjs";
 import { status as patronStatus, unlocked, link as patronLink, check as patronCheck, unlink as patronUnlink, autoCheck, loadPremium, resetPremium, loadFree } from "./patron.mjs";
 
@@ -432,6 +432,11 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const tk = b.dataset.action?.startsWith("tk-") ? toolkitTarget(b.dataset.action) : null;
     if (tk?.adventure) return this.#importPack(b.dataset.pack, true);
     if (tk?.guide) return PackGuideWindow.show(b.dataset.pack);
+    if (tk?.assign && b.dataset.pack) {
+      // A pack row's Assign players offers that pack's own pregens only.
+      const ids = packPregenIds(game.actors.contents, b.dataset.pack);
+      return ids.length ? openAssign({ actorIds: ids }) : ui.notifications.warn(L("Guide.NoPregens"));
+    }
     if (tk) return this.#openTool(tk);
     const list = await loadCatalog();
     const c = this.state.tab === "patron" ? (await loadPremium()).creatures.find((x) => x.slug === this.state.slug) : list.find((x) => x.slug === this.state.slug);
@@ -779,10 +784,13 @@ Hooks.once("init", () => {
   });
   // The Patreon pass is this browser's own (a client setting): it is never sent to players or saved in the world.
   game.settings.register(ID, "patron", { scope: "client", config: false, type: Object, default: {} });
-  // Per world, one record per imported pack: its guide, art delivery mode (download or stream) and ticked steps. GM writes only.
+  // Per world, one record per imported pack: art delivery mode (download or stream), revision and ticked steps; the guide
+  // itself is in the pack's GM-only guide journal so this setting stays small. GM writes only.
   game.settings.register(ID, "packs", { scope: "world", config: false, type: Object, default: {}, restricted: true });
   // The last Automation check apply (old values, for Undo). World scope, so any GM can undo it.
   game.settings.register(ID, BACKUP_KEY, { scope: "world", config: false, type: Object, default: {}, restricted: true });
+  // Claim cards: who claimed which hero and the Undo data, written by the GM's client only (players can forge chat flags, not this).
+  registerClaimSetting();
   game.settings.registerMenu(ID, "vault", {
     name: "DDTVAULT.Title", label: "DDTVAULT.Open", hint: "DDTVAULT.Hint",
     icon: "fa-solid fa-vault", type: VaultApp, restricted: true,

@@ -484,6 +484,7 @@
       "ClaimTitle": "Choose your hero",
       "ClaimIntro": "Press Claim on the character you want to play. First come, first served; each player takes one.",
       "Claim": "Claim",
+      "ClaimHero": "Claim {actor}",
       "ClaimedBy": "Played by {player}",
       "Taken": "Too late: {actor} was already taken. Pick another from the card.",
       "HasHero": "You already have a hero ({actor}). Ask your GM if you want to switch.",
@@ -525,6 +526,9 @@
         "Cat": { "starter": "Starter", "official": "Official adventure" },
         "OpenGuide": "Open guide",
         "DeliveryLabel": "Art for {name}",
+        "ImportAria": "{action}: {name}",
+        "GuideAria": "Open the guide for {name}",
+        "AssignAria": "Assign players for {name}",
         "Switching": "Switching art...",
         "LmopNote": "The separate Diamond Dice Tavern Stage for Lost Mine of Phandelver module is active in this world."
       },
