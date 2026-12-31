@@ -7,6 +7,7 @@
  */
 import { ID, L, download, applyArt, downloaded, isDownloaded, makeFolder, vaultFolder, previousArt } from "./catalog.mjs";
 import { fetchPremium, fetchPack } from "./patron.mjs";
+import { validDelivery, validGuide, effectiveMode, pathMap, swapPaths, stepsOf, GUIDE_FIELDS, getRecord, saveRecord } from "./guide-data.mjs";
 import { validPcActor, buildPc, finishPc, pickByName, PC_PACKS, PC_TYPES } from "./pregen.mjs";
 
 export const PACK_ROOT = "ddt-vault/packs";
@@ -119,6 +120,8 @@ export function validBundle(b, pack) {
   if (b.srdItems != null && !validSrdItems(b.srdItems)) return false;
   if (!b.actors.every(validActorExtras)) return false;
   const pageNames = new Set(b.journal.flatMap((j) => (Array.isArray(j.pages) ? j.pages : []).map((p) => p?.name)));
+  if (b.delivery != null && !validDelivery(b.delivery)) return false;
+  if (b.guide != null && !validGuide(b.guide, { scenes: new Set(b.scenes.map((s) => s?.key)), journals: new Set(b.journal.map((j) => j.key)), actors: new Set(b.actors.map((a) => a.key)) })) return false;
   return b.actors.every((a) => validRecipe(a) || validPcActor(a)) && b.scenes.every((s) => validScene(s, actorKeys, pageNames, b.files)) && b.scenes.every((s) => typeof s.name === "string" && typeof s.background === "string" && s.background in b.files
     && Number.isFinite(s.width) && Number.isFinite(s.height)) && b.items.every((i) => isObj(i.data)) && b.journal.every((j) => Array.isArray(j.pages) && j.pages.every(validPage));
 }
@@ -129,7 +132,10 @@ export function validBundle(b, pack) {
  */
 export function unknownFields(b) {
   const out = [], K = (o, known, at) => { for (const k of Object.keys(o ?? {})) if (!known.includes(k)) out.push(`${at}.${k}`); };
-  K(b, ["schema", "slug", "name", "tier", "files", "folders", "items", "actors", "scenes", "journal", "srdItems"], "bundle");
+  K(b, ["schema", "slug", "name", "tier", "files", "folders", "items", "actors", "scenes", "journal", "srdItems", "guide", "delivery"], "bundle");
+  K(b.delivery, GUIDE_FIELDS.delivery, "delivery");
+  K(b.guide, GUIDE_FIELDS.guide, "guide");
+  (b.guide?.stages ?? []).forEach((st, i) => { K(st, GUIDE_FIELDS.stage, `guide.stages[${i}]`); (st.steps ?? []).forEach((p, j) => { K(p, GUIDE_FIELDS.step, `guide.stages[${i}].steps[${j}]`); K(p.action, GUIDE_FIELDS.action, `guide.stages[${i}].steps[${j}].action`); }); });
   (b.folders ?? []).forEach((f, i) => K(f, ["key", "type", "name"], `folders[${i}]`));
   (b.items ?? []).forEach((x, i) => K(x, ["key", "data", "folder"], `items[${i}]`));
   (b.actors ?? []).forEach((a, i) => {
@@ -331,6 +337,34 @@ function pinLink(page, gmOnly) {
   return (entry?.ownership?.default ?? 0) < 1;
 }
 
+/**
+ * Create a scene's tokens and the creatures of its wake groups that were never placed. Tokens the GM deleted stay deleted:
+ * every source id ever placed is recorded in a scene flag, and only ids never placed are added. A token whose actor is
+ * not in the world yet is skipped and not recorded, so it can be placed later. Returns how many tokens were made.
+ */
+async function placeSceneTokens(scene, def, { pack, actorOf }) {
+  const { sceneX: dx, sceneY: dy } = scene.dimensions ?? { sceneX: 0, sceneY: 0 };
+  const have = new Set(scene.tokens.map((t) => t.flags?.[ID]?.source).filter(Boolean));
+  const before = scene.flags?.[ID]?.placed ?? [], seen = new Set([...have, ...before]);
+  const tokens = [];
+  const place = async (actorKey, x, y, hidden, source2, extra = {}, unlinked = false, t = {}) => {
+    if (seen.has(source2)) return;
+    const actor = actorOf(actorKey);
+    if (!actor) return;
+    const td = (await actor.getTokenDocument({ hidden })).toObject(), size = (td.width ?? 1) * 100;
+    seen.add(source2);
+    tokens.push({ ...td, ...(unlinked ? { actorLink: false } : {}), ...(t.as ? { name: t.as } : {}), ...(t.elevation != null ? { elevation: t.elevation } : {}),
+      ...(t.rotation != null ? { rotation: t.rotation } : {}), ...(t.light ? { light: { ...(td.light ?? {}), ...plain(t.light), ...(t.light.animation ? { animation: { ...(td.light?.animation ?? {}), ...t.light.animation } } : {}) } } : {}), x: x + dx - size / 2, y: y + dy - size / 2, hidden, flags: { ...td.flags, [ID]: { pack, source: source2, ...extra } } });
+  };
+  for (const [i, t] of (def.tokens ?? []).entries()) await place(t.actor, t.x, t.y, !!t.hidden, `token:${def.key}:${i}`, {}, !!t.unlinked, t);
+  for (const g of def.groups ?? []) {
+    for (const [i, c] of g.creatures.entries()) await place(c.actor, c.x, c.y, true, `wake:${def.key}:${g.id}:${i}`, { wakeGroup: g.id, wakeLabel: String(g.label ?? "") }, true);
+  }
+  if (tokens.length) await scene.createEmbeddedDocuments("Token", tokens);
+  await scene.update({ [`flags.${ID}.placed`]: [...seen].filter(Boolean) });
+  return tokens.length;
+}
+
 async function makeScene(def, ctx) {
   const { pack, folder, paths, actorOf, pages = {} } = ctx, source = `scene:${def.key}`, bg = paths[def.background];
   const tag = { [ID]: { pack, source } };
@@ -364,29 +398,14 @@ async function makeScene(def, ctx) {
   // scene's draw was interrupted). The lights are created with their final data and the error is harmless: the next draw
   // is clean. Not reproducible without a live world, and we never activate or view the scenes, so nothing here avoids it.
   await scene.createEmbeddedDocuments("AmbientLight", (def.lights ?? []).map((l) => ({ ...l, x: l.x + dx, y: l.y + dy, flags: tag })));
-  // Tokens the GM deleted stay deleted: every source id ever placed is recorded in a scene flag, and only ids never placed are added.
-  const have = new Set(scene.tokens.map((t) => t.flags?.[ID]?.source).filter(Boolean));
-  const before = scene.flags?.[ID]?.placed ?? [], seen = new Set([...have, ...before]);
-  const tokens = [];
-  const place = async (actorKey, x, y, hidden, source2, extra = {}, unlinked = false, t = {}) => {
-    if (seen.has(source2)) return;
-    const actor = actorOf(actorKey);
-    if (!actor) return;
-    const td = (await actor.getTokenDocument({ hidden })).toObject(), size = (td.width ?? 1) * 100;
-    seen.add(source2);
-    tokens.push({ ...td, ...(unlinked ? { actorLink: false } : {}), ...(t.as ? { name: t.as } : {}), ...(t.elevation != null ? { elevation: t.elevation } : {}),
-      ...(t.rotation != null ? { rotation: t.rotation } : {}), ...(t.light ? { light: { ...(td.light ?? {}), ...plain(t.light), ...(t.light.animation ? { animation: { ...(td.light?.animation ?? {}), ...t.light.animation } } : {}) } } : {}), x: x + dx - size / 2, y: y + dy - size / 2, hidden, flags: { ...td.flags, [ID]: { pack, source: source2, ...extra } } });
-  };
-  for (const [i, t] of (def.tokens ?? []).entries()) await place(t.actor, t.x, t.y, !!t.hidden, `token:${def.key}:${i}`, {}, !!t.unlinked, t);
+  await placeSceneTokens(scene, def, { pack, actorOf });
   const regions = [];
   for (const g of def.groups ?? []) {
-    for (const [i, c] of g.creatures.entries()) await place(c.actor, c.x, c.y, true, `wake:${def.key}:${g.id}:${i}`, { wakeGroup: g.id, wakeLabel: String(g.label ?? "") }, true);
     const [x, y, w, h] = g.trigger;
     regions.push({ name: `Wake: ${g.id}`, color: "#6b3fa0", visibility: 0, flags: tag,
       shapes: [{ type: "rectangle", x: x + dx, y: y + dy, width: w, height: h, anchorX: 0, anchorY: 0, rotation: 0 }],
       behaviors: [{ name: "Wake the group", type: "executeScript", flags: { [ID]: { wakeGroup: g.id } }, system: { events: ["tokenEnter"], source: wakeScript(g.id) } }] });
   }
-  if (tokens.length) await scene.createEmbeddedDocuments("Token", tokens);
   // Map pins: a note per entry, linked to the imported journal page of that name (a pin whose page is missing is a text pin).
   const pins = (def.notes ?? []).map((n) => ({ x: n.x + dx, y: n.y + dy, text: n.name, fontSize: 32, iconSize: 40, texture: { src: "icons/svg/book.svg" },
     ...(pinLink(pages[n.page], n.gmOnly) ? { entryId: pages[n.page].entryId, pageId: pages[n.page].pageId } : {}), global: false, flags: { [ID]: { pack, source: `note:${def.key}`, ...(n.gmOnly ? { gmOnly: true } : {}) } } }));
@@ -397,7 +416,7 @@ async function makeScene(def, ctx) {
   }
   if (pins.length) await scene.createEmbeddedDocuments("Note", pins);
   // Patrols and the party's start are stored on the scene for a GM to read; nothing here runs them.
-  await scene.update({ [`flags.${ID}.placed`]: [...seen].filter(Boolean), [`flags.${ID}.patrols`]: plain(def.patrols ?? []), [`flags.${ID}.partyStart`]: plain(start) });
+  await scene.update({ [`flags.${ID}.patrols`]: plain(def.patrols ?? []), [`flags.${ID}.partyStart`]: plain(start) });
   if (regions.length) await scene.createEmbeddedDocuments("Region", regions);
   return scene;
 }
@@ -418,29 +437,25 @@ async function patrolJournal(pack, bundle, folder) {
   } else await JournalEntry.create({ name, folder, ownership: { default: 0 }, pages, flags: stamp(pack.slug, source) });
 }
 
-/**
- * Import a whole pack: images first, then folders, items, actors, scenes and the journal. onProgress(done, total) after
- * each step. Returns the counts made or updated.
- */
-export async function importPack(pack, { fetcher, onProgress } = {}) {
+/** The pack's bundle, fetched and checked. Throws a readable error. */
+async function loadBundle(pack, fetcher) {
   let blob;
   try { blob = await fetchPack(pack, "bundle", { fetcher }); }
   catch (e) { throw new Error(L(e.message === "relink" ? "Import.Relink" : e.message === "tier" ? "Import.Tier" : "Import.Network", { name: pack.name, reason: e.message }), { cause: e }); }
   let bundle;
   try { bundle = JSON.parse(await blob.text()); } catch { bundle = null; }
   if (!validBundle(bundle, pack)) throw new Error(L("Import.BadBundle", { name: pack.name }));
+  return bundle;
+}
 
-  const names = Object.keys(bundle.files), total = names.length + 1 + bundle.items.length + bundle.actors.length + bundle.scenes.length + bundle.journal.length;
-  let done = 0;
-  const step = () => onProgress?.(++done, total);
+/** Copy the bundle's files into the world's data folder (the ones already there are skipped). step() after each file. */
+async function copyFiles(pack, bundle, { fetcher, step = () => {} } = {}) {
   const FP = foundry.applications.apps.FilePicker.implementation, dir = `${PACK_ROOT}/${pack.slug}`;
   await makeFolder(dir);
   let present;
   try { present = new Set((await FP.browse("data", dir)).files.map((f) => decodeURIComponent(f.split("/").pop()))); } catch { present = new Set(); }
-  const paths = {};
-  for (const name of names) {
-    const key = bundle.files[name], file = key.split("/").pop();
-    paths[name] = `${dir}/${file}`;
+  for (const key of Object.values(bundle.files)) {
+    const file = key.split("/").pop();
     if (!present.has(file)) {
       let data;
       try { data = await fetchPack({ tier: pack.tier, files: { f: key } }, "f", { fetcher }); }
@@ -451,6 +466,25 @@ export async function importPack(pack, { fetcher, onProgress } = {}) {
     }
     step();
   }
+}
+
+/**
+ * Import a whole pack: images first, then folders, items, actors, scenes and the journal. onProgress(done, total) after
+ * each step. delivery "download" copies the art into the world's data folder; "stream" copies nothing and points every
+ * document at the Vault's own address (free packs whose bundle offers it; anything else downloads). Without a choice the
+ * mode this world used last is kept, else the bundle's default. Returns the counts made or updated, and the mode.
+ */
+export async function importPack(pack, { fetcher, onProgress, delivery } = {}) {
+  const bundle = await loadBundle(pack, fetcher);
+  const previous = getRecord(pack.slug);
+  const mode = effectiveMode(bundle, delivery ?? previous?.mode, pack.tier);
+
+  const names = Object.keys(bundle.files), total = names.length + 1 + bundle.items.length + bundle.actors.length + bundle.scenes.length + bundle.journal.length;
+  let done = 0;
+  const step = () => onProgress?.(++done, total);
+  const paths = pathMap(bundle, pack.slug, mode, PACK_ROOT);
+  if (mode === "download") await copyFiles(pack, bundle, { fetcher, step });
+  else for (const _n of names) step();
 
   const roots = {}, subs = {};
   const rootOf = async (type) => (roots[type] ??= (await ensureFolder(type, pack.name, null, { pack: pack.slug })).id);
@@ -550,5 +584,90 @@ export async function importPack(pack, { fetcher, onProgress } = {}) {
   // The installed revision is kept on the pack's root folders, so a card can tell Import from Update.
   for (const id of Object.values(roots)) await game.folders.find((f) => f.id === id)?.update({ [`flags.${ID}.rev`]: pack.rev });
   const pregens = bundle.actors.filter((r) => r.pregen && actors[r.key]).map((r) => actors[r.key].id);
-  return { ...count, sources, pregens };
+  // What the guide window needs later, kept for this world: the guide, the delivery choice, the revision, and the steps already ticked.
+  const stepIds = new Set(stepsOf(bundle.guide).map((x) => x.id));
+  await saveRecord(pack.slug, { guide: bundle.guide ?? null, delivery: bundle.delivery ?? null, mode, rev: pack.rev, bundle: pack.files?.bundle ?? null, ticks: (previous?.ticks ?? []).filter((id) => stepIds.has(id)) });
+  return { ...count, sources, pregens, mode, guide: !!bundle.guide };
+}
+
+/** The world's actor for a bundle actor key: the GM's own one our art was put on, else the one the pack built. */
+const packActor = (slug) => (key) => game.actors.find((a) => mine(a, slug, `actor:${key}`) && a.flags?.[ID]?.theirs) ?? game.actors.find((a) => mine(a, slug, `actor:${key}`));
+
+/**
+ * Guide action placeTokens: put back the tokens of one imported scene that were never placed (their actor was not in the
+ * world then). Tokens the GM moved or deleted are left as they are. Returns how many tokens were made.
+ */
+export async function placePackTokens(pack, sceneKey, { fetcher } = {}) {
+  const bundle = await loadBundle(pack, fetcher);
+  const def = bundle.scenes.find((s) => s.key === sceneKey);
+  if (!def) throw new Error(L("Guide.NoScene", { name: pack.name, key: sceneKey }));
+  const scene = game.scenes.find((s) => mine(s, pack.slug, `scene:${sceneKey}`));
+  if (!scene) throw new Error(L("Guide.NotImported", { name: pack.name, scene: def.name }));
+  return placeSceneTokens(scene, def, { pack: pack.slug, actorOf: packActor(pack.slug) });
+}
+
+/**
+ * Guide action applyArt: our portrait and token on the GM's own actors that match the pack's creatures (theirs first, the
+ * same rule as the import). Their stats and items are never touched; their old art is kept so it can be put back. Pregens
+ * are the players' characters and are skipped. target: "*" or one actor key. Returns { dressed: [actor names], missing: [recipe names] }.
+ */
+export async function applyPackArt(pack, target, { fetcher } = {}) {
+  const bundle = await loadBundle(pack, fetcher);
+  const list = (target === "*" ? bundle.actors : bundle.actors.filter((a) => a.key === target));
+  if (!list.length) throw new Error(L("Guide.NoActor", { name: pack.name, key: target }));
+  const paths = pathMap(bundle, pack.slug, getRecord(pack.slug)?.mode ?? "download", PACK_ROOT), ctx = { path: (n) => paths[n] };
+  const folder = (await ensureFolder("Actor", pack.name, null, { pack: pack.slug })).id;
+  const out = { dressed: [], missing: [] };
+  for (const r of list.filter((x) => !x.pregen && validRecipe(x) && (x.overrides?.img || x.overrides?.token?.src))) {
+    const theirs = await findTheirs(r, r.key, pack.slug, folder);
+    if (!theirs) { out.missing.push(r.overrides?.name ?? r.key); continue; }
+    await dressTheirs(theirs.actor, r, ctx, pack.slug, r.key);
+    out.dressed.push(theirs.actor.name);
+  }
+  return out;
+}
+
+/** Re-point the pack's documents: every image path that is exactly a key of `map` becomes its value. Only documents flagged as the pack's are touched. Returns how many documents changed. */
+async function repoint(slug, map) {
+  const own = (d) => d.flags?.[ID]?.pack === slug;
+  let n = 0;
+  const swapOf = (doc, fields) => {
+    const o = doc.toObject(), up = {};
+    for (const f of fields) { const r = swapPaths(o[f], map); if (r.changed) up[f] = r.value; }
+    return Object.keys(up).length ? up : null;
+  };
+  const embedded = async (doc, type, coll, fields, only = () => true) => {
+    const ups = coll.filter(only).map((e) => { const up = swapOf(e, fields); return up && { _id: e.id, ...up }; }).filter(Boolean);
+    if (ups.length) { await doc.updateEmbeddedDocuments(type, ups); n++; }
+  };
+  for (const a of game.actors.filter(own)) {
+    const up = swapOf(a, ["img", "prototypeToken"]);
+    if (up) { await a.update(up); n++; }
+    await embedded(a, "Item", a.items, ["img"]);
+  }
+  for (const i of game.items.filter(own)) { const up = swapOf(i, ["img"]); if (up) { await i.update(up); n++; } }
+  for (const s of game.scenes.filter(own)) {
+    await embedded(s, "Level", s.levels, ["background"]);
+    await embedded(s, "Token", s.tokens, ["texture"], own);
+    await embedded(s, "Tile", s.tiles, ["texture"], own);
+  }
+  for (const j of game.journal.filter(own)) await embedded(j, "JournalEntryPage", j.pages, ["src"], (p) => p.type === "image");
+  return n;
+}
+
+/**
+ * Switch an imported pack between download and stream. Going to download copies the files first; either way every image
+ * path of the pack's own documents is re-pointed (nothing is made twice). Local copies are left in place when going to
+ * stream. Returns { mode, changed }.
+ */
+export async function switchDelivery(pack, to, { fetcher } = {}) {
+  const bundle = await loadBundle(pack, fetcher);
+  if (effectiveMode(bundle, to, pack.tier) !== to) throw new Error(L("Guide.NoMode", { name: pack.name, mode: L(`Delivery.${to}`) }));
+  const from = getRecord(pack.slug)?.mode ?? "download";
+  if (from === to) return { mode: to, changed: 0 };
+  if (to === "download") await copyFiles(pack, bundle, { fetcher });
+  const a = pathMap(bundle, pack.slug, from, PACK_ROOT), b = pathMap(bundle, pack.slug, to, PACK_ROOT);
+  const changed = await repoint(pack.slug, Object.fromEntries(Object.keys(a).map((k) => [a[k], b[k]])));
+  await saveRecord(pack.slug, { mode: to });
+  return { mode: to, changed };
 }
