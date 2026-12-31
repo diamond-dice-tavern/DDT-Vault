@@ -660,3 +660,15 @@ test("the real Dawnkeeper bundle validates and carries no field the importer ign
   const seen = JSON.parse(JSON.stringify(real)); seen.scenes[0].tokens[0].colour = "red"; seen.actors[0].mystery = 1;
   assert.deepEqual(pi.unknownFields(seen), ["actors[0].mystery", "scenes[0].tokens[0].colour"], "an unknown field is named");
 });
+
+test("an item's own ddt-vault flags (light, note) survive the import stamp", async () => {
+  reset();
+  const b = bundle();
+  b.items[0].data.flags = { "ddt-vault": { note: "ours", light: { activity: "k1", bright: 10, dim: 20 } }, other: { x: 1 } };
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  const f = world.items[0].flags;
+  assert.deepEqual(f["ddt-vault"].light, { activity: "k1", bright: 10, dim: 20 });
+  assert.equal(f["ddt-vault"].note, "ours");
+  assert.equal(f["ddt-vault"].source, `item:${b.items[0].key}`, "still stamped");
+  assert.deepEqual(f.other, { x: 1 });
+});

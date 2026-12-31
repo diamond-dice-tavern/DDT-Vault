@@ -197,6 +197,8 @@ async function srdItemData(name, qty) {
 const mine = (d, pack, source) => d.flags?.[ID]?.source === source && (d.flags?.[ID]?.pack ?? null) === (pack ?? null);
 const fold = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const stamp = (pack, source, rev) => ({ [ID]: { ...(pack ? { pack } : {}), source, ...(rev ? { rev } : {}) } });
+/** flags with our stamp added inside the ddt-vault namespace, keeping the document's own ddt-vault flags (an item light, a note). */
+const stamped = (flags, pack, source) => ({ ...(flags ?? {}), [ID]: { ...(flags?.[ID] ?? {}), ...stamp(pack, source)[ID] } });
 
 /** The SRD actor's data from the GM's compendium. Throws a readable error when the pack or the actor is missing. */
 async function srdData(recipe, name) {
@@ -425,7 +427,7 @@ export async function importPack(pack, { fetcher, onProgress } = {}) {
   const resolve = (v) => (typeof v === "string" ? (v.startsWith("@file:") ? paths[v.slice(6)] ?? "" : v.startsWith("@item:") ? (ids[v.slice(6)] ? `Item.${ids[v.slice(6)]}` : "") : v)
     : Array.isArray(v) ? v.map(resolve) : isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolve(x)])) : v);
   const itemDoc = async (it) => {
-    const data = { ...resolve(plain(it.data)), folder: await folderOf("Item", it.folder), flags: { ...(it.data.flags ?? {}), ...stamp(pack.slug, `item:${it.key}`) } };
+    const data = { ...resolve(plain(it.data)), folder: await folderOf("Item", it.folder), flags: stamped(it.data.flags, pack.slug, `item:${it.key}`) };
     delete data._id;
     itemData[it.key] = data;
     return data;
@@ -443,7 +445,7 @@ export async function importPack(pack, { fetcher, onProgress } = {}) {
     const name = srdItemName(e), data = await srdItemData(name, e.qty);
     if (!data) throw new Error(L("Import.NoSrdItem", { name: pack.name, item: name }));
     const source = `srditem:${name}`, old = game.items.find((d) => mine(d, pack.slug, source));
-    const doc = { ...data, folder: await folderOf("Item", null), flags: { ...(data.flags ?? {}), ...stamp(pack.slug, source) } };
+    const doc = { ...data, folder: await folderOf("Item", null), flags: stamped(data.flags, pack.slug, source) };
     if (old) await old.update(doc); else await Item.create(doc);
     count.items++;
   }
