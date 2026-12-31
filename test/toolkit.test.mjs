@@ -111,6 +111,11 @@ test("packState: soon with no pack, then import, update or again", () => {
   assert.equal(tk.packState(pack, F("other", "r2")).mode, "import");
   assert.equal(tk.packState(pack, F("starter", "r1")).mode, "update");
   assert.equal(tk.packState(pack, F("starter", "r2")).mode, "again");
+  // Subfolders (Cast, Creatures...) carry the pack flag but no rev: only the root folders say which revision is in.
+  const sub = { flags: { "ddt-vault": { pack: "starter", folder: "cast" } } };
+  assert.equal(tk.packState(pack, [...F("starter", "r2"), sub]).mode, "again");
+  assert.equal(tk.packState(pack, [...F("starter", "r1"), sub]).mode, "update");
+  assert.equal(tk.packState(pack, [sub]).mode, "update");
   const busy = tk.packState(pack, [], "Importing 3 of 9");
   assert.deepEqual([busy.mode, busy.disabled, busy.text], ["busy", true, "Importing 3 of 9"]);
   assert.deepEqual(tk.target("tk-adv-import"), { adventure: true });

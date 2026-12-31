@@ -67,7 +67,9 @@ export function packState(pack, folders = [], busy = "") {
   if (busy) return { mode: "busy", label: null, text: busy, disabled: true };
   const mine = folders.filter((f) => f.flags?.[ID]?.pack === pack.slug);
   if (!mine.length) return { mode: "import", label: "Toolkit.Adventures.Import" };
-  return mine.some((f) => f.flags?.[ID]?.rev !== pack.rev) ? { mode: "update", label: "Toolkit.Adventures.Update" } : { mode: "again", label: "Toolkit.Adventures.Again" };
+  // Only the root folders carry the revision; subfolders (folder key set) are skipped. No root left: offer the update.
+  const roots = mine.filter((f) => !f.flags?.[ID]?.folder);
+  return !roots.length || roots.some((f) => f.flags?.[ID]?.rev !== pack.rev) ? { mode: "update", label: "Toolkit.Adventures.Update" } : { mode: "again", label: "Toolkit.Adventures.Again" };
 }
 
 const CATEGORIES = ["starter", "official"];
