@@ -397,9 +397,11 @@ export const FX_STYLE = `
 .ddt-vault-tk-fxlinks { display:flex; gap:4px; flex:none; }
 .ddt-vault-tk-fxcopy { font-size:11px; padding:2px 6px; }
 .ddt-vault-tk-fxname { font-size:11px; word-break:break-all; }
-.ddt-vault-tk-fxuse code { display:block; font-size:11px; word-break:break-all; margin-top:2px; }
+.ddt-vault-tk-fxuse code { display:block; font-size:11px; white-space:normal; overflow-wrap:anywhere; word-break:break-all; margin-top:2px; }
 .ddt-vault-tk-fxterms { margin-top:6px; font-size:12px; }
 .ddt-vault-tk-fxterms summary { cursor:pointer; }
+.ddt-vault-tk-fxterms p { margin:0 0 6px; }
+.ddt-vault-tk-fxcard { grid-column:1 / -1; }
 `;
 
 /* -------------------- Foundry side -------------------- */

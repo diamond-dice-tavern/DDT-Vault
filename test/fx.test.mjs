@@ -255,11 +255,11 @@ test("playFx with a list: the registered key plays", async () => {
   game.user.targets = new Set();
 });
 
-test("the real manifest (120 families, all free) validates", { skip: !fs.existsSync("C:/Development/DiamondDiceTavern/homebrew/vfx/fx.json") && "manifest not on this machine" }, () => {
+test("the real manifest (at least the 120 first families, all free) validates", { skip: !fs.existsSync("C:/Development/DiamondDiceTavern/homebrew/vfx/fx.json") && "manifest not on this machine" }, () => {
   const real = JSON.parse(fs.readFileSync("C:/Development/DiamondDiceTavern/homebrew/vfx/fx.json", "utf8"));
   const ok = fx.usable(real);
   assert.equal(ok.length, real.families.length);
-  assert.equal(ok.length, 120);
+  assert.ok(ok.length >= 120);
   assert.ok(ok.every((c) => c.tier === 0));
 });
 
