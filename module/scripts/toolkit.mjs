@@ -209,7 +209,8 @@ export const TOOLKIT_STYLE = `${UPDATE_STYLE}${STEPS_STYLE}${NEWS_STYLE}
 .ddt-vault-root .ddt-vault-tk-bar input[type="search"] { flex:1 1 200px; min-width:0; height:30px; padding:0 8px; }
 .ddt-vault-tk-chips { grid-template-columns:repeat(5, auto); }
 .ddt-vault-tk-chips button { padding:0 12px; }
-.ddt-vault-root .ddt-vault-tk-bar select { height:30px; }
+.ddt-vault-root .ddt-vault-tk-bar select { height:30px; width:auto; flex:none; }
+.ddt-vault-root .ddt-vault-tk-bar .ddt-vault-tk-chips { flex:none; width:auto; }
 .ddt-vault-tk-count { font-size:12px; color:#b3a78f; margin-left:auto; }
 .ddt-vault-tk-empty { padding:14px 0; color:#b3a78f; }
 .ddt-vault-tk-empty button { margin-left:8px; height:26px !important; font-size:12px; }

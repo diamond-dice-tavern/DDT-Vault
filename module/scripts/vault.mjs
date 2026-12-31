@@ -670,7 +670,7 @@ function catalogLine(busy) {
 const STYLE = `
 .ddt-vault .window-content { padding:0; background:#17151a; color:#e9dfc8; }
 .ddt-vault-root { --brass:#c9a35a; --brass-hi:#e0bf7a; --brass-lo:#6b5636; --line:#3a3022; --line-hi:#5b4a2e; --ink:#e9dfc8; --dim:#a89a80; --panel:#1f1b23; --well:#100e12;
-  display:flex; flex-direction:column; height:100%; background:#17151a; color:var(--ink); font-family:var(--font-body, Signika, sans-serif); font-size:14px; }
+  display:flex; flex-direction:column; height:100%; position:relative; overflow:clip; background:#17151a; color:var(--ink); font-family:var(--font-body, Signika, sans-serif); font-size:14px; }
 .ddt-vault-root h2, .ddt-vault-legend, .ddt-vault-root legend, .ddt-vault-tabs button { font-family:var(--font-h1, "Modesto Condensed", serif); letter-spacing:.04em; }
 .ddt-vault-root button { font-family:inherit; }
 .ddt-vault-root p { margin:0; }

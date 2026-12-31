@@ -283,4 +283,5 @@ test("window footer: one small line, sized to its text, never stretched", () => 
   assert.match(rule, /flex:\s*none/);
   assert.match(rule, /font-size:\s*10px/);
   assert.doesNotMatch(rule, /min-height|(?<!line-)height:\s*\d/);
+  assert.match(src.match(/\.ddt-vault-root\s*\{[^}]*\}/)[0], /position:\s*relative;[^}]*overflow:\s*clip/, "an anchor or focus scroll cannot slide the root up and leave a band under the footer");
 });
