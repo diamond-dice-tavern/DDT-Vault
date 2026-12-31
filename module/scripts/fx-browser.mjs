@@ -290,6 +290,13 @@ export function pickSuggestion(s, it) {
 }
 
 /** A change in a control. Returns "soon" (re-render after a pause), true (re-render now) or false. */
+/** A re-render that began before the last keystrokes would put back a stale box: keep what was typed (and the caret) in the new box. */
+export function carryTyping(live, fresh) {
+  if (!live || !fresh || typeof live.value !== "string" || live.value === fresh.value) return;
+  fresh.value = live.value;
+  const c = live.selectionStart ?? live.value.length;
+  fresh.setSelectionRange?.(c, c);
+}
 export function fxbInput(s, el, type) {
   const k = el.dataset?.fxb;
   if (!k) return false;

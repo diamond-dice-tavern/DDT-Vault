@@ -332,3 +332,17 @@ test("undo hint says the Automated Animations opt-out is not restored", () => {
   const s = B.newFxb(); s.undo = { uuid: "x", from: {}, to: {} };
   assert.match(B.fxbTab(s, ctx()), /not the Automated Animations opt-out/);
 });
+
+test("carryTyping: a re-render started before the last keystrokes keeps what was typed and the caret", () => {
+  const live = { value: "lightning", selectionStart: 9, setSelectionRange(a, b) { this.set = [a, b]; } };
+  const fresh = { value: "l", setSelectionRange(a, b) { this.set = [a, b]; } };
+  B.carryTyping(live, fresh);
+  assert.equal(fresh.value, "lightning");
+  assert.deepEqual(fresh.set, [9, 9]);
+});
+test("carryTyping: nothing to do when the box already says the same, or there is no old box", () => {
+  const fresh = { value: "x", setSelectionRange() { throw new Error("no"); } };
+  assert.doesNotThrow(() => B.carryTyping({ value: "x", selectionStart: 1 }, fresh));
+  assert.doesNotThrow(() => B.carryTyping(null, fresh));
+  assert.equal(fresh.value, "x");
+});

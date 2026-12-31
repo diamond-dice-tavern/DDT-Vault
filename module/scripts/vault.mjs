@@ -14,7 +14,7 @@ import { registerWards, WardWindow, isPackScene } from "./wards.mjs";
 import { registerLights } from "./lights.mjs";
 import { registerFx, registerFxSettings, fxView, getFamily, getAllFx, autoFx, copyText, bindPreviews, loadFx } from "./fx.mjs";
 import { registerWelcome, registerClaimSetting } from "./welcome.mjs";
-import { fxbTab, fxbContext, fxbMedia, bindTilePreviews, releaseMedia, fxbInput, fxbKey, fxbClick, fxbPick, newFxb, FXB_STYLE } from "./fx-browser.mjs";
+import { fxbTab, fxbContext, fxbMedia, bindTilePreviews, releaseMedia, fxbInput, carryTyping, fxbKey, fxbClick, fxbPick, newFxb, FXB_STYLE } from "./fx-browser.mjs";
 import { decksTab, decksInput, decksClick, newDecks, DECKS_STYLE } from "./decks.mjs";
 import { AutomationWindow, BACKUP_KEY } from "./automation.mjs";
 import { ReportWindow, installCapture, loadKnownIssues, knownIssuesFor } from "./report.mjs";
@@ -160,7 +160,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     }
     releaseMedia(content); // whatever was not carried over is stopped and freed (stop, distance, Replay, other tab)
     content.replaceChildren(result);
-    if (key) { const el = content.querySelector(key); el?.focus(); if (caret != null && el?.setSelectionRange) el.setSelectionRange(caret, caret); }
+    if (key) { const el = content.querySelector(key); if (a.matches?.("input[type=search], input[type=text]")) carryTyping(a, el); el?.focus(); if (caret != null && el?.setSelectionRange) el.setSelectionRange(caret, caret); }
   }
 
   /** A Toolkit card was pressed: go to the tab where the tool already lives, or open the Ward window. */
