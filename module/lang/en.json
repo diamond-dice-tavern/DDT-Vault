@@ -179,7 +179,43 @@
       "Live": "Use the live catalog",
       "LiveHint": "Read the token list from the Vault's server, so new and repainted tokens show up without a module update. Off: use only the list inside the module.",
       "UpdateNotice": "Tell me about untested versions",
-      "UpdateNoticeHint": "When the world loads, show one notice per problem if your Foundry, system or key modules are outside what Diamond Dice Tavern has tested. Off by default. It compares against a list inside the module and sends nothing anywhere."
+      "UpdateNoticeHint": "When the world loads, show one notice per problem if your Foundry, system or key modules are outside what Diamond Dice Tavern has tested. Off by default. It compares against a list inside the module and sends nothing anywhere.",
+      "Calm": {
+        "Name": "Token animation",
+        "Hint": "Only on this computer. Animated plays every video token. Animate on hover or turn shows a still picture and plays the video when you hover or select the token, or on its turn in combat. Still images never play video, which is kinder to weaker computers and tablets. Nothing in the scene changes for anyone else.",
+        "Animated": "Animated",
+        "Hover": "Animate on hover or turn",
+        "Still": "Still images"
+      },
+      "News": {
+        "OptNews": "Show what's new in the Toolkit",
+        "OptNewsHint": "GM only. Reads one small public news file from the Diamond Dice Tavern site when the world loads. It sends no ID and no cookies, and it stays silent if the site cannot be reached.",
+        "OptPatreon": "Include Patreon news",
+        "OptPatreonHint": "Turn off to leave Patreon items out of what's new."
+      }
+    },
+    "News": {
+      "Title": "New since your last visit",
+      "Seen": "Mark as seen"
+    },
+    "FirstSteps": {
+      "Title": "First steps",
+      "Text": "Eight things that get a new table going. Each button jumps to the tool; ticks are saved for this world.",
+      "Progress": "{done} of {total} done",
+      "Complete": "All done. Welcome to the tavern.",
+      "Go": "Go",
+      "GoAria": "Go to: {step}",
+      "Dismiss": "Hide this checklist",
+      "Step": {
+        "install": "Install the Vault and read its guide",
+        "scan": "Scan your actors for matching art",
+        "forge": "Try the Forge",
+        "encounter": "Draw an encounter",
+        "automation": "Run the Automation check",
+        "dawnkeeper": "Import Dawnkeeper",
+        "party": "Assign the demo party to your players",
+        "joinkit": "Read the player join kit"
+      }
     },
     "Error": {
       "Network": "Could not reach the Vault's art for {name}: {reason}. Check your internet connection and try again.",
@@ -614,14 +650,23 @@
         "StateIn": "Imported, revision {rev}",
         "StateUpdate": "Update available",
         "Size": "{mb} MB",
-        "Cat": { "starter": "Starter", "official": "Official adventure" },
+        "Cat": { "starter": "Starter", "official": "Official adventure", "premium": "Premium" },
         "OpenGuide": "Open guide",
         "DeliveryLabel": "Art for {name}",
         "ImportAria": "{action}: {name}",
         "GuideAria": "Open the guide for {name}",
         "AssignAria": "Assign players for {name}",
         "Switching": "Switching art...",
-        "LmopNote": "The separate Diamond Dice Tavern Stage for Lost Mine of Phandelver module is active in this world."
+        "LmopNote": "The separate Lost Mine of Phandelver module (DDT-LMoP, retired) is active in this world: importing the Vault pack too would duplicate its scenes.",
+        "Search": "Search adventures",
+        "SearchPlaceholder": "Search title, description, category",
+        "FilterLabel": "Show",
+        "Filter": { "all": "All", "starter": "Starter", "official": "Official", "premium": "Premium", "imported": "Imported" },
+        "SortLabel": "Sort by",
+        "Sort": { "recommended": "Recommended", "name": "Name", "newest": "Newest", "size": "Size" },
+        "Count": "{shown} of {total}",
+        "NoMatch": "No adventures match. Try another word or filter.",
+        "Clear": "Clear search and filters"
       },
       "Assign": {
         "Title": "Assign players",

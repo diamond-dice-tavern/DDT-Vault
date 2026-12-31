@@ -139,9 +139,9 @@ const folders = [{ flags: { "ddt-vault": { pack: "demo", rev: "r1" } } }];
 
 test("adventures card: Open guide appears once imported and a guide exists; there is no art choice, packs are download only", () => {
   const fresh = tk.adventuresSection({ packs: [pack()], folders: [], records: {} });
-  assert.doesNotMatch(fresh, /tk-adv-guide/); assert.doesNotMatch(fresh, /data-delivery|<select|stream/i);
+  assert.doesNotMatch(fresh, /tk-adv-guide/); assert.doesNotMatch(fresh, /data-delivery|stream/i);
   const done = tk.adventuresSection({ packs: [pack()], folders, records: { demo: record({ mode: "stream" }) } });
-  assert.match(done, /data-action="tk-adv-guide" data-pack="demo"/); assert.doesNotMatch(done, /data-delivery|<select/);
+  assert.match(done, /data-action="tk-adv-guide" data-pack="demo"/); assert.doesNotMatch(done, /data-delivery/);
   const noGuide = tk.adventuresSection({ packs: [pack()], folders, records: { demo: { mode: "download", guide: null } } });
   assert.doesNotMatch(noGuide, /tk-adv-guide/);
   assert.equal(tk.target("tk-adv-guide").guide, true);

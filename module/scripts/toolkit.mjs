@@ -8,6 +8,8 @@ import { FREE_BASE } from "./patron.mjs";
 import { knownIssuesCard } from "./report.mjs";
 import { updateCheckHtml, UPDATE_STYLE } from "./update-check.mjs";
 import { srdArtCard } from "./art-order.mjs";
+import { firstStepsCard, STEPS_STYLE } from "./first-steps.mjs";
+import { NEWS_STYLE } from "./news.mjs";
 
 const SITE = "https://tavern.woodlandwilds.com";
 export const GUIDE_LINKS = [
@@ -46,6 +48,7 @@ export function target(action) {
     case "tk-adv-import": return { adventure: true };
     case "tk-adv-guide": return { guide: true };
     case "tk-adv-reset": return { reset: true };
+    case "tk-adv-clear": return { advClear: true };
     default: return null;
   }
 }
@@ -80,7 +83,34 @@ export function packState(pack, folders = [], busy = "") {
   return !roots.length || roots.some((f) => f.flags?.[ID]?.rev !== pack.rev) ? { mode: "update", label: "Toolkit.Adventures.Update" } : { mode: "again", label: "Toolkit.Adventures.Again" };
 }
 
-const CATEGORIES = ["starter", "official"];
+const CATEGORIES = ["starter", "official", "premium"];
+export const ADV_CHIPS = ["all", "starter", "official", "premium", "imported"];
+export const ADV_SORTS = ["recommended", "name", "newest", "size"];
+/** A saved or typed view, made safe: text a string, chip and sort from the known lists. */
+export function cleanView(v) {
+  return { text: typeof v?.text === "string" ? v.text.slice(0, 80) : "", chip: ADV_CHIPS.includes(v?.chip) ? v.chip : "all", sort: ADV_SORTS.includes(v?.sort) ? v.sort : "recommended" };
+}
+const isPremium = (p) => p.category === "premium" || p.tier > 0;
+/** The packs to show: filtered by the search words (title, description, category), then the chip, then sorted. Works on the loaded list only; never mutates it. */
+export function advView(packs = [], folders = [], view = {}) {
+  const v = cleanView(view), q = v.text.trim().toLowerCase();
+  const imported = (p) => folders.some((f) => f.flags?.[ID]?.pack === p.slug);
+  const chip = { all: () => true, starter: (p) => p.category === "starter", official: (p) => p.category === "official", premium: isPremium, imported };
+  const hay = (p) => [p.name, p.description, p.category].filter((x) => typeof x === "string").join(" ").toLowerCase();
+  const day = (p) => Date.parse(p.released) || 0;
+  const by = { recommended: () => 0, name: (a, b) => a.name.localeCompare(b.name), newest: (a, b) => day(b) - day(a), size: (a, b) => (b.sizeMB ?? 0) - (a.sizeMB ?? 0) };
+  return sortPacks(packs).filter((p) => (!q || hay(p).includes(q)) && chip[v.chip](p)).sort(by[v.sort]);
+}
+
+/** The search box, filter chips, sort select and count above the list. */
+function advToolbar(view, shown, total) {
+  return `<div class="ddt-vault-tk-bar">
+      <input type="search" data-adv="text" value="${esc(view.text)}" placeholder="${esc(L("Toolkit.Adventures.SearchPlaceholder"))}" aria-label="${esc(L("Toolkit.Adventures.Search"))}" autocomplete="off">
+      <div class="ddt-vault-seg ddt-vault-tk-chips" role="group" aria-label="${esc(L("Toolkit.Adventures.FilterLabel"))}">${ADV_CHIPS.map((c) => `<button type="button" data-adv-chip="${c}" aria-pressed="${view.chip === c}">${esc(L(`Toolkit.Adventures.Filter.${c}`))}</button>`).join("")}</div>
+      <select data-adv="sort" aria-label="${esc(L("Toolkit.Adventures.SortLabel"))}">${ADV_SORTS.map((s) => `<option value="${s}"${view.sort === s ? " selected" : ""}>${esc(L(`Toolkit.Adventures.Sort.${s}`))}</option>`).join("")}</select>
+      <span class="ddt-vault-tk-count" role="status" aria-live="polite">${esc(L("Toolkit.Adventures.Count", { shown, total }))}</span>
+    </div>`;
+}
 /** Free index packs in display order: the optional "order" first, then by name. Never mutates the index. */
 export function sortPacks(packs = []) {
   return [...packs].sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.name.localeCompare(b.name));
@@ -96,8 +126,9 @@ export function deliveryChoice() { return { modes: ["download"], mode: "download
 export const packPregenIds = (actors, _slug, recorded) => (Array.isArray(recorded) ? actors.filter((a) => recorded.includes(a.id)).map((a) => a.id) : []);
 
 /** The "Adventures" library: one row per pack of the free index. Optional fields: category, description, sizeMB, order, pregens, delivery. records: the world's pack records (guide, mode); delivery: pending choices by slug. */
-export function adventuresSection({ packs = [], folders = [], busy = "", busySlug = null, lmop = false, records = {} } = {}) {
-  const rows = sortPacks(packs).map((p) => {
+export function adventuresSection({ packs = [], folders = [], busy = "", busySlug = null, lmop = false, records = {}, view } = {}) {
+  const v = cleanView(view), shown = advView(packs, folders, v);
+  const rows = shown.map((p) => {
     const st = packState(p, folders, busySlug === p.slug ? busy : busy && !busySlug ? busy : "");
     const done = st.mode === "again" || st.mode === "update";
     const thumb = p.files?.thumb ? `<img src="${esc(`${FREE_BASE}/${p.files.thumb}`)}" alt="" loading="lazy" width="96" height="96">` : "";
@@ -111,8 +142,7 @@ export function adventuresSection({ packs = [], folders = [], busy = "", busySlu
       <div class="ddt-vault-tk-adv-body">
         <h4 id="ddt-tk-adv-${esc(p.slug)}">${esc(p.name)}</h4>
         <p class="ddt-vault-tk-gate">${[cat, size, state].filter(Boolean).map(esc).join(" \u00b7 ")}</p>
-        ${p.description ? `<p>${esc(p.description)}</p>` : ""}
-        
+        ${p.description ? `<p class="ddt-vault-tk-desc">${esc(p.description)}</p>` : ""}
         ${typeof p.notice === "string" && p.notice ? `<p class="ddt-vault-tk-notice">${esc(p.notice)}</p>` : ""}
       </div>
       <div class="ddt-vault-tk-adv-act">
@@ -127,12 +157,13 @@ export function adventuresSection({ packs = [], folders = [], busy = "", busySlu
     <h3 id="ddt-tk-adventures"><i class="fa-solid fa-map-location-dot" inert></i> ${esc(L("Toolkit.Adventures.Title"))}</h3>
     <p>${esc(L("Toolkit.Adventures.Text"))}</p>
     ${lmop ? `<p class="ddt-vault-tk-gate" data-lmop><i class="fa-solid fa-circle-info" inert></i> ${esc(L("Toolkit.Adventures.LmopNote"))}</p>` : ""}
-    ${rows ? `<ul class="ddt-vault-tk-advs">${rows}</ul>` : `<p class="ddt-vault-tk-gate">${esc(L("Toolkit.Adventures.Soon"))}</p>`}
+    ${packs.length ? advToolbar(v, shown.length, packs.length) : ""}
+    ${rows ? `<ul class="ddt-vault-tk-advs">${rows}</ul>` : packs.length ? `<p class="ddt-vault-tk-empty" data-empty>${esc(L("Toolkit.Adventures.NoMatch"))} <button type="button" data-action="tk-adv-clear">${esc(L("Toolkit.Adventures.Clear"))}</button></p>` : `<p class="ddt-vault-tk-gate">${esc(L("Toolkit.Adventures.Soon"))}</p>`}
   </article>`;
 }
 
-/** updates: the Update check result (GM only; left out when not given). known: Known issues matching this world. srdArt: the SRD monster art card state ({ status, canUndo }; GM only, left out when not given). */
-export function toolkitTab({ gm, patron, adventures, known = [], updates, srdArt }) {
+/** firstSteps: the checklist state (GM only; left out when not given). newsHtml: the What's new strip (GM only). updates: the Update check result (GM only; left out when not given). known: Known issues matching this world. srdArt: the SRD monster art card state ({ status, canUndo }; GM only, left out when not given). */
+export function toolkitTab({ gm, patron, adventures, known = [], updates, srdArt, firstSteps, newsHtml = "" }) {
   const cards = CARDS.filter((c) => gm || !c.gm).map((c) => {
     const gate = c.gate ? importGate(patron) : null;
     const label = L(c.button);
@@ -144,8 +175,9 @@ export function toolkitTab({ gm, patron, adventures, known = [], updates, srdArt
     </article>`;
   }).join("");
   return `<section class="ddt-vault-tk">
+    ${gm ? newsHtml : ""}
     <p>${esc(L("Toolkit.Intro"))}</p>
-    <div class="ddt-vault-tk-cards">${gm ? adventuresSection(adventures) : ""}${gm ? knownIssuesCard(known) : ""}${gm && updates ? updateCheckHtml(updates) : ""}${gm && srdArt ? srdArtCard(srdArt) : ""}${cards}</div>
+    <div class="ddt-vault-tk-cards">${gm && firstSteps ? firstStepsCard(firstSteps) : ""}${gm ? adventuresSection(adventures) : ""}${gm ? knownIssuesCard(known) : ""}${gm && updates ? updateCheckHtml(updates) : ""}${gm && srdArt ? srdArtCard(srdArt) : ""}${cards}</div>
     <aside class="ddt-vault-tk-guide" aria-labelledby="ddt-tk-guide">
       <h3 id="ddt-tk-guide"><i class="fa-solid fa-compass" inert></i> ${esc(L("Toolkit.Guide.Title"))}</h3>
       <p>${esc(L("Toolkit.Guide.Intro"))}</p>
@@ -155,7 +187,7 @@ export function toolkitTab({ gm, patron, adventures, known = [], updates, srdArt
   </section>`;
 }
 
-export const TOOLKIT_STYLE = `${UPDATE_STYLE}
+export const TOOLKIT_STYLE = `${UPDATE_STYLE}${STEPS_STYLE}${NEWS_STYLE}
 .ddt-vault-tk { display:flex; flex-direction:column; gap:14px; padding:14px; overflow:auto; min-height:0; }
 .ddt-vault-tk-cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; }
 .ddt-vault-tk-card, .ddt-vault-tk-guide { border:1px solid var(--line); border-radius:4px; padding:10px 14px 14px; background:#1a171d; }
@@ -173,7 +205,18 @@ export const TOOLKIT_STYLE = `${UPDATE_STYLE}
 .ddt-vault-tk-tips { margin:6px 0 0; padding-left:18px; font-size:13px; color:#b3a78f; }
 .ddt-vault-tk-adventures { grid-column:1 / -1; }
 .ddt-vault-tk-advs { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; }
-.ddt-vault-tk-adv { display:grid; grid-template-columns:96px 1fr auto; gap:12px; align-items:center; border-top:1px solid var(--line); padding-top:10px; }
+.ddt-vault-tk-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; margin:2px 0 4px; }
+.ddt-vault-root .ddt-vault-tk-bar input[type="search"] { flex:1 1 200px; min-width:0; height:30px; padding:0 8px; }
+.ddt-vault-tk-chips { grid-template-columns:repeat(5, auto); }
+.ddt-vault-tk-chips button { padding:0 12px; }
+.ddt-vault-root .ddt-vault-tk-bar select { height:30px; width:auto; flex:none; }
+.ddt-vault-root .ddt-vault-tk-bar .ddt-vault-tk-chips { flex:none; width:auto; }
+.ddt-vault-tk-count { font-size:12px; color:#b3a78f; margin-left:auto; }
+.ddt-vault-tk-empty { padding:14px 0; color:#b3a78f; }
+.ddt-vault-tk-empty button { margin-left:8px; height:26px !important; font-size:12px; }
+.ddt-vault-tk-desc { font-size:13px; color:#d6cbb2; }
+.ddt-vault-tk-notice { margin-top:3px !important; font-size:11px; line-height:1.3; color:#8f8676; }
+.ddt-vault-tk-adv { display:grid; grid-template-columns:96px 1fr auto; gap:10px 12px; align-items:center; border-top:1px solid var(--line); padding-top:8px; }
 .ddt-vault-tk-adv-art img { display:block; width:96px; height:96px; object-fit:cover; border:1px solid var(--line); border-radius:3px; }
 .ddt-vault-tk-adv h4 { margin:0 0 2px; font-size:16px; color:#f0e2c2; }
 .ddt-vault-tk-adv-act { display:flex; flex-direction:column; gap:6px; }
