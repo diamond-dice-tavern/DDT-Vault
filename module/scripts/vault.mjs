@@ -7,12 +7,15 @@ import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, nameIn
 import { moduleStatus } from "./modules.mjs";
 import { newForge, prepareForge, forgeTab, forgeInput, forgeClick, FORGE_STYLE } from "./forge.mjs";
 import { importCreation, importPack } from "./premium-import.mjs";
+import { PackGuideWindow } from "./guide.mjs";
+import { getRecords, getRecord } from "./guide-data.mjs";
 import { openAssign } from "./assign.mjs";
 import { registerWards, WardWindow, isPackScene } from "./wards.mjs";
 import { registerLights } from "./lights.mjs";
+import { registerWelcome, registerClaimSetting } from "./welcome.mjs";
 import { decksTab, decksInput, decksClick, newDecks, DECKS_STYLE } from "./decks.mjs";
 import { AutomationWindow, BACKUP_KEY } from "./automation.mjs";
-import { toolkitTab, TOOLKIT_STYLE, target as toolkitTarget, wardActor } from "./toolkit.mjs";
+import { toolkitTab, TOOLKIT_STYLE, target as toolkitTarget, wardActor, packPregenIds } from "./toolkit.mjs";
 import { listActorPacks, compScanHtml, compScanAction, sourceSwitch } from "./compendium-scan.mjs";
 import { status as patronStatus, unlocked, link as patronLink, check as patronCheck, unlink as patronUnlink, autoCheck, loadPremium, resetPremium, loadFree } from "./patron.mjs";
 
@@ -20,7 +23,7 @@ const SIZE_KEYS = { tiny: "Tiny", sm: "Small", med: "Medium", lg: "Large", huge:
 const cr = (v) => (v == null ? "" : v === 0.125 ? "1/8" : v === 0.25 ? "1/4" : v === 0.5 ? "1/2" : String(v));
 const sizeLabel = (s) => (SIZE_KEYS[s] ? L(`Size.${SIZE_KEYS[s]}`) : s ?? "");
 const REDUCED = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-const FOCUS_KEYS = ["data-focus", "data-filter", "data-pick", "data-tab", "data-action", "data-apply", "data-restore", "data-scan-tick", "data-forge", "data-forge-act", "data-forge-pick", "data-deck", "data-deck-act", "data-deck-kind", "data-source", "data-comp-pack"];
+const FOCUS_KEYS = ["data-focus", "data-filter", "data-pick", "data-tab", "data-action", "data-apply", "data-restore", "data-scan-tick", "data-forge", "data-forge-act", "data-forge-pick", "data-deck", "data-deck-act", "data-deck-kind", "data-source", "data-comp-pack", "data-delivery"];
 const thumb = (c) => thumbOf(c);
 
 /**
@@ -118,7 +121,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     root.innerHTML = `<style>${STYLE}${FORGE_STYLE}${DECKS_STYLE}${TOOLKIT_STYLE}</style>
       <header class="ddt-vault-head">${catalogLine(this.state.busy)}</header>
       <nav class="ddt-vault-tabs" role="tablist">${tabs.map(([t, icon, label]) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${this.state.tab === t}"><i class="fa-solid ${icon}" inert></i> ${esc(L(label))}</button>`).join("")}</nav>
-      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy, suggest: suggestions }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), starter: { pack: free?.packs[0], folders: game.folders.contents, busy: this.state.packBusy === free?.packs[0]?.slug ? this.state.progress : "" } }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
+      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy, suggest: suggestions }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), adventures: { packs: free?.packs ?? [], folders: game.folders.contents, busy: this.state.progress, busySlug: this.state.packBusy, lmop: !!game.modules.get("ddt-lmop")?.active, records: getRecords() } }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
       <p class="ddt-vault-notice">${esc(L("Notice"))}</p>`;
     return root;
   }
@@ -137,7 +140,6 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
   #openTool(tk) {
     if (tk.automation) return AutomationWindow.show();
     if (tk.assign) return openAssign();
-    if (tk.starter) return this.#importPack("starter", true);
     if (tk.wards) {
       if (!isPackScene(canvas.scene)) return ui.notifications.warn(L("Wards.NotHere"));
       const actor = wardActor(canvas.tokens?.controlled ?? [], game.user.character);
@@ -427,6 +429,14 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       return;
     }
     const tk = b.dataset.action?.startsWith("tk-") ? toolkitTarget(b.dataset.action) : null;
+    if (tk?.adventure) return this.#importPack(b.dataset.pack, true);
+    if (tk?.reset) return this.#resetPack(b.dataset.pack);
+    if (tk?.guide) return PackGuideWindow.show(b.dataset.pack);
+    if (tk?.assign && b.dataset.pack) {
+      // A pack row's Assign players offers that pack's own pregens only.
+      const ids = packPregenIds(game.actors.contents, b.dataset.pack, getRecord(b.dataset.pack)?.pregens);
+      return ids.length ? openAssign({ actorIds: ids }) : ui.notifications.warn(L("Guide.NoPregens"));
+    }
     if (tk) return this.#openTool(tk);
     const list = await loadCatalog();
     const c = this.state.tab === "patron" ? (await loadPremium()).creatures.find((x) => x.slug === this.state.slug) : list.find((x) => x.slug === this.state.slug);
@@ -515,21 +525,34 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     });
   }
 
-  /** free: the starter adventure, the first pack of the free index (no Patreon). */
-  async #importPack(slug, free = false) {
-    const pack = free ? (await loadFree()).packs[0] : (await loadPremium()).packs.find((p) => p.slug === slug);
+  /** "Reset to ours": the full rebuild of a pack's documents, after a confirm that says it overwrites the GM's edits. */
+  async #resetPack(slug) {
+    const pack = (await loadFree()).packs.find((p) => p.slug === slug);
+    if (!pack || !game.user.isGM) return;
+    const ok = await foundry.applications.api.DialogV2.confirm({ window: { title: L("Toolkit.Adventures.ResetTitle", { name: pack.name }) }, content: `<p>${esc(L("Toolkit.Adventures.ResetText", { name: pack.name }))}</p>`,
+      yes: { label: L("Toolkit.Adventures.ResetYes") }, rejectClose: false }).catch(() => false);
+    if (ok) return this.#importPack(slug, true, true);
+  }
+
+  /** free: a pack of the free index, found by slug (no Patreon). */
+  async #importPack(slug, free = false, reset = false) {
+    const pack = free ? (await loadFree()).packs.find((p) => p.slug === slug) : (await loadPremium()).packs.find((p) => p.slug === slug);
     if (!pack) return;
     const s = this.state;
     return this.#busy(async () => {
       s.packBusy = pack.slug;
-      let made = null;
+      let made = null, opened = false;
       try {
-        const n = await importPack(pack, { onProgress: (done, total) => { s.progress = L("Import.Progress", { done, total }); this.render(); } });
+        const n = await importPack(pack, { reset, onProgress: (done, total) => { s.progress = L("Import.Progress", { done, total }); this.render(); } });
         ui.notifications.info(L("Import.PackDone", { name: pack.name, scenes: n.scenes, actors: n.actors, items: n.items, journal: n.journal }));
+        if (n.baselineSeeded) ui.notifications.info(L("Import.FirstUpdate"));
         const src = { world: "Import.SrcWorld", compendium: "Import.SrcCompendium", recipe: "Import.SrcRecipe" };
         ui.notifications.info(L("Import.PackSources", { list: n.sources.map((x) => `${x.name} (${L(src[x.from])})`).join(", ") }));
-        if (free && game.user.isGM && n.pregens?.length) made = n.pregens;
+        if (game.user.isGM && n.guide) opened = true;
+        else if (free && game.user.isGM && n.pregens?.length) made = n.pregens;
       } finally { s.progress = ""; s.packBusy = null; }
+      // A pack with a guide opens it (its "assign players" step hands out the characters); one without asks about its characters straight away.
+      if (opened) return PackGuideWindow.show(pack.slug);
       if (made && await foundry.applications.api.DialogV2.confirm({ window: { title: L("Assign.Title") }, content: `<p>${esc(L("Import.AssignAsk", { name: pack.name }))}</p>`, rejectClose: false }).catch(() => false)) await openAssign({ actorIds: made });
     });
   }
@@ -738,6 +761,7 @@ export function openVault(tab) {
 
 registerWards();
 registerLights();
+registerWelcome();
 
 Hooks.once("init", () => {
   game.settings.register(ID, "folder", {
@@ -751,8 +775,13 @@ Hooks.once("init", () => {
   });
   // The Patreon pass is this browser's own (a client setting): it is never sent to players or saved in the world.
   game.settings.register(ID, "patron", { scope: "client", config: false, type: Object, default: {} });
+  // Per world, one record per imported pack: art delivery mode (download or stream), revision and ticked steps; the guide
+  // itself is in the pack's GM-only guide journal so this setting stays small. GM writes only.
+  game.settings.register(ID, "packs", { scope: "world", config: false, type: Object, default: {}, restricted: true });
   // The last Automation check apply (old values, for Undo). World scope, so any GM can undo it.
   game.settings.register(ID, BACKUP_KEY, { scope: "world", config: false, type: Object, default: {}, restricted: true });
+  // Claim cards: who claimed which hero and the Undo data, written by the GM's client only (players can forge chat flags, not this).
+  registerClaimSetting();
   game.settings.registerMenu(ID, "vault", {
     name: "DDTVAULT.Title", label: "DDTVAULT.Open", hint: "DDTVAULT.Hint",
     icon: "fa-solid fa-vault", type: VaultApp, restricted: true,

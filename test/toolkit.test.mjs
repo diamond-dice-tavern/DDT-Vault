@@ -33,15 +33,15 @@ test("every toolkit string exists in en.json", () => {
 
 test("toolkitTab: eight cards with a button each, links open in a new tab safely, GM-only cards hidden for players", () => {
   const html = tk.toolkitTab({ gm: true, patron: { linked: true, level: 1, expired: false } });
-  for (const a of ["tk-forge", "tk-decks", "tk-import", "tk-starter", "tk-assign", "tk-wards", "tk-automation", "tk-scan"]) assert.match(html, new RegExp(`data-action="${a}"`));
-  assert.equal([...html.matchAll(/<article/g)].length, 8);
+  for (const a of ["tk-forge", "tk-decks", "tk-import", "tk-assign", "tk-wards", "tk-automation", "tk-scan"]) assert.match(html, new RegExp(`data-action="${a}"`));
+  assert.equal([...html.matchAll(/<article/g)].length, 8, "seven tool cards and the adventures library");
   assert.match(html, /target="_blank" rel="noopener"/);
   assert.match(html, /aria-labelledby/);
   const player = tk.toolkitTab({ gm: false, patron: { linked: false, level: -1 } });
   assert.doesNotMatch(player, /data-action="tk-forge"/);
   assert.doesNotMatch(player, /data-action="tk-decks"/);
   assert.doesNotMatch(player, /data-action="tk-automation"/, "the automation check is GM only");
-  assert.doesNotMatch(player, /tk-starter|tk-assign/, "importing and assigning are the GM's");
+  assert.doesNotMatch(player, /tk-adv-import|tk-assign/, "importing and assigning are the GM's");
 });
 
 test("pack import card shows its gate and never offers a bypass", () => {
@@ -100,22 +100,91 @@ test("the Wards card refuses on scenes that are not pack scenes", () => {
   assert.match(body, /L\("Wards\.NotHere"\)/);
 });
 
-test("starter card: coming soon until the free index lists a pack, then Import, Update, or Import again", () => {
+const P = (slug, extra = {}) => ({ slug, name: slug.toUpperCase(), rev: "r2", tier: 0, files: { bundle: `t0/packs/${slug}/bundle-0123456789.json`, thumb: `t0/packs/${slug}/thumb-0123456789.webp` }, ...extra });
+const F = (slug, rev) => [{ flags: { "ddt-vault": { pack: slug, rev } } }];
+const pt = { linked: false, level: -1 };
+
+test("packState: soon with no pack, then import, update or again", () => {
   const pack = { slug: "starter", rev: "r2" };
-  assert.deepEqual(tk.starterState(null, []), { mode: "soon", label: "Toolkit.Starter.Soon", disabled: true });
-  assert.equal(tk.starterState(pack, []).mode, "import");
-  assert.equal(tk.starterState(pack, [{ flags: { "ddt-vault": { pack: "other", rev: "r2" } } }]).mode, "import");
-  assert.equal(tk.starterState(pack, [{ flags: { "ddt-vault": { pack: "starter", rev: "r1" } } }]).mode, "update");
-  assert.equal(tk.starterState(pack, [{ flags: { "ddt-vault": { pack: "starter", rev: "r2" } } }]).mode, "again");
-  const busy = tk.starterState(pack, [], "Importing 3 of 9");
+  assert.deepEqual(tk.packState(null, []), { mode: "soon", label: "Toolkit.Adventures.Soon2", disabled: true });
+  assert.equal(tk.packState(pack, []).mode, "import");
+  assert.equal(tk.packState(pack, F("other", "r2")).mode, "import");
+  assert.equal(tk.packState(pack, F("starter", "r1")).mode, "update");
+  assert.equal(tk.packState(pack, F("starter", "r2")).mode, "again");
+  // Subfolders (Cast, Creatures...) carry the pack flag but no rev: only the root folders say which revision is in.
+  const sub = { flags: { "ddt-vault": { pack: "starter", folder: "cast" } } };
+  assert.equal(tk.packState(pack, [...F("starter", "r2"), sub]).mode, "again");
+  assert.equal(tk.packState(pack, [...F("starter", "r1"), sub]).mode, "update");
+  assert.equal(tk.packState(pack, [sub]).mode, "update");
+  const busy = tk.packState(pack, [], "Importing 3 of 9");
   assert.deepEqual([busy.mode, busy.disabled, busy.text], ["busy", true, "Importing 3 of 9"]);
-  const soon = tk.toolkitTab({ gm: true, patron: { linked: false, level: -1 }, starter: {} });
-  assert.match(soon, /data-action="tk-starter"[^>]*disabled/);
-  assert.match(soon, /Coming soon/);
-  const ready = tk.toolkitTab({ gm: true, patron: { linked: false, level: -1 }, starter: { pack, folders: [] } });
-  assert.doesNotMatch(ready, /data-action="tk-starter"[^>]*disabled/);
-  assert.match(ready, /Import starter adventure/);
-  assert.doesNotMatch(ready, /Patreon.*starter|Needs a linked Patreon[^<]*<\/p>\s*<button[^>]*tk-starter/, "no Patreon gate on the free card");
-  assert.deepEqual(tk.target("tk-starter"), { starter: true });
+  assert.deepEqual(tk.target("tk-adv-import"), { adventure: true });
   assert.deepEqual(tk.target("tk-assign"), { assign: true });
+});
+
+test("adventures library: every pack of the index is listed in order, with its own state and buttons", () => {
+  const packs = [P("lmop", { order: 2, category: "official", description: "Goblins and a lost mine.", sizeMB: 410 }), P("dawnkeeper", { order: 1, category: "starter", pregens: true, rev: "r5" }), P("zed")];
+  const folders = [...F("dawnkeeper", "r4"), ...F("lmop", "r2")];
+  const html = tk.toolkitTab({ gm: true, patron: pt, adventures: { packs, folders } });
+  assert.deepEqual([...html.matchAll(/data-action="tk-adv-import" data-pack="([a-z]+)"/g)].map((m) => m[1]), ["dawnkeeper", "lmop", "zed"], "order field first, then name");
+  assert.match(html, /Update available/);
+  assert.match(html, /Imported, revision r2/);
+  assert.match(html, /Not imported/);
+  assert.match(html, /Official adventure \u00b7 410 MB/);
+  assert.match(html, /Goblins and a lost mine\./);
+  assert.match(html, /src="https:\/\/vault\.woodlandwilds\.com\/packs\/free\/t0\/packs\/lmop\/thumb-0123456789\.webp"/);
+  assert.match(html, />Update<\/button>/);
+  assert.match(html, />Import<\/button>/);
+  assert.match(html, /Import again/);
+  assert.equal([...html.matchAll(/data-action="tk-adv-reset"/g)].length, 2, "a reset button on every imported pack (update or again), none on the one not imported");
+  assert.deepEqual(tk.target("tk-adv-reset"), { reset: true });
+  const assign = [...html.matchAll(/data-action="tk-assign"/g)].length;
+  assert.equal(assign, 2, "one Assign players on the card list's own card plus the dawnkeeper row (it has pregens and is imported)");
+  assert.doesNotMatch(html, /Needs a linked Patreon[^<]*<\/p>\s*<button[^>]*tk-adv/, "no Patreon gate");
+});
+
+test("adventures row: Assign players carries its pack, and every row button's name says which pack (a11y)", () => {
+  const packs = [P("dawnkeeper", { name: "Dawnkeeper", pregens: true, rev: "r5" })];
+  const html = tk.adventuresSection({ packs, folders: F("dawnkeeper", "r5"), records: { dawnkeeper: { guide: { title: "g", stages: [] } } } });
+  assert.match(html, /data-action="tk-assign" data-pack="dawnkeeper" aria-label="Assign players for Dawnkeeper"/);
+  assert.match(html, /data-action="tk-adv-import" data-pack="dawnkeeper" aria-label="Import again: Dawnkeeper"/);
+  assert.match(html, /data-action="tk-adv-reset" data-pack="dawnkeeper" aria-label="Reset Dawnkeeper to ours[^"]*"/, "a separate, labelled reset button");
+  assert.doesNotMatch(html, /resets it to ours/);
+  assert.match(html, /data-action="tk-adv-guide" data-pack="dawnkeeper" aria-label="Open the guide for Dawnkeeper"/);
+  const actors = [{ id: "a1", type: "character", flags: { "ddt-vault": { pack: "dawnkeeper", pregen: true } } }, { id: "a2", type: "npc", flags: { "ddt-vault": { pack: "dawnkeeper" } } },
+    { id: "a3", type: "character", flags: { "ddt-vault": { pack: "other", pregen: true } } }, { id: "a4", type: "character", flags: {} }];
+  assert.deepEqual(tk.packPregenIds(actors, "dawnkeeper", ["a1"]), ["a1"], "only that pack's pregens are offered");
+  assert.deepEqual(tk.packPregenIds(actors, "dawnkeeper", []), [], "SECURITY: a flagged actor the import did not record is not offered");
+  assert.deepEqual(tk.packPregenIds(actors, "dawnkeeper", undefined), [], "no record: nothing offered");
+});
+
+test("adventures library: empty index says so, players do not see it, busy pack is disabled", () => {
+  assert.match(tk.toolkitTab({ gm: true, patron: pt, adventures: { packs: [] } }), /No adventures are published yet/);
+  assert.doesNotMatch(tk.toolkitTab({ gm: false, patron: pt, adventures: { packs: [P("a")] } }), /tk-adv-import/);
+  const busy = tk.toolkitTab({ gm: true, patron: pt, adventures: { packs: [P("a"), P("b")], busy: "Importing 3 of 9", busySlug: "a" } });
+  assert.match(busy, /data-pack="a"[^>]*disabled/);
+  assert.match(busy, />Importing 3 of 9</);
+  assert.doesNotMatch(busy, /data-pack="b"[^>]*disabled/);
+});
+
+test("adventures library: LMoP module note only when that module is active", () => {
+  const on = tk.toolkitTab({ gm: true, patron: pt, adventures: { packs: [P("lmop")], lmop: true } });
+  assert.match(on, /data-lmop/);
+  assert.doesNotMatch(on, /do not import both/, "no warning, just a note");
+  assert.doesNotMatch(tk.toolkitTab({ gm: true, patron: pt, adventures: { packs: [P("lmop")] } }), /data-lmop/);
+});
+
+test("adventures library: the Fan Content notice shows under the description, escaped", () => {
+  const html = tk.toolkitTab({ gm: true, patron: pt, adventures: { packs: [P("lmop", { notice: "Fan <i>Content</i> notice." }), P("zed")] } });
+  assert.match(html, /<p class="ddt-vault-tk-notice">Fan &lt;i&gt;Content&lt;\/i&gt; notice\.<\/p>/);
+  assert.equal(html.match(/ddt-vault-tk-notice/g).length, 1, "only the pack that has one");
+});
+
+test("free index: extra optional fields stay valid", async () => {
+  const { validFreePack } = await import("../module/scripts/patron.mjs");
+  assert.ok(validFreePack(P("lmop", { category: "official", description: "x", sizeMB: 400, order: 2, pregens: true })));
+  assert.ok(validFreePack(P("old")), "old entries without the new fields still pass");
+  assert.ok(validFreePack(P("n", { notice: "Fan Content." })));
+  assert.ok(!validFreePack(P("n", { notice: 5 })));
+  assert.ok(!validFreePack(P("n", { notice: "x".repeat(2000) })));
 });

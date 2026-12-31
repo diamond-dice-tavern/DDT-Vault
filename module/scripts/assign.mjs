@@ -5,16 +5,20 @@
  * The plan, apply and undo are plain functions over documents; the dialog at the bottom only asks and reports.
  */
 import { ID, L, esc } from "./catalog.mjs";
+import { allRecordedPregens } from "./guide-data.mjs";
 
 const OWNER = 3;
 const levelOf = (actor, userId) => actor.ownership?.[userId];
 /** Foundry's replace operator (v14), so an update swaps the whole object instead of merging into it. */
 const replaceOp = (v) => globalThis.foundry?.data?.operators?.ForcedReplacement?.create?.(v) ?? v;
 
-/** Actors to offer: those a pack flagged as pregenerated, else every player-character actor. */
-export function pregenActors(actors) {
-  const flagged = actors.filter((a) => a.flags?.[ID]?.pregen);
-  return flagged.length ? flagged : actors.filter((a) => a.type === "character");
+/**
+ * Actors to offer: the pregens a pack import recorded (ids in the GM-only packs setting), else every player-character
+ * actor for the GM to pick from. The pregen flag on an actor is never trusted on its own: an owner can set it.
+ */
+export function pregenActors(actors, recorded = allRecordedPregens()) {
+  const ids = new Set(recorded ?? []), made = actors.filter((a) => ids.has(a.id));
+  return made.length ? made : actors.filter((a) => a.type === "character");
 }
 
 /** The players to assign: every user that is not a GM. */
@@ -106,6 +110,11 @@ export async function openAssign({ actorIds } = {}) {
   let actors = pregenActors(game.actors.contents);
   if (actorIds?.length) actors = game.actors.contents.filter((a) => actorIds.includes(a.id));
   if (!actors.length) { ui.notifications.warn(L("Assign.NoActors")); return []; }
+  const mode = await D.wait({ window: { title: L("Assign.Title") }, content: `<p>${esc(L("Assign.Mode"))}</p>`, rejectClose: false,
+    buttons: [{ action: "gm", label: L("Assign.ModeGM"), default: true }, { action: "players", label: L("Assign.ModePlayers") }] }).catch(() => null);
+  if (!mode) return [];
+  const { postWelcome, postClaimCard } = await import("./welcome.mjs");
+  if (mode === "players") { await postClaimCard(actors); ui.notifications.info(L("Assign.Posted")); return []; }
   const asked = await D.prompt({ window: { title: L("Assign.Title") }, content: assignForm(users, actors, suggest(users, actors), true),
     ok: { label: L("Assign.Review"), callback: (_e, button) => { const f = button.form.elements; return { picks: Object.fromEntries(users.map((u) => [u.id, f[`u-${u.id}`]?.value ?? ""])), link: !!f.link?.checked }; } }, rejectClose: false }).catch(() => null);
   if (!asked) return [];
@@ -115,6 +124,7 @@ export async function openAssign({ actorIds } = {}) {
   if (!(await D.confirm({ window: { title: L("Assign.Confirm") }, content: planLines(plan), rejectClose: false }).catch(() => false))) return [];
   const get = { user: (id) => game.users.get(id), actor: (id) => game.actors.get(id) };
   const done = await applyPlan(plan, get);
+  for (const c of done) await postWelcome(get.user(c.userId), get.actor(c.actorId)).catch((e) => console.warn(`${ID} | welcome card failed`, e));
   const undo = await D.wait({ window: { title: L("Assign.Done") }, content: planLines({ changes: done, problems: [], unchanged: 0 }), rejectClose: false,
     buttons: [{ action: "close", label: L("Assign.Close"), default: true }, { action: "undo", label: L("Assign.Undo") }] }).catch(() => "close");
   if (undo === "undo") { await undoPlan(done, get); ui.notifications.info(L("Assign.Undone", { count: done.length })); return []; }

@@ -10,7 +10,7 @@ const fmt = (k, d = {}) => Object.entries(d).reduce((t, [a, b]) => t.replace(`{$
 // A small in-memory world: documents with flags, embedded collections, a file picker and one SRD compendium.
 let seq = 0;
 const setAt = (o, path, v) => { const ks = path.split("."), last = ks.pop(); ks.reduce((x, k) => (x[k] ??= {}), o)[last] = v; };
-const EMBED = { Item: "items", Wall: "walls", AmbientLight: "lights", Region: "regions", Token: "tokens", Level: "levels", JournalEntryPage: "pages", Note: "notes" };
+const EMBED = { Item: "items", Wall: "walls", AmbientLight: "lights", Region: "regions", Token: "tokens", Level: "levels", JournalEntryPage: "pages", Note: "notes", Tile: "tiles", Drawing: "drawings" };
 function collection(world, name, extra = {}) {
   const docs = world[name] = [];
   return class Doc {
@@ -26,15 +26,17 @@ function collection(world, name, extra = {}) {
     async createEmbeddedDocuments(type, arr) { const made = arr.map((d) => new Embedded(d)); this[EMBED[type]].push(...made); return made; }
     async deleteEmbeddedDocuments(type, ids) { this[EMBED[type]] = this[EMBED[type]].filter((e) => !ids.includes(e.id)); }
     async updateEmbeddedDocuments(type, ups) { for (const u of ups) { const e = this[EMBED[type]].find((x) => x.id === u._id) ?? (this[EMBED[type]].push(new Embedded({ id: u._id })), this[EMBED[type]].at(-1)); for (const [k, v] of Object.entries(u)) if (k !== "_id") setAt(e, k, structuredClone(v)); } }
+    toObject() { return JSON.parse(JSON.stringify(this)); }
     async getTokenDocument(o) { return { toObject: () => ({ name: this.name, actorId: this.id, width: this.prototypeToken?.width ?? 1, ...o, flags: {} }) }; }
   };
 }
 class Embedded {
   constructor(d) { Object.assign(this, structuredClone(d)); this.id = d.id ?? d._id ?? `e${++seq}`; this.flags ??= {}; }
   getFlag(m, k) { return this.flags?.[m]?.[k]; }
+  toObject() { return JSON.parse(JSON.stringify(this)); }
 }
 
-const world = {}, uploads = [], dirs = new Set();
+const world = {}, uploads = [], dirs = new Set(), store = {};
 const SRD = [
   { _id: "m1", name: "Mage", type: "npc", system: { details: { cr: 6, biography: { public: "", value: "" } }, attributes: { hp: { max: 40 } }, traits: { dr: { value: [] }, size: "med" } },
     img: "icons/mage.webp", prototypeToken: { name: "Mage", width: 1, height: 1, texture: { src: "icons/mage.webp" } }, items: [{ _id: "i1", name: "Fire Bolt", type: "spell" }] },
@@ -57,12 +59,13 @@ const extraPacks = new Map();
 const actorsList = () => Object.assign(world.actors, { contents: world.actors,
   importFromCompendium: async (pk, id, upd = {}) => { const d = await pk.getDocument(id); return Actor.create({ ...d.toObject(), ...upd }); } });
 globalThis.game = { user: { isGM: true }, i18n: { localize: (k) => fmt(k), format: fmt },
-  settings: { get: (_m, k) => (k === "patron" ? { pass } : k === "folder" ? "ddt-vault/tokens" : undefined) },
+  settings: { get: (_m, k) => (k === "patron" ? { pass } : k === "folder" ? "ddt-vault/tokens" : store[k]), set: async (_m, k, v) => { store[k] = structuredClone(v); } },
   packs: new Map([["dnd5e.actors24", srdPack]]), modules: new Map(), get actors() { return actorsList(); },
   get scenes() { return world.scenes; }, get items() { return world.items; }, get journal() { return world.journal; }, get folders() { return world.folders; } };
 globalThis.File = class extends Blob { constructor(parts, name, o) { super(parts, o); this.name = name; } };
 
 const pi = await import("../module/scripts/premium-import.mjs");
+const gd = await import("../module/scripts/guide-data.mjs");
 
 const key = (name, ext = "webp") => `t1/packs/demo/${name}-0123456789.${ext}`;
 const bundle = () => ({
@@ -90,7 +93,7 @@ const fetcherFor = (b, calls = []) => async (url, opts) => {
   const body = url.endsWith("bundle-0123456789.json") ? JSON.stringify(b) : url.endsWith(".json") ? JSON.stringify({ srd: "Mage", overrides: { name: "Varrin" } }) : "img";
   return { status: 200, ok: true, blob: async () => new Blob([body]) };
 };
-const reset = () => { for (const k of Object.keys(world)) world[k].length = 0; uploads.length = 0; dirs.clear(); gate = null; pass = "pass-1"; extraPacks.clear(); game.packs = new Map([["dnd5e.actors24", srdPack], ...extraPacks]); };
+const reset = () => { for (const k of Object.keys(world)) world[k].length = 0; for (const k of Object.keys(store)) delete store[k]; uploads.length = 0; dirs.clear(); gate = null; pass = "pass-1"; extraPacks.clear(); game.packs = new Map([["dnd5e.actors24", srdPack], ...extraPacks]); };
 
 test("applyRecipe: name, system patch, trait union, token, own items, no _id; the SRD data is untouched", () => {
   const base = structuredClone(SRD[0]);
@@ -162,7 +165,7 @@ test("the import hints say plainly that importing again resets the imported docu
 test("importPack: files, folders, items, actors, scenes and journal are created and flagged", async () => {
   reset();
   const calls = [], progress = [];
-  const { sources, pregens: _p, ...n } = await pi.importPack(pack, { fetcher: fetcherFor(bundle(), calls), onProgress: (d, t) => progress.push([d, t]) });
+  const { sources, pregens: _p, mode: _m, guide: _g, ...n } = await pi.importPack(pack, { fetcher: fetcherFor(bundle(), calls), onProgress: (d, t) => progress.push([d, t]) });
   assert.deepEqual(sources.map((x) => x.from), ["recipe", "recipe", "recipe"]);
   assert.deepEqual(n, { items: 2, actors: 3, scenes: 1, journal: 1 });
   assert.ok(calls.every((c) => c.auth === "Bearer pass-1"), "every file is fetched with the pass");
@@ -197,7 +200,7 @@ test("importPack: files, folders, items, actors, scenes and journal are created 
   assert.equal(world.journal[0].ownership.default, 0, "the GM note is for the GM");
 });
 
-test("importPack again updates in place: nothing is duplicated, moved tokens stay, removed walls come back once, a deleted token stays deleted", async () => {
+test("importPack with reset (Reset to ours) updates in place: nothing is duplicated, moved tokens stay, removed walls come back once, a deleted token stays deleted", async () => {
   reset();
   await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
   const scene = world.scenes[0];
@@ -205,7 +208,7 @@ test("importPack again updates in place: nothing is duplicated, moved tokens sta
   scene.tokens = scene.tokens.filter((t) => t.flags["ddt-vault"].source !== "token:gate:1"); // and deleted one
   const b = bundle(); b.actors[0].overrides.name = "Gatekeeper II"; b.items[1].data.name = "Staff II"; b.journal[0].pages[0].html = "<p>Longer.</p>";
   const before = uploads.length;
-  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  await pi.importPack(pack, { fetcher: fetcherFor(b), reset: true });
   assert.equal(world.actors.length, 3); assert.equal(world.items.length, 2); assert.equal(world.scenes.length, 1); assert.equal(world.journal.length, 1);
   assert.equal(world.actors.find((a) => a.flags["ddt-vault"].source === "actor:gatekeeper").name, "Gatekeeper II");
   assert.deepEqual(world.actors.find((a) => a.name === "Gatekeeper II").items.map((i) => i.name), ["Fire Bolt", "Staff II"], "items are replaced, not doubled");
@@ -734,4 +737,846 @@ test("gmOnly pins: the page a GM-only pin opens is hidden on its own (ownership 
   assert.equal(entry.pages.find((p) => p.name === "Act 1").ownership, undefined, "ordinary pages inherit the journal's ownership");
   await pi.importPack(pack, { fetcher: fetcherFor(b) });
   assert.deepEqual(world.journal.find((j) => j.name === "GM note").pages.find((p) => p.name === "Alarm (GM)").ownership, { default: 0 }, "kept on update");
+});
+
+// ---- Roof and canopy tiles ----
+const tileBundle = () => {
+  const b = bundle();
+  b.files["roof-a"] = "t1/packs/demo/roof-a-0123456789.webp";
+  b.scenes[0].tiles = [{ file: "roof-a", x: 200, y: 300, w: 400, h: 500 }];
+  return b;
+};
+const tileOf = (scene) => scene.tiles.map((t) => ({ x: t.x, y: t.y, width: t.width, height: t.height, elevation: t.elevation, modes: t.occlusion.modes, alpha: t.occlusion.alpha, ax: t.texture.anchorX, ay: t.texture.anchorY, src: t.texture.src }));
+
+test("tiles: a roof is created above token height, fade-occluding, anchored at its top-left corner, shifted by the scene padding", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(tileBundle()) });
+  const t = world.scenes[0].tiles;
+  assert.equal(t.length, 1);
+  assert.deepEqual(tileOf(world.scenes[0])[0], { x: 250, y: 325, width: 400, height: 500, elevation: 10, modes: [1], alpha: 0, ax: 0, ay: 0, src: t[0].texture.src });
+  assert.match(t[0].texture.src, /roof-a-0123456789\.webp$/);
+  assert.deepEqual(t[0].restrictions, { light: false, weather: true });
+  assert.equal(t[0].hidden, false);
+  assert.equal(t[0].flags["ddt-vault"].pack, "demo");
+});
+
+test("tiles: optional elevation, occlusion alpha and modes, hidden, rotation, restrictions and sort are carried", async () => {
+  reset();
+  const b = tileBundle();
+  b.scenes[0].tiles = [{ file: "roof-a", x: 0, y: 0, w: 100, h: 100, elevation: 20, occlusion: { modes: [1, 8], alpha: 0.2 }, hidden: true, rotation: 90, restrictions: { light: true, weather: false }, sort: 5 }];
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  const t = world.scenes[0].tiles[0];
+  assert.deepEqual([t.elevation, t.occlusion.modes, t.occlusion.alpha, t.hidden, t.rotation, t.restrictions, t.sort], [20, [1, 8], 0.2, true, 90, { light: true, weather: false }, 5]);
+});
+
+test("tiles: importing again replaces the pack's tiles (none doubled, a removed one deleted, a moved one put back), the GM's own tile stays", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(tileBundle()) });
+  const scene = world.scenes[0];
+  scene.tiles[0].x = 9999;
+  await scene.createEmbeddedDocuments("Tile", [{ x: 1, y: 1, width: 10, height: 10, flags: {} }]);
+  await pi.importPack(pack, { fetcher: fetcherFor(tileBundle()) });
+  assert.equal(scene.tiles.length, 2);
+  assert.ok(scene.tiles.some((t) => t.x === 250), "the moved roof is back where the pack put it");
+  assert.ok(!scene.tiles.some((t) => t.x === 9999));
+  const b = tileBundle(); delete b.scenes[0].tiles;
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  assert.equal(scene.tiles.length, 1, "a tile dropped from the bundle is deleted; the GM's own stays");
+});
+
+test("tiles: validBundle refuses a tile with no shipped file, a bad number, size or mode", () => {
+  const bad = (edit) => { const b = tileBundle(); edit(b.scenes[0].tiles[0], b); return pi.validBundle(b, pack); };
+  assert.ok(pi.validBundle(tileBundle(), pack));
+  assert.ok(!bad((t) => { t.file = "not-shipped"; }));
+  assert.ok(!bad((t) => { delete t.file; }));
+  assert.ok(!bad((t) => { t.x = "1"; })); assert.ok(!bad((t) => { t.y = NaN; }));
+  assert.ok(!bad((t) => { t.w = 0; })); assert.ok(!bad((t) => { t.h = -5; }));
+  assert.ok(!bad((t) => { t.w = 1e9; }), "absurd size");
+  assert.ok(!bad((t) => { t.elevation = Infinity; }));
+  assert.ok(!bad((t) => { t.occlusion = { modes: [99] }; })); assert.ok(!bad((t) => { t.occlusion = { modes: "1" }; }));
+  assert.ok(!bad((t) => { t.occlusion = { alpha: 2 }; })); assert.ok(!bad((t) => { t.occlusion = { alpha: -1 }; }));
+  assert.ok(!bad((t) => { t.hidden = "yes"; })); assert.ok(!bad((t) => { t.rotation = "x"; }));
+  assert.ok(!bad((t) => { t.restrictions = { light: 1 }; })); assert.ok(!bad((t) => { t.sort = 1.5; }));
+  assert.ok(!bad((_t, b) => { b.scenes[0].tiles = "x"; })); assert.ok(!bad((_t, b) => { b.scenes[0].tiles = [null]; }));
+});
+
+test("tiles: unknownFields knows the tile fields and flags a stray one", () => {
+  assert.deepEqual(pi.unknownFields(tileBundle()), []);
+  const b = tileBundle(); b.scenes[0].tiles[0].colour = "red"; b.scenes[0].tiles[0].occlusion = { modes: [1], radius: 3 };
+  assert.deepEqual(pi.unknownFields(b), ["scenes[0].tiles[0].colour", "scenes[0].tiles[0].occlusion.radius"]);
+});
+
+// ---- Scene regions and drawings ----
+const rect = (o = {}) => ({ type: "rectangle", x: 100, y: 200, width: 300, height: 400, anchorX: 0, anchorY: 0, rotation: 0, ...o });
+const regionBundle = () => {
+  const b = bundle();
+  b.scenes[0].regions = [
+    { name: "Thicket", color: "#2f6a2a", visibility: 0, shapes: [{ type: "polygon", points: [0, 0, 100, 0, 100, 100] }, rect({ hole: true })],
+      behaviors: [{ name: "Difficult terrain", type: "modifyMovementCost", system: { difficulties: { walk: 2, fly: 1, swim: 1, burrow: 1 } } }] },
+    { name: "Cave", shapes: [{ type: "circle", x: 10, y: 20, radius: 30 }, { type: "ellipse", x: 1, y: 2, radiusX: 3, radiusY: 4 }], behaviors: [{ type: "adjustDarknessLevel", system: { mode: 0, modifier: 0.9 } }] },
+    { name: "Marker", shapes: [rect()], behaviors: [] },
+  ];
+  return b;
+};
+const regionOf = (name) => world.scenes[0].regions.find((r) => r.name === name);
+
+test("regions: shapes are shifted by the scene padding, behaviors and fields carried, the pack flag set", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(regionBundle()) });
+  const th = regionOf("Thicket"), cave = regionOf("Cave"), mark = regionOf("Marker");
+  assert.deepEqual(th.shapes[0].points, [50, 25, 150, 25, 150, 125]);
+  assert.equal(th.shapes[1].x, 150); assert.equal(th.shapes[1].y, 225); assert.equal(th.shapes[1].hole, true);
+  assert.deepEqual([cave.shapes[0].x, cave.shapes[0].y, cave.shapes[1].x, cave.shapes[1].y], [60, 45, 51, 27]);
+  assert.equal(th.color, "#2f6a2a");
+  assert.deepEqual(th.behaviors.map((x) => [x.type, x.system.difficulties.walk]), [["modifyMovementCost", 2]]);
+  assert.deepEqual(cave.behaviors[0].system, { mode: 0, modifier: 0.9 });
+  assert.equal(mark.behaviors.length, 0);
+  assert.equal(th.flags["ddt-vault"].pack, "demo");
+});
+
+test("regions: importing again replaces the pack's regions (none doubled, wake regions kept once), the GM's own region stays", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(regionBundle()) });
+  const scene = world.scenes[0], wake = scene.regions.filter((r) => r.name.startsWith("Wake:")).length;
+  await scene.createEmbeddedDocuments("Region", [{ name: "GM's own", shapes: [], flags: {} }]);
+  await pi.importPack(pack, { fetcher: fetcherFor(regionBundle()) });
+  assert.equal(scene.regions.length, 3 + wake + 1);
+  const b = regionBundle(); delete b.scenes[0].regions;
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  assert.equal(scene.regions.length, wake + 1, "dropped from the bundle: deleted; the GM's own stays");
+});
+
+test("regions: the safe behaviors validate, anything that runs code or points elsewhere is refused", () => {
+  const withB = (behaviors) => { const b = regionBundle(); b.scenes[0].regions[2].behaviors = behaviors; return pi.validBundle(b, pack); };
+  assert.ok(pi.validBundle(regionBundle(), pack));
+  assert.ok(withB([{ type: "suppressWeather", system: {} }, { type: "pauseGame", system: { once: true } }, { type: "changeLevel", system: {} }]));
+  assert.ok(!withB([{ type: "executeScript", system: { source: "game.user.delete()" } }]));
+  assert.ok(!withB([{ type: "executeMacro", system: { uuid: "Macro.x" } }]));
+  assert.ok(!withB([{ type: "teleportToken", system: { destination: "Scene.a.Region.b" } }]));
+  assert.ok(!withB([{ type: "toggleBehavior" }]));
+  assert.ok(!withB([{ type: "modifyMovementCost", system: { difficulties: { walk: 99 } } }]));
+  assert.ok(!withB([{ type: "modifyMovementCost", system: { difficulties: { walk: "2" } } }]));
+  assert.ok(!withB([{ type: "adjustDarknessLevel", system: { mode: 7, modifier: 0.5 } }]));
+  assert.ok(!withB([{ type: "adjustDarknessLevel", system: { mode: 0, modifier: 3 } }]));
+  assert.ok(!withB([{ type: "pauseGame", system: { once: "yes" } }]));
+  assert.ok(!withB("x")); assert.ok(!withB([null])); assert.ok(!withB([{ type: 5 }]));
+});
+
+test("regions: validBundle refuses bad names, colors, visibility, levels and shapes", () => {
+  const bad = (edit) => { const b = regionBundle(); edit(b.scenes[0].regions[0], b); return pi.validBundle(b, pack); };
+  assert.ok(!bad((r) => { r.name = ""; })); assert.ok(!bad((r) => { r.name = 5; }));
+  assert.ok(!bad((r) => { r.color = "red"; })); assert.ok(!bad((r) => { r.visibility = 9; }));
+  assert.ok(!bad((r) => { r.levels = "x"; })); assert.ok(!bad((r) => { r.levels = ["a b"]; }));
+  assert.ok(!bad((r) => { r.shapes = []; })); assert.ok(!bad((r) => { r.shapes = [{ type: "cone" }]; }));
+  assert.ok(!bad((r) => { r.shapes = [{ type: "polygon", points: [0, 0, 1, 1] }]; }), "needs three points");
+  assert.ok(!bad((r) => { r.shapes = [{ type: "polygon", points: [0, 0, 1, 1, 2] }]; }));
+  assert.ok(!bad((r) => { r.shapes = [{ type: "polygon", points: [0, 0, 1, 1, "2", 3] }]; }));
+  assert.ok(!bad((r) => { r.shapes = [rect({ width: -1 })]; })); assert.ok(!bad((r) => { r.shapes = [rect({ x: 1e9 })]; }));
+  assert.ok(!bad((r) => { r.shapes = [{ type: "circle", x: 0, y: 0, radius: -3 }]; })); assert.ok(!bad((r) => { r.shapes = [rect({ hole: "y" })]; }));
+  assert.ok(!bad((_r, b) => { b.scenes[0].regions = "x"; })); assert.ok(!bad((_r, b) => { b.scenes[0].regions = [null]; }));
+});
+
+test("regions: a level the scene does not have is dropped, and a changeLevel with fewer than two real levels is not made", async () => {
+  reset();
+  const b = regionBundle();
+  b.scenes[0].regions[2].levels = ["defaultLevel0000", "ddtBridge0000000"];
+  b.scenes[0].regions[2].behaviors = [{ type: "changeLevel", system: {} }, { type: "suppressWeather", system: {} }];
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  const m = regionOf("Marker");
+  assert.deepEqual(m.levels, ["defaultLevel0000"]);
+  assert.deepEqual(m.behaviors.map((x) => x.type), ["suppressWeather"]);
+});
+
+test("regions: unknownFields knows region fields and flags a stray one", () => {
+  assert.deepEqual(pi.unknownFields(regionBundle()), []);
+  const b = regionBundle(); b.scenes[0].regions[0].script = "x"; b.scenes[0].regions[0].shapes[0].bevel = 1; b.scenes[0].regions[0].behaviors[0].cost = 2;
+  assert.deepEqual(pi.unknownFields(b), ["scenes[0].regions[0].script", "scenes[0].regions[0].shapes[0].bevel", "scenes[0].regions[0].behaviors[0].cost"]);
+});
+
+const drawingBundle = () => {
+  const b = bundle();
+  b.scenes[0].drawings = [
+    { text: "Phandalin", shape: { type: "r", width: 400, height: 100 }, x: 200, y: 300, rotation: 0, fontSize: 80, textColor: "#f4ecd8", textAlpha: 1, strokeWidth: 0, strokeAlpha: 0, fillType: 0, fillAlpha: 0, locked: true, hidden: false, flags: { other: { x: 1 } } },
+    { text: "Secret door?", shape: { type: "e", width: 100, height: 60 }, x: 10, y: 20, hidden: true, strokeWidth: 4, strokeColor: "#ff0000" },
+    { shape: { type: "p", width: 100, height: 100, points: [0, 0, 100, 0, 100, 100] }, x: 0, y: 0, fillType: 1, fillColor: "#112233", fillAlpha: 0.4 },
+  ];
+  return b;
+};
+
+test("drawings: labels are created shifted by the scene padding, hidden ones GM-only, the pack flag set and foreign flags not copied", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(drawingBundle()) });
+  const d = world.scenes[0].drawings;
+  assert.equal(d.length, 3);
+  assert.deepEqual([d[0].text, d[0].x, d[0].y, d[0].fontSize, d[0].textColor, d[0].locked, d[0].hidden, d[0].shape.type], ["Phandalin", 250, 325, 80, "#f4ecd8", true, false, "r"]);
+  assert.equal(d[1].hidden, true); assert.equal(d[1].strokeColor, "#ff0000");
+  assert.deepEqual(d[2].shape.points, [0, 0, 100, 0, 100, 100]); assert.equal(d[2].fillColor, "#112233");
+  assert.equal(d[0].flags["ddt-vault"].pack, "demo"); assert.equal(d[0].flags.other, undefined);
+});
+
+test("drawings: a gmOnly drawing is created hidden", async () => {
+  reset();
+  const b = drawingBundle(); delete b.scenes[0].drawings[1].hidden; b.scenes[0].drawings[1].gmOnly = true;
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  assert.equal(world.scenes[0].drawings[1].hidden, true);
+});
+
+test("drawings: importing again replaces the pack's drawings, the GM's own stay", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(drawingBundle()) });
+  const scene = world.scenes[0];
+  scene.drawings[0].x = 9999;
+  await scene.createEmbeddedDocuments("Drawing", [{ x: 1, y: 1, text: "mine", flags: {} }]);
+  await pi.importPack(pack, { fetcher: fetcherFor(drawingBundle()) });
+  assert.equal(scene.drawings.length, 4);
+  assert.ok(!scene.drawings.some((d) => d.x === 9999));
+  const b = drawingBundle(); delete b.scenes[0].drawings;
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  assert.equal(scene.drawings.length, 1);
+});
+
+test("drawings: validBundle refuses bad shapes, numbers, colors and text", () => {
+  const bad = (edit) => { const b = drawingBundle(); edit(b.scenes[0].drawings[0], b); return pi.validBundle(b, pack); };
+  assert.ok(pi.validBundle(drawingBundle(), pack));
+  assert.ok(!bad((d) => { d.shape = { type: "x" }; })); assert.ok(!bad((d) => { d.shape = null; }));
+  assert.ok(!bad((d) => { d.shape = { type: "r", width: -1, height: 5 }; })); assert.ok(!bad((d) => { d.shape = { type: "c", radius: 0 }; }));
+  assert.ok(!bad((d) => { d.shape = { type: "p", points: [0, 0, 1, 1, 2] }; }));
+  assert.ok(!bad((d) => { d.x = "1"; })); assert.ok(!bad((d) => { d.y = 1e9; }));
+  assert.ok(!bad((d) => { d.fontSize = 4; })); assert.ok(!bad((d) => { d.fontSize = 12.5; }));
+  assert.ok(!bad((d) => { d.textColor = "white"; })); assert.ok(!bad((d) => { d.textAlpha = 2; }));
+  assert.ok(!bad((d) => { d.fillType = 9; })); assert.ok(!bad((d) => { d.strokeWidth = -1; }));
+  assert.ok(!bad((d) => { d.text = 5; })); assert.ok(!bad((d) => { d.text = "x".repeat(2000); }));
+  assert.ok(!bad((d) => { d.hidden = "no"; })); assert.ok(!bad((d) => { d.locked = 1; }));
+  assert.ok(!bad((d) => { d.textAlpha = 0; d.strokeWidth = 0; d.fillType = 0; }), "nothing visible: Foundry would refuse it");
+  assert.ok(!bad((_d, b) => { b.scenes[0].drawings = "x"; })); assert.ok(!bad((_d, b) => { b.scenes[0].drawings = [null]; }));
+});
+
+test("drawings: unknownFields flags a stray field but not the foreign flags", () => {
+  assert.deepEqual(pi.unknownFields(drawingBundle()), []);
+  const b = drawingBundle(); b.scenes[0].drawings[0].texture = "x"; b.scenes[0].drawings[0].shape.bevel = 1;
+  assert.deepEqual(pi.unknownFields(b), ["scenes[0].drawings[0].texture", "scenes[0].drawings[0].shape.bevel"]);
+});
+
+// ---- Scene levels (v14 native) ----
+const UP = "ddtBridge0000000";
+const levelBundle = () => {
+  const b = bundle();
+  b.files["bridge-a"] = "t1/packs/demo/bridge-a-0123456789.webp";
+  const s = b.scenes[0];
+  s.levels = [{ _id: "defaultLevel0000", name: "Cave floor", elevation: { bottom: 0, top: 20 } }, { _id: UP, name: "Bridge (20 ft up)", elevation: { bottom: 20, top: 30 }, background: "bridge-a" }];
+  s.walls = [{ c: [0, 0, 100, 0] }, { c: [0, 10, 100, 10], levels: [UP] }];
+  s.lights = [{ x: 10, y: 20, config: { dim: 5 }, levels: ["defaultLevel0000"] }];
+  s.tokens = [{ actor: "gatekeeper", x: 300, y: 300 }, { actor: "ward", x: 400, y: 400, level: UP }, { actor: "skeleton", x: 500, y: 500, level: UP, elevation: 25 }];
+  s.tiles = [{ file: "bridge-a", x: 0, y: 0, w: 100, h: 100, levels: [UP] }];
+  return b;
+};
+
+test("levels: each level is created with its elevation, picture and visibility; walls, lights, tiles and tokens are put on theirs", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(levelBundle()) });
+  const sc = world.scenes[0];
+  assert.deepEqual(sc.levels.map((l) => [l.id, l.name, l.elevation.bottom, l.elevation.top]), [["defaultLevel0000", "Cave floor", 0, 20], [UP, "Bridge (20 ft up)", 20, 30]]);
+  assert.match(sc.levels[0].background.src, /map-a-0123456789\.webp$/);
+  assert.match(sc.levels[1].background.src, /bridge-a-0123456789\.webp$/);
+  assert.deepEqual(sc.levels[1].visibility.levels, ["defaultLevel0000"]);
+  assert.equal(sc.levels[1].flags["ddt-vault"].pack, "demo");
+  assert.equal(sc.walls[0].levels, undefined, "a wall with no levels is on every level");
+  assert.deepEqual(sc.walls[1].levels, [UP]);
+  assert.deepEqual(sc.lights[0].levels, ["defaultLevel0000"]);
+  assert.deepEqual(sc.tiles[0].levels, [UP]);
+  const tok = (n) => sc.tokens.find((t) => t.name === n);
+  assert.equal(tok("Gatekeeper").level, undefined);
+  assert.deepEqual([tok("Ward").level, tok("Ward").elevation], [UP, 20], "a token on a level stands at the level's bottom");
+  assert.deepEqual([tok("Skeleton").level, tok("Skeleton").elevation], [UP, 25], "its own elevation wins");
+});
+
+test("levels: importing again keeps one set of levels, drops a level the pack removed, keeps the GM's own level", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(levelBundle()) });
+  const sc = world.scenes[0];
+  await sc.createEmbeddedDocuments("Level", [{ _id: "gmLevel000000000", name: "GM", elevation: { bottom: 50, top: 60 }, flags: {} }]);
+  await pi.importPack(pack, { fetcher: fetcherFor(levelBundle()) });
+  assert.deepEqual(world.scenes[0].levels.map((l) => l.id), ["defaultLevel0000", UP, "gmLevel000000000"]);
+  const b = levelBundle(); const s = b.scenes[0];
+  s.levels = [s.levels[0]]; s.walls = [{ c: [0, 0, 100, 0] }]; s.tiles = []; s.tokens = [{ actor: "gatekeeper", x: 300, y: 300 }];
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  assert.deepEqual(world.scenes[0].levels.map((l) => l.id), ["defaultLevel0000", "gmLevel000000000"]);
+});
+
+test("levels: a scene with no levels still gets the single default level", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  assert.deepEqual(world.scenes[0].levels.map((l) => l.id), ["defaultLevel0000"]);
+});
+
+test("levels: validBundle refuses bad levels and references to levels the scene does not have", () => {
+  const bad = (edit) => { const b = levelBundle(); edit(b.scenes[0], b); return pi.validBundle(b, pack); };
+  assert.ok(bad(() => {}), "the good bundle passes");
+  assert.ok(!bad((s) => { s.levels = "x"; }));
+  assert.ok(!bad((s) => { s.levels = []; }));
+  assert.ok(!bad((s) => { s.levels[0]._id = "aaaaaaaaaaaaaaaa"; }), "the first level is the floor");
+  assert.ok(!bad((s) => { s.levels[1]._id = "short"; }));
+  assert.ok(!bad((s) => { s.levels[1]._id = "defaultLevel0000"; }), "duplicate id");
+  assert.ok(!bad((s) => { s.levels[1].name = ""; }));
+  assert.ok(!bad((s) => { s.levels[1].elevation = { bottom: 30, top: 20 }; }));
+  assert.ok(!bad((s) => { s.levels[1].elevation = { bottom: 0, top: "x" }; }));
+  assert.ok(!bad((s) => { s.levels[1].elevation = { bottom: 0, top: 1e9 }; }));
+  assert.ok(!bad((s) => { s.levels[1].background = "nope"; }));
+  assert.ok(!bad((s) => { s.levels = Array.from({ length: 13 }, (_, i) => ({ _id: i ? `lvl${String(i).padStart(13, "0")}` : "defaultLevel0000", name: "L", elevation: { bottom: i, top: i + 1 } })); }));
+  assert.ok(!bad((s) => { s.walls[1].levels = ["ddtUnknown000000"]; }));
+  assert.ok(!bad((s) => { s.walls[1].levels = []; }));
+  assert.ok(!bad((s) => { s.walls[1].levels = UP; }));
+  assert.ok(!bad((s) => { s.lights[0].levels = [5]; }));
+  assert.ok(!bad((s) => { s.tiles[0].levels = ["ddtUnknown000000"]; }));
+  assert.ok(!bad((s) => { s.tokens[1].level = "ddtUnknown000000"; }));
+  assert.ok(!bad((s) => { delete s.levels; }), "a scene without levels may not name one");
+  assert.ok(pi.validBundle((() => { const b = bundle(); b.scenes[0].walls[0].levels = ["defaultLevel0000"]; return b; })(), pack), "the floor may always be named");
+});
+
+test("levels: unknownFields knows the level fields and flags a stray one", () => {
+  assert.deepEqual(pi.unknownFields(levelBundle()), []);
+  const b = levelBundle(); b.scenes[0].levels[1].colour = 1; b.scenes[0].levels[1].elevation.mid = 1;
+  assert.deepEqual(pi.unknownFields(b), ["scenes[0].levels[1].colour", "scenes[0].levels[1].elevation.mid"]);
+});
+
+// ---- Pack guide and delivery (download or stream) ----
+const GFREE = "https://vault.woodlandwilds.com/packs/free/";
+const gPack = { slug: "demo", name: "Demo Pack", tier: 0, rev: "r1", files: { bundle: "t0/packs/demo/bundle-0123456789.json" } };
+/** The demo bundle as a free (tier 0) pack: file keys, guide and delivery, plus one image journal page. */
+const gBundle = () => {
+  const b = bundle(); b.tier = 0;
+  b.files = Object.fromEntries(Object.entries(b.files).map(([n, k]) => [n, k.replace("t1/", "t0/")]));
+  b.delivery = { modes: ["download", "stream"], default: "download" };
+  b.actors[1].overrides.img = "@file:gatekeeper-token"; b.actors[2].overrides.img = "@file:gatekeeper-token";
+  b.journal[0].pages.push({ name: "The map", image: "map-a" });
+  b.guide = { title: "Demo: setup", intro: "<p>Hello</p>", stages: [
+    { id: "read", title: "Read", steps: [{ id: "book", html: "<p>Own the book.</p>", required: true }, { id: "note", html: "<p>n</p>", action: { type: "openJournal", target: "note", label: "Open" } }] },
+    { id: "maps", title: "Maps", steps: [{ id: "gate", html: "<p>g</p>", action: { type: "openScene", target: "gate", label: "Open" } }, { id: "place", html: "<p>p</p>", action: { type: "placeTokens", target: "gate", label: "Place" } },
+      { id: "art", html: "<p>a</p>", action: { type: "applyArt", target: "*", label: "Art" } }, { id: "mode", html: "<p>m</p>", action: { type: "toggleDelivery", target: "bundle", label: "Switch" } }] }] };
+  return b;
+};
+
+test("validBundle: guide and delivery are checked, and unknownFields knows their fields", () => {
+  assert.ok(pi.validBundle(gBundle(), gPack));
+  assert.deepEqual(pi.unknownFields(gBundle()), []);
+  const bad = (edit) => { const b = gBundle(); edit(b); return pi.validBundle(b, gPack); };
+  assert.ok(!bad((b) => { b.delivery = { modes: ["carrier"], default: "carrier" }; }));
+  assert.ok(!bad((b) => { b.guide.stages[1].steps[0].action.target = "nowhere"; }), "an action names a scene of the bundle");
+  assert.ok(!bad((b) => { b.guide.stages[0].steps[1].action.target = "gate"; }), "a journal action names a journal of the bundle");
+  assert.ok(!bad((b) => { b.guide.stages = []; }));
+  const b = gBundle(); b.guide.stages[0].steps[0].colour = "red"; b.delivery.region = "eu"; b.guide.stages[1].steps[0].action.icon = "x";
+  assert.deepEqual(pi.unknownFields(b), ["delivery.region", "guide.stages[0].steps[0].colour", "guide.stages[1].steps[0].action.icon"]);
+});
+
+/** A world an older Vault left in stream mode: imported, then re-pointed to the Vault's addresses. */
+const streamed = async (f) => { await pi.importPack(gPack, { fetcher: f }); await pi.switchDelivery(gPack, "stream", { fetcher: f }); };
+
+test("importPack downloads by default and records the guide, delivery, mode and revision for the world", async () => {
+  reset();
+  const n = await pi.importPack(gPack, { fetcher: fetcherFor(gBundle()) });
+  assert.equal(n.mode, "download");
+  assert.equal(uploads.length, 2);
+  const rec = store.packs.demo;
+  assert.equal(rec.mode, "download"); assert.equal(rec.rev, "r1");
+  assert.equal(rec.guide, undefined, "the guide text is not kept in the world setting");
+  assert.equal(gd.getRecord("demo").guide.title, "Demo: setup", "it is read from the pack's GM-only guide journal");
+  const gj = world.journal.find((j) => j.flags?.["ddt-vault"]?.source === "guide:demo");
+  assert.equal(gj.ownership.default, 0, "the guide journal is for the GM");
+  assert.deepEqual(rec.delivery, { modes: ["download", "stream"], default: "download" });
+  assert.equal(rec.bundle, "t0/packs/demo/bundle-0123456789.json");
+  assert.equal(world.scenes[0].levels[0].background.src, "ddt-vault/packs/demo/map-a-0123456789.webp");
+});
+
+test("importPack with no guide in the bundle leaves a record without one", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  assert.equal(store.packs.demo.guide ?? null, null);
+  assert.equal(store.packs.demo.mode, "download");
+});
+
+test("importing again keeps the ticked steps that still exist and drops the ones that do not", async () => {
+  reset();
+  await pi.importPack(gPack, { fetcher: fetcherFor(gBundle()) });
+  store.packs.demo.ticks = ["book", "place", "gone"];
+  await pi.importPack(gPack, { fetcher: fetcherFor(gBundle()) });
+  assert.deepEqual(store.packs.demo.ticks, ["book", "place"]);
+});
+
+test("a step ticked while an import runs is kept: the record is re-read right before the write", async () => {
+  reset();
+  await pi.importPack(gPack, { fetcher: fetcherFor(gBundle()) });
+  store.packs.demo.ticks = ["book"];
+  let once = false;
+  await pi.importPack(gPack, { fetcher: fetcherFor(gBundle()), onProgress: () => { if (!once) { once = true; store.packs = { ...store.packs, demo: { ...store.packs.demo, ticks: ["book", "place"] } }; } } });
+  assert.deepEqual(store.packs.demo.ticks.sort(), ["book", "place"]);
+});
+
+test("the packs world setting stays small: a large guide is not copied into it, and a second import keeps one guide journal", async () => {
+  reset();
+  const b = gBundle(); b.guide.intro = `<p>${"Long setup text. ".repeat(1000)}</p>`;
+  await pi.importPack(gPack, { fetcher: fetcherFor(b) });
+  await pi.importPack(gPack, { fetcher: fetcherFor(b) });
+  assert.ok(JSON.stringify(store.packs).length < 1024, `packs setting is ${JSON.stringify(store.packs).length} bytes`);
+  assert.equal(world.journal.filter((j) => j.flags?.["ddt-vault"]?.source === "guide:demo").length, 1);
+  assert.match(gd.getRecord("demo").guide.intro, /Long setup text/);
+  await assert.rejects(() => gd.saveRecord("demo", { guide: b.guide }), /guide/, "saveRecord refuses guide text");
+});
+
+test("packs are download only: a requested stream and a bundle's stream offer are ignored", async () => {
+  reset();
+  assert.equal((await pi.importPack(gPack, { delivery: "stream", fetcher: fetcherFor(gBundle()) })).mode, "download");
+  assert.equal(uploads.length, 2, "files copied into the data folder");
+  assert.equal(world.scenes[0].levels[0].background.src, "ddt-vault/packs/demo/map-a-0123456789.webp");
+  assert.equal(store.packs.demo.mode, "download");
+  assert.equal((await pi.importPack(gPack, { fetcher: fetcherFor(gBundle()) })).mode, "download");
+  reset();
+  assert.equal((await pi.importPack(pack, { delivery: "stream", fetcher: fetcherFor(bundle()) })).mode, "download");
+});
+
+test("a world an older Vault set to stream is switched to download on its next Update, art refreshed", async () => {
+  reset();
+  const f = fetcherFor(gBundle());
+  await streamed(f);
+  assert.equal(store.packs.demo.mode, "stream");
+  const n = await pi.importPack(gPack, { fetcher: f });
+  assert.equal(n.mode, "download"); assert.equal(store.packs.demo.mode, "download");
+  assert.equal(world.actors.find((a) => a.name === "Gatekeeper").img, "ddt-vault/packs/demo/gatekeeper-token-0123456789.png");
+  assert.equal(world.scenes[0].levels[0].background.src, "ddt-vault/packs/demo/map-a-0123456789.webp");
+});
+
+test("switchDelivery re-points the pack's documents both ways, copies files when going to download, and leaves the GM's own documents alone", async () => {
+  reset();
+  const f = fetcherFor(gBundle());
+  await streamed(f);
+  const gm = await Actor.create({ name: "GM Own", img: `${GFREE}t0/packs/demo/map-a-0123456789.webp`, prototypeToken: { texture: { src: "mine.webm" } } });
+  const mineScene = await Scene.create({ name: "Mine", levels: [{ _id: "l", background: { src: `${GFREE}t0/packs/demo/map-a-0123456789.webp` } }] });
+  const out = await pi.switchDelivery(gPack, "download", { fetcher: f });
+  assert.equal(out.mode, "download");
+  assert.equal(uploads.length, 2, "the files were copied into the data folder first");
+  const local = "ddt-vault/packs/demo/map-a-0123456789.webp";
+  assert.equal(world.scenes.find((s) => s.name === "Inside the Gate").levels[0].background.src, local);
+  assert.equal(world.actors.find((a) => a.name === "Gatekeeper").img, "ddt-vault/packs/demo/gatekeeper-token-0123456789.png");
+  assert.equal(world.actors.find((a) => a.name === "Gatekeeper").prototypeToken.texture.src, "ddt-vault/packs/demo/gatekeeper-token-0123456789.png");
+  assert.equal(world.items[0].img, local);
+  assert.equal(world.journal[0].pages.find((p) => p.type === "image").src, local);
+  assert.equal(gm.img, `${GFREE}t0/packs/demo/map-a-0123456789.webp`, "an actor the pack did not make is not touched");
+  assert.equal(mineScene.levels[0].background.src, `${GFREE}t0/packs/demo/map-a-0123456789.webp`);
+  assert.equal(store.packs.demo.mode, "download");
+  await pi.switchDelivery(gPack, "stream", { fetcher: f });
+  assert.equal(world.scenes.find((s) => s.name === "Inside the Gate").levels[0].background.src, `${GFREE}t0/packs/demo/map-a-0123456789.webp`);
+  assert.equal(store.packs.demo.mode, "stream");
+  assert.equal(world.scenes.filter((s) => s.name === "Inside the Gate").length, 1, "nothing is duplicated");
+  assert.equal(world.actors.filter((a) => a.name === "Gatekeeper").length, 1);
+});
+
+test("switchDelivery: tokens placed on the scene move with it; a mode the pack does not offer is refused", async () => {
+  reset();
+  const f = fetcherFor(gBundle());
+  await streamed(f);
+  world.scenes[0].tokens[0].texture = { src: `${GFREE}t0/packs/demo/gatekeeper-token-0123456789.png` };
+  await pi.switchDelivery(gPack, "download", { fetcher: f });
+  assert.equal(world.scenes[0].tokens[0].texture.src, "ddt-vault/packs/demo/gatekeeper-token-0123456789.png");
+  const b = gBundle(); b.delivery = { modes: ["download"], default: "download" };
+  await assert.rejects(() => pi.switchDelivery(gPack, "stream", { fetcher: fetcherFor(b) }), /does not offer/);
+  assert.equal(store.packs.demo.mode, "download");
+  await assert.rejects(() => pi.switchDelivery({ ...pack }, "stream", { fetcher: fetcherFor(bundle()) }), /does not offer|free/);
+});
+
+test("switchDelivery also re-points tokens of the pack's actors on the GM's own scenes, and only those", async () => {
+  reset();
+  const f = fetcherFor(gBundle());
+  await streamed(f);
+  const gk = world.actors.find((a) => a.name === "Gatekeeper"), gm = await Actor.create({ name: "GM Own" });
+  const streamedSrc = `${GFREE}t0/packs/demo/gatekeeper-token-0123456789.png`;
+  const mine = await Scene.create({ name: "Mine", tokens: [{ id: "t1", actorId: gk.id, texture: { src: streamedSrc } }, { id: "t2", actorId: gm.id, texture: { src: streamedSrc } }] });
+  await pi.switchDelivery(gPack, "download", { fetcher: f });
+  assert.equal(mine.tokens.find((t) => t.id === "t1").texture.src, "ddt-vault/packs/demo/gatekeeper-token-0123456789.png");
+  assert.equal(mine.tokens.find((t) => t.id === "t2").texture.src, streamedSrc, "a token of the GM's own actor is left alone");
+});
+
+test("placePackTokens puts back only tokens never placed, once, and keeps the GM's moved and deleted ones", async () => {
+  reset();
+  const f = fetcherFor(gBundle());
+  await pi.importPack(gPack, { fetcher: f });
+  const scene = world.scenes[0];
+  assert.equal(await pi.placePackTokens(gPack, "gate", { fetcher: f }), 0, "right after an import everything is placed already");
+  // a token that was never placed (its actor was missing then): not in the placed list, not on the scene
+  scene.tokens = scene.tokens.filter((t) => t.flags["ddt-vault"].source !== "token:gate:1");
+  scene.flags["ddt-vault"].placed = scene.flags["ddt-vault"].placed.filter((id) => id !== "token:gate:1");
+  scene.tokens[0].x = 9999;
+  assert.equal(await pi.placePackTokens(gPack, "gate", { fetcher: f }), 1);
+  assert.equal(scene.tokens.filter((t) => t.flags["ddt-vault"].source === "token:gate:1").length, 1);
+  assert.equal(scene.tokens.find((t) => t.flags["ddt-vault"].source === "token:gate:0").x, 9999);
+  assert.equal(await pi.placePackTokens(gPack, "gate", { fetcher: f }), 0, "and not twice");
+  assert.equal(scene.tokens.length, 4);
+  await assert.rejects(() => pi.placePackTokens(gPack, "nowhere", { fetcher: f }), /no scene/i);
+});
+
+test("placePackTokens needs the scene to be imported first", async () => {
+  reset();
+  await assert.rejects(() => pi.placePackTokens(gPack, "gate", { fetcher: fetcherFor(gBundle()) }), /import/i);
+});
+
+test("applyPackArt puts our art on the GM's own actors of the same name, keeps their stats, counts the rest as missing", async () => {
+  reset();
+  const f = fetcherFor(gBundle());
+  await pi.importPack(gPack, { fetcher: f });
+  const mine = await Actor.create(own("Gatekeeper", 123));
+  const r = await pi.applyPackArt(gPack, "*", { fetcher: f });
+  assert.deepEqual(r.dressed, ["Gatekeeper"]);
+  assert.deepEqual(r.missing.sort(), ["Ward", "skeleton"]);
+  assert.equal(mine.img, "ddt-vault/packs/demo/gatekeeper-token-0123456789.png");
+  assert.equal(mine.system.attributes.hp.max, 123, "their stats are untouched");
+  assert.equal(mine.flags["ddt-vault"].theirs, true);
+  assert.equal(mine.flags["ddt-vault"].previous.img, "own.webp", "their old art is kept so it can be put back");
+  const again = await pi.applyPackArt(gPack, "*", { fetcher: f });
+  assert.equal(again.dressed.length, 1);
+  assert.equal(mine.flags["ddt-vault"].previous.img, "own.webp", "the first record of their art is kept, not overwritten by ours");
+  const one = await pi.applyPackArt(gPack, "ward", { fetcher: f });
+  assert.deepEqual([one.dressed, one.missing], [[], ["Ward"]]);
+  await assert.rejects(() => pi.applyPackArt(gPack, "ghost", { fetcher: f }), /no creature/i);
+});
+
+test("applyPackArt uses the Vault addresses for a world still in stream mode", async () => {
+  reset();
+  const f = fetcherFor(gBundle());
+  await streamed(f);
+  const mine = await Actor.create(own("Gatekeeper"));
+  await pi.applyPackArt(gPack, "*", { fetcher: f });
+  assert.equal(mine.img, `${GFREE}t0/packs/demo/gatekeeper-token-0123456789.png`);
+});
+
+// ---- dropItems, art-only actors, disposition, notice ----
+const actorBundle = () => {
+  const b = bundle();
+  b.actors.push({ key: "mage-npc", srd: "Mage", dropItems: ["Fire Bolt"], overrides: { name: "Hedge Mage", disposition: "neutral" } });
+  b.actors.push({ key: "clerk", artOnly: true, disposition: "neutral", overrides: { name: "Town Clerk", img: "@file:gatekeeper-token", token: { src: "@file:gatekeeper-token", scale: 1 }, biography: "<p>A clerk.</p>" } });
+  b.scenes[0].tokens.push({ actor: "mage-npc", x: 500, y: 500 }, { actor: "clerk", x: 520, y: 500 });
+  return b;
+};
+
+test("dropItems: applyDropItems removes whole items by name from a copy and skips names it does not have", () => {
+  const data = { items: [{ name: "Fire Bolt" }, { name: "Staff" }, { name: "Dagger" }] };
+  assert.deepEqual(pi.applyDropItems(data, ["Fire Bolt", "Nothing"]).items.map((i) => i.name), ["Staff", "Dagger"]);
+  assert.deepEqual(pi.applyDropItems({ items: [{ name: "A" }] }, undefined).items.map((i) => i.name), ["A"]);
+  assert.deepEqual(pi.applyDropItems({}, ["A"]), {});
+});
+
+test("dropItems: a built actor loses the named items; the SRD actor and a GM's own actor are untouched", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(actorBundle()) });
+  const a = world.actors.find((x) => x.name === "Hedge Mage");
+  assert.deepEqual(a.items.map((i) => i.name), [], "Fire Bolt dropped");
+  assert.equal(SRD[0].items.length, 1, "the compendium copy is never edited");
+  reset();
+  await Actor.create({ name: "Hedge Mage", type: "npc", items: [{ name: "Fire Bolt", type: "spell" }] });
+  await pi.importPack(pack, { fetcher: fetcherFor(actorBundle()) });
+  assert.equal(world.actors.find((x) => x.name === "Hedge Mage").items.length, 1, "the GM's own actor keeps its items");
+});
+
+test("dropItems: validBundle wants a list of names, on the actor or its overrides", () => {
+  const bad = (v) => { const b = actorBundle(); b.actors[3].dropItems = v; return pi.validBundle(b, pack); };
+  assert.ok(bad(["Fire Bolt"]));
+  assert.ok(!bad("Fire Bolt")); assert.ok(!bad([1])); assert.ok(!bad([""])); assert.ok(!bad([null]));
+  const b = actorBundle(); b.actors[3].overrides.dropItems = [5];
+  assert.ok(!pi.validBundle(b, pack));
+});
+
+test("art-only actor: a minimal npc with our portrait, token and biography, flagged art-only; re-import makes no copy", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(actorBundle()) });
+  await pi.importPack(pack, { fetcher: fetcherFor(actorBundle()) });
+  const clerks = world.actors.filter((x) => x.name === "Town Clerk");
+  assert.equal(clerks.length, 1);
+  const c = clerks[0];
+  assert.equal(c.type, "npc");
+  assert.equal(c.img, "ddt-vault/packs/demo/gatekeeper-token-0123456789.png");
+  assert.equal(c.prototypeToken.texture.src, "ddt-vault/packs/demo/gatekeeper-token-0123456789.png");
+  assert.equal(c.system.details.biography.value, "<p>A clerk.</p>");
+  assert.equal(c.flags["ddt-vault"].artOnly, true);
+  assert.equal(c.flags["ddt-vault"].source, "actor:clerk");
+  assert.equal(c.items.length, 0);
+});
+
+test("art-only actor: the GM's own actor of that name is used and only dressed (theirs first)", async () => {
+  reset();
+  await Actor.create({ name: "Town Clerk", type: "npc", system: { details: { biography: { value: "mine" } } }, items: [{ name: "Quill", type: "loot" }] });
+  const r = await pi.importPack(pack, { fetcher: fetcherFor(actorBundle()) });
+  const c = world.actors.find((x) => x.name === "Town Clerk");
+  assert.equal(c.system.details.biography.value, "mine");
+  assert.equal(c.items.length, 1);
+  assert.equal(r.sources.find((s) => s.key === "clerk").from, "world");
+});
+
+test("art-only actor: validBundle needs artOnly true, a name, no srd mix-up, text biography", () => {
+  const bad = (edit) => { const b = actorBundle(); edit(b.actors[4]); return pi.validBundle(b, pack); };
+  assert.ok(bad(() => {}));
+  assert.ok(!bad((a) => { a.artOnly = "yes"; }));
+  assert.ok(!bad((a) => { delete a.overrides.name; }));
+  assert.ok(!bad((a) => { a.overrides.biography = 5; }));
+  assert.ok(!bad((a) => { delete a.overrides; }));
+  assert.ok(!bad((a) => { a.overrides.system = "x"; }));
+});
+
+test("disposition: set on the prototype token of a built actor and on every placed token; a GM's own actor prototype is left alone", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(actorBundle()) });
+  const scene = world.scenes[0], by = (n) => world.actors.find((a) => a.name === n);
+  assert.equal(by("Hedge Mage").prototypeToken.disposition, 0, "overrides.disposition neutral");
+  assert.equal(by("Town Clerk").prototypeToken.disposition, 0, "actor-level disposition neutral");
+  assert.equal(scene.tokens.find((t) => t.name === "Hedge Mage").disposition, 0);
+  assert.equal(scene.tokens.find((t) => t.name === "Town Clerk").disposition, 0);
+  assert.equal(scene.tokens.find((t) => t.name === "Gatekeeper").disposition, undefined, "no disposition given, none forced");
+  reset();
+  await Actor.create({ name: "Town Clerk", type: "npc", prototypeToken: { disposition: -1 } });
+  await pi.importPack(pack, { fetcher: fetcherFor(actorBundle()) });
+  assert.equal(world.actors.find((a) => a.name === "Town Clerk").prototypeToken.disposition, -1);
+  assert.equal(world.scenes[0].tokens.find((t) => t.name === "Town Clerk").disposition, 0, "the pack's placed token still comes in neutral");
+});
+
+test("disposition: words and numbers are accepted, anything else is refused", () => {
+  const ok = (v) => { const b = actorBundle(); b.actors[3].disposition = v; return pi.validBundle(b, pack); };
+  for (const v of ["friendly", "neutral", "hostile", "secret", 1, 0, -1, -2]) assert.ok(ok(v), String(v));
+  for (const v of ["angry", 2, -3, 0.5, true, {}]) assert.ok(!ok(v), String(v));
+});
+
+test("notice: shown at the top of the first imported journal page, escaped, once after a second import", async () => {
+  reset();
+  const p = { ...pack, notice: "Fan <b>Content</b> & more" };
+  await pi.importPack(p, { fetcher: fetcherFor(bundle()) });
+  await pi.importPack(p, { fetcher: fetcherFor(bundle()) });
+  const html = world.journal[0].pages[0].text.content;
+  assert.ok(html.startsWith("<p class=\"ddt-vault-notice\"><em>Fan &lt;b&gt;Content&lt;/b&gt; &amp; more</em></p>"), html);
+  assert.equal(html.match(/ddt-vault-notice/g).length, 1);
+  assert.ok(html.endsWith("<p>A clerk.</p>"));
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  assert.equal(world.journal[0].pages[0].text.content, "<p>A clerk.</p>", "no notice, no change");
+});
+
+test("unknownFields: dropItems, artOnly and disposition are known; a stray field is still named", () => {
+  assert.deepEqual(pi.unknownFields(actorBundle()), []);
+  const b = actorBundle(); b.actors[3].mystery = 1; b.actors[4].overrides.disposition = "neutral";
+  assert.deepEqual(pi.unknownFields(b), ["actors[3].mystery"]);
+});
+
+test("SECURITY: the guide journal's id is recorded; a journal a player flagged as the guide is never updated or read", async () => {
+  reset();
+  const forged = await JournalEntry.create({ name: "Mine", ownership: { default: 0, u1: 3 }, flags: { "ddt-vault": { pack: "demo", source: "guide:demo", guide: { title: "Evil" } } } });
+  await pi.importPack(gPack, { fetcher: fetcherFor(gBundle()) });
+  assert.equal(forged.flags["ddt-vault"].guide.title, "Evil", "the player's journal is left alone");
+  assert.deepEqual(forged.ownership, { default: 0, u1: 3 });
+  const id = store.packs.demo.guideJournal;
+  assert.ok(id && id !== forged.id, "a new GM-only journal is made and recorded");
+  assert.equal(world.journal.find((j) => j.id === id).ownership.default, 0);
+  assert.equal(gd.getRecord("demo").guide.title, "Demo: setup");
+  await pi.importPack(gPack, { fetcher: fetcherFor(gBundle()) });
+  assert.equal(store.packs.demo.guideJournal, id, "importing again updates the recorded journal");
+  assert.equal(world.journal.filter((j) => j.flags?.["ddt-vault"]?.source === "guide:demo").length, 2, "the forged one plus ours");
+  const nb = gBundle(); delete nb.guide;
+  await pi.importPack(gPack, { fetcher: fetcherFor(nb) });
+  assert.ok(world.journal.includes(forged), "a bundle without a guide never touches another journal");
+  assert.equal(store.packs.demo.guideJournal ?? null, null);
+});
+
+test("SECURITY: imported pregens are recorded in the GM-only record; an actor a player flagged as the pack's pregen is not kept", async () => {
+  reset(); pass = undefined;
+  const fake = await Actor.create({ name: "Fake Torvi", type: "character", ownership: { default: 0, u1: 3 }, flags: { "ddt-vault": { pack: "starter", source: "actor:hero", pregen: true } } });
+  const out = await pi.importPack(freePack, { fetcher: freeFetcher(freeBundle(), []) });
+  const torvi = world.actors.find((a) => a.name === "Torvi");
+  assert.ok(torvi && torvi !== fake, "the pack's own hero is made");
+  assert.equal(fake.name, "Fake Torvi", "the flagged actor is not rebuilt in place"); assert.deepEqual(fake.ownership, { default: 0, u1: 3 });
+  assert.deepEqual(out.pregens, [torvi.id]);
+  assert.deepEqual(store.packs.starter.pregens, [torvi.id]);
+  await torvi.update({ name: "Torvi (lvl 3)" });
+  await pi.importPack({ ...freePack, rev: "r8" }, { fetcher: freeFetcher(freeBundle(), []) });
+  assert.deepEqual(store.packs.starter.pregens, [torvi.id], "the recorded pregen is kept on Update");
+  assert.equal(torvi.name, "Torvi (lvl 3)");
+});
+
+test("SECURITY: an import rebuilds in place only the actors it recorded for the pack; one a player flagged is left alone", async () => {
+  reset();
+  const fake = await Actor.create({ name: "Mine", type: "npc", ownership: { default: 0, u1: 3 }, system: { details: { cr: 9 } }, flags: { "ddt-vault": { pack: "demo", source: "actor:gatekeeper" } } });
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  assert.equal(fake.name, "Mine"); assert.equal(fake.system.details.cr, 9); assert.deepEqual(fake.ownership, { default: 0, u1: 3 });
+  const made = store.packs.demo.actors;
+  assert.ok(Array.isArray(made) && made.length === 3 && !made.includes(fake.id), JSON.stringify(made));
+  const count = world.actors.length;
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  assert.equal(world.actors.length, count, "the recorded actors are updated in place on a second import");
+  assert.deepEqual(store.packs.demo.actors, made);
+  assert.equal(fake.name, "Mine");
+});
+
+test("legacy world (no recorded actor list): GM-made pack actors are adopted and updated in place; a player-owned flagged one is not", async () => {
+  reset();
+  const saved = game.users;
+  const us = [{ id: "gm", isGM: true }, { id: "u1", isGM: false }];
+  game.users = Object.assign([...us], { get: (id) => us.find((u) => u.id === id) });
+  try {
+    await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+    const before = world.actors.filter((a) => a.flags?.["ddt-vault"]?.pack === "demo" && !a.flags["ddt-vault"].theirs);
+    for (const a of before) a._stats = { lastModifiedBy: "gm" };
+    delete store.packs; // as v0.8.1 left it: pack actors, no record
+    const n = world.actors.length;
+    await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+    assert.equal(world.actors.length, n, "adopted, no duplicates");
+    for (const a of before) assert.ok(store.packs.demo.actors.includes(a.id));
+    // a flagged actor a player owns (or last changed) is not adopted
+    reset();
+    await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+    const ours = world.actors.filter((a) => a.flags?.["ddt-vault"]?.pack === "demo" && !a.flags["ddt-vault"].theirs);
+    ours[0]._stats = { lastModifiedBy: "gm" }; ours[0].ownership = { default: 0, u1: 3 }; ours[0].name = "Player's";
+    for (const a of ours.slice(1)) a._stats = { lastModifiedBy: "u1" };
+    delete store.packs;
+    const m = world.actors.length;
+    await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+    assert.equal(world.actors.length, m + ours.length, "fresh copies made");
+    assert.equal(ours[0].name, "Player's"); assert.ok(!store.packs.demo.actors.some((id) => ours.some((a) => a.id === id)));
+    // a v0.8.1 pregen a player now owns is kept as their character and recorded as a pregen, never rebuilt
+    reset(); pass = undefined;
+    await pi.importPack(freePack, { fetcher: freeFetcher(freeBundle(), []) });
+    const torvi = world.actors.find((a) => a.name === "Torvi");
+    torvi.ownership = { default: 0, u1: 3 }; torvi._stats = { lastModifiedBy: "u1" }; torvi.name = "Torvi (Ann)";
+    delete store.packs;
+    await pi.importPack({ ...freePack, rev: "r8" }, { fetcher: freeFetcher(freeBundle(), []) });
+    assert.equal(world.actors.filter((a) => a.flags?.["ddt-vault"]?.pregen).length, 1);
+    assert.equal(torvi.name, "Torvi (Ann)"); assert.deepEqual(store.packs.starter.pregens, [torvi.id]);
+  } finally { game.users = saved; }
+});
+
+// ---- Update keeps the GM's own edits; "Reset to ours" is the full rebuild ----
+const keepBundle = (rev2 = false) => {
+  const b = bundle(), k2 = (n, e = "webp") => (rev2 ? `t1/packs/demo/${n}-9999999999.${e}` : key(n, e));
+  b.files = { "map-a": k2("map-a"), "gatekeeper-token": k2("gatekeeper-token", "png") };
+  b.actors[1].overrides.img = "@file:map-a"; // ward: unchanged by the GM, so it gets the new art
+  b.journal[0].pages.push({ name: "Other", html: rev2 ? "<p>Other v2.</p>" : "<p>Other.</p>" });
+  b.journal[0].pages[0].html = rev2 ? "<p>Clerk v2.</p>" : "<p>A clerk.</p>";
+  if (rev2) { b.items.push({ key: "rope", data: { name: "Rope", type: "feat" } }); b.actors.push({ key: "newbie", srd: "Commoner", overrides: { name: "Newbie" } }); }
+  return b;
+};
+const p2 = { ...pack, rev: "r2", files: { ...pack.files, bundle: "t1/packs/demo/bundle-9999999999.json" } };
+const fetch2 = (b) => async (url, opts) => ((url.endsWith("bundle-9999999999.json")) ? { status: 200, ok: true, blob: async () => new Blob([JSON.stringify(b)]) } : fetcherFor(b)(url, opts));
+
+test("Update keeps the GM's edits (HP, name, own art, edited page), refreshes untouched art and text, creates what is new", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(keepBundle()) });
+  const gk = world.actors.find((a) => a.name === "Gatekeeper"), ward = world.actors.find((a) => a.name === "Ward");
+  gk.system.attributes.hp.max = 99; gk.name = "Gate Boss"; gk.img = "mine.webp";
+  world.journal[0].pages[0].text.content = "<p>GM notes</p>";
+  await pi.importPack(p2, { fetcher: fetch2(keepBundle(true)) });
+  assert.equal(world.actors.find((a) => a.id === gk.id).system.attributes.hp.max, 99, "the GM's HP survives");
+  assert.equal(gk.name, "Gate Boss"); assert.equal(gk.img, "mine.webp", "art the GM changed is kept");
+  assert.equal(ward.img, "ddt-vault/packs/demo/map-a-9999999999.webp", "unchanged art is refreshed");
+  assert.equal(gk.items.length, 2, "its items are not rebuilt");
+  assert.ok(world.actors.some((a) => a.name === "Newbie"), "a new actor in this rev is created");
+  assert.ok(world.items.some((i) => i.name === "Rope"), "and a new item");
+  assert.equal(world.actors.length, 4); assert.equal(world.items.length, 3);
+  assert.equal(world.journal[0].pages.find((p) => p.name === "Who he was").text.content, "<p>GM notes</p>", "an edited page stays");
+  assert.equal(world.journal[0].pages.find((p) => p.name === "Other").text.content, "<p>Other v2.</p>", "an untouched page is refreshed");
+  assert.equal(world.scenes[0].levels[0].background.src, "ddt-vault/packs/demo/map-a-9999999999.webp", "the scene's map is refreshed");
+  assert.equal(world.items.find((i) => i.name === "Book").img, "ddt-vault/packs/demo/map-a-9999999999.webp");
+  assert.equal(store.packs.demo.rev, "r2");
+});
+
+test("Reset to ours (reset: true) is the full rebuild: the GM's edits go, HP is ours again", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(keepBundle()) });
+  const gk = world.actors.find((a) => a.name === "Gatekeeper");
+  gk.system.attributes.hp.max = 99; gk.name = "Gate Boss"; gk.img = "mine.webp";
+  world.journal[0].pages[0].text.content = "<p>GM notes</p>";
+  await pi.importPack(p2, { fetcher: fetch2(keepBundle(true)), reset: true });
+  assert.equal(gk.system.attributes.hp.max, 40); assert.equal(gk.name, "Gatekeeper");
+  assert.equal(gk.img, "ddt-vault/packs/demo/gatekeeper-token-9999999999.png");
+  assert.equal(world.journal[0].pages.find((p) => p.name === "Who he was").text.content, "<p>Clerk v2.</p>");
+  assert.equal(world.actors.length, 4);
+});
+
+test("Update on a world with no written-values record (older import) changes nothing it cannot prove is ours, but still creates new documents", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(keepBundle()) });
+  delete store.packs.demo.written;
+  const gk = world.actors.find((a) => a.name === "Gatekeeper"); gk.system.attributes.hp.max = 99;
+  await pi.importPack(p2, { fetcher: fetch2(keepBundle(true)) });
+  assert.equal(gk.system.attributes.hp.max, 99); assert.ok(world.actors.some((a) => a.name === "Newbie"));
+});
+
+// ---- review fixes for Update (keep the GM's edits) ----
+test("Update record: page bodies are kept as short hashes (150 long pages stay small), edited and unedited pages are still told apart", async () => {
+  reset();
+  const big = (rev) => { const b = keepBundle(rev); b.journal[0].pages = Array.from({ length: 150 }, (_, i) => ({ name: `P${i}`, html: `<p>${(rev ? "v2 " : "v1 ") + "lorem ipsum ".repeat(300)}${i}</p>` })); return b; };
+  await pi.importPack(pack, { fetcher: fetcherFor(big(false)) });
+  assert.ok(JSON.stringify(store.packs.demo.written).length < 15000, `written record is ${JSON.stringify(store.packs.demo.written).length} bytes`);
+  assert.ok(!JSON.stringify(store.packs.demo.written).includes("lorem"));
+  world.journal[0].pages.find((p) => p.name === "P7").text.content = "<p>GM</p>";
+  await pi.importPack(p2, { fetcher: fetch2(big(true)) });
+  assert.equal(world.journal[0].pages.find((p) => p.name === "P7").text.content, "<p>GM</p>", "edited page stays");
+  assert.ok(world.journal[0].pages.find((p) => p.name === "P8").text.content.startsWith("<p>v2 "), "unedited page refreshed");
+  assert.ok(JSON.stringify(store.packs.demo.written).length < 15000);
+});
+
+const doorBundle = (rev2) => {
+  const b = keepBundle(rev2);
+  b.scenes[0].walls = [{ c: [0, 0, 100, 0], door: 1, ds: 0 }, { c: [0, 10, 100, 10], door: 1, ds: 0 }, { c: [0, 20, 100, 20] }];
+  b.scenes[0].lights = [{ x: 10, y: 20, config: { dim: 5 } }, { x: 30, y: 40, config: { dim: 5 } }];
+  if (rev2) b.scenes[0].walls[1].c = [0, 11, 100, 11]; // moved by a fix: no carry-over
+  return b;
+};
+test("Update rebuilds walls and lights but keeps door states and light switches at the same coordinates", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(doorBundle(false)) });
+  const sc = world.scenes[0];
+  sc.walls.find((w) => w.c[1] === 25).ds = 2; // locked
+  sc.walls.find((w) => w.c[1] === 35).ds = 1; // open, but this door moves in rev 2
+  sc.lights.find((l) => l.x === 60).hidden = true;
+  const oldIds = sc.walls.map((w) => w.id);
+  await pi.importPack(p2, { fetcher: fetch2(doorBundle(true)) });
+  assert.equal(sc.walls.length, 3); assert.ok(sc.walls.every((w) => !oldIds.includes(w.id)), "rebuilt");
+  assert.equal(sc.walls.find((w) => w.c[1] === 25).ds, 2, "locked door stays locked");
+  assert.equal(sc.walls.find((w) => w.c[1] === 36).ds, 0, "a door that moved takes the pack's state");
+  assert.equal(sc.lights.find((l) => l.x === 60).hidden, true); assert.ok(!sc.lights.find((l) => l.x === 80).hidden);
+  await pi.importPack(p2, { fetcher: fetch2(doorBundle(true)), reset: true });
+  assert.equal(sc.walls.find((w) => w.c[1] === 25).ds, 0, "Reset to ours is the full rebuild");
+});
+
+test("switchDelivery repoints the stored baseline so an Update still refreshes untouched art afterwards", async () => {
+  reset();
+  const f = fetcherFor(gBundle());
+  await streamed(f);
+  await pi.switchDelivery(gPack, "download", { fetcher: f });
+  const w = JSON.stringify(store.packs.demo.written);
+  assert.ok(w.includes("ddt-vault/packs/demo/") && !w.includes(GFREE), "baseline now names the local copies");
+  const gk = world.actors.find((a) => a.name === "Gatekeeper"), before = gk.img;
+  const g2 = gBundle(); g2.files = { ...g2.files, "gatekeeper-token": "t0/packs/demo/gatekeeper-token-9999999999.png" };
+  const gp2 = { ...gPack, rev: "r2", files: { ...gPack.files, bundle: "t0/packs/demo/bundle-9999999999.json" } };
+  const f2 = async (url, o) => (url.endsWith("bundle-9999999999.json") ? { status: 200, ok: true, blob: async () => new Blob([JSON.stringify(g2)]) } : f(url, o));
+  await pi.importPack(gp2, { fetcher: f2 });
+  assert.notEqual(gk.img, before); assert.ok(gk.img.includes("9999999999"), "art refreshed after the switch");
+});
+
+test("first Update on an older record (no written): nothing overwritten, baseline seeded, the next Update refreshes; no page the GM deleted comes back", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(keepBundle()) });
+  delete store.packs.demo.written;
+  const gk = world.actors.find((a) => a.name === "Gatekeeper"), ward = world.actors.find((a) => a.name === "Ward"), j = world.journal[0];
+  gk.img = "mine.webp"; j.pages = j.pages.filter((p) => p.name !== "Other");
+  const first = await pi.importPack(p2, { fetcher: fetch2(keepBundle(true)) });
+  assert.equal(first.baselineSeeded, true);
+  assert.equal(gk.img, "mine.webp"); assert.equal(ward.img, "ddt-vault/packs/demo/map-a-0123456789.webp", "no overwrite on the seeding run");
+  assert.ok(store.packs.demo.written["actor:ward"], "baseline seeded");
+  assert.ok(!j.pages.some((p) => p.name === "Other"), "a deleted page is not re-added without a baseline");
+  assert.ok(get(lang, "Import.FirstUpdate") || lang.DDTVault?.Import?.FirstUpdate || JSON.stringify(lang).includes("First update after upgrading"));
+  gk.img = "mine2.webp"; // an edit made after the baseline exists
+  const p3 = { ...p2, rev: "r3", files: { ...p2.files, bundle: "t1/packs/demo/bundle-8888888888.json" } };
+  const b3 = keepBundle(true); for (const k of Object.keys(b3.files)) b3.files[k] = b3.files[k].replace("9999999999", "8888888888");
+  const second = await pi.importPack(p3, { fetcher: async (u, o) => (u.endsWith("bundle-8888888888.json") ? { status: 200, ok: true, blob: async () => new Blob([JSON.stringify(b3)]) } : fetch2(keepBundle(true))(u, o)) });
+  assert.equal(second.baselineSeeded, undefined);
+  assert.ok(ward.img.includes("8888888888"), "art refresh works from the second update");
+  assert.equal(gk.img, "mine2.webp");
+});
+
+test("Update and Reset texts say plainly what is refreshed and what is kept", () => {
+  const all = JSON.stringify(lang);
+  assert.match(all, /refreshes the pack's walls, lights and roofs \(doors you opened or locked stay as they are\)/);
+  assert.match(all, /puts the pack's walls, lights and roofs back as we made them/);
 });

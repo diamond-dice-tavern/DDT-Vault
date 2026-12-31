@@ -1,5 +1,7 @@
 # Diamond Dice Tavern Vault & DM Toolkit
 
+[![Downloads](https://img.shields.io/github/downloads/diamond-dice-tavern/DDT-Vault/total?label=downloads)](https://github.com/diamond-dice-tavern/DDT-Vault/releases) [![Latest version downloads](https://img.shields.io/github/downloads/diamond-dice-tavern/DDT-Vault/latest/total?label=latest%20version)](https://github.com/diamond-dice-tavern/DDT-Vault/releases/latest)
+
 Free animated token art for official D&D monsters and SRD vehicles, for Foundry VTT v14 and dnd5e.
 
 <p align="center">
@@ -13,6 +15,7 @@ Free animated token art for official D&D monsters and SRD vehicles, for Foundry 
 - **Vehicles:** the SRD ships and the Apparatus of the Crab as long, animated top-down tokens (oars rowing, sails stirring). **Import with our art** copies the vehicle from your own dnd5e compendium into your world wearing our token, ready for riders when Rideable is installed.
 - **Always current:** the token list is read live from the Vault's server, so new tokens show up without a module update (offline, the list inside the module is used). When a token is repainted, actors wearing the old version get an **Update art** button; nothing changes until you press it.
 - **Scan:** one button finds every actor in your world that matches one of our creatures (also with a "(Warrior)" suffix or a trailing number), lists them with their current and our art and how many tokens are placed, and puts our art on all the ticked ones. Everything not already ours starts ticked; the old art can be put back.
+- **Adventures** (Toolkit tab, GM only): import a whole adventure into your world in one go, scenes, tokens, journal and ready-made heroes included. Out now: **Dawnkeeper**, our free starter one-shot for a first-time GM. Coming next: **Lost Mine of Phandelver** (maps, scenes and tokens; bring your own copy of the book), which replaces our old separate Lost Mine module.
 - **Your modules:** a checklist of what the Vault can use in your world.
 - **Patron:** link your Patreon to unlock our own creatures and characters, for members of Diamond Dice Tavern. What you download stays yours if your membership ends. Everything for official books and adventures stays free in Browse.
 
@@ -51,3 +54,7 @@ Everything for official adventures is free, and stays free. If you'd like to kee
 Code: MIT (`LICENSE`). Token art: free to use in your games, not for resale or redistribution (`LICENSE-CONTENT.md`).
 
 Diamond Dice Tavern Vault is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
+
+## Adventures library
+
+The Toolkit tab (GM only) lists every pack of the free index (`packs/free/index.json`) with its thumbnail, category, size, description and state (not imported, imported at a revision, update available), and imports or updates it from the Vault, with Assign players when the pack ships ready-made characters. Optional index fields: `category` (`starter`, `official`), `description`, `sizeMB`, `order`, `pregens`. Lost Mine of Phandelver comes to this library as an `official` pack; the old separate Lost Mine of Phandelver module is retired and archived, and if it is still active in a world the card shows a one-line note saying so.
