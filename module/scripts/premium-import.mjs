@@ -162,7 +162,7 @@ const BEHAVIORS = {
     && (s.visibility === undefined || [0, 1, 2].includes(s.visibility)) && (s.once === undefined || typeof s.once === "boolean"),
 };
 const LEVEL_ID = /^[A-Za-z0-9]{16}$/;
-/** A scene region: { name, color, visibility 0-4, levels: [scene level ids], shapes: [...], behaviors: [{ type, name?, system }] }. */
+/** A scene region: { name, color, visibility 0-4, levels: [scene level ids], shapes: [...], behaviors: [{ type, name?, disabled?, system }] }. */
 function validRegion(r) {
   if (!isObj(r) || !str(r.name) || r.name.length > 200 || (r.color != null && !HEX.test(r.color))) return false;
   if (r.visibility != null && !(Number.isInteger(r.visibility) && r.visibility >= 0 && r.visibility <= 4)) return false;
@@ -170,7 +170,7 @@ function validRegion(r) {
   if (!Array.isArray(r.shapes) || r.shapes.length === 0 || r.shapes.length > 50 || !r.shapes.every(validRegionShape)) return false;
   const b = r.behaviors ?? [];
   return Array.isArray(b) && b.length <= 10 && b.every((x) => isObj(x) && typeof x.type === "string" && Object.hasOwn(BEHAVIORS, x.type) && (x.name == null || (typeof x.name === "string" && x.name.length <= 200))
-    && (x.system == null || isObj(x.system)) && BEHAVIORS[x.type](x.system ?? {}));
+    && (x.disabled == null || typeof x.disabled === "boolean") && (x.system == null || isObj(x.system)) && BEHAVIORS[x.type](x.system ?? {}));
 }
 
 const DRAWING_SHAPES = { r: (s) => nonNeg(s.width, s.height), e: (s) => nonNeg(s.width, s.height), c: (s) => nonNeg(s.radius) && s.radius > 0, p: (s) => validPoints(s.points, 4) && nonNeg(s.width ?? 0, s.height ?? 0) };
@@ -259,7 +259,7 @@ export function unknownFields(b) {
       const rat = `${at}.regions[${j}]`;
       K(r, ["name", "color", "visibility", "levels", "shapes", "behaviors"], rat);
       (r.shapes ?? []).forEach((h, m) => K(h, ["type", "hole", "rotation", "x", "y", "width", "height", "anchorX", "anchorY", "points", "radius", "radiusX", "radiusY"], `${rat}.shapes[${m}]`));
-      (r.behaviors ?? []).forEach((x, m) => K(x, ["type", "name", "system"], `${rat}.behaviors[${m}]`));
+      (r.behaviors ?? []).forEach((x, m) => K(x, ["type", "name", "disabled", "system"], `${rat}.behaviors[${m}]`));
     });
     // A drawing's own `flags` are not copied (the pack's flag is set by the importer), so they are known, not unread.
     (s.drawings ?? []).forEach((d, j) => { K(d, ["text", "shape", "x", "y", "rotation", "fontSize", "textColor", "textAlpha", "strokeWidth", "strokeColor", "strokeAlpha", "fillType", "fillColor", "fillAlpha", "hidden", "gmOnly", "locked", "flags"], `${at}.drawings[${j}]`); K(d.shape, ["type", "width", "height", "radius", "points"], `${at}.drawings[${j}].shape`); });
@@ -514,7 +514,7 @@ const shiftShape = (h, dx, dy) => {
 function makeRegion(r, scene, tag, dx, dy) {
   const have = new Set([...(scene.levels ?? [])].map((l) => l.id)), levels = (r.levels ?? []).filter((l) => have.has(l));
   const behaviors = (r.behaviors ?? []).filter((b) => b.type !== "changeLevel" || levels.length >= 2)
-    .map((b) => ({ name: b.name ?? "", type: b.type, system: b.type === "displayScrollingText" ? onlyKeys(b.system, SCROLL_KEYS) : plain(b.system ?? {}) }));
+    .map((b) => ({ name: b.name ?? "", type: b.type, ...(b.disabled === true ? { disabled: true } : {}), system: b.type === "displayScrollingText" ? onlyKeys(b.system, SCROLL_KEYS) : plain(b.system ?? {}) }));
   return { name: r.name, ...(r.color ? { color: r.color } : {}), visibility: r.visibility ?? 0, ...(levels.length ? { levels } : {}), flags: tag, shapes: r.shapes.map((h) => shiftShape(h, dx, dy)), behaviors };
 }
 /** A pack drawing. Hidden (or gmOnly) drawings are GM-only. The bundle's own flags are never copied. */

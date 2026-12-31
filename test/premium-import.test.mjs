@@ -1615,3 +1615,17 @@ test("levels: a pin on a level is created on it, at that level's elevation; a pi
   const bad = structuredClone(b); bad.scenes[0].notes[1].level = "nope"; assert.ok(!pi.validBundle(bad, pack));
   const bad2 = structuredClone(b); bad2.scenes[0].notes[1].level = 5; assert.ok(!pi.validBundle(bad2, pack));
 });
+
+test("regions: a behaviour may ship turned off (disabled: true), and only a boolean is accepted", async () => {
+  const withD = (disabled) => { const b = regionBundle(); b.scenes[0].regions[2].behaviors = [{ type: "adjustDarknessLevel", disabled, system: { mode: 0, modifier: 1 } }]; return b; };
+  assert.ok(pi.validBundle(withD(true), pack)); assert.ok(pi.validBundle(withD(false), pack));
+  assert.ok(!pi.validBundle(withD("yes"), pack)); assert.ok(!pi.validBundle(withD(1), pack));
+  assert.deepEqual(pi.unknownFields(withD(true)), []);
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(withD(true)) });
+  assert.equal(regionOf("Marker").behaviors[0].disabled, true);
+  reset();
+  const on = regionBundle(); on.scenes[0].regions[2].behaviors = [{ type: "adjustDarknessLevel", system: { mode: 0, modifier: 1 } }];
+  await pi.importPack(pack, { fetcher: fetcherFor(on) });
+  assert.equal(regionOf("Marker").behaviors[0].disabled ?? false, false);
+});
