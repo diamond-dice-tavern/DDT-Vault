@@ -12,8 +12,9 @@ import { getRecords, getRecord } from "./guide-data.mjs";
 import { openAssign } from "./assign.mjs";
 import { registerWards, WardWindow, isPackScene } from "./wards.mjs";
 import { registerLights } from "./lights.mjs";
-import { registerFx, registerFxSettings, fxView, getFamily, getAllFx, autoFx, copyText, bindPreviews } from "./fx.mjs";
+import { registerFx, registerFxSettings, fxView, getFamily, getAllFx, autoFx, copyText, bindPreviews, loadFx } from "./fx.mjs";
 import { registerWelcome, registerClaimSetting } from "./welcome.mjs";
+import { fxbTab, fxbContext, fxbMedia, fxbInput, fxbKey, fxbClick, fxbPick, newFxb, FXB_STYLE } from "./fx-browser.mjs";
 import { decksTab, decksInput, decksClick, newDecks, DECKS_STYLE } from "./decks.mjs";
 import { AutomationWindow, BACKUP_KEY } from "./automation.mjs";
 import { ReportWindow, installCapture, loadKnownIssues, knownIssuesFor } from "./report.mjs";
@@ -31,7 +32,7 @@ const SIZE_KEYS = { tiny: "Tiny", sm: "Small", med: "Medium", lg: "Large", huge:
 const cr = (v) => (v == null ? "" : v === 0.125 ? "1/8" : v === 0.25 ? "1/4" : v === 0.5 ? "1/2" : String(v));
 const sizeLabel = (s) => (SIZE_KEYS[s] ? L(`Size.${SIZE_KEYS[s]}`) : s ?? "");
 const REDUCED = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-const FOCUS_KEYS = ["data-adv", "data-adv-chip", "data-focus", "data-filter", "data-pick", "data-tab", "data-action", "data-apply", "data-restore", "data-scan-tick", "data-forge", "data-forge-act", "data-forge-pick", "data-deck", "data-deck-act", "data-deck-kind", "data-source", "data-comp-pack", "data-delivery"];
+const FOCUS_KEYS = ["data-adv", "data-adv-chip", "data-focus", "data-filter", "data-pick", "data-tab", "data-action", "data-apply", "data-restore", "data-scan-tick", "data-forge", "data-forge-act", "data-forge-pick", "data-deck", "data-deck-act", "data-deck-kind", "data-source", "data-comp-pack", "data-delivery", "data-fxb", "data-fxb-focus"];
 const thumb = (c) => thumbOf(c);
 
 /**
@@ -119,7 +120,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     position: { width: 1120, height: 760 },
   };
 
-  state = { tab: "browse", text: "", book: "", adventure: "", type: "", size: "", inWorld: false, slug: null, actorText: "", busy: false, scan: null, ticked: new Set(), progress: "", sugOpen: false, sugIndex: 0, premKind: "all", forge: newForge(), decks: newDecks() };
+  state = { tab: "browse", text: "", book: "", adventure: "", type: "", size: "", inWorld: false, slug: null, actorText: "", busy: false, scan: null, ticked: new Set(), progress: "", sugOpen: false, sugIndex: 0, premKind: "all", forge: newForge(), decks: newDecks(), fxb: newFxb() };
   /** The search suggestions on screen, in order (picked by index). */
   #sugg = [];
 
@@ -131,15 +132,16 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const updates = tested ? assess(collect(game, tested), tested) : null;
     const srdArt = this.state.tab === "toolkit" && game.user.isGM ? { status: artStatusNow(), canUndo: artCanUndo() } : null;
     const fx = this.state.tab === "toolkit" && game.user.isGM ? await fxView(patronStatus()) : null;
+    const fxbx = this.state.tab === "fx" && game.user.isGM ? await fxbContext(this.state.fxb, patronStatus()) : null;
     const root = document.createElement("div");
     // ddt-vault-main: only this window's root is held to the window's height; Report, Automation and Wards share ddt-vault-root and must scroll.
     root.className = "ddt-vault-root ddt-vault-main";
-    const tabs = [["browse", "fa-images", "Tab.Browse"], ["scan", "fa-magnifying-glass", "Tab.Scan"], ["modules", "fa-puzzle-piece", "Tab.Modules"], ["patron", "fa-crown", "Tab.Patron"], ["toolkit", "fa-toolbox", "Tab.Toolkit"], ...(game.user.isGM ? [["forge", "fa-hammer", "Forge.Tab"], ["decks", "fa-clone", "Decks.Tab"]] : [])];
+    const tabs = [["browse", "fa-images", "Tab.Browse"], ["scan", "fa-magnifying-glass", "Tab.Scan"], ["modules", "fa-puzzle-piece", "Tab.Modules"], ["patron", "fa-crown", "Tab.Patron"], ["toolkit", "fa-toolbox", "Tab.Toolkit"], ...(game.user.isGM ? [["forge", "fa-hammer", "Forge.Tab"], ["decks", "fa-clone", "Decks.Tab"], ["fx", "fa-wand-sparkles", "FxB.Tab"]] : [])];
     const forge = this.state.tab === "forge" ? forgeTab(this.state.forge, await prepareForge(this.state.forge, list), this.state.busy) : "";
-    root.innerHTML = `<style>${STYLE}${FORGE_STYLE}${DECKS_STYLE}${TOOLKIT_STYLE}</style>
+    root.innerHTML = `<style>${STYLE}${FORGE_STYLE}${DECKS_STYLE}${FXB_STYLE}${TOOLKIT_STYLE}</style>
       <header class="ddt-vault-head">${catalogLine(this.state.busy)}</header>
       <nav class="ddt-vault-tabs" role="tablist">${tabs.map(([t, icon, label]) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${this.state.tab === t}"><i class="fa-solid ${icon}" inert></i> ${esc(L(label))}</button>`).join("")}</nav>
-      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy, suggest: suggestions }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), known, updates, srdArt, fx, newsHtml: currentNews(), firstSteps: game.user.isGM ? stepsState(getRecords()) : null, adventures: { packs: free?.packs ?? [], folders: game.folders.contents, busy: this.state.progress, busySlug: this.state.packBusy, lmop: !!game.modules.get("ddt-lmop")?.active, records: getRecords(), view: readAdvView() } }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
+      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "fx" && fxbx ? fxbTab(this.state.fxb, fxbx) : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy, suggest: suggestions }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), known, updates, srdArt, fx, newsHtml: currentNews(), firstSteps: game.user.isGM ? stepsState(getRecords()) : null, adventures: { packs: free?.packs ?? [], folders: game.folders.contents, busy: this.state.progress, busySlug: this.state.packBusy, lmop: !!game.modules.get("ddt-lmop")?.active, records: getRecords(), view: readAdvView() } }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
       <p class="ddt-vault-notice">${esc(L("Notice"))}</p>`;
     return root;
   }
@@ -150,6 +152,11 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const key = a && content.contains(a) ? FOCUS_KEYS.map((k) => a.getAttribute(k) != null && `[${k}="${CSS.escape(a.getAttribute(k))}"]`).find(Boolean) : null;
     const oldVideo = content.querySelector("video[data-slug]"), newVideo = result.querySelector("video[data-slug]");
     if (oldVideo && newVideo && oldVideo.dataset.slug === newVideo.dataset.slug && oldVideo.getAttribute("src") === newVideo.getAttribute("src")) newVideo.replaceWith(oldVideo);
+    // The player's video and sound keep playing when only the search or a filter changed.
+    if (!this.state.fxb.fresh) for (const sel of ["video[data-fxb-video]", "audio[data-fxb-audio]"]) {
+      const o = content.querySelector(sel), n = result.querySelector(sel);
+      if (o && n && o.getAttribute("src") === n.getAttribute("src")) n.replaceWith(o);
+    }
     content.replaceChildren(result);
     if (key) { const el = content.querySelector(key); el?.focus(); if (caret != null && el?.setSelectionRange) el.setSelectionRange(caret, caret); }
   }
@@ -353,6 +360,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     // Show "checking…" and "downloading…" while the live catalog is read.
     this.#unwatch ??= onCatalogPhase(() => { if (this.rendered) this.render(); });
     const root = this.element;
+    fxbMedia(root, this.state.fxb);
     if (root.dataset.wired) return;
     root.dataset.wired = "1"; // listeners sit on the window, which survives re-renders
     root.addEventListener("click", (e) => this.#click(e));
@@ -366,6 +374,13 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
 
   /** Up and Down move through the suggestions, Enter picks one, Escape closes the list (and not the window). */
   #key(e) {
+    if (e.target.dataset?.fxb === "text") {
+      const r = fxbKey(this.state.fxb, e, this.state.fxb.n);
+      if (!r) return;
+      const pick = (i) => loadFx().then((list) => { fxbPick(this.state.fxb, list, i); return this.render(); }).then(() => this.element?.querySelector("#ddt-fxb-q")?.focus());
+      if (r.pick != null) return pick(r.pick);
+      return this.render().then(() => { if (r.thenPick != null) return pick(r.thenPick); });
+    }
     if (e.key === "Enter" && e.target.dataset?.forge === "text") { e.preventDefault(); return this.render(); }
     if (!e.target.matches?.('input[data-filter="text"]')) return;
     const s = this.state, n = this.#sugg.length;
@@ -397,6 +412,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
 
   #input(e) {
     const t = e.target;
+    if (t.dataset.fxb != null) { const r = fxbInput(this.state.fxb, t, e.type); if (r === "soon") this.#soon(); else if (r) this.render(); return; }
     if (t.dataset.deck != null || t.dataset.deckArt != null || t.dataset.deckSrc != null) { const r = decksInput(this.state.decks, t, e.type); if (r === "soon") this.#soon(250); else if (r) this.render(); return; }
     if (t.dataset.forge != null) { if (forgeInput(this.state.forge, t, e.type)) this.render(); return; }
     if (t.tagName === "SELECT" && e.type === "input" && (t.dataset.adv || t.dataset.filter)) return; // a select fires input and change: act on change only
@@ -445,6 +461,10 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const b = e.target.closest("button");
     if (!b || b.disabled) return;
     if (b.dataset.suggest != null) return this.#pickSuggestion(this.#sugg[Number(b.dataset.suggest)]);
+    if (b.dataset.fxbAct != null || b.dataset.fxbSugg != null) {
+      return this.#busy(async () => fxbClick(this.state.fxb, b, await fxbContext(this.state.fxb, patronStatus())))
+        .then(() => { if (b.dataset.fxbSugg != null) this.element?.querySelector("#ddt-fxb-q")?.focus(); });
+    }
     if (b.dataset.size != null) { this.state.size = b.dataset.size; return this.render(); }
     if (b.dataset.forgeAct != null || b.dataset.forgePick != null) return this.#busy(async () => forgeClick(this.state.forge, b, await loadCatalog()));
     if (b.dataset.deckAct != null || b.dataset.deckKind != null) {
