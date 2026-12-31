@@ -174,7 +174,7 @@ function tile(c, x) {
   const src = sourcesOf(c, x.list, x.have, x.root, { mode: "off" });
   const stateLabel = st === "all" ? L("Toolkit.Fx.Ready") : st === "part" ? L("Toolkit.Fx.Part") : !ok ? L("Toolkit.Fx.Locked") : L("Toolkit.Fx.None");
   const media = src.video
-    ? `<video class="ddt-fxb-prev" data-fxb-preview ${x.reduced ? "" : "autoplay "}muted ${x.reduced ? "" : "loop "}playsinline preload="metadata" tabindex="-1" aria-hidden="true" src="${esc(`${src.video}#t=0.1`)}"></video>`
+    ? `<video class="ddt-fxb-prev" data-fxb-preview muted loop playsinline preload="metadata" tabindex="-1" aria-hidden="true" src="${esc(`${src.video}#t=0.1`)}"></video>`
     : `<span class="ddt-fxb-prev ddt-fxb-ph" aria-hidden="true"><i class="fa-solid ${c.kind === "sound" ? "fa-volume-high" : "fa-wand-sparkles"}" inert></i></span>`;
   const meta = [kindLabel(c.kind), c.colour, ...tagsOf(c)].join(" · ");
   const play = ok ? btn("play", `play:${c.id}`, L("FxB.Play"), { icon: "fa-play", aria: L("FxB.PlayAria", { name: c.title }) }) : "";
@@ -228,7 +228,7 @@ function attachPanel(s, x) {
     ${here ? `<p class="hint">${esc(L("FxB.Current"))}</p><pre data-fxb-current>${esc(JSON.stringify(here, null, 1))}</pre>` : ""}
     ${p?.error ? `<p class="hint" role="alert">${esc(L(p.error === "nosound" ? "FxB.NoSound" : "FxB.BadChoice"))}</p>` : ""}
     <p class="hint">${esc(L("FxB.WillWrite"))}</p>
-    <pre data-fxb-preview aria-live="polite">${esc(p?.entry ?? "")}</pre>
+    <pre data-fxb-entry aria-live="polite">${esc(p?.entry ?? "")}</pre>
     <p class="hint">${esc(L("FxB.OptOut"))}</p>
     <div class="ddt-fxb-row">${btn("attach-save", "attach-save", L("FxB.Save"), { primary: true, icon: "fa-floppy-disk", extra: item && p?.next ? "" : "disabled" })}
       ${here ? btn("remove", "remove", L("FxB.Remove"), { icon: "fa-trash" }) : ""}
@@ -346,6 +346,30 @@ export async function fxbContext(s, patron) {
     if (s.attach.uuid && !x.choices.some((c) => c.uuid === s.attach.uuid) && x.items.has(s.attach.uuid)) { const i = x.items.get(s.attach.uuid); x.choices.unshift({ uuid: i.uuid, name: i.name, group: i.parent?.name ?? "" }); }
   }
   return x;
+}
+
+/** Hover or keyboard focus on a tile plays its preview, leaving pauses it; with reduced motion it stays on the still frame. */
+export function tilePreview(tileEl, on, reducedMotion) {
+  const v = tileEl?.querySelector?.("video[data-fxb-preview]");
+  if (!v) return;
+  if (!on) { v.pause?.(); return; }
+  if (!reducedMotion) v.play?.()?.catch?.(() => {});
+}
+/** Stop and free every video and sound under root before it is replaced or removed, so nothing keeps playing unseen. */
+export function releaseMedia(root) {
+  if (!root?.querySelectorAll) return;
+  for (const m of root.querySelectorAll("video[data-fxb-video], audio[data-fxb-audio], video[data-fxb-preview]")) {
+    try { m.pause?.(); m.removeAttribute?.("src"); m.load?.(); } catch { /* already gone */ }
+  }
+}
+/** Wire tile hover and focus on the window once. */
+export function bindTilePreviews(root) {
+  const tileOf = (e) => e.target?.closest?.(".ddt-fxb-tile");
+  const go = (e, on) => { const t = tileOf(e); if (t && !(e.relatedTarget && t.contains(e.relatedTarget))) tilePreview(t, on, reduced()); };
+  root.addEventListener("mouseover", (e) => go(e, true));
+  root.addEventListener("mouseout", (e) => go(e, false));
+  root.addEventListener("focusin", (e) => go(e, true));
+  root.addEventListener("focusout", (e) => go(e, false));
 }
 
 /** After a render: start the player's video and sound together when the user just pressed play. */

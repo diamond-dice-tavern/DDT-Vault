@@ -611,7 +611,7 @@
       "Save": "Save",
       "Remove": "Remove effects from this power",
       "Cancel": "Cancel",
-      "Undo": "Undo last change",
+      "Undo": "Undo last change (restores the effects, not the Automated Animations opt-out)",
       "Saved": "Effects saved on {item}.",
       "Removed": "Effects removed from {item}.",
       "Undone": "Change undone on {item}.",

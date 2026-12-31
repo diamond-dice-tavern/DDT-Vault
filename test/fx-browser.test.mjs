@@ -179,7 +179,8 @@ test("tab: search box is an accessible combobox, tiles show state and the right 
   assert.equal((html.match(/<li class="ddt-fxb-tile"/g) ?? []).length, 7);
   // a downloaded tile loops a muted preview; a missing one offers Download and no video
   const tile = (id) => html.split('<li class="ddt-fxb-tile"').find((t) => t.includes(`data-fx="${id}"`));
-  assert.match(tile("bolt-ember"), /<video[^>]+autoplay[^>]+muted[^>]+loop|<video[^>]+muted[^>]+loop[^>]+autoplay/);
+  assert.match(tile("bolt-ember"), /<video[^>]+data-fxb-preview[^>]+muted/);
+  assert.doesNotMatch(tile("bolt-ember"), /autoplay/, "tiles do not play until hovered or focused");
   assert.match(tile("bolt-ember"), /data-fxb-act="play"/);
   assert.doesNotMatch(tile("bolt-frost"), /<video/);
   assert.match(tile("bolt-frost"), /data-fxb-act="get"/);
@@ -248,7 +249,8 @@ test("attach panel: item and activity pickers, step prefilled by kind, preview o
   assert.match(html, /data-fxb-act="attach-cancel"/);
   assert.match(html, /bolt\.ember/);
   assert.match(html, /sound\.bolt-ember/);
-  assert.match(html, /<pre[^>]*data-fxb-preview/);
+  assert.match(html, /<pre[^>]*data-fxb-entry/);
+  assert.doesNotMatch(html, /<pre[^>]*data-fxb-preview/);
 });
 
 test("attach panel: an item that already has effects shows Remove", () => {
@@ -302,4 +304,31 @@ test("transfer steps can be attached, and are offered in the picker", () => {
   assert.match(html, /<option value="transfer" selected/);
   assert.match(html, /<option value="transferImpact"/);
   assert.match(html, /&quot;transfer&quot;: &quot;bolt\.ember&quot;/);
+});
+
+const media = (extra = {}) => { const m = { paused: true, calls: [], attrs: { src: "x.webm" }, play() { this.calls.push("play"); this.paused = false; return Promise.resolve(); }, pause() { this.calls.push("pause"); this.paused = true; }, load() { this.calls.push("load"); }, removeAttribute(k) { delete this.attrs[k]; this.calls.push(`rm:${k}`); }, ...extra }; return m; };
+const tileEl = (v) => ({ querySelector: (sel) => (sel.includes("data-fxb-preview") ? v : null) });
+
+test("tile preview: plays on hover or focus, pauses on leave, never with reduced motion", () => {
+  const v = media();
+  B.tilePreview(tileEl(v), true, false);
+  assert.deepEqual(v.calls, ["play"]);
+  B.tilePreview(tileEl(v), false, false);
+  assert.deepEqual(v.calls, ["play", "pause"]);
+  const w = media();
+  B.tilePreview(tileEl(w), true, true);
+  assert.deepEqual(w.calls, [], "reduced motion keeps the still frame");
+  B.tilePreview(tileEl(null), true, false); // a tile without a video is fine
+});
+
+test("releaseMedia: pauses, clears the source and reloads every in-window player", () => {
+  const a = media(), b = media();
+  B.releaseMedia({ querySelectorAll: () => [a, b] });
+  for (const m of [a, b]) { assert.deepEqual(m.calls, ["pause", "rm:src", "load"]); assert.equal(m.attrs.src, undefined); }
+  B.releaseMedia(null);
+});
+
+test("undo hint says the Automated Animations opt-out is not restored", () => {
+  const s = B.newFxb(); s.undo = { uuid: "x", from: {}, to: {} };
+  assert.match(B.fxbTab(s, ctx()), /not the Automated Animations opt-out/);
 });

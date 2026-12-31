@@ -14,7 +14,7 @@ import { registerWards, WardWindow, isPackScene } from "./wards.mjs";
 import { registerLights } from "./lights.mjs";
 import { registerFx, registerFxSettings, fxView, getFamily, getAllFx, autoFx, copyText, bindPreviews, loadFx } from "./fx.mjs";
 import { registerWelcome, registerClaimSetting } from "./welcome.mjs";
-import { fxbTab, fxbContext, fxbMedia, fxbInput, fxbKey, fxbClick, fxbPick, newFxb, FXB_STYLE } from "./fx-browser.mjs";
+import { fxbTab, fxbContext, fxbMedia, bindTilePreviews, releaseMedia, fxbInput, fxbKey, fxbClick, fxbPick, newFxb, FXB_STYLE } from "./fx-browser.mjs";
 import { decksTab, decksInput, decksClick, newDecks, DECKS_STYLE } from "./decks.mjs";
 import { AutomationWindow, BACKUP_KEY } from "./automation.mjs";
 import { ReportWindow, installCapture, loadKnownIssues, knownIssuesFor } from "./report.mjs";
@@ -158,6 +158,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       const o = content.querySelector(sel), n = result.querySelector(sel);
       if (o && n && o.getAttribute("src") === n.getAttribute("src")) n.replaceWith(o);
     }
+    releaseMedia(content); // whatever was not carried over is stopped and freed (stop, distance, Replay, other tab)
     content.replaceChildren(result);
     if (key) { const el = content.querySelector(key); el?.focus(); if (caret != null && el?.setSelectionRange) el.setSelectionRange(caret, caret); }
   }
@@ -371,6 +372,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     root.addEventListener("focusin", (e) => { if (e.target.matches?.("input[data-path]")) e.target.select(); });
     root.addEventListener("keydown", (e) => this.#key(e));
     bindPreviews(root);
+    bindTilePreviews(root);
   }
 
   /** Up and Down move through the suggestions, Enter picks one, Escape closes the list (and not the window). */
@@ -446,6 +448,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
   #unwatch;
   _onClose(options) {
     super._onClose?.(options);
+    releaseMedia(this.element);
     this.#unwatch?.(); this.#unwatch = undefined;
   }
 
