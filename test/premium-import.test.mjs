@@ -862,10 +862,14 @@ test("regions: the safe behaviors validate, anything that runs code or points el
   // displayScrollingText: a GM reminder shown over a token (text only, never code)
   const dst = (system) => [{ type: "displayScrollingText", system }];
   assert.ok(withB(dst({ events: ["tokenAnimateIn", "tokenTurnStart"], text: "Spinning blades: Dex save, 4d8 slashing", color: "#ff6040", visibility: 0, once: false })));
-  assert.ok(withB(dst({ text: "x" })));
+  assert.ok(withB(dst({ text: "x", events: ["tokenTurnStart"] })));
   assert.ok(!withB(dst({ text: 5 }))); assert.ok(!withB(dst({ text: "x".repeat(300) }))); assert.ok(!withB(dst({ text: "x", color: "red" })));
   assert.ok(!withB(dst({ text: "x", visibility: 3 }))); assert.ok(!withB(dst({ text: "x", events: ["tokenEnter"] }))); assert.ok(!withB(dst({ text: "x", events: "tokenTurnStart" })));
   assert.ok(!withB(dst({ text: "x", once: "yes" })));
+  const ok = { text: "x", events: ["tokenTurnStart"] };
+  for (const k of ["color", "visibility", "once", "events", "text"]) assert.ok(!withB(dst({ ...ok, [k]: null })), `null ${k} refused`);
+  assert.ok(!withB(dst({ events: ["tokenTurnStart"] })), "no text"); assert.ok(!withB(dst({ text: "", events: ["tokenTurnStart"] })), "empty text");
+  assert.ok(!withB(dst({ text: "x" })), "no events"); assert.ok(!withB(dst({ text: "x", events: [] })), "empty events");
   assert.ok(!withB("x")); assert.ok(!withB([null])); assert.ok(!withB([{ type: 5 }]));
 });
 
@@ -892,6 +896,14 @@ test("regions: a level the scene does not have is dropped, and a changeLevel wit
   const m = regionOf("Marker");
   assert.deepEqual(m.levels, ["defaultLevel0000"]);
   assert.deepEqual(m.behaviors.map((x) => x.type), ["suppressWeather"]);
+});
+
+test("regions: a scrolling-text behaviour is created from its five whitelisted keys only", async () => {
+  reset();
+  const b = regionBundle();
+  b.scenes[0].regions[2].behaviors = [{ type: "displayScrollingText", system: { text: "Dex save", events: ["tokenTurnStart"], color: "#ff6040", visibility: 1, once: true, script: "evil()", extra: 1 } }];
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  assert.deepEqual(regionOf("Marker").behaviors[0].system, { text: "Dex save", events: ["tokenTurnStart"], color: "#ff6040", visibility: 1, once: true });
 });
 
 test("regions: unknownFields knows region fields and flags a stray one", () => {

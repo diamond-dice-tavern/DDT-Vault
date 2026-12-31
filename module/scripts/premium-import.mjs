@@ -146,6 +146,9 @@ function validRegionShape(h) {
  * at another document (teleportToken, toggleBehavior) is accepted; a bundle with one is refused whole. Wake groups make their
  * own script region from `groups`, never from this list.
  */
+const SCROLL_KEYS = ["events", "text", "color", "visibility", "once"];
+/** Only the named keys of a plain object, copied. */
+const onlyKeys = (o, keys) => plain(Object.fromEntries(keys.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]])));
 const SCROLL_EVENTS = ["tokenAnimateIn", "tokenAnimateOut", "tokenTurnStart", "tokenTurnEnd", "tokenRoundStart", "tokenRoundEnd"];
 const BEHAVIORS = {
   modifyMovementCost: (s) => isObj(s.difficulties) && Object.entries(s.difficulties).every(([k, v]) => /^[a-z]{2,12}$/.test(k) && (v === null || (Number.isFinite(v) && v >= 0 && v <= 5))),
@@ -154,9 +157,9 @@ const BEHAVIORS = {
   suppressWeather: () => true,
   pauseGame: (s) => optBool(s.once),
   // A GM reminder shown over a token (text only): which events, a short text, a colour, who sees it (0 GM, 1 observers, 2 anyone).
-  displayScrollingText: (s) => (s.events == null || (Array.isArray(s.events) && s.events.length <= 6 && s.events.every((e) => SCROLL_EVENTS.includes(e))))
-    && typeof s.text === "string" && s.text.length <= 200 && (s.color == null || HEX.test(s.color))
-    && (s.visibility == null || [0, 1, 2].includes(s.visibility)) && optBool(s.once),
+  displayScrollingText: (s) => Array.isArray(s.events) && s.events.length >= 1 && s.events.length <= 6 && s.events.every((e) => SCROLL_EVENTS.includes(e))
+    && typeof s.text === "string" && s.text.length >= 1 && s.text.length <= 200 && (s.color === undefined || (typeof s.color === "string" && HEX.test(s.color)))
+    && (s.visibility === undefined || [0, 1, 2].includes(s.visibility)) && (s.once === undefined || typeof s.once === "boolean"),
 };
 const LEVEL_ID = /^[A-Za-z0-9]{16}$/;
 /** A scene region: { name, color, visibility 0-4, levels: [scene level ids], shapes: [...], behaviors: [{ type, name?, system }] }. */
@@ -511,7 +514,7 @@ const shiftShape = (h, dx, dy) => {
 function makeRegion(r, scene, tag, dx, dy) {
   const have = new Set([...(scene.levels ?? [])].map((l) => l.id)), levels = (r.levels ?? []).filter((l) => have.has(l));
   const behaviors = (r.behaviors ?? []).filter((b) => b.type !== "changeLevel" || levels.length >= 2)
-    .map((b) => ({ name: b.name ?? "", type: b.type, system: plain(b.system ?? {}) }));
+    .map((b) => ({ name: b.name ?? "", type: b.type, system: b.type === "displayScrollingText" ? onlyKeys(b.system, SCROLL_KEYS) : plain(b.system ?? {}) }));
   return { name: r.name, ...(r.color ? { color: r.color } : {}), visibility: r.visibility ?? 0, ...(levels.length ? { levels } : {}), flags: tag, shapes: r.shapes.map((h) => shiftShape(h, dx, dy)), behaviors };
 }
 /** A pack drawing. Hidden (or gmOnly) drawings are GM-only. The bundle's own flags are never copied. */
