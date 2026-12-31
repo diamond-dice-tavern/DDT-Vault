@@ -7,6 +7,7 @@
  */
 import { ID, L, download, applyArt, downloaded, isDownloaded, makeFolder, vaultFolder, previousArt } from "./catalog.mjs";
 import { fetchPremium, fetchPack } from "./patron.mjs";
+import { validFxFlag, AA_OPTOUT } from "./fx.mjs";
 import { validDelivery, validGuide, effectiveMode, pathMap, swapPaths, stepsOf, GUIDE_FIELDS, GUIDE_SOURCE, getRecord, saveRecord, byId, gmOnlyDoc, recordedPregens, recordedActors, safeToAdopt } from "./guide-data.mjs";
 import { validPcActor, buildPc, finishPc, pickByName, PC_PACKS, PC_TYPES } from "./pregen.mjs";
 
@@ -47,11 +48,18 @@ const str = (v) => typeof v === "string" && v.length > 0;
 export const validArtOnly = (a) => isObj(a) && a.artOnly === true && a.srd == null && isObj(a.overrides) && str(a.overrides.name)
   && (a.overrides.biography == null || typeof a.overrides.biography === "string") && (a.overrides.system == null || isObj(a.overrides.system))
   && (a.overrides.token == null || isObj(a.overrides.token)) && (a.overrides.img == null || typeof a.overrides.img === "string") && validActorExtras(a);
-/** itemEdits: [{ name, dropDamage?: [damage types], description? }]; srdItems: ["Name" | { name, qty? }]; dropItems: ["Name"]; disposition. All live in overrides (or on the actor). */
+/**
+ * The flags an item edit may set: only our fx flag (flags["ddt-vault"].fx, checked by fx.mjs) and the Automated Animations
+ * opt-out, exactly { killAnim: true, version: 5 }. Nothing else, so a recipe cannot reach any other flag.
+ */
+export const validItemFlags = (f) => isObj(f) && Object.keys(f).length > 0 && Object.keys(f).every((m) => m === ID || m === "autoanimations")
+  && (f[ID] === undefined || (isObj(f[ID]) && Object.keys(f[ID]).length === 1 && validFxFlag(f[ID].fx)))
+  && (f.autoanimations === undefined || (isObj(f.autoanimations) && Object.keys(f.autoanimations).length === Object.keys(AA_OPTOUT).length && Object.entries(AA_OPTOUT).every(([k, v]) => f.autoanimations[k] === v)));
+/** itemEdits: [{ name, dropDamage?: [damage types], description?, flags? }]; srdItems: ["Name" | { name, qty? }]; dropItems: ["Name"]; disposition. All live in overrides (or on the actor). */
 function validActorExtras(a) {
   for (const o of [a, a.overrides ?? {}]) {
-    if (o.itemEdits != null && !(Array.isArray(o.itemEdits) && o.itemEdits.every((e) => isObj(e) && str(e.name) && (e.dropDamage != null || e.description != null)
-      && (e.dropDamage == null || (Array.isArray(e.dropDamage) && e.dropDamage.length > 0 && e.dropDamage.every(str))) && (e.description == null || typeof e.description === "string")))) return false;
+    if (o.itemEdits != null && !(Array.isArray(o.itemEdits) && o.itemEdits.every((e) => isObj(e) && str(e.name) && (e.dropDamage != null || e.description != null || e.flags != null)
+      && (e.dropDamage == null || (Array.isArray(e.dropDamage) && e.dropDamage.length > 0 && e.dropDamage.every(str))) && (e.description == null || typeof e.description === "string") && (e.flags == null || validItemFlags(e.flags))))) return false;
     if (o.srdItems != null && !validSrdItems(o.srdItems)) return false;
     if (o.dropItems != null && !(Array.isArray(o.dropItems) && o.dropItems.every(str))) return false;
     if (!validDisposition(o.disposition)) return false;
@@ -246,6 +254,7 @@ export function unknownFields(b) {
     K(a, ["key", "srd", "pack", "also", "folder", "overrides", "pregen", "pc", "ownership", "itemEdits", "srdItems", "dropItems", "artOnly", "disposition"], `actors[${i}]`);
     K(a.overrides, ["name", "tokenName", "img", "token", "bare", "system", "union", "itemRefs", "itemEdits", "srdItems", "dropItems", "disposition", "biography"], `actors[${i}].overrides`);
     K(a.overrides?.token, ["src", "scale", "squares", "lock"], `actors[${i}].overrides.token`);
+    for (const [at, list] of [[`actors[${i}]`, a.itemEdits], [`actors[${i}].overrides`, a.overrides?.itemEdits]]) (Array.isArray(list) ? list : []).forEach((e, j) => K(e, ["name", "dropDamage", "description", "flags"], `${at}.itemEdits[${j}]`));
   });
   (b.scenes ?? []).forEach((s, i) => {
     const at = `scenes[${i}]`;
@@ -297,13 +306,15 @@ export function applyRecipe(data, recipe, ctx = {}) {
 /**
  * overrides.itemEdits on actor data (a copy, never a compendium document): the embedded item with that name loses the
  * listed damage types (an activity's damage part made only of them goes; the item's base damage is emptied when it is
- * only them) and/or gets a new description. An edit naming no item is skipped. Returns the data.
+ * only them), gets a new description and/or our fx flag and the AA opt-out (edit.flags, validated again here). An edit
+ * naming no item is skipped. Returns the data.
  */
 export function applyItemEdits(data, edits) {
   for (const e of edits ?? []) {
     const drop = new Set(e.dropDamage ?? []);
     for (const it of (data.items ?? []).filter((x) => x.name === e.name)) {
       if (e.description != null) it.system = merge(it.system ?? {}, { description: { value: e.description } });
+      if (e.flags != null && validItemFlags(e.flags)) it.flags = { ...(it.flags ?? {}), ...itemFlagUpdate(it.flags, e.flags) };
       if (!drop.size) continue;
       const only = (types) => (types ?? []).length > 0 && types.every((t) => drop.has(t));
       const base = it.system?.damage?.base;
@@ -318,6 +329,9 @@ export function applyItemEdits(data, edits) {
   }
   return data;
 }
+
+/** The flags of an item after an edit's flags: the module's own flag keeps its other keys, fx and the AA opt-out are replaced (a copy). */
+const itemFlagUpdate = (have, f) => structuredClone(Object.fromEntries(Object.entries(f).map(([m, v]) => [m, m === ID ? { ...(have?.[m] ?? {}), ...v } : v])));
 
 /** Whole embedded items removed by name from actor data (a copy, never a compendium document). Names it does not have are skipped. Returns the data. */
 export function applyDropItems(data, names) {
@@ -405,7 +419,7 @@ function refreshed(doc, fields, want, prev) {
   return { up, w };
 }
 
-async function makeActor(data, { pack, source, rev, pregen, recorded = null, keep = false, prev, written, seed = false }) {
+async function makeActor(data, { pack, source, rev, pregen, recorded = null, keep = false, prev, written, seed = false, edits = [] }) {
   const flags = { ...(data.flags ?? {}), [ID]: { ...(data.flags?.[ID] ?? {}), ...stamp(pack, source, rev)[ID], ...(pregen ? { pregen: true } : {}) } };
   // A pregen is always made new here: one this pack recorded was kept before this point, and any other actor with its flags
   // (an owner can set them) is never rebuilt in place.
@@ -421,6 +435,7 @@ async function makeActor(data, { pack, source, rev, pregen, recorded = null, kee
     const { up, w } = refreshed(old, ART.actor, data, prev);
     if (Object.keys(up).length) await old.update(up);
     if (w) written?.(w);
+    await dressItemFlags(old, edits); // our own effect flags on the items they name are refreshed; the rest of the item stays the GM's
     return old;
   }
   written?.(pick(data, ART.actor));
@@ -463,7 +478,16 @@ async function dressTheirs(actor, r, ctx, packSlug, key) {
   if (t.lock != null) up["prototypeToken.lockRotation"] = !!t.lock;
   if (t.src) up["prototypeToken.ring.enabled"] = false;
   await actor.update(up);
+  await dressItemFlags(actor, [...(r.itemEdits ?? []), ...(o.itemEdits ?? [])]);
   return actor;
+}
+
+/** Only the flags of an item edit (our fx flag, the AA opt-out) go onto the GM's own actor's matching items; nothing else of the item changes. */
+async function dressItemFlags(actor, edits) {
+  const ups = [];
+  for (const e of edits.filter((x) => x.flags != null && validItemFlags(x.flags)))
+    for (const it of actor.items.filter((x) => x.name === e.name)) ups.push({ _id: it.id, flags: { ...(it.flags ?? {}), ...itemFlagUpdate(it.flags, e.flags) } });
+  if (ups.length) await actor.updateEmbeddedDocuments("Item", ups);
 }
 
 /** Import one premium creation that has an actor recipe: its SRD actor with the recipe applied, then our token art. */
@@ -831,7 +855,7 @@ export async function importPack(pack, { fetcher, onProgress, reset = false } = 
       data.folder = folder;
       if (r.ownership != null) data.ownership = { default: r.ownership };
       if (r.artOnly) data.flags = { ...(data.flags ?? {}), [ID]: { artOnly: true } };
-      actors[r.key] = await makeActor(data, { pack: pack.slug, source: `actor:${r.key}`, pregen: !!r.pregen, recorded: priorActors, keep, seed, prev: wprev[`actor:${r.key}`], written: wset(`actor:${r.key}`) });
+      actors[r.key] = await makeActor(data, { pack: pack.slug, source: `actor:${r.key}`, pregen: !!r.pregen, recorded: priorActors, keep, seed, prev: wprev[`actor:${r.key}`], written: wset(`actor:${r.key}`), edits: [...(r.itemEdits ?? []), ...(r.overrides?.itemEdits ?? [])] });
       if (r.pc && (!keep || !had.has(actors[r.key].id))) await finishPc(actors[r.key]); // an Update never refills a kept character
       sources.push({ key: r.key, name, from: "recipe" });
     }
@@ -935,7 +959,7 @@ export async function applyPackArt(pack, target, { fetcher } = {}) {
   const paths = pathMap(bundle, pack.slug, getRecord(pack.slug)?.mode ?? "download", PACK_ROOT), ctx = { path: (n) => paths[n] };
   const folder = (await ensureFolder("Actor", pack.name, null, { pack: pack.slug })).id;
   const out = { dressed: [], missing: [] };
-  for (const r of list.filter((x) => !x.pregen && validRecipe(x) && (x.overrides?.img || x.overrides?.token?.src))) {
+  for (const r of list.filter((x) => !x.pregen && validRecipe(x) && (x.overrides?.img || x.overrides?.token?.src || [...(x.itemEdits ?? []), ...(x.overrides?.itemEdits ?? [])].some((e) => e.flags)))) {
     const theirs = await findTheirs(r, r.key, pack.slug, folder);
     if (!theirs) { out.missing.push(r.overrides?.name ?? r.key); continue; }
     await dressTheirs(theirs.actor, r, ctx, pack.slug, r.key);

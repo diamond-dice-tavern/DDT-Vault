@@ -1667,3 +1667,104 @@ test("a tile file or level background named like an Object property (constructor
   const b = regionBundle(); b.scenes[0].tiles = [{ file: "constructor", x: 0, y: 0, w: 100, h: 100 }];
   assert.ok(!pi.validBundle(b, pack));
 });
+
+// ---- itemEdits flags: our effect (fx) flag and the Automated Animations opt-out on an SRD monster's own attack ----
+const BREATH_FX = { "*": { cast: ["cone.verdant", "cone.poison"], sound: "sound.cone-verdant" } };
+const AA_OFF = { killAnim: true, version: 5 };
+const BREATH_EDIT = { name: "Poison Breath", flags: { "ddt-vault": { fx: BREATH_FX }, autoanimations: AA_OFF } };
+const DRAGON = { _id: "gd1", name: "Young Green Dragon", type: "npc", system: { details: { cr: 8 }, traits: {} }, img: "d.webp", prototypeToken: { name: "Young Green Dragon" }, items: [
+  { _id: "pb", name: "Poison Breath", type: "feat", system: { description: { value: "<p>breath</p>" }, activities: { a1: { type: "save" } } }, flags: { dnd5e: { keep: 1 } } },
+  { _id: "bt", name: "Bite", type: "weapon", system: { description: { value: "<p>bite</p>" } } }] };
+
+test("itemEdits flags: validRecipe accepts the fx flag and the AA opt-out, a flags-only edit included", () => {
+  assert.ok(pi.validRecipe({ srd: "Dragon", overrides: { itemEdits: [BREATH_EDIT] } }));
+  assert.ok(pi.validRecipe({ srd: "Dragon", itemEdits: [{ name: "X", flags: { "ddt-vault": { fx: { a1: { impact: "burst.fire", scale: 2 } } } } }] }));
+  assert.ok(pi.validRecipe({ srd: "Dragon", overrides: { itemEdits: [{ name: "X", flags: { autoanimations: AA_OFF } }] } }));
+});
+
+test("itemEdits flags: anything but our fx flag and the exact AA opt-out is refused", () => {
+  const bad = (flags) => assert.ok(!pi.validRecipe({ srd: "D", overrides: { itemEdits: [{ name: "X", flags }] } }), JSON.stringify(flags));
+  bad({}); bad("x"); bad([]);
+  bad({ dnd5e: { x: 1 } });
+  bad({ "ddt-vault": { fx: BREATH_FX }, other: 1 });
+  bad({ "ddt-vault": { pack: "evil" } });
+  bad({ "ddt-vault": { fx: BREATH_FX, pack: "evil" } });
+  bad({ "ddt-vault": {} });
+  bad({ "ddt-vault": { fx: {} } });
+  bad({ "ddt-vault": { fx: { "*": {} } } });
+  bad({ "ddt-vault": { fx: { "*": { cast: "no key" } } } });
+  bad({ "ddt-vault": { fx: { "*": { cast: "../../x.y" } } } });
+  bad({ "ddt-vault": { fx: { "*": { cast: ["cone.verdant", "BAD"] } } } });
+  bad({ "ddt-vault": { fx: { "*": { cast: [] } } } });
+  bad({ "ddt-vault": { fx: { "*": { teleport: "cone.verdant" } } } });
+  bad({ "ddt-vault": { fx: { "*": { cast: "cone.verdant", scale: "big" } } } });
+  bad({ "ddt-vault": { fx: { "bad id!": { cast: "cone.verdant" } } } });
+  bad({ autoanimations: { killAnim: true } });
+  bad({ autoanimations: { killAnim: true, version: 5, extra: 1 } });
+  bad({ autoanimations: { killAnim: false, version: 5 } });
+  bad({ autoanimations: { isEnabled: false } });
+});
+
+test("itemEdits flags: the edit lands on the named embedded item only, whole item otherwise untouched", () => {
+  const d = structuredClone(DRAGON);
+  pi.applyItemEdits(d, [BREATH_EDIT]);
+  const [pb, bt] = d.items;
+  assert.deepEqual(pb.flags["ddt-vault"].fx, BREATH_FX);
+  assert.deepEqual(pb.flags.autoanimations, AA_OFF);
+  assert.equal(pb.flags.dnd5e.keep, 1, "other flags kept");
+  assert.equal(pb.system.description.value, "<p>breath</p>");
+  assert.deepEqual(pb.system.activities, DRAGON.items[0].system.activities);
+  assert.deepEqual(bt, DRAGON.items[1], "another item is not touched");
+  assert.notEqual(pb.flags["ddt-vault"].fx, BREATH_EDIT.flags["ddt-vault"].fx, "a copy, not the recipe's own object");
+});
+
+test("itemEdits flags: an invalid flag that reaches applyItemEdits is skipped, never written", () => {
+  const d = structuredClone(DRAGON);
+  pi.applyItemEdits(d, [{ name: "Poison Breath", flags: { "ddt-vault": { pack: "evil" }, dnd5e: { x: 1 } } }]);
+  assert.deepEqual(d.items[0], DRAGON.items[0]);
+});
+
+test("itemEdits flags: an imported SRD actor gets them, and an update import rebuilds them", async () => {
+  reset(); SRD.push(DRAGON);
+  try {
+    const b = fieldBundle();
+    b.actors.push({ key: "venomfang", srd: "Young Green Dragon", overrides: { name: "Venomfang", itemEdits: [BREATH_EDIT] } });
+    await pi.importPack(pack, { fetcher: fetcherFor(b) });
+    const it = world.actors.find((a) => a.name === "Venomfang").items.find((i) => i.name === "Poison Breath");
+    assert.deepEqual(it.flags["ddt-vault"].fx, BREATH_FX);
+    assert.deepEqual(it.flags.autoanimations, AA_OFF);
+    assert.equal(DRAGON.items[0].flags["ddt-vault"], undefined, "the compendium document is untouched");
+    b.actors.at(-1).overrides.itemEdits = [{ ...BREATH_EDIT, flags: { ...BREATH_EDIT.flags, "ddt-vault": { fx: { "*": { cast: "cone.poison" } } } } }];
+    await pi.importPack(pack, { fetcher: fetcherFor(b) });
+    const again = world.actors.filter((a) => a.name === "Venomfang");
+    assert.equal(again.length, 1);
+    assert.deepEqual(again[0].items.find((i) => i.name === "Poison Breath").flags["ddt-vault"].fx, { "*": { cast: "cone.poison" } }, "refreshed on an update");
+  } finally { SRD.pop(); }
+});
+
+test("itemEdits flags: applying a pack's art to the GM's own dragon sets only those flags on the matching item", async () => {
+  reset(); SRD.push(DRAGON);
+  try {
+  const b = gBundle();
+  b.actors.push({ key: "wyrm", srd: "Young Green Dragon", overrides: { name: "Venomfang", img: "@file:gatekeeper-token", itemEdits: [BREATH_EDIT] } });
+  const f = fetcherFor(b);
+  await pi.importPack(gPack, { fetcher: f });
+  const mine = await Actor.create({ ...own("Venomfang", 189), items: [{ name: "Poison Breath", type: "feat", system: { x: 1 }, flags: { dnd5e: { k: 1 } } }, { name: "Bite", type: "weapon" }] });
+  world.actors = world.actors.filter((a) => a === mine || !(a.name === "Venomfang"));
+  const r = await pi.applyPackArt(gPack, "wyrm", { fetcher: f });
+  assert.deepEqual(r.dressed, ["Venomfang"]);
+  const [pb, bt] = mine.items;
+  assert.deepEqual(pb.flags["ddt-vault"].fx, BREATH_FX);
+  assert.deepEqual(pb.flags.autoanimations, AA_OFF);
+  assert.equal(pb.flags.dnd5e.k, 1);
+  assert.deepEqual(pb.system, { x: 1 }, "their item data is untouched");
+  assert.equal(bt.flags["ddt-vault"], undefined);
+  assert.equal(mine.system.attributes.hp.max, 189);
+  } finally { SRD.pop(); }
+});
+
+test("itemEdits flags: unknownFields names a stray field of an item edit", () => {
+  const b = fieldBundle();
+  b.actors.push({ key: "v", srd: "Dragon", overrides: { itemEdits: [BREATH_EDIT, { name: "Bite", description: "x", mystery: 1 }] } });
+  assert.deepEqual(pi.unknownFields(b), [`actors[${b.actors.length - 1}].overrides.itemEdits[1].mystery`]);
+});

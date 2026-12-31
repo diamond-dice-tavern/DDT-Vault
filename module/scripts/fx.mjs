@@ -131,6 +131,19 @@ export function fxOf(item, activity) {
   return out;
 }
 
+/**
+ * Whether a whole fx flag (what a recipe may set on an item) is well formed: { "*" | activityId: { <step>: key | [keys], scale? } },
+ * every key shaped like a Sequencer key, only the known steps, at least one step per entry. Pure; the same rules fxOf cleans by.
+ */
+export function validFxFlag(f) {
+  const obj = (v) => v != null && typeof v === "object" && !Array.isArray(v);
+  const key = (k) => typeof k === "string" && KEY.test(k);
+  if (!obj(f) || !Object.keys(f).length) return false;
+  return Object.entries(f).every(([id, e]) => (id === "*" || /^[A-Za-z0-9]{1,32}$/.test(id)) && obj(e) && Object.keys(e).every((k) => k === "scale" || STEP_KEYS.includes(k))
+    && STEP_KEYS.some((k) => k in e) && STEP_KEYS.every((k) => !(k in e) || key(e[k]) || (Array.isArray(e[k]) && e[k].length > 0 && e[k].every(key)))
+    && (e.scale == null || (typeof e.scale === "number" && Number.isFinite(e.scale))));
+}
+
 /** Every Sequencer key named by the fx flags of the given items (any activity entry, any step, every key of a list). Pure. */
 export function keysOf(items) {
   const keys = new Set();
