@@ -56,13 +56,15 @@ const optList = (v) => v == null || Array.isArray(v);
 function validScene(s, actorKeys, pageNames, files = {}) {
   const has = (k) => typeof k === "string" && actorKeys.has(k);
   const placed = (t) => isObj(t) && has(t.actor) && nums([t.x, t.y]);
-  if (![s.walls, s.lights, s.tokens, s.groups, s.notes, s.patrols, s.tiles].every(optList)) return false;
+  if (![s.walls, s.lights, s.tokens, s.groups, s.notes, s.patrols, s.tiles, s.regions, s.drawings].every(optList)) return false;
   return (s.walls ?? []).every((w) => isObj(w) && nums(w.c, 4))
     && (s.lights ?? []).every((l) => isObj(l) && nums([l.x, l.y]))
     && (s.tokens ?? []).every((t) => placed(t) && validTokenFields(t))
     && (s.notes ?? []).every((n) => isObj(n) && str(n.name) && nums([n.x, n.y]) && (n.page == null || (typeof n.page === "string" && pageNames.has(n.page))) && (n.gmOnly == null || typeof n.gmOnly === "boolean"))
     && (s.patrols ?? []).every(validPatrol)
     && (s.tiles ?? []).every((t) => validTile(t, files))
+    && (s.regions ?? []).every(validRegion)
+    && (s.drawings ?? []).every(validDrawing)
     && (s.partyStart == null || (Array.isArray(s.partyStart) && s.partyStart.length > 0 && s.partyStart.every((p) => nums(p, 2))))
     && (s.groups ?? []).every((g) => isObj(g) && typeof g.id === "string" && SLUG.test(g.id) && nums(g.trigger, 4)
       && Array.isArray(g.creatures) && g.creatures.every(placed));
@@ -85,6 +87,64 @@ function validTile(t, files) {
   if (o != null && !(isObj(o) && (o.modes == null || (Array.isArray(o.modes) && o.modes.every((m) => OCCLUSION_MODES.includes(m)))) && (o.alpha == null || (Number.isFinite(o.alpha) && o.alpha >= 0 && o.alpha <= 1)))) return false;
   const r = t.restrictions;
   return r == null || (isObj(r) && ["light", "weather"].every((k) => r[k] == null || typeof r[k] === "boolean"));
+}
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const MAX_POINTS = 2000;
+const inRange = (...v) => v.every((n) => Number.isFinite(n) && Math.abs(n) <= MAX_TILE);
+const nonNeg = (...v) => v.every((n) => Number.isFinite(n) && n >= 0 && n <= MAX_TILE);
+const optBool = (v) => v == null || typeof v === "boolean";
+const optNum = (v, lo, hi) => v == null || (Number.isFinite(v) && v >= lo && v <= hi);
+const validPoints = (p, min) => Array.isArray(p) && p.length >= min && p.length % 2 === 0 && p.length <= MAX_POINTS && p.every((n) => inRange(n));
+/** A region shape: rectangle { x, y, width, height, anchorX, anchorY, rotation }, polygon { points }, circle { x, y, radius }, ellipse { x, y, radiusX, radiusY, rotation }; each may be a hole. */
+function validRegionShape(h) {
+  if (!isObj(h) || !optBool(h.hole) || !optNum(h.rotation, -360, 360)) return false;
+  switch (h.type) {
+    case "rectangle": return inRange(h.x, h.y) && nonNeg(h.width, h.height) && optNum(h.anchorX, 0, 1) && optNum(h.anchorY, 0, 1);
+    case "polygon": return validPoints(h.points, 6);
+    case "circle": return inRange(h.x, h.y) && nonNeg(h.radius);
+    case "ellipse": return inRange(h.x, h.y) && nonNeg(h.radiusX, h.radiusY);
+    default: return false;
+  }
+}
+/**
+ * The only region behaviors a bundle may carry: data-only ones. Nothing that runs code (executeScript, executeMacro) or points
+ * at another document (teleportToken, toggleBehavior) is accepted; a bundle with one is refused whole. Wake groups make their
+ * own script region from `groups`, never from this list.
+ */
+const BEHAVIORS = {
+  modifyMovementCost: (s) => isObj(s.difficulties) && Object.entries(s.difficulties).every(([k, v]) => /^[a-z]{2,12}$/.test(k) && (v === null || (Number.isFinite(v) && v >= 0 && v <= 5))),
+  adjustDarknessLevel: (s) => [0, 1, 2].includes(s.mode) && Number.isFinite(s.modifier) && s.modifier >= 0 && s.modifier <= 1,
+  changeLevel: (s) => s.movementActions == null || (Array.isArray(s.movementActions) && s.movementActions.length <= 20 && s.movementActions.every((a) => typeof a === "string" && /^[a-z]{2,20}$/.test(a))),
+  suppressWeather: () => true,
+  pauseGame: (s) => optBool(s.once),
+};
+const LEVEL_ID = /^[A-Za-z0-9]{16}$/;
+/** A scene region: { name, color, visibility 0-4, levels: [scene level ids], shapes: [...], behaviors: [{ type, name?, system }] }. */
+function validRegion(r) {
+  if (!isObj(r) || !str(r.name) || r.name.length > 200 || (r.color != null && !HEX.test(r.color))) return false;
+  if (r.visibility != null && !(Number.isInteger(r.visibility) && r.visibility >= 0 && r.visibility <= 4)) return false;
+  if (r.levels != null && !(Array.isArray(r.levels) && r.levels.length <= 20 && r.levels.every((l) => typeof l === "string" && LEVEL_ID.test(l)))) return false;
+  if (!Array.isArray(r.shapes) || r.shapes.length === 0 || r.shapes.length > 50 || !r.shapes.every(validRegionShape)) return false;
+  const b = r.behaviors ?? [];
+  return Array.isArray(b) && b.length <= 10 && b.every((x) => isObj(x) && typeof x.type === "string" && Object.hasOwn(BEHAVIORS, x.type) && (x.name == null || (typeof x.name === "string" && x.name.length <= 200))
+    && (x.system == null || isObj(x.system)) && BEHAVIORS[x.type](x.system ?? {}));
+}
+
+const DRAWING_SHAPES = { r: (s) => nonNeg(s.width, s.height), e: (s) => nonNeg(s.width, s.height), c: (s) => nonNeg(s.radius) && s.radius > 0, p: (s) => validPoints(s.points, 4) && nonNeg(s.width ?? 0, s.height ?? 0) };
+/** A map drawing (a label or marking): { text, shape { type r|e|c|p, width, height, radius, points }, x, y, rotation, fontSize 8-256, colors "#rrggbb", alphas 0..1, strokeWidth, fillType 0-3, hidden (GM only), gmOnly (same), locked }. */
+function validDrawing(d) {
+  if (!isObj(d) || !isObj(d.shape) || !Object.hasOwn(DRAWING_SHAPES, d.shape.type) || !DRAWING_SHAPES[d.shape.type](d.shape) || !inRange(d.x, d.y)) return false;
+  if (d.text != null && !(typeof d.text === "string" && d.text.length <= 500)) return false;
+  if (!optNum(d.rotation, -360, 360) || !(d.fontSize == null || (Number.isInteger(d.fontSize) && d.fontSize >= 8 && d.fontSize <= 256))) return false;
+  if (!["textAlpha", "strokeAlpha", "fillAlpha"].every((k) => optNum(d[k], 0, 1))) return false;
+  if (!["textColor", "strokeColor", "fillColor"].every((k) => d[k] == null || HEX.test(d[k]))) return false;
+  if (!(d.strokeWidth == null || (Number.isInteger(d.strokeWidth) && d.strokeWidth >= 0 && d.strokeWidth <= 100)) || !(d.fillType == null || [0, 1, 2].includes(d.fillType))) return false;
+  if (!["hidden", "gmOnly", "locked"].every((k) => optBool(d[k]))) return false;
+  // Foundry refuses a drawing with nothing to see: text, a fill or an outline.
+  const e = { text: d.text ?? "", textAlpha: d.textAlpha ?? 1, fillType: d.fillType ?? 0, fillAlpha: d.fillAlpha ?? 0.5, strokeWidth: d.strokeWidth ?? 8, strokeAlpha: d.strokeAlpha ?? 1 };
+  const bounds = ["r", "e"].includes(d.shape.type) ? d.shape.width > e.strokeWidth && d.shape.height > e.strokeWidth : true;
+  return bounds && ((e.text !== "" && e.textAlpha > 0) || (e.fillType !== 0 && e.fillAlpha > 0) || (e.strokeWidth > 0 && e.strokeAlpha > 0));
 }
 
 /** A token's optional as (its name on the map), elevation, rotation and light (dim, bright, angle, alpha, color, animation). */
@@ -139,7 +199,7 @@ export function unknownFields(b) {
   });
   (b.scenes ?? []).forEach((s, i) => {
     const at = `scenes[${i}]`;
-    K(s, ["key", "name", "folder", "background", "width", "height", "grid", "darkness", "globalLight", "walls", "lights", "tokens", "groups", "notes", "patrols", "partyStart", "tiles"], at);
+    K(s, ["key", "name", "folder", "background", "width", "height", "grid", "darkness", "globalLight", "walls", "lights", "tokens", "groups", "notes", "patrols", "partyStart", "tiles", "regions", "drawings"], at);
     K(s.grid, ["distance", "units"], `${at}.grid`);
     (s.walls ?? []).forEach((w, j) => K(w, ["c", "door", "ds", "move", "sight", "light", "sound", "dir", "threshold"], `${at}.walls[${j}]`));
     (s.lights ?? []).forEach((l, j) => K(l, ["x", "y", "walls", "hidden", "config"], `${at}.lights[${j}]`));
@@ -147,6 +207,14 @@ export function unknownFields(b) {
     (s.groups ?? []).forEach((g, j) => K(g, ["id", "label", "trigger", "creatures"], `${at}.groups[${j}]`));
     (s.notes ?? []).forEach((n, j) => K(n, ["name", "x", "y", "page", "gmOnly"], `${at}.notes[${j}]`));
     (s.tiles ?? []).forEach((t, j) => { K(t, ["file", "x", "y", "w", "h", "elevation", "occlusion", "hidden", "rotation", "restrictions", "sort"], `${at}.tiles[${j}]`); K(t.occlusion, ["modes", "alpha"], `${at}.tiles[${j}].occlusion`); K(t.restrictions, ["light", "weather"], `${at}.tiles[${j}].restrictions`); });
+    (s.regions ?? []).forEach((r, j) => {
+      const rat = `${at}.regions[${j}]`;
+      K(r, ["name", "color", "visibility", "levels", "shapes", "behaviors"], rat);
+      (r.shapes ?? []).forEach((h, m) => K(h, ["type", "hole", "rotation", "x", "y", "width", "height", "anchorX", "anchorY", "points", "radius", "radiusX", "radiusY"], `${rat}.shapes[${m}]`));
+      (r.behaviors ?? []).forEach((x, m) => K(x, ["type", "name", "system"], `${rat}.behaviors[${m}]`));
+    });
+    // A drawing's own `flags` are not copied (the pack's flag is set by the importer), so they are known, not unread.
+    (s.drawings ?? []).forEach((d, j) => { K(d, ["text", "shape", "x", "y", "rotation", "fontSize", "textColor", "textAlpha", "strokeWidth", "strokeColor", "strokeAlpha", "fillType", "fillColor", "fillAlpha", "hidden", "gmOnly", "locked", "flags"], `${at}.drawings[${j}]`); K(d.shape, ["type", "width", "height", "radius", "points"], `${at}.drawings[${j}].shape`); });
     (s.patrols ?? []).forEach((p, j) => K(p, ["who", "id", "speed", "waypoints", "rotations", "pauses", "note"], `${at}.patrols[${j}]`));
   });
   (b.journal ?? []).forEach((j, i) => { K(j, ["key", "name", "folder", "ownership", "pages"], `journal[${i}]`); (j.pages ?? []).forEach((p, k) => K(p, ["name", "html", "image", "caption"], `journal[${i}].pages[${k}]`)); });
@@ -331,6 +399,26 @@ function pinLink(page, gmOnly) {
   return (entry?.ownership?.default ?? 0) < 1;
 }
 
+const shiftShape = (h, dx, dy) => {
+  const { type, hole, rotation } = h, base = { type, ...(hole != null ? { hole } : {}), ...(rotation != null ? { rotation } : {}) };
+  if (type === "polygon") return { ...base, points: h.points.map((n, i) => n + (i % 2 ? dy : dx)) };
+  if (type === "rectangle") return { ...base, x: h.x + dx, y: h.y + dy, width: h.width, height: h.height, anchorX: h.anchorX ?? 0, anchorY: h.anchorY ?? 0 };
+  if (type === "circle") return { ...base, x: h.x + dx, y: h.y + dy, radius: h.radius };
+  return { ...base, x: h.x + dx, y: h.y + dy, radiusX: h.radiusX, radiusY: h.radiusY };
+};
+/** A pack region: shapes shifted by the scene padding, only the whitelisted behaviors, and only the levels the scene really has (changeLevel needs two). */
+function makeRegion(r, scene, tag, dx, dy) {
+  const have = new Set([...(scene.levels ?? [])].map((l) => l.id)), levels = (r.levels ?? []).filter((l) => have.has(l));
+  const behaviors = (r.behaviors ?? []).filter((b) => b.type !== "changeLevel" || levels.length >= 2)
+    .map((b) => ({ name: b.name ?? "", type: b.type, system: plain(b.system ?? {}) }));
+  return { name: r.name, ...(r.color ? { color: r.color } : {}), visibility: r.visibility ?? 0, ...(levels.length ? { levels } : {}), flags: tag, shapes: r.shapes.map((h) => shiftShape(h, dx, dy)), behaviors };
+}
+/** A pack drawing. Hidden (or gmOnly) drawings are GM-only. The bundle's own flags are never copied. */
+function makeDrawing(d, tag, dx, dy) {
+  const { gmOnly, flags: _foreign, shape, x, y, ...rest } = d;
+  return { ...plain(rest), shape: plain(shape), x: x + dx, y: y + dy, hidden: !!(d.hidden || gmOnly), flags: tag };
+}
+
 async function makeScene(def, ctx) {
   const { pack, folder, paths, actorOf, pages = {} } = ctx, source = `scene:${def.key}`, bg = paths[def.background];
   const tag = { [ID]: { pack, source } };
@@ -349,6 +437,7 @@ async function makeScene(def, ctx) {
   await scene.deleteEmbeddedDocuments("Wall", scene.walls.filter(ours).map((w) => w.id));
   await scene.deleteEmbeddedDocuments("AmbientLight", scene.lights.filter(ours).map((l) => l.id));
   await scene.deleteEmbeddedDocuments("Region", scene.regions.filter(ours).map((r) => r.id));
+  await scene.deleteEmbeddedDocuments("Drawing", (scene.drawings ?? []).filter(ours).map((d) => d.id));
   await scene.deleteEmbeddedDocuments("Note", (scene.notes ?? []).filter(ours).map((n) => n.id));
   // Roofs are replaced like walls: a tile the GM moved goes back; the GM's own tiles (no pack flag) stay.
   await scene.deleteEmbeddedDocuments("Tile", (scene.tiles ?? []).filter(ours).map((t) => t.id));
@@ -378,7 +467,7 @@ async function makeScene(def, ctx) {
       ...(t.rotation != null ? { rotation: t.rotation } : {}), ...(t.light ? { light: { ...(td.light ?? {}), ...plain(t.light), ...(t.light.animation ? { animation: { ...(td.light?.animation ?? {}), ...t.light.animation } } : {}) } } : {}), x: x + dx - size / 2, y: y + dy - size / 2, hidden, flags: { ...td.flags, [ID]: { pack, source: source2, ...extra } } });
   };
   for (const [i, t] of (def.tokens ?? []).entries()) await place(t.actor, t.x, t.y, !!t.hidden, `token:${def.key}:${i}`, {}, !!t.unlinked, t);
-  const regions = [];
+  const regions = (def.regions ?? []).map((r) => makeRegion(r, scene, tag, dx, dy));
   for (const g of def.groups ?? []) {
     for (const [i, c] of g.creatures.entries()) await place(c.actor, c.x, c.y, true, `wake:${def.key}:${g.id}:${i}`, { wakeGroup: g.id, wakeLabel: String(g.label ?? "") }, true);
     const [x, y, w, h] = g.trigger;
@@ -399,6 +488,7 @@ async function makeScene(def, ctx) {
   // Patrols and the party's start are stored on the scene for a GM to read; nothing here runs them.
   await scene.update({ [`flags.${ID}.placed`]: [...seen].filter(Boolean), [`flags.${ID}.patrols`]: plain(def.patrols ?? []), [`flags.${ID}.partyStart`]: plain(start) });
   if (regions.length) await scene.createEmbeddedDocuments("Region", regions);
+  if (def.drawings?.length) await scene.createEmbeddedDocuments("Drawing", def.drawings.map((d) => makeDrawing(d, tag, dx, dy)));
   return scene;
 }
 
