@@ -953,3 +953,85 @@ test("drawings: unknownFields flags a stray field but not the foreign flags", ()
   const b = drawingBundle(); b.scenes[0].drawings[0].texture = "x"; b.scenes[0].drawings[0].shape.bevel = 1;
   assert.deepEqual(pi.unknownFields(b), ["scenes[0].drawings[0].texture", "scenes[0].drawings[0].shape.bevel"]);
 });
+
+// ---- Scene levels (v14 native) ----
+const UP = "ddtBridge0000000";
+const levelBundle = () => {
+  const b = bundle();
+  b.files["bridge-a"] = "t1/packs/demo/bridge-a-0123456789.webp";
+  const s = b.scenes[0];
+  s.levels = [{ _id: "defaultLevel0000", name: "Cave floor", elevation: { bottom: 0, top: 20 } }, { _id: UP, name: "Bridge (20 ft up)", elevation: { bottom: 20, top: 30 }, background: "bridge-a" }];
+  s.walls = [{ c: [0, 0, 100, 0] }, { c: [0, 10, 100, 10], levels: [UP] }];
+  s.lights = [{ x: 10, y: 20, config: { dim: 5 }, levels: ["defaultLevel0000"] }];
+  s.tokens = [{ actor: "gatekeeper", x: 300, y: 300 }, { actor: "ward", x: 400, y: 400, level: UP }, { actor: "skeleton", x: 500, y: 500, level: UP, elevation: 25 }];
+  s.tiles = [{ file: "bridge-a", x: 0, y: 0, w: 100, h: 100, levels: [UP] }];
+  return b;
+};
+
+test("levels: each level is created with its elevation, picture and visibility; walls, lights, tiles and tokens are put on theirs", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(levelBundle()) });
+  const sc = world.scenes[0];
+  assert.deepEqual(sc.levels.map((l) => [l.id, l.name, l.elevation.bottom, l.elevation.top]), [["defaultLevel0000", "Cave floor", 0, 20], [UP, "Bridge (20 ft up)", 20, 30]]);
+  assert.match(sc.levels[0].background.src, /map-a-0123456789\.webp$/);
+  assert.match(sc.levels[1].background.src, /bridge-a-0123456789\.webp$/);
+  assert.deepEqual(sc.levels[1].visibility.levels, ["defaultLevel0000"]);
+  assert.equal(sc.levels[1].flags["ddt-vault"].pack, "demo");
+  assert.equal(sc.walls[0].levels, undefined, "a wall with no levels is on every level");
+  assert.deepEqual(sc.walls[1].levels, [UP]);
+  assert.deepEqual(sc.lights[0].levels, ["defaultLevel0000"]);
+  assert.deepEqual(sc.tiles[0].levels, [UP]);
+  const tok = (n) => sc.tokens.find((t) => t.name === n);
+  assert.equal(tok("Gatekeeper").level, undefined);
+  assert.deepEqual([tok("Ward").level, tok("Ward").elevation], [UP, 20], "a token on a level stands at the level's bottom");
+  assert.deepEqual([tok("Skeleton").level, tok("Skeleton").elevation], [UP, 25], "its own elevation wins");
+});
+
+test("levels: importing again keeps one set of levels, drops a level the pack removed, keeps the GM's own level", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(levelBundle()) });
+  const sc = world.scenes[0];
+  await sc.createEmbeddedDocuments("Level", [{ _id: "gmLevel000000000", name: "GM", elevation: { bottom: 50, top: 60 }, flags: {} }]);
+  await pi.importPack(pack, { fetcher: fetcherFor(levelBundle()) });
+  assert.deepEqual(world.scenes[0].levels.map((l) => l.id), ["defaultLevel0000", UP, "gmLevel000000000"]);
+  const b = levelBundle(); const s = b.scenes[0];
+  s.levels = [s.levels[0]]; s.walls = [{ c: [0, 0, 100, 0] }]; s.tiles = []; s.tokens = [{ actor: "gatekeeper", x: 300, y: 300 }];
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  assert.deepEqual(world.scenes[0].levels.map((l) => l.id), ["defaultLevel0000", "gmLevel000000000"]);
+});
+
+test("levels: a scene with no levels still gets the single default level", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  assert.deepEqual(world.scenes[0].levels.map((l) => l.id), ["defaultLevel0000"]);
+});
+
+test("levels: validBundle refuses bad levels and references to levels the scene does not have", () => {
+  const bad = (edit) => { const b = levelBundle(); edit(b.scenes[0], b); return pi.validBundle(b, pack); };
+  assert.ok(bad(() => {}), "the good bundle passes");
+  assert.ok(!bad((s) => { s.levels = "x"; }));
+  assert.ok(!bad((s) => { s.levels = []; }));
+  assert.ok(!bad((s) => { s.levels[0]._id = "aaaaaaaaaaaaaaaa"; }), "the first level is the floor");
+  assert.ok(!bad((s) => { s.levels[1]._id = "short"; }));
+  assert.ok(!bad((s) => { s.levels[1]._id = "defaultLevel0000"; }), "duplicate id");
+  assert.ok(!bad((s) => { s.levels[1].name = ""; }));
+  assert.ok(!bad((s) => { s.levels[1].elevation = { bottom: 30, top: 20 }; }));
+  assert.ok(!bad((s) => { s.levels[1].elevation = { bottom: 0, top: "x" }; }));
+  assert.ok(!bad((s) => { s.levels[1].elevation = { bottom: 0, top: 1e9 }; }));
+  assert.ok(!bad((s) => { s.levels[1].background = "nope"; }));
+  assert.ok(!bad((s) => { s.levels = Array.from({ length: 13 }, (_, i) => ({ _id: i ? `lvl${String(i).padStart(13, "0")}` : "defaultLevel0000", name: "L", elevation: { bottom: i, top: i + 1 } })); }));
+  assert.ok(!bad((s) => { s.walls[1].levels = ["ddtUnknown000000"]; }));
+  assert.ok(!bad((s) => { s.walls[1].levels = []; }));
+  assert.ok(!bad((s) => { s.walls[1].levels = UP; }));
+  assert.ok(!bad((s) => { s.lights[0].levels = [5]; }));
+  assert.ok(!bad((s) => { s.tiles[0].levels = ["ddtUnknown000000"]; }));
+  assert.ok(!bad((s) => { s.tokens[1].level = "ddtUnknown000000"; }));
+  assert.ok(!bad((s) => { delete s.levels; }), "a scene without levels may not name one");
+  assert.ok(pi.validBundle((() => { const b = bundle(); b.scenes[0].walls[0].levels = ["defaultLevel0000"]; return b; })(), pack), "the floor may always be named");
+});
+
+test("levels: unknownFields knows the level fields and flags a stray one", () => {
+  assert.deepEqual(pi.unknownFields(levelBundle()), []);
+  const b = levelBundle(); b.scenes[0].levels[1].colour = 1; b.scenes[0].levels[1].elevation.mid = 1;
+  assert.deepEqual(pi.unknownFields(b), ["scenes[0].levels[1].colour", "scenes[0].levels[1].elevation.mid"]);
+});

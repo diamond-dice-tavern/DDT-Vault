@@ -57,17 +57,40 @@ function validScene(s, actorKeys, pageNames, files = {}) {
   const has = (k) => typeof k === "string" && actorKeys.has(k);
   const placed = (t) => isObj(t) && has(t.actor) && nums([t.x, t.y]);
   if (![s.walls, s.lights, s.tokens, s.groups, s.notes, s.patrols, s.tiles, s.regions, s.drawings].every(optList)) return false;
-  return (s.walls ?? []).every((w) => isObj(w) && nums(w.c, 4))
-    && (s.lights ?? []).every((l) => isObj(l) && nums([l.x, l.y]))
-    && (s.tokens ?? []).every((t) => placed(t) && validTokenFields(t))
+  const ids = validLevels(s.levels, files);
+  if (!ids) return false;
+  const onLevels = (o) => o.levels == null || (Array.isArray(o.levels) && o.levels.length > 0 && o.levels.every((id) => ids.has(id)));
+  return (s.walls ?? []).every((w) => isObj(w) && nums(w.c, 4) && onLevels(w))
+    && (s.lights ?? []).every((l) => isObj(l) && nums([l.x, l.y]) && onLevels(l))
+    && (s.tokens ?? []).every((t) => placed(t) && validTokenFields(t) && (t.level == null || ids.has(t.level)))
     && (s.notes ?? []).every((n) => isObj(n) && str(n.name) && nums([n.x, n.y]) && (n.page == null || (typeof n.page === "string" && pageNames.has(n.page))) && (n.gmOnly == null || typeof n.gmOnly === "boolean"))
     && (s.patrols ?? []).every(validPatrol)
-    && (s.tiles ?? []).every((t) => validTile(t, files))
+    && (s.tiles ?? []).every((t) => validTile(t, files) && onLevels(t))
     && (s.regions ?? []).every(validRegion)
     && (s.drawings ?? []).every(validDrawing)
     && (s.partyStart == null || (Array.isArray(s.partyStart) && s.partyStart.length > 0 && s.partyStart.every((p) => nums(p, 2))))
     && (s.groups ?? []).every((g) => isObj(g) && typeof g.id === "string" && SLUG.test(g.id) && nums(g.trigger, 4)
       && Array.isArray(g.creatures) && g.creatures.every(placed));
+}
+
+const FLOOR_LEVEL = "defaultLevel0000", MAX_LEVELS = 12, MAX_ELEVATION = 100000;
+/**
+ * A scene's v14 levels: [{ _id (16 letters or digits, unique), name, elevation { bottom, top }, optional background (a name in the
+ * bundle's files; the first level's is the scene map) }]. The first level is the floor and must be defaultLevel0000. Returns the set
+ * of level ids that walls, lights, tiles and tokens may name (just the floor when the scene has no levels), or null when invalid.
+ */
+function validLevels(levels, files) {
+  if (levels == null) return new Set([FLOOR_LEVEL]);
+  if (!Array.isArray(levels) || levels.length < 1 || levels.length > MAX_LEVELS || levels[0]?._id !== FLOOR_LEVEL) return null;
+  const ids = new Set();
+  for (const l of levels) {
+    if (!isObj(l) || typeof l._id !== "string" || !/^[A-Za-z0-9]{16}$/.test(l._id) || ids.has(l._id)) return null;
+    if (!str(l.name) || l.name.length > 100 || !isObj(l.elevation) || !nums([l.elevation.bottom, l.elevation.top])) return null;
+    if (l.elevation.bottom > l.elevation.top || Math.abs(l.elevation.bottom) > MAX_ELEVATION || Math.abs(l.elevation.top) > MAX_ELEVATION) return null;
+    if (l.background != null && !(typeof l.background === "string" && l.background in files)) return null;
+    ids.add(l._id);
+  }
+  return ids;
 }
 
 const OCCLUSION_MODES = [1, 2, 4, 8];
@@ -199,14 +222,15 @@ export function unknownFields(b) {
   });
   (b.scenes ?? []).forEach((s, i) => {
     const at = `scenes[${i}]`;
-    K(s, ["key", "name", "folder", "background", "width", "height", "grid", "darkness", "globalLight", "walls", "lights", "tokens", "groups", "notes", "patrols", "partyStart", "tiles", "regions", "drawings"], at);
+    K(s, ["key", "name", "folder", "background", "width", "height", "grid", "darkness", "globalLight", "walls", "lights", "tokens", "groups", "notes", "patrols", "partyStart", "tiles", "levels", "regions", "drawings"], at);
     K(s.grid, ["distance", "units"], `${at}.grid`);
-    (s.walls ?? []).forEach((w, j) => K(w, ["c", "door", "ds", "move", "sight", "light", "sound", "dir", "threshold"], `${at}.walls[${j}]`));
-    (s.lights ?? []).forEach((l, j) => K(l, ["x", "y", "walls", "hidden", "config"], `${at}.lights[${j}]`));
-    (s.tokens ?? []).forEach((t, j) => { K(t, ["actor", "x", "y", "hidden", "unlinked", "as", "elevation", "rotation", "light"], `${at}.tokens[${j}]`); K(t.light, ["dim", "bright", "angle", "alpha", "color", "animation"], `${at}.tokens[${j}].light`); });
+    (s.levels ?? []).forEach((l, j) => { K(l, ["_id", "name", "elevation", "background"], `${at}.levels[${j}]`); K(l.elevation, ["bottom", "top"], `${at}.levels[${j}].elevation`); });
+    (s.walls ?? []).forEach((w, j) => K(w, ["c", "door", "ds", "move", "sight", "light", "sound", "dir", "threshold", "levels"], `${at}.walls[${j}]`));
+    (s.lights ?? []).forEach((l, j) => K(l, ["x", "y", "walls", "hidden", "config", "levels"], `${at}.lights[${j}]`));
+    (s.tokens ?? []).forEach((t, j) => { K(t, ["actor", "x", "y", "hidden", "unlinked", "as", "elevation", "rotation", "light", "level"], `${at}.tokens[${j}]`); K(t.light, ["dim", "bright", "angle", "alpha", "color", "animation"], `${at}.tokens[${j}].light`); });
     (s.groups ?? []).forEach((g, j) => K(g, ["id", "label", "trigger", "creatures"], `${at}.groups[${j}]`));
     (s.notes ?? []).forEach((n, j) => K(n, ["name", "x", "y", "page", "gmOnly"], `${at}.notes[${j}]`));
-    (s.tiles ?? []).forEach((t, j) => { K(t, ["file", "x", "y", "w", "h", "elevation", "occlusion", "hidden", "rotation", "restrictions", "sort"], `${at}.tiles[${j}]`); K(t.occlusion, ["modes", "alpha"], `${at}.tiles[${j}].occlusion`); K(t.restrictions, ["light", "weather"], `${at}.tiles[${j}].restrictions`); });
+    (s.tiles ?? []).forEach((t, j) => { K(t, ["file", "x", "y", "w", "h", "elevation", "occlusion", "hidden", "rotation", "restrictions", "sort", "levels"], `${at}.tiles[${j}]`); K(t.occlusion, ["modes", "alpha"], `${at}.tiles[${j}].occlusion`); K(t.restrictions, ["light", "weather"], `${at}.tiles[${j}].restrictions`); });
     (s.regions ?? []).forEach((r, j) => {
       const rat = `${at}.regions[${j}]`;
       K(r, ["name", "color", "visibility", "levels", "shapes", "behaviors"], rat);
@@ -426,11 +450,27 @@ async function makeScene(def, ctx) {
   const fields = { name: def.name, folder, width: def.width, height: def.height, padding: 0.25, navigation: false, tokenVision: true, fog: { mode: 1 },
     grid: { type: 1, size: 100, distance: def.grid?.distance ?? 5, units: def.grid?.units ?? "ft" },
     environment: { darknessLevel: def.darkness ?? 0.9, globalLight: { enabled: !!def.globalLight, darkness: { min: 0, max: 1 } } } };
+  // v14 levels: the floor carries the map; each other level may carry its own picture and sees the levels below it.
+  const defs = def.levels ?? [], levelIds = defs.map((l) => l._id);
+  const levelData = (l, i) => ({ _id: l._id, name: l.name, elevation: { bottom: l.elevation.bottom, top: l.elevation.top }, flags: tag,
+    background: { src: i === 0 ? bg : (l.background ? paths[l.background] ?? null : null), color: "#000000" }, textures: { fit: "fill" },
+    ...(i > 0 ? { visibility: { levels: levelIds.slice(0, i) } } : {}) });
   if (!scene) {
-    scene = await Scene.create({ ...fields, flags: tag, levels: [{ _id: "defaultLevel0000", name: "Level", background: { src: bg, color: "#000000" }, textures: { fit: "fill" } }] });
+    scene = await Scene.create({ ...fields, flags: tag, levels: defs.length ? defs.map(levelData)
+      : [{ _id: FLOOR_LEVEL, name: "Level", background: { src: bg, color: "#000000" }, textures: { fit: "fill" } }] });
   } else {
     await scene.update({ name: def.name, "environment.darknessLevel": fields.environment.darknessLevel });
-    await scene.updateEmbeddedDocuments("Level", [{ _id: "defaultLevel0000", background: { src: bg } }]);
+    if (!defs.length) await scene.updateEmbeddedDocuments("Level", [{ _id: FLOOR_LEVEL, background: { src: bg } }]);
+    else {
+      // Levels the pack made and no longer lists go; the GM's own levels (no pack flag) stay.
+      const have = new Set((scene.levels ?? []).map((l) => l.id));
+      const gone = (scene.levels ?? []).filter((l) => l.flags?.[ID]?.pack === pack && l.id !== FLOOR_LEVEL && !levelIds.includes(l.id)).map((l) => l.id);
+      if (gone.length) await scene.deleteEmbeddedDocuments("Level", gone);
+      const rows = defs.map(levelData);
+      await scene.updateEmbeddedDocuments("Level", rows.filter((r) => have.has(r._id)));
+      const fresh = rows.filter((r) => !have.has(r._id));
+      if (fresh.length) await scene.createEmbeddedDocuments("Level", fresh);
+    }
   }
   // Walls, lights and wake regions are ours to replace; tokens the GM moved or deleted are left alone.
   const ours = (d) => d.flags?.[ID]?.pack === pack;
@@ -446,7 +486,7 @@ async function makeScene(def, ctx) {
   // v14 draws a tile around texture.anchorX/Y (default 0.5, the centre): 0 makes x, y the top-left corner.
   await scene.createEmbeddedDocuments("Tile", (def.tiles ?? []).filter((t) => paths[t.file]).map((t) => ({ texture: { src: paths[t.file], anchorX: 0, anchorY: 0 }, x: t.x + dx, y: t.y + dy, width: t.w, height: t.h,
     elevation: t.elevation ?? 10, occlusion: { modes: t.occlusion?.modes ?? [1], alpha: t.occlusion?.alpha ?? 0 }, restrictions: { light: t.restrictions?.light ?? false, weather: t.restrictions?.weather ?? true },
-    hidden: !!t.hidden, rotation: t.rotation ?? 0, ...(t.sort != null ? { sort: t.sort } : {}), alpha: 1, flags: tag })));
+    hidden: !!t.hidden, rotation: t.rotation ?? 0, ...(t.sort != null ? { sort: t.sort } : {}), ...(t.levels ? { levels: t.levels } : {}), alpha: 1, flags: tag })));
   // KNOWN, NOT PREVENTED (first import logged 19 x "Cannot read properties of undefined (reading 'between')"): AmbientLight
   // _isLightSourceDisabled() calls canvas.darknessLevel.between(...), and darknessLevel is still undefined while the canvas
   // is drawing the scene that was just made (Foundry draws a new scene when it is the viewed one, e.g. after the previous
@@ -463,7 +503,7 @@ async function makeScene(def, ctx) {
     if (!actor) return;
     const td = (await actor.getTokenDocument({ hidden })).toObject(), size = (td.width ?? 1) * 100;
     seen.add(source2);
-    tokens.push({ ...td, ...(unlinked ? { actorLink: false } : {}), ...(t.as ? { name: t.as } : {}), ...(t.elevation != null ? { elevation: t.elevation } : {}),
+    tokens.push({ ...td, ...(unlinked ? { actorLink: false } : {}), ...(t.as ? { name: t.as } : {}), ...(t.level ? { level: t.level, elevation: t.elevation ?? defs.find((l) => l._id === t.level)?.elevation.bottom ?? 0 } : t.elevation != null ? { elevation: t.elevation } : {}),
       ...(t.rotation != null ? { rotation: t.rotation } : {}), ...(t.light ? { light: { ...(td.light ?? {}), ...plain(t.light), ...(t.light.animation ? { animation: { ...(td.light?.animation ?? {}), ...t.light.animation } } : {}) } } : {}), x: x + dx - size / 2, y: y + dy - size / 2, hidden, flags: { ...td.flags, [ID]: { pack, source: source2, ...extra } } });
   };
   for (const [i, t] of (def.tokens ?? []).entries()) await place(t.actor, t.x, t.y, !!t.hidden, `token:${def.key}:${i}`, {}, !!t.unlinked, t);
