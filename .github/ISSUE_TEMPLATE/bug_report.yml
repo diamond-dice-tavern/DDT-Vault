@@ -1,0 +1,29 @@
+name: Bug report
+description: Something in the Vault & DM Toolkit does not work
+labels: [bug, triage]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions and active modules
+      description: In Foundry, open Vault, Toolkit, Report a problem, and use Open GitHub issue; this fills in by itself.
+      render: text
+  - type: textarea
+    id: errors
+    attributes:
+      label: Recent errors
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched the open issues.
+        - label: I tried with only the Diamond Dice Tavern modules and their dependencies turned on (Find the Culprit), or I could not.

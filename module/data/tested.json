@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "updated": "2026-12-30",
+  "note": "Hand-edited. Version numbers and our own notes only. Leaving out 'to' means this version and later. A short 'to' such as 14 covers every 14.x.",
+  "watch": [
+    { "id": "midi-qol", "label": "Midi QOL" },
+    { "id": "dae", "label": "Dynamic Active Effects" },
+    { "id": "lib-wrapper", "label": "libWrapper" },
+    { "id": "socketlib", "label": "socketlib" },
+    { "id": "autoanimations", "label": "Automated Animations" },
+    { "id": "sequencer", "label": "Sequencer" },
+    { "id": "ddb-importer", "label": "DDB Importer" }
+  ],
+  "stacks": [
+    {
+      "id": "v14-dnd5e5",
+      "label": "Foundry 14 + dnd5e 5.3 (what our own table runs)",
+      "status": "tested",
+      "testedOn": "2026-12-30",
+      "how": "Our campaign world and the test server, with the Automation check preset applied.",
+      "core": { "from": "14.371", "to": "14.371" },
+      "system": { "dnd5e": { "from": "5.3.3", "to": "5.3.3" } },
+      "modules": {
+        "midi-qol": { "from": "14.0.21", "to": "14.0.21" },
+        "dae": { "from": "14.0.23", "to": "14.0.23" },
+        "lib-wrapper": { "from": "1.13.5.1", "to": "1.13.5.1" },
+        "socketlib": { "from": "1.1.4", "to": "1.1.4" },
+        "autoanimations": { "from": "8.0.10", "to": "8.0.10" },
+        "sequencer": { "from": "4.3.2", "to": "4.3.2" },
+        "ddb-importer": { "from": "7.4.12", "to": "7.4.12" }
+      }
+    },
+    {
+      "id": "v14-dnd5e6",
+      "label": "Foundry 14 + dnd5e 6.1",
+      "status": "partial",
+      "testedOn": "2026-12-28",
+      "how": "The Vault tabs, setup guide and a pack import in a fresh dnd5e 6.1.2 world on the test server. The automation modules were not run on dnd5e 6 yet.",
+      "core": { "from": "14.371", "to": "14.371" },
+      "system": { "dnd5e": { "from": "6.1.2", "to": "6.1.2" } },
+      "modules": {}
+    }
+  ],
+  "knownBad": [
+    {
+      "id": "midi-qol",
+      "versions": ">=14.7.0",
+      "with": { "dnd5e": "<6" },
+      "why": "This is the dnd5e 6 build. On a dnd5e 5.3 world, install the latest-v14 build instead.",
+      "since": "2026-12-21"
+    },
+    {
+      "id": "dae",
+      "versions": ">=14.6.0",
+      "with": { "dnd5e": "<6" },
+      "why": "This is the dnd5e 6 build. On a dnd5e 5.3 world, install the latest-v14 build instead.",
+      "since": "2026-12-21"
+    },
+    {
+      "id": "ddb-importer",
+      "versions": ">=7.5.0",
+      "with": { "dnd5e": "<6" },
+      "why": "7.7.0 allows only dnd5e 6.0.3 to 6.1.99. On dnd5e 5.3, stay on 7.4.12.",
+      "since": "2026-12-21"
+    }
+  ]
+}

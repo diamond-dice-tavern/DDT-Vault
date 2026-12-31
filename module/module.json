@@ -4,6 +4,7 @@
   "description": "Free, unofficial fan content. Animated token art for official D&D monsters, ready to dress your own actors: browse by book, adventure, type and size, copy a token's link, download it into your data folder, or put it on the actors you choose. No stat blocks or book text ship here: names are only used to find your own actors. Diamond Dice Tavern Vault is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.",
   "version": "0.0.0",
   "url": "https://github.com/diamond-dice-tavern/DDT-Vault",
+  "bugs": "https://github.com/diamond-dice-tavern/DDT-Vault/issues",
   "license": "https://github.com/diamond-dice-tavern/DDT-Vault/blob/main/LICENSE-CONTENT.md",
   "authors": [
     {
@@ -45,5 +46,14 @@
       "name": "English",
       "path": "lang/en.json"
     }
-  ]
+  ],
+  "flags": {
+    "compendiumArtMappings": {
+      "dnd5e": {
+        "mapping": "modules/ddt-vault/data/srd-art.json",
+        "credit": "Diamond Dice Tavern Vault"
+      }
+    },
+    "allowBugReporter": true
+  }
 }

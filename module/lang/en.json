@@ -177,7 +177,9 @@
       "Folder": "Download folder",
       "FolderHint": "Where downloaded tokens go in your data folder. They stay there if you update or uninstall the Vault.",
       "Live": "Use the live catalog",
-      "LiveHint": "Read the token list from the Vault's server, so new and repainted tokens show up without a module update. Off: use only the list inside the module."
+      "LiveHint": "Read the token list from the Vault's server, so new and repainted tokens show up without a module update. Off: use only the list inside the module.",
+      "UpdateNotice": "Tell me about untested versions",
+      "UpdateNoticeHint": "When the world loads, show one notice per problem if your Foundry, system or key modules are outside what Diamond Dice Tavern has tested. Off by default. It compares against a list inside the module and sends nothing anywhere."
     },
     "Error": {
       "Network": "Could not reach the Vault's art for {name}: {reason}. Check your internet connection and try again.",
@@ -493,9 +495,74 @@
       "Released": "Hero released: free to claim again.",
       "Welcome": "Welcome card"
     },
+    "Report": {
+      "Title": "Report a problem",
+      "Consent": "This report contains only what you see below: version numbers, the modules you have turned on, and recent errors from Diamond Dice Tavern modules. Web addresses, IP addresses, file paths and keys are removed. You can edit or delete any of it. Nothing is sent until you press a button. Open GitHub issue creates a public issue in your browser (you need a GitHub account). Copy for Discord copies the text so you can paste it in our #support forum. Do not include names or links you want kept private.",
+      "What": "What happened?",
+      "WhatHint": "What you did, what you expected, what happened instead",
+      "Versions": "Versions and active modules",
+      "Errors": "Recent errors from Diamond Dice Tavern modules",
+      "Actions": "Send the report",
+      "Github": "Open GitHub issue",
+      "Discord": "Copy for Discord",
+      "Copied": "Copied. Paste it in our Discord #support forum.",
+      "CopyFailed": "Could not copy automatically. Select the text in the boxes and copy it yourself.",
+      "Truncated": "The link was too long, so {parts} left it. The full report is copied: paste it into the issue form.",
+      "KnownTitle": "Known issues",
+      "KnownText": "Problems we already know about in the modules you have installed.",
+      "Workaround": "Workaround:",
+      "Details": "Details"
+    },
     "Toolkit": {
+      "Updates": {
+        "Title": "Update check",
+        "Text": "Your Foundry, system and key module versions against the setups we have tested. It only reads: nothing is changed. Foundry's own update checks trust what each author declares; this adds what we ran together.",
+        "Caption": "Installed versions against the versions we have tested",
+        "World": "Your world: Foundry {core}, dnd5e {system}.",
+        "Matches": "{world} Matches our tested setup “{stack}” ({status}, checked {date}).",
+        "NoStack": "{world} We have not tested this Foundry and dnd5e pair. Wait for a test, or update a copy of your world first.",
+        "Before": "Before you update",
+        "Head": {
+          "Module": "Package",
+          "Version": "Installed",
+          "Status": "Status"
+        },
+        "State": {
+          "ok": "Tested by us",
+          "partial": "Partly tested",
+          "newer": "Newer than we tested",
+          "older": "Older than we tested",
+          "untested": "Not tested here",
+          "bad": "Known problem",
+          "nostack": "Untested setup",
+          "warn": "Check below"
+        },
+        "Status": {
+          "tested": "tested",
+          "partial": "partly tested",
+          "broken": "known to fail"
+        },
+        "Step": {
+          "Session": "Do not update on game day or during a session. Leave time to roll back.",
+          "Backup": "Back up first. In Foundry's Setup screen, use Create a Snapshot: it backs up every installed package so you can roll the whole installation back. On The Forge, use its own backup, or copy your whole Data folder.",
+          "TestWorld": "Copy your world into a test world or a second install, and update that copy first.",
+          "OneAtATime": "Update one thing at a time: libraries (libWrapper, socketlib), then the system, then automation modules, then content. Avoid Update All when a module has separate builds per dnd5e version, and check the version afterwards.",
+          "After": "Afterwards, open this card again. If something broke, use Find the Culprit, then restore from your snapshot."
+        },
+        "Link": {
+          "Foundry": "Foundry: when should I update?",
+          "Guard": "Update Guard (deeper conflict scan)",
+          "Culprit": "Find the Culprit (after something broke)"
+        },
+        "Notice": "Diamond Dice Tavern: part of this world is outside the versions we have tested. Open Vault, Toolkit, Update check before updating anything."
+      },
       "Open": "Toolkit",
       "Intro": "Tools for the GM, in one place. Each button opens the tool where it already lives.",
+      "Report": {
+        "Title": "Report a problem",
+        "Text": "Something broken? Gather the versions and recent errors, check them, then open a GitHub issue or copy them for our Discord.",
+        "Button": "Report a problem"
+      },
       "NewTab": "(opens in your browser)",
       "Forge": {
         "Title": "The Forge",

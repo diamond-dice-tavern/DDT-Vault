@@ -5,6 +5,8 @@
  */
 import { ID, L, esc } from "./catalog.mjs";
 import { FREE_BASE } from "./patron.mjs";
+import { knownIssuesCard } from "./report.mjs";
+import { updateCheckHtml, UPDATE_STYLE } from "./update-check.mjs";
 
 const SITE = "https://tavern.woodlandwilds.com";
 export const GUIDE_LINKS = [
@@ -22,6 +24,7 @@ export const CARDS = [
   { id: "assign", action: "tk-assign", icon: "fa-user-group", title: "Toolkit.Assign.Title", text: "Toolkit.Assign.Text", button: "Toolkit.Assign.Button", gm: true },
   { id: "wards", action: "tk-wards", icon: "fa-book-sparkles", title: "Toolkit.Wards.Title", text: "Toolkit.Wards.Text", button: "Toolkit.Wards.Button" },
   { id: "automation", action: "tk-automation", icon: "fa-gears", title: "Toolkit.Automation.Title", text: "Toolkit.Automation.Text", button: "Toolkit.Automation.Button", gm: true },
+  { id: "report", action: "tk-report", icon: "fa-bug", title: "Toolkit.Report.Title", text: "Toolkit.Report.Text", button: "Toolkit.Report.Button", gm: true },
   { id: "scan", action: "tk-scan", icon: "fa-magnifying-glass", title: "Toolkit.Scan.Title", text: "Toolkit.Scan.Text", button: "Toolkit.Scan.Button", gm: true },
 ];
 
@@ -35,6 +38,7 @@ export function target(action) {
     case "tk-wards": return { wards: true };
     case "tk-automation": return { automation: true };
     case "tk-assign": return { assign: true };
+    case "tk-report": return { report: true };
     case "tk-adv-import": return { adventure: true };
     case "tk-adv-guide": return { guide: true };
     case "tk-adv-reset": return { reset: true };
@@ -123,7 +127,8 @@ export function adventuresSection({ packs = [], folders = [], busy = "", busySlu
   </article>`;
 }
 
-export function toolkitTab({ gm, patron, adventures }) {
+/** updates: the Update check result (GM only; left out when not given). known: Known issues matching this world. */
+export function toolkitTab({ gm, patron, adventures, known = [], updates }) {
   const cards = CARDS.filter((c) => gm || !c.gm).map((c) => {
     const gate = c.gate ? importGate(patron) : null;
     const label = L(c.button);
@@ -136,7 +141,7 @@ export function toolkitTab({ gm, patron, adventures }) {
   }).join("");
   return `<section class="ddt-vault-tk">
     <p>${esc(L("Toolkit.Intro"))}</p>
-    <div class="ddt-vault-tk-cards">${gm ? adventuresSection(adventures) : ""}${cards}</div>
+    <div class="ddt-vault-tk-cards">${gm ? adventuresSection(adventures) : ""}${gm ? knownIssuesCard(known) : ""}${gm && updates ? updateCheckHtml(updates) : ""}${cards}</div>
     <aside class="ddt-vault-tk-guide" aria-labelledby="ddt-tk-guide">
       <h3 id="ddt-tk-guide"><i class="fa-solid fa-compass" inert></i> ${esc(L("Toolkit.Guide.Title"))}</h3>
       <p>${esc(L("Toolkit.Guide.Intro"))}</p>
@@ -146,7 +151,7 @@ export function toolkitTab({ gm, patron, adventures }) {
   </section>`;
 }
 
-export const TOOLKIT_STYLE = `
+export const TOOLKIT_STYLE = `${UPDATE_STYLE}
 .ddt-vault-tk { display:flex; flex-direction:column; gap:14px; padding:14px; overflow:auto; min-height:0; }
 .ddt-vault-tk-cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; }
 .ddt-vault-tk-card, .ddt-vault-tk-guide { border:1px solid var(--line); border-radius:4px; padding:10px 14px 14px; background:#1a171d; }
