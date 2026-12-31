@@ -1,17 +1,20 @@
 // Write the version and download URLs into module.json from a release tag.
-// A tag with -alpha (v0.14.0-alpha.1) is an alpha: its manifest points at the fixed "alpha" release's module.json, which
-// every alpha run replaces, so a test server on that manifest follows the alphas and nobody on the latest-release
-// manifest ever gets one (GitHub's releases/latest skips pre-releases).
+// A tag with -alpha (v0.14.0-alpha.1) is an alpha: its manifest points at the alpha channel's module.json on our own file
+// host, which the release tooling replaces after every alpha release, so a test server on that manifest follows the
+// alphas and nobody on the latest-release manifest ever gets one (GitHub's releases/latest skips pre-releases). Its
+// download is still the tag's own release asset.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+export const ALPHA_MANIFEST = "https://vault.woodlandwilds.com/alpha/module.json";
 
 export const isAlpha = (tag) => /^v\d+\.\d+\.\d+-alpha(\.[\w.]+)?$/.test(tag);
 export function stamp(m, tag, repo) {
   if (!/^v\d+\.\d+\.\d+(-[\w.]+)?$/.test(tag)) throw new Error(`Tag must look like v1.2.3: ${tag}`);
   return {
     ...m, version: tag.slice(1),
-    manifest: isAlpha(tag) ? `https://github.com/${repo}/releases/download/alpha/module.json` : `https://github.com/${repo}/releases/latest/download/module.json`,
+    manifest: isAlpha(tag) ? ALPHA_MANIFEST : `https://github.com/${repo}/releases/latest/download/module.json`,
     download: `https://github.com/${repo}/releases/download/${tag}/module.zip`,
   };
 }
