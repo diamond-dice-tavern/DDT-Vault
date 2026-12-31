@@ -105,3 +105,28 @@ test("every Assign string the code uses exists in en.json, and the form lists ev
   assert.match(html, /value="a1" selected/);
   assert.match(a.planLines(a.buildPlan(a.playersOf(w.users), w.actors, { u1: "a2" })), /Ann gets Maren/);
 });
+
+test("the Assign dialogs scroll their rows: many players or a short window still reach every row and the buttons", () => {
+  const w = world();
+  const users = Array.from({ length: 12 }, (_, i) => ({ id: `p${i}`, name: `P${i}`, isGM: false }));
+  const html = a.assignForm(users, a.pregenActors(w.actors, ["a1", "a2"]), {}, true);
+  const rows = html.match(/<div class="ddt-assign-rows">([\s\S]*?)<\/div>/);
+  assert.ok(rows, "the player rows sit in their own scrolling box");
+  assert.equal((rows[1].match(/class="ddt-assign-row"/g) ?? []).length, 12, "every row is inside the box");
+  assert.doesNotMatch(rows[1], /name="link"/, "the link checkbox stays outside the scrolling box, always visible");
+  assert.match(a.planLines({ changes: [], problems: [], unchanged: 0 }), /<ul class="ddt-assign-rows">/, "a long plan scrolls too");
+  const style = a.ASSIGN_STYLE.match(/\.ddt-assign-rows\s*\{([^}]*)\}/)[1];
+  assert.match(style, /max-height:\s*calc\(100vh\s*-\s*\d+px\)/, "held under the screen height, leaving room for the title and the buttons");
+  assert.match(style, /overflow-y:\s*auto/);
+});
+
+test("the Assign look goes into the page head once: v14's DialogV2 drops a <style> inside its content", () => {
+  const w = world();
+  assert.doesNotMatch(a.assignForm(a.playersOf(w.users), w.actors, {}, true), /<style/, "nothing in the content relies on a style tag");
+  const added = [], doc = { getElementById: (id) => added.find((e) => e.id === id) ?? null, createElement: () => ({}), head: { append: (e) => added.push(e) } };
+  assert.equal(a.addAssignStyle(doc), true);
+  assert.equal(a.addAssignStyle(doc), false, "a second open adds nothing");
+  assert.equal(added.length, 1);
+  assert.equal(added[0].textContent, a.ASSIGN_STYLE);
+  assert.equal(a.addAssignStyle(null), false, "no page (tests, server) is fine");
+});

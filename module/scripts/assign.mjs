@@ -85,10 +85,10 @@ export async function undoPlan(done, get) {
 /** The choice form: one select per player. */
 export function assignForm(users, actors, picks, link) {
   const opt = (a, sel) => `<option value="${esc(a.id)}"${sel ? " selected" : ""}>${esc(a.name)}</option>`;
-  return `<div class="ddt-assign"><style>${ASSIGN_STYLE}</style>
+  return `<div class="ddt-assign">
     <p>${esc(L("Assign.Intro"))}</p>
-    ${users.length ? users.map((u) => `<label class="ddt-assign-row"><span>${esc(u.name)}</span>
-      <select name="u-${esc(u.id)}"><option value="">${esc(L("Assign.Leave"))}</option>${actors.map((a) => opt(a, picks[u.id] === a.id)).join("")}</select></label>`).join("")
+    ${users.length ? `<div class="ddt-assign-rows">${users.map((u) => `<label class="ddt-assign-row"><span>${esc(u.name)}</span>
+      <select name="u-${esc(u.id)}"><option value="">${esc(L("Assign.Leave"))}</option>${actors.map((a) => opt(a, picks[u.id] === a.id)).join("")}</select></label>`).join("")}</div>`
       : `<p class="hint">${esc(L("Assign.NoPlayers"))}</p>`}
     <label class="ddt-assign-link"><input type="checkbox" name="link"${link ? " checked" : ""}> ${esc(L("Assign.Link"))}</label></div>`;
 }
@@ -97,7 +97,7 @@ export function assignForm(users, actors, picks, link) {
 export function planLines(plan) {
   const lines = plan.changes.map((c) => `<li>${esc(L("Assign.Line", { player: c.userName, actor: c.actorName }))}</li>`);
   for (const p of plan.problems) lines.push(`<li class="bad">${esc(L(p.why === "twice" ? "Assign.Twice" : "Assign.Unknown"))}</li>`);
-  return `<div class="ddt-assign"><style>${ASSIGN_STYLE}</style><ul>${lines.join("")}</ul>${plan.unchanged ? `<p class="hint">${esc(L("Assign.Unchanged", { count: plan.unchanged }))}</p>` : ""}</div>`;
+  return `<div class="ddt-assign"><ul class="ddt-assign-rows">${lines.join("")}</ul>${plan.unchanged ? `<p class="hint">${esc(L("Assign.Unchanged", { count: plan.unchanged }))}</p>` : ""}</div>`;
 }
 
 /**
@@ -106,6 +106,7 @@ export function planLines(plan) {
  */
 export async function openAssign({ actorIds } = {}) {
   const D = foundry.applications.api.DialogV2;
+  addAssignStyle();
   const users = playersOf(game.users.contents);
   let actors = pregenActors(game.actors.contents);
   if (actorIds?.length) actors = game.actors.contents.filter((a) => actorIds.includes(a.id));
@@ -131,11 +132,22 @@ export async function openAssign({ actorIds } = {}) {
   return done;
 }
 
-const ASSIGN_STYLE = `
+/**
+ * v14's DialogV2 cleans its content and drops any <style> in it, so the dialogs' look goes into the page head once.
+ */
+export function addAssignStyle(doc = globalThis.document) {
+  if (!doc || doc.getElementById(ASSIGN_STYLE_ID)) return false;
+  const el = doc.createElement("style"); el.id = ASSIGN_STYLE_ID; el.textContent = ASSIGN_STYLE; doc.head.append(el);
+  return true;
+}
+const ASSIGN_STYLE_ID = `${ID}-assign-style`;
+export const ASSIGN_STYLE = `
 .ddt-assign { --brass:#c9a35a; --line:#3a3022; color:#e9dfc8; display:flex; flex-direction:column; gap:8px; font-family:var(--font-body, Signika, sans-serif); }
 .ddt-assign p { margin:0; } .ddt-assign .hint { color:#a89a80; font-size:12px; }
+/* Foundry dialogs grow to fit and never scroll, so the list scrolls itself: the title, intro, link box and buttons stay on screen. */
+.ddt-assign-rows { display:flex; flex-direction:column; gap:8px; max-height:calc(100vh - 260px); min-height:60px; overflow-y:auto; padding-right:2px; }
 .ddt-assign-row { display:grid; grid-template-columns:140px 1fr; align-items:center; gap:10px; padding:6px 10px; border:1px solid var(--line); border-radius:4px; background:#1a171d; }
 .ddt-assign-row span { font-family:var(--font-h1, "Modesto Condensed", serif); letter-spacing:.04em; color:#f0e2c2; }
 .ddt-assign-link { display:flex; gap:8px; align-items:center; font-size:13px; }
-.ddt-assign ul { margin:0; padding-left:18px; } .ddt-assign li.bad { color:#e08a7a; }
+.ddt-assign ul { display:block; margin:0; padding-left:18px; } .ddt-assign li.bad { color:#e08a7a; }
 `;

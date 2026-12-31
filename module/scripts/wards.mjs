@@ -99,7 +99,8 @@ export async function wakeGroup(sceneUuid, behaviorUuid, group, label) {
 }
 
 const STYLE = `
-.ddt-vault-wards .window-content { padding:0; background:#17151a; color:#e9dfc8; }
+.ddt-vault-wards { max-height:100vh; }
+.ddt-vault-wards .window-content { padding:0; background:#17151a; color:#e9dfc8; overflow-y:auto; }
 .ddt-vault-wards .ddt-vault-root { --brass:#c9a35a; --brass-hi:#e0bf7a; --brass-lo:#6b5636; --line:#3a3022; --ink:#e9dfc8; --dim:#a89a80; --well:#100e12; padding:12px; background:#17151a; color:var(--ink); font-family:var(--font-body, Signika, sans-serif); font-size:14px; }
 .ddt-vault-wards .ddt-vault-root p { margin:0; }
 .ddt-vault-wards .ddt-vault-lead { font-style:italic; color:var(--dim); margin-bottom:8px !important; }

@@ -219,3 +219,9 @@ test("initiative cards use messageMode, not the deprecated rollMode", () => {
   const src = fs.readFileSync(new URL("../module/scripts/wards.mjs", import.meta.url), "utf8");
   assert.doesNotMatch(src, /rollMode/); assert.match(src, /messageMode: "gm"/);
 });
+
+test("the Wards window never grows past the screen: its height is held to the viewport and its content scrolls", () => {
+  const src = fs.readFileSync(new URL("../module/scripts/wards.mjs", import.meta.url), "utf8");
+  assert.match(src.match(/\.ddt-vault-wards\s*\{([^}]*)\}/)?.[1] ?? "", /max-height:\s*100vh/, "an auto-height window is not clamped by Foundry, so CSS holds it");
+  assert.match(src.match(/\.ddt-vault-wards \.window-content\s*\{([^}]*)\}/)[1], /overflow-y:\s*auto/);
+});
