@@ -147,12 +147,22 @@ test("adventures library: empty index says so, players do not see it, busy pack 
 
 test("adventures library: LMoP module note only when that module is active", () => {
   const on = tk.toolkitTab({ gm: true, patron: pt, adventures: { packs: [P("lmop")], lmop: true } });
-  assert.match(on, /do not import both into one world/);
-  assert.doesNotMatch(tk.toolkitTab({ gm: true, patron: pt, adventures: { packs: [P("lmop")] } }), /do not import both/);
+  assert.match(on, /data-lmop/);
+  assert.doesNotMatch(on, /do not import both/, "no warning, just a note");
+  assert.doesNotMatch(tk.toolkitTab({ gm: true, patron: pt, adventures: { packs: [P("lmop")] } }), /data-lmop/);
+});
+
+test("adventures library: the Fan Content notice shows under the description, escaped", () => {
+  const html = tk.toolkitTab({ gm: true, patron: pt, adventures: { packs: [P("lmop", { notice: "Fan <i>Content</i> notice." }), P("zed")] } });
+  assert.match(html, /<p class="ddt-vault-tk-notice">Fan &lt;i&gt;Content&lt;\/i&gt; notice\.<\/p>/);
+  assert.equal(html.match(/ddt-vault-tk-notice/g).length, 1, "only the pack that has one");
 });
 
 test("free index: extra optional fields stay valid", async () => {
   const { validFreePack } = await import("../module/scripts/patron.mjs");
   assert.ok(validFreePack(P("lmop", { category: "official", description: "x", sizeMB: 400, order: 2, pregens: true })));
   assert.ok(validFreePack(P("old")), "old entries without the new fields still pass");
+  assert.ok(validFreePack(P("n", { notice: "Fan Content." })));
+  assert.ok(!validFreePack(P("n", { notice: 5 })));
+  assert.ok(!validFreePack(P("n", { notice: "x".repeat(2000) })));
 });

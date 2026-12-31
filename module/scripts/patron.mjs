@@ -142,6 +142,7 @@ export async function fetchPremium(c, kind, { fetcher = fetch } = {}) {
 /** A free pack's index entry: tier 0, files under its own t0/packs/<slug>/ folder. */
 export const validFreePack = (p) => !!p && typeof p.slug === "string" && /^[a-z0-9-]+$/.test(p.slug) && typeof p.name === "string" && typeof p.rev === "string"
   && p.tier === 0 && typeof p.files?.bundle === "string" && new RegExp(`^t0/packs/${p.slug}/bundle-[0-9a-f]{10}\\.json$`).test(p.files.bundle)
+  && (p.notice == null || (typeof p.notice === "string" && p.notice.length <= 1000))
   && (p.files.thumb == null || (typeof p.files.thumb === "string" && new RegExp(`^t0/packs/${p.slug}/thumb-[0-9a-f]{10}\\.webp$`).test(p.files.thumb)));
 let free;
 /** The free index: { packs } with only the valid entries. Empty (so the card says "coming soon") when it is missing or unreadable. */

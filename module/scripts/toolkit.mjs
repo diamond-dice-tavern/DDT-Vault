@@ -90,6 +90,7 @@ export function adventuresSection({ packs = [], folders = [], busy = "", busySlu
         <h4 id="ddt-tk-adv-${esc(p.slug)}">${esc(p.name)}</h4>
         <p class="ddt-vault-tk-gate">${[cat, size, state].filter(Boolean).map(esc).join(" \u00b7 ")}</p>
         ${p.description ? `<p>${esc(p.description)}</p>` : ""}
+        ${typeof p.notice === "string" && p.notice ? `<p class="ddt-vault-tk-notice">${esc(p.notice)}</p>` : ""}
       </div>
       <div class="ddt-vault-tk-adv-act">
         <button type="button" data-action="tk-adv-import" data-pack="${esc(p.slug)}" aria-describedby="ddt-tk-adv-${esc(p.slug)}"${st.disabled ? " disabled" : ""}>${esc(label)}</button>
@@ -100,7 +101,7 @@ export function adventuresSection({ packs = [], folders = [], busy = "", busySlu
   return `<article class="ddt-vault-tk-card ddt-vault-tk-adventures" aria-labelledby="ddt-tk-adventures">
     <h3 id="ddt-tk-adventures"><i class="fa-solid fa-map-location-dot" inert></i> ${esc(L("Toolkit.Adventures.Title"))}</h3>
     <p>${esc(L("Toolkit.Adventures.Text"))}</p>
-    ${lmop ? `<p class="ddt-vault-tk-gate" data-lmop><i class="fa-solid fa-triangle-exclamation" inert></i> ${esc(L("Toolkit.Adventures.LmopNote"))}</p>` : ""}
+    ${lmop ? `<p class="ddt-vault-tk-gate" data-lmop><i class="fa-solid fa-circle-info" inert></i> ${esc(L("Toolkit.Adventures.LmopNote"))}</p>` : ""}
     ${rows ? `<ul class="ddt-vault-tk-advs">${rows}</ul>` : `<p class="ddt-vault-tk-gate">${esc(L("Toolkit.Adventures.Soon"))}</p>`}
   </article>`;
 }
