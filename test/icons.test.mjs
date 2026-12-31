@@ -60,3 +60,38 @@ test("defaultMode and MODES", () => {
 test("setting strings exist", () => {
   for (const k of ["Name", "Hint", "Animated", "Still"]) assert.ok(get(lang, `DDTVAULT.Settings.Icons.${k}`), k);
 });
+
+test("touchesIcons: only img or our flag scope in a change (nested, dotted or deleted)", () => {
+  assert.equal(icons.touchesIcons({ img: "a.webp" }), true);
+  assert.equal(icons.touchesIcons({ flags: { "ddt-vault": { icon: {} } } }), true);
+  assert.equal(icons.touchesIcons({ flags: { "-=ddt-vault": null } }), true);
+  assert.equal(icons.touchesIcons({ "flags.ddt-vault.icon": {} }), true);
+  assert.equal(icons.touchesIcons({ "flags.ddt-vault.icon.still": "s.webp" }), true);
+  assert.equal(icons.touchesIcons({ name: "x", system: { uses: { spent: 1 } } }), false);
+  assert.equal(icons.touchesIcons({ flags: { other: { a: 1 } } }), false);
+  assert.equal(icons.touchesIcons(undefined), false);
+});
+
+test("hasIcon and actorHasIcons: only documents carrying the icon flag count", () => {
+  assert.equal(icons.hasIcon(item("a.webp", "b.webp")), true);
+  assert.equal(icons.hasIcon({ img: "a.webp", flags: { "ddt-vault": { fx: {} } } }), false);
+  assert.equal(icons.hasIcon(null), false);
+  assert.equal(icons.actorHasIcons({ items: [{ flags: {} }, item("a.webp", "b.webp")] }), true);
+  assert.equal(icons.actorHasIcons({ items: [{ flags: {} }] }), false);
+  assert.equal(icons.actorHasIcons({}), false);
+});
+
+test("pairsFor: the rendered document's own icons are added to the world map, which is not changed", () => {
+  const own = item("worlds/w/t.webp", "worlds/w/t-still.webp");
+  const base = new Map([["worlds/w/a.webp", "worlds/w/a-still.webp"]]);
+  const itemSheet = icons.pairsFor({ document: own }, base);
+  assert.equal(itemSheet.get("worlds/w/t.webp"), "worlds/w/t-still.webp");
+  assert.equal(itemSheet.get("worlds/w/a.webp"), "worlds/w/a-still.webp");
+  assert.equal(base.size, 1);
+  const actorSheet = icons.pairsFor({ actor: { items: [own] } }, base);
+  assert.equal(actorSheet.get("worlds/w/t.webp"), "worlds/w/t-still.webp");
+  assert.equal(icons.pairsFor({ item: own }, base).size, 2);
+  assert.equal(icons.pairsFor({ document: { name: "plain" } }, base), base, "nothing to add: the same map comes back");
+  assert.equal(icons.pairsFor({}, base), base);
+  assert.equal(icons.pairsFor(null, base), base);
+});

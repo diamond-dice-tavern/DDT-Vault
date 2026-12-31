@@ -29,6 +29,30 @@ export function iconPairs(items) {
   return map;
 }
 
+/** Does an update's change touch the image or our flag scope (nested, dotted or deleted)? */
+export function touchesIcons(changes) {
+  if (!changes || typeof changes !== "object") return false;
+  if ("img" in changes) return true;
+  if (Object.keys(changes).some((k) => k === `flags.${ID}` || k.startsWith(`flags.${ID}.`) || k.startsWith(`flags.-=${ID}`))) return true;
+  const f = changes.flags;
+  return !!f && typeof f === "object" && (ID in f || `-=${ID}` in f);
+}
+/** Does this document carry our animated-icon flag? */
+export const hasIcon = (doc) => !!doc?.flags?.[ID]?.icon;
+/** Does this actor own an item with the icon flag? */
+export const actorHasIcons = (actor) => [...(actor?.items ?? [])].some(hasIcon);
+
+/**
+ * The map to use for one rendered window: the world map plus the icons of the document the window shows (an unlinked token's
+ * actor, a compendium item). Returns the world map itself when the document adds nothing.
+ */
+export function pairsFor(app, base) {
+  const doc = app?.document ?? app?.item ?? app?.actor;
+  if (!doc) return base;
+  const own = iconPairs([doc, ...(doc.items ?? [])]);
+  return own.size ? new Map([...base, ...own]) : base;
+}
+
 /**
  * Bring the images under `root` in line with the mode; returns how many were changed. Still: known animated sources become
  * their still (the original attribute is kept in data-ddt-animated). Animated: only images we swapped go back.
@@ -63,7 +87,7 @@ let map = new Map(), dirty = true;
 
 const items = () => [...(game.items ?? []), ...(game.actors ?? []).flatMap((a) => [...(a.items ?? [])])];
 const pairs = () => { if (dirty) { map = iconPairs(items()); dirty = false; } return map; };
-const render = (el) => { if (mode === "still") swapIn(el, pairs(), mode); };
+const render = (el, app) => { if (mode === "still") swapIn(el, pairsFor(app, pairs()), mode); };
 
 export function registerIcons() {
   Hooks.once("init", () => {
@@ -75,8 +99,11 @@ export function registerIcons() {
     });
     try { mode = game.settings.get(ID, "itemIcons"); } catch { mode = "animated"; }
   });
-  // Cheap: the map is rebuilt lazily, only when the mode is Still and something changed. Every render handler returns at once in Animated.
-  for (const h of ["createItem", "updateItem", "deleteItem", "createActor", "deleteActor"]) Hooks.on(h, () => { dirty = true; });
-  Hooks.on("renderApplicationV2", (_app, el) => render(el));
+  // Cheap: the map is rebuilt lazily, only when the mode is Still and an icon-bearing document changed. Every render handler returns at once in Animated.
+  // Only changes that can alter the map count: an item's image or our flag, or an item or actor that carries the icon flag.
+  for (const h of ["createItem", "deleteItem"]) Hooks.on(h, (it) => { if (hasIcon(it)) dirty = true; });
+  Hooks.on("updateItem", (_it, changes) => { if (touchesIcons(changes)) dirty = true; });
+  for (const h of ["createActor", "deleteActor"]) Hooks.on(h, (a) => { if (actorHasIcons(a)) dirty = true; });
+  Hooks.on("renderApplicationV2", (app, el) => render(el, app));
   Hooks.on("renderChatMessageHTML", (_msg, el) => render(el));
 }
