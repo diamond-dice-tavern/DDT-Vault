@@ -421,7 +421,7 @@
       "Reload": "Reload the world (F5) so every module picks up the new values."
     },
     "Guide": {
-      "Title": "{name}: guide",
+      "Title": "{name} — Setup guide",
       "Open": "Open guide",
       "OpenHint": "The step-by-step guide for this adventure",
       "Progress": "{done} of {total} steps done",

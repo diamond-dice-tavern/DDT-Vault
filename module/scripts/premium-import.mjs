@@ -778,7 +778,7 @@ export async function importPack(pack, { fetcher, onProgress, delivery } = {}) {
   // delivery choice, the revision and the ticks. Ticks are read at write time (a GM may tick a step while the import runs).
   const guideJournalId = await guideJournal(pack, bundle.guide ?? null, await folderOf("JournalEntry", null), prior?.guideJournal);
   const stepIds = new Set(stepsOf(bundle.guide).map((x) => x.id));
-  await saveRecord(pack.slug, (cur) => ({ guide: null, guideJournal: guideJournalId, pregens, actors: Object.values(actors).map((a) => a.id), delivery: bundle.delivery ?? null, mode, rev: pack.rev, bundle: pack.files?.bundle ?? null, ticks: (cur.ticks ?? []).filter((id) => stepIds.has(id)) }));
+  await saveRecord(pack.slug, (cur) => ({ guide: null, name: pack.name, guideJournal: guideJournalId, pregens, actors: Object.values(actors).map((a) => a.id), delivery: bundle.delivery ?? null, mode, rev: pack.rev, bundle: pack.files?.bundle ?? null, ticks: (cur.ticks ?? []).filter((id) => stepIds.has(id)) }));
   return { ...count, sources, pregens, mode, guide: !!bundle.guide };
 }
 

@@ -225,3 +225,10 @@ test("a malformed guide in the recorded journal shows a friendly message, never 
   }
   delete game.journal; delete game.users;
 });
+
+test("PackGuideWindow title reads '<Pack name> — Setup guide', not '...: setup: guide'", () => {
+  store.packs = { demo: record() };
+  assert.equal(new gw.PackGuideWindow("demo").title, "Demo — Setup guide");
+  store.packs = { demo: record({ name: "Demo Pack" }) };
+  assert.equal(new gw.PackGuideWindow("demo").title, "Demo Pack — Setup guide");
+});

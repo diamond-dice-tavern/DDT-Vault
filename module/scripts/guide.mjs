@@ -97,7 +97,7 @@ export class PackGuideWindow extends Base {
   /** Whether a pack has a guide in this world (for the Adventures card). */
   static has(slug) { const r = getRecord(slug); return !!(r?.guide || r?.guideBad); }
 
-  get title() { return L("Guide.Title", { name: getRecord(this.slug)?.guide?.title ?? this.slug }); }
+  get title() { const r = getRecord(this.slug); return L("Guide.Title", { name: r?.name ?? r?.guide?.title?.replace(/:\s*setup\s*$/i, "") ?? this.slug }); }
   async _renderHTML() { return `<style>${GUIDE_STYLE}</style>${guideHtml(getRecord(this.slug), { busy: this.busy })}`; }
   _replaceHTML(html, content) { content.innerHTML = html; }
 
