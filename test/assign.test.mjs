@@ -24,16 +24,19 @@ const world = () => {
   return { users, actors, get: { user: (id) => users.find((u) => u.id === id), actor: (id) => actors.find((x) => x.id === id) } };
 };
 
-test("pregenActors: those a pack flagged, else any player character", () => {
+test("pregenActors: the pregens a pack import recorded, else any player character", () => {
   const w = world();
-  assert.deepEqual(a.pregenActors(w.actors).map((x) => x.id), ["a1", "a2"]);
+  assert.deepEqual(a.pregenActors(w.actors, ["a1", "a2"]).map((x) => x.id), ["a1", "a2"]);
+  assert.deepEqual(a.pregenActors(w.actors, ["a2"]).map((x) => x.id), ["a2"], "SECURITY: a flagged actor the import did not record is not offered");
+  w.actors[2].flags = { "ddt-vault": { pregen: true } };
+  assert.deepEqual(a.pregenActors(w.actors, []).map((x) => x.id), ["a1", "a2", "old"], "SECURITY: flags alone never count: player characters, never the flagged NPC");
   w.actors.forEach((x) => delete x.flags["ddt-vault"]);
-  assert.deepEqual(a.pregenActors(w.actors).map((x) => x.id), ["a1", "a2", "old"], "no flagged ones: player characters, never NPCs");
+  assert.deepEqual(a.pregenActors(w.actors, []).map((x) => x.id), ["a1", "a2", "old"], "none recorded: player characters, never NPCs");
   assert.deepEqual(a.playersOf(w.users).map((u) => u.id), ["u1", "u2"], "the GM is not a player");
 });
 
 test("suggest: keeps a player's character when it is on offer, then hands out the free ones in order", () => {
-  const w = world(), offer = a.pregenActors(w.actors);
+  const w = world(), offer = a.pregenActors(w.actors, ["a1", "a2"]);
   assert.deepEqual(a.suggest(a.playersOf(w.users), offer), { u1: "a1", u2: "a2" });
   w.users[1].character = { id: "a1" };
   assert.deepEqual(a.suggest(a.playersOf(w.users), offer), { u1: "a2", u2: "a1" });
@@ -96,7 +99,7 @@ test("every Assign string the code uses exists in en.json, and the form lists ev
   for (const k of ["Title", "Intro", "Leave", "NoPlayers", "NoActors", "Link", "Review", "Confirm", "Line", "Twice", "Unknown", "Unchanged", "Nothing", "Done", "Close", "Undo", "Undone"]) assert.ok(lang.DDTVAULT.Assign[k], k);
   const w = world();
   w.actors[0].name = '<img src=x onerror=1>';
-  const html = a.assignForm(a.playersOf(w.users), a.pregenActors(w.actors), { u1: "a1" }, true);
+  const html = a.assignForm(a.playersOf(w.users), a.pregenActors(w.actors, ["a1", "a2"]), { u1: "a1" }, true);
   assert.doesNotMatch(html, /<img/);
   assert.match(html, /name="u-u1"/); assert.match(html, /name="u-u2"/); assert.doesNotMatch(html, /name="u-gm"/);
   assert.match(html, /value="a1" selected/);

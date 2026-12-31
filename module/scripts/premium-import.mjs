@@ -7,7 +7,7 @@
  */
 import { ID, L, download, applyArt, downloaded, isDownloaded, makeFolder, vaultFolder, previousArt } from "./catalog.mjs";
 import { fetchPremium, fetchPack } from "./patron.mjs";
-import { validDelivery, validGuide, effectiveMode, pathMap, swapPaths, stepsOf, GUIDE_FIELDS, GUIDE_SOURCE, getRecord, saveRecord, byId, gmOnlyDoc, recordedPregens } from "./guide-data.mjs";
+import { validDelivery, validGuide, effectiveMode, pathMap, swapPaths, stepsOf, GUIDE_FIELDS, GUIDE_SOURCE, getRecord, saveRecord, byId, gmOnlyDoc, recordedPregens, recordedActors } from "./guide-data.mjs";
 import { validPcActor, buildPc, finishPc, pickByName, PC_PACKS, PC_TYPES } from "./pregen.mjs";
 
 export const PACK_ROOT = "ddt-vault/packs";
@@ -368,11 +368,13 @@ const pcContext = (name, ctx) => ({
 });
 
 /** Create the actor, or update the one this recipe made before (matched by flag), replacing its items. */
-async function makeActor(data, { pack, source, rev, pregen }) {
+async function makeActor(data, { pack, source, rev, pregen, recorded = null }) {
   const flags = { ...(data.flags ?? {}), [ID]: { ...(data.flags?.[ID] ?? {}), ...stamp(pack, source, rev)[ID], ...(pregen ? { pregen: true } : {}) } };
   // A pregen is always made new here: one this pack recorded was kept before this point, and any other actor with its flags
   // (an owner can set them) is never rebuilt in place.
-  const old = pregen ? null : game.actors.find((a) => mine(a, pack, source) && !a.flags?.[ID]?.theirs);
+  // A pack actor is rebuilt in place only when this pack's import recorded its id (recorded: the GM-only list); one that
+  // merely carries the pack's flags, which an owner can set, is left alone and a new actor is made.
+  const old = pregen ? null : game.actors.find((a) => mine(a, pack, source) && !a.flags?.[ID]?.theirs && (recorded == null || recorded.includes(a.id)));
   if (!old) return Actor.create({ ...data, flags });
   const { items, ...rest } = data;
   await old.deleteEmbeddedDocuments("Item", old.items.map((i) => i.id));
@@ -697,7 +699,7 @@ export async function importPack(pack, { fetcher, onProgress, delivery } = {}) {
   }
   const actors = {}, dispositions = Object.fromEntries(bundle.actors.map((r) => [r.key, dispositionOf(r.disposition ?? r.overrides?.disposition)]));
   const ctx = { path: (n) => paths[n], item: (k) => { const { folder: _f, ...x } = itemData[k] ?? {}; return itemData[k] ? x : null; } };
-  const prior = getRecord(pack.slug), priorPregens = recordedPregens(pack.slug), legacyPregens = !!prior && !Array.isArray(prior.pregens);
+  const prior = getRecord(pack.slug), priorPregens = recordedPregens(pack.slug), priorActors = recordedActors(pack.slug), legacyPregens = !!prior && !Array.isArray(prior.pregens);
   const sources = [];
   for (const r of bundle.actors) {
     const name = r.overrides?.name ?? r.key, folder = await folderOf("Actor", r.folder);
@@ -730,7 +732,7 @@ export async function importPack(pack, { fetcher, onProgress, delivery } = {}) {
       data.folder = folder;
       if (r.ownership != null) data.ownership = { default: r.ownership };
       if (r.artOnly) data.flags = { ...(data.flags ?? {}), [ID]: { artOnly: true } };
-      actors[r.key] = await makeActor(data, { pack: pack.slug, source: `actor:${r.key}`, pregen: !!r.pregen });
+      actors[r.key] = await makeActor(data, { pack: pack.slug, source: `actor:${r.key}`, pregen: !!r.pregen, recorded: priorActors });
       if (r.pc) await finishPc(actors[r.key]);
       sources.push({ key: r.key, name, from: "recipe" });
     }
@@ -769,7 +771,7 @@ export async function importPack(pack, { fetcher, onProgress, delivery } = {}) {
   // delivery choice, the revision and the ticks. Ticks are read at write time (a GM may tick a step while the import runs).
   const guideJournalId = await guideJournal(pack, bundle.guide ?? null, await folderOf("JournalEntry", null), prior?.guideJournal);
   const stepIds = new Set(stepsOf(bundle.guide).map((x) => x.id));
-  await saveRecord(pack.slug, (cur) => ({ guide: null, guideJournal: guideJournalId, pregens, delivery: bundle.delivery ?? null, mode, rev: pack.rev, bundle: pack.files?.bundle ?? null, ticks: (cur.ticks ?? []).filter((id) => stepIds.has(id)) }));
+  await saveRecord(pack.slug, (cur) => ({ guide: null, guideJournal: guideJournalId, pregens, actors: Object.values(actors).map((a) => a.id), delivery: bundle.delivery ?? null, mode, rev: pack.rev, bundle: pack.files?.bundle ?? null, ticks: (cur.ticks ?? []).filter((id) => stepIds.has(id)) }));
   return { ...count, sources, pregens, mode, guide: !!bundle.guide };
 }
 

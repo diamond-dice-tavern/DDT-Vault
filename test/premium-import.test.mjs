@@ -1406,3 +1406,17 @@ test("SECURITY: imported pregens are recorded in the GM-only record; an actor a 
   assert.deepEqual(store.packs.starter.pregens, [torvi.id], "the recorded pregen is kept on Update");
   assert.equal(torvi.name, "Torvi (lvl 3)");
 });
+
+test("SECURITY: an import rebuilds in place only the actors it recorded for the pack; one a player flagged is left alone", async () => {
+  reset();
+  const fake = await Actor.create({ name: "Mine", type: "npc", ownership: { default: 0, u1: 3 }, system: { details: { cr: 9 } }, flags: { "ddt-vault": { pack: "demo", source: "actor:gatekeeper" } } });
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  assert.equal(fake.name, "Mine"); assert.equal(fake.system.details.cr, 9); assert.deepEqual(fake.ownership, { default: 0, u1: 3 });
+  const made = store.packs.demo.actors;
+  assert.ok(Array.isArray(made) && made.length === 3 && !made.includes(fake.id), JSON.stringify(made));
+  const count = world.actors.length;
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  assert.equal(world.actors.length, count, "the recorded actors are updated in place on a second import");
+  assert.deepEqual(store.packs.demo.actors, made);
+  assert.equal(fake.name, "Mine");
+});

@@ -5,16 +5,20 @@
  * The plan, apply and undo are plain functions over documents; the dialog at the bottom only asks and reports.
  */
 import { ID, L, esc } from "./catalog.mjs";
+import { allRecordedPregens } from "./guide-data.mjs";
 
 const OWNER = 3;
 const levelOf = (actor, userId) => actor.ownership?.[userId];
 /** Foundry's replace operator (v14), so an update swaps the whole object instead of merging into it. */
 const replaceOp = (v) => globalThis.foundry?.data?.operators?.ForcedReplacement?.create?.(v) ?? v;
 
-/** Actors to offer: those a pack flagged as pregenerated, else every player-character actor. */
-export function pregenActors(actors) {
-  const flagged = actors.filter((a) => a.flags?.[ID]?.pregen);
-  return flagged.length ? flagged : actors.filter((a) => a.type === "character");
+/**
+ * Actors to offer: the pregens a pack import recorded (ids in the GM-only packs setting), else every player-character
+ * actor for the GM to pick from. The pregen flag on an actor is never trusted on its own: an owner can set it.
+ */
+export function pregenActors(actors, recorded = allRecordedPregens()) {
+  const ids = new Set(recorded ?? []), made = actors.filter((a) => ids.has(a.id));
+  return made.length ? made : actors.filter((a) => a.type === "character");
 }
 
 /** The players to assign: every user that is not a GM. */

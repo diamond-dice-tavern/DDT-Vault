@@ -168,8 +168,12 @@ const withGuide = (slug, rec) => {
   return ok ? { ...rest, guide } : { ...rest, guideBad: true };
 };
 const stored = () => game.settings.get(ID, "packs") ?? {};
+/** The actor ids the GM's import made for one pack (record field actors), the only ones an import may rebuild in place. */
+export const recordedActors = (slug) => { const p = stored()[slug]?.actors; return Array.isArray(p) ? p.filter((x) => typeof x === "string") : []; };
 /** The pregens the GM's import made for one pack (actor ids in the GM-only record). The pregen flag on an actor is never trusted on its own. */
 export const recordedPregens = (slug) => { const p = stored()[slug]?.pregens; return Array.isArray(p) ? p.filter((x) => typeof x === "string") : []; };
+/** Every pregen id any pack's import recorded. */
+export const allRecordedPregens = () => Object.keys(stored()).flatMap(recordedPregens);
 /** True when an actor is a pregen some pack's import recorded. */
 export const isRecordedPregen = (actor) => !!actor?.id && Object.keys(stored()).some((slug) => recordedPregens(slug).includes(actor.id));
 export const getRecords = () => Object.fromEntries(Object.entries(stored()).map(([slug, rec]) => [slug, withGuide(slug, rec ?? {})]));
