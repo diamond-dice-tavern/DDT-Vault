@@ -434,3 +434,13 @@ test("autoToast: the done toast is skipped when the caller shows its own", () =>
   fx.autoToast(null, false);
   assert.equal(said.length, 1);
 });
+
+test("soundKey: distance variants win over a plain key Sequencer also reports (its partial-prefix match)", async () => {
+  const { soundKey } = await import("../module/scripts/fx.mjs");
+  const known = new Set(["sound.bolt-ember", "sound.bolt-ember-05ft", "sound.bolt-ember-15ft", "sound.bolt-ember-30ft", "sound.bolt-ember-60ft", "sound.bolt-ember-90ft"]);
+  assert.equal(soundKey("sound.bolt-ember", known, 2), "sound.bolt-ember-15ft");
+  assert.equal(soundKey("sound.bolt-ember", known, 5), "sound.bolt-ember-30ft");
+  assert.equal(soundKey("sound.bolt-ember", known, 11), "sound.bolt-ember-60ft");
+  assert.equal(soundKey("sound.burst-azure", new Set(["sound.burst-azure"]), 3), "sound.burst-azure");
+  assert.equal(soundKey("sound.none", new Set(), 3), null);
+});

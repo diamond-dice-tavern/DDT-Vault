@@ -570,7 +570,7 @@
         "None": "Not downloaded",
         "Premium": "Premium",
         "Locked": "Needs a higher Patreon tier",
-        "Done": "Effects downloaded: {count} files.",
+        "Done": "Effects downloaded ({count}).",
         "Missing": "Download missing effects ({count})",
         "AutoDone": "Spell effects: {files} files downloaded for {families} families.",
         "Error": "{name}: {reason}"

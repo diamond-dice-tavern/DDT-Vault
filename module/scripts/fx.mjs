@@ -188,9 +188,9 @@ const farEnd = (t, k = 1) => ({ x: Math.round(t.x + Math.cos((t.rotation * Math.
 const FT_SQUARES = { "05ft": 0, "15ft": 2, "30ft": 5, "60ft": 9, "90ft": 15 };
 /** The key to play for a sound step: the key itself when registered, else its distance variant ("<key>-30ft") that the travel video's range picks for that many grid squares. Null when neither exists. */
 export function soundKey(key, known, squares) {
-  if (known.has(key)) return key;
+  // Variants first: Sequencer reports a plain parent key as existing (partial-prefix match), and playing it picks a random child.
   const have = Object.keys(FT_SQUARES).filter((ft) => known.has(`${key}-${ft}`));
-  if (!have.length) return null;
+  if (!have.length) return known.has(key) ? key : null;
   const n = Number.isFinite(squares) ? squares : 5;
   const at = have.filter((ft) => FT_SQUARES[ft] <= n).pop() ?? have[0];
   return `${key}-${at}`;
@@ -429,7 +429,7 @@ export function registerFx() {
   // The activity's flags are read first and nothing else runs for the many items without effects.
   Hooks.on("dnd5e.postUseActivity", (activity, _config, results) => {
     if (!activity?.item?.flags?.[ID]?.fx) return;
-    if (aaConflict(activity.item) && !warned.has(activity.item.id)) { warned.add(activity.item.id); console.warn(`${ID} | ${activity.item.name} has Diamond Dice Tavern effects and Automated Animations matches it by name too. Rename the item, turn Automated Animations off for it in its own menu, or set flags.autoanimations to { killAnim: true, version: 5 } on the item.`); }
+    if (aaConflict(activity.item) && !warned.has(activity.item.id)) { warned.add(activity.item.id); console.warn(`${ID} | ${activity.item.name} has Diamond Dice Tavern effects, and Automated Animations may also animate it if it matches the name. Rename the item, turn Automated Animations off for it in its own menu, or set flags.autoanimations to { killAnim: true, version: 5 } on the item.`); }
     playFx(activity, results).catch((e) => console.warn(`${ID} | effect failed`, e));
   });
 }
