@@ -114,7 +114,7 @@ export const registerEntries = (families, have, root, S = globalThis.Sequencer) 
 /* ---- the per-activity flag ---- */
 
 const KEY = /^[a-z0-9-]+\.[a-z0-9-]+$/;
-const STEP_KEYS = ["cast", "travel", "impact", "sound"];
+const STEP_KEYS = ["cast", "travel", "impact", "sound", "transfer", "transferImpact"];
 const asList = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 /** The cleaned fx entry (each step a key, or an ordered list of keys: the first one registered plays) for an activity (its own id, else "*"), or null. Pure. */
 export function fxOf(item, activity) {
@@ -210,7 +210,7 @@ export function plan(flag, { targets = [], templates = [], known, durations = {}
   if (mode === "off" || !flag) return [];
   // A step is a key or an ordered list; the first one Sequencer has is the one that plays (the free core can back up a deluxe set).
   const pick = (v) => asList(v).find((k) => known.has(k)) ?? null;
-  const f = { ...flag, sound: asList(flag.sound).map((k) => soundKey(k, known, squares)).find(Boolean) ?? null, cast: pick(flag.cast), travel: pick(flag.travel), impact: pick(flag.impact) };
+  const f = { ...flag, sound: asList(flag.sound).map((k) => soundKey(k, known, squares)).find(Boolean) ?? null, cast: pick(flag.cast), travel: pick(flag.travel), impact: pick(flag.impact), transfer: pick(flag.transfer), transferImpact: pick(flag.transferImpact) };
   flag = f;
   const ok = (k) => !!k;
   const cones = (t) => t.type === "cone" && t.radius > 0;
@@ -233,10 +233,16 @@ export function plan(flag, { targets = [], templates = [], known, durations = {}
       else steps.push({ role: "impact", db: flag.impact, at: { x: h.x, y: h.y }, scale, wait: null });
     }
   }
+  // Transfer (Life Exchange: drain one creature, heal another): a bolt from the first target to the second, then an optional burst on the second. Fewer than two targets: skipped.
+  if (ok(flag.transfer) && targets.length >= 2) {
+    const [from, to] = targets, burst = ok(flag.transferImpact);
+    steps.push({ role: "transfer", db: flag.transfer, from, to, wait: burst ? -Math.round((durations[flag.transfer] ?? 800) * 0.25) : null });
+    if (burst) steps.push({ role: "transferImpact", db: flag.transferImpact, at: to, scale: flag.scale ?? (BURSTISH.test(flag.transferImpact) ? 0.5 : 1), wait: null });
+  }
   return steps;
 }
 
-function run(steps, Seq, src) {
+export function run(steps, Seq, src) {
   const seq = new Seq();
   for (const st of steps) {
     const db = `${NAMESPACE}.${st.db}`;
@@ -244,12 +250,24 @@ function run(steps, Seq, src) {
     const e = seq.effect().file(db);
     if (st.role === "cast") e.atLocation(src).belowTokens().scaleToObject(2.5 * st.scale);
     else if (st.role === "travel") e.atLocation(src).stretchTo(st.to);
+    else if (st.role === "transfer") e.atLocation(st.from).stretchTo(st.to);
+    else if (st.role === "transferImpact") e.atLocation(st.at).scale(st.scale);
     else if (st.to) e.atLocation(st.at).stretchTo(st.to);
     else if (st.size) e.atLocation(st.at).size(st.size);
     else e.atLocation(st.at).scale(st.scale);
     if (st.wait != null) e.waitUntilFinished(st.wait);
   }
   return seq.play();
+}
+
+/** The keys of a flag that Sequencer has (a sound key may stand for its distance variants). has: key -> boolean. */
+export function knownKeys(flag, has) {
+  const known = new Set();
+  for (const k of STEP_KEYS.flatMap((s) => asList(flag[s]))) {
+    if (has(k)) known.add(k);
+    for (const ft of Object.keys(FT_SQUARES)) if (has(`${k}-${ft}`)) known.add(`${k}-${ft}`);
+  }
+  return known;
 }
 
 /** Play an activity's effects for everyone (Sequencer broadcasts). False when nothing was played. */
@@ -261,11 +279,7 @@ export async function playFx(activity, results, S = globalThis.Sequencer) {
   const mode = game.settings.get(ID, "fx");
   if (mode === "off") return false;
   const has = (k) => S.Database.entryExists(`${NAMESPACE}.${k}`);
-  const known = new Set();
-  for (const k of STEP_KEYS.flatMap((s) => asList(flag[s]))) {
-    if (has(k)) known.add(k);
-    for (const ft of Object.keys(FT_SQUARES)) if (has(`${k}-${ft}`)) known.add(`${k}-${ft}`);
-  }
+  const known = knownKeys(flag, has);
   const src = activity.actor?.getActiveTokens?.()?.[0] ?? null;
   const grid = globalThis.canvas?.scene?.grid;
   const templates = (results?.templates ?? []).map((t) => templateOf(t, grid)).filter((t) => Number.isFinite(t.x) && Number.isFinite(t.y));
