@@ -151,3 +151,41 @@ test("a token destroyed while its still loads is not touched (5)", async () => {
   assert.equal(t.mesh.texture, t.texture, "mesh left as it was");
   assert.equal(t.refits, 0);
 });
+
+test("a video that starts late (queued before the first click, or a play still in flight) is paused again while the still shows", async () => {
+  await setup("hover");
+  const listeners = {};
+  const video = { paused: false, pause() { this.paused = true; }, addEventListener: (n, f) => { listeners[n] = f; } };
+  const t = mkToken({ video });
+  t.texture.video = video; t.mesh.texture = t.texture;
+  const pending = [[video, 0], [{ other: true }, 0]];
+  globalThis.game.video.pending = new Set(pending);
+  handlers.drawToken(t);
+  await flush();
+  assert.equal(t.mesh.texture.src, png(GOB));
+  assert.equal(video.paused, true);
+  assert.deepEqual([...globalThis.game.video.pending], [pending[1]], "its entry is taken out of Foundry's start-on-first-click queue");
+  video.paused = false; listeners.play(); // something started it anyway
+  assert.equal(video.paused, true, "paused again at once");
+  t.hover = true; handlers.hoverToken(t); await flush();
+  assert.equal(t.mesh.texture, t.texture, "hover brings the video back");
+  video.paused = false; listeners.play();
+  assert.equal(video.paused, false, "while it should play, a play event is left alone");
+  delete globalThis.game.video.pending;
+});
+
+test("tokens sharing one video: hover plays it, the other's stillness does not pause it; redraws add no listeners", async () => {
+  await setup("hover");
+  let added = 0; const listeners = [];
+  const video = { paused: false, pause() { this.paused = true; }, addEventListener: (n, f) => { added++; listeners.push(f); } };
+  const mk = (id) => { const t = mkToken({ id, video }); t.texture.video = video; t.mesh.texture = t.texture; return t; };
+  const a = mk("A"), b = mk("B");
+  for (const t of [a, b]) { handlers.drawToken(t); } await flush();
+  assert.equal(video.paused, true);
+  b.hover = true; video.paused = false; handlers.hoverToken(b); await flush(); listeners.forEach((f) => f());
+  assert.equal(video.paused, false, "wolf B hovered: the shared video plays");
+  b.hover = false; handlers.hoverToken(b); await flush();
+  assert.equal(video.paused, true, "hover ended: nobody wants it");
+  for (let i = 0; i < 5; i++) { handlers.drawToken(a); await flush(); }
+  assert.equal(added, 1, "one listener per video, ever");
+});

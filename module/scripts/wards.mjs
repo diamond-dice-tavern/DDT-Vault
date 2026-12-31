@@ -98,7 +98,7 @@ export async function wakeGroup(sceneUuid, behaviorUuid, group, label) {
   return askGM("wakeGroup", sceneUuid, behaviorUuid, group, label); // no GM online: nothing wakes
 }
 
-const STYLE = `
+export const WARDS_STYLE = `
 .ddt-vault-wards { max-height:100vh; }
 .ddt-vault-wards .window-content { padding:0; background:#17151a; color:#e9dfc8; overflow-y:auto; }
 .ddt-vault-wards .ddt-vault-root { --brass:#c9a35a; --brass-hi:#e0bf7a; --brass-lo:#6b5636; --line:#3a3022; --ink:#e9dfc8; --dim:#a89a80; --well:#100e12; padding:12px; background:#17151a; color:var(--ink); font-family:var(--font-body, Signika, sans-serif); font-size:14px; }
@@ -111,9 +111,9 @@ const STYLE = `
 .ddt-vault-wards td .ddt-vault-link { height:auto; padding:0; margin:0; background:none; border:0; cursor:pointer; font-weight:700; color:var(--brass-hi); text-align:left; }
 .ddt-vault-wards .state { color:#8fb4e8; font-weight:700; }
 .ddt-vault-wards tr.dormant .state { color:#888; }
-.ddt-vault-wards button { width:auto; height:28px; padding:0 10px; margin-right:2px; background:#231f27; border:1px solid var(--brass-lo); border-radius:4px; color:var(--ink); font-family:inherit; }
-.ddt-vault-wards button:not(:disabled):hover { border-color:var(--brass-hi); }
-.ddt-vault-wards button:disabled { opacity:.45; }
+.ddt-vault-wards :where(.window-content) button { width:auto; height:28px; padding:0 10px; margin-right:2px; background:#231f27; border:1px solid var(--brass-lo); border-radius:4px; color:var(--ink); font-family:inherit; }
+.ddt-vault-wards :where(.window-content) button:not(:disabled):hover { border-color:var(--brass-hi); }
+.ddt-vault-wards :where(.window-content) button:disabled { opacity:.45; }
 .ddt-vault-wards fieldset { margin:10px 0 0; border:1px solid var(--line); border-radius:4px; padding:6px 10px 10px; }
 .ddt-vault-wards legend { padding:0 6px; color:var(--brass); font-family:var(--font-h1, "Modesto Condensed", serif); letter-spacing:.04em; }
 .ddt-vault-wards .ddt-vault-row { display:flex; gap:8px; align-items:center; margin-top:6px; }
@@ -140,7 +140,7 @@ export class WardWindow extends Base {
 
   async _renderHTML() {
     const book = this.book;
-    if (!book) return `<style>${STYLE}</style><div class="ddt-vault-root"><p>${esc(L("NoBook"))}</p></div>`;
+    if (!book) return `<style>${WARDS_STYLE}</style><div class="ddt-vault-root"><p>${esc(L("NoBook"))}</p></div>`;
     const midi = !!game.modules.get("midi-qol")?.active;
     const rows = wardRows(this.wards(), book.getFlag(ID, "studied") ?? [], L("Unstudied")), u = book.system.uses;
     // Every button names its ward for screen readers (the visible text is the same on every row); unstudied wards are told apart by distance.
@@ -149,7 +149,7 @@ export class WardWindow extends Base {
       return `<tr class="${r.dormant ? "dormant" : ""}"><td><button type="button" class="ddt-vault-link" data-action="find" data-uuid="${r.uuid}" title="${esc(L("Find"))}" aria-label="${esc(`${L("Find")}: ${who}`)}">${esc(r.label)}</button></td>
       <td>${r.distance == null ? "" : `${r.distance} ft`}</td><td class="state">${esc(L(r.dormant ? "Dormant" : "Active"))}</td>
       <td>${b("study", r.uuid, L("Study"), r.canStudy, who)}${r.canOn ? b("on", r.uuid, L("SwitchOn"), midi, who) : b("off", r.uuid, L("SwitchOff"), r.canOff && midi, who)}</td></tr>`; }).join("");
-    return `<style>${STYLE}</style><div class="ddt-vault-root">
+    return `<style>${WARDS_STYLE}</style><div class="ddt-vault-root">
       <p class="ddt-vault-lead">${esc(L("Lead"))}</p>
       <table><thead><tr><th scope="col">${esc(L("Ward"))}</th><th scope="col">${esc(L("Distance"))}</th><th scope="col">${esc(L("State"))}</th><th scope="col">${esc(L("Actions"))}</th></tr></thead><tbody>${list || `<tr><td colspan="4">${esc(L("None"))}</td></tr>`}</tbody></table>
       <fieldset><legend>${esc(L("Book"))}</legend>

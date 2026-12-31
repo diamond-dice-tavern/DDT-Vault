@@ -74,7 +74,7 @@ function validScene(s, actorKeys, pageNames, files = {}) {
   return (s.walls ?? []).every((w) => isObj(w) && nums(w.c, 4) && onLevels(w))
     && (s.lights ?? []).every((l) => isObj(l) && nums([l.x, l.y]) && onLevels(l))
     && (s.tokens ?? []).every((t) => placed(t) && validTokenFields(t) && (t.level == null || ids.has(t.level)))
-    && (s.notes ?? []).every((n) => isObj(n) && str(n.name) && nums([n.x, n.y]) && (n.page == null || (typeof n.page === "string" && pageNames.has(n.page))) && (n.gmOnly == null || typeof n.gmOnly === "boolean"))
+    && (s.notes ?? []).every((n) => isObj(n) && str(n.name) && nums([n.x, n.y]) && (n.page == null || (typeof n.page === "string" && pageNames.has(n.page))) && (n.gmOnly == null || typeof n.gmOnly === "boolean") && (n.level == null || ids.has(n.level)))
     && (s.patrols ?? []).every(validPatrol)
     && (s.tiles ?? []).every((t) => validTile(t, files) && onLevels(t))
     && (s.regions ?? []).every(validRegion)
@@ -146,12 +146,20 @@ function validRegionShape(h) {
  * at another document (teleportToken, toggleBehavior) is accepted; a bundle with one is refused whole. Wake groups make their
  * own script region from `groups`, never from this list.
  */
+const SCROLL_KEYS = ["events", "text", "color", "visibility", "once"];
+/** Only the named keys of a plain object, copied. */
+const onlyKeys = (o, keys) => plain(Object.fromEntries(keys.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]])));
+const SCROLL_EVENTS = ["tokenAnimateIn", "tokenAnimateOut", "tokenTurnStart", "tokenTurnEnd", "tokenRoundStart", "tokenRoundEnd"];
 const BEHAVIORS = {
   modifyMovementCost: (s) => isObj(s.difficulties) && Object.entries(s.difficulties).every(([k, v]) => /^[a-z]{2,12}$/.test(k) && (v === null || (Number.isFinite(v) && v >= 0 && v <= 5))),
   adjustDarknessLevel: (s) => [0, 1, 2].includes(s.mode) && Number.isFinite(s.modifier) && s.modifier >= 0 && s.modifier <= 1,
   changeLevel: (s) => s.movementActions == null || (Array.isArray(s.movementActions) && s.movementActions.length <= 20 && s.movementActions.every((a) => typeof a === "string" && /^[a-z]{2,20}$/.test(a))),
   suppressWeather: () => true,
   pauseGame: (s) => optBool(s.once),
+  // A GM reminder shown over a token (text only): which events, a short text, a colour, who sees it (0 GM, 1 observers, 2 anyone).
+  displayScrollingText: (s) => Array.isArray(s.events) && s.events.length >= 1 && s.events.length <= 6 && s.events.every((e) => SCROLL_EVENTS.includes(e))
+    && typeof s.text === "string" && s.text.length >= 1 && s.text.length <= 200 && (s.color === undefined || (typeof s.color === "string" && HEX.test(s.color)))
+    && (s.visibility === undefined || [0, 1, 2].includes(s.visibility)) && (s.once === undefined || typeof s.once === "boolean"),
 };
 const LEVEL_ID = /^[A-Za-z0-9]{16}$/;
 /** A scene region: { name, color, visibility 0-4, levels: [scene level ids], shapes: [...], behaviors: [{ type, name?, system }] }. */
@@ -245,7 +253,7 @@ export function unknownFields(b) {
     (s.lights ?? []).forEach((l, j) => K(l, ["x", "y", "walls", "hidden", "config", "levels"], `${at}.lights[${j}]`));
     (s.tokens ?? []).forEach((t, j) => { K(t, ["actor", "x", "y", "hidden", "unlinked", "as", "elevation", "rotation", "light", "level"], `${at}.tokens[${j}]`); K(t.light, ["dim", "bright", "angle", "alpha", "color", "animation"], `${at}.tokens[${j}].light`); });
     (s.groups ?? []).forEach((g, j) => K(g, ["id", "label", "trigger", "creatures"], `${at}.groups[${j}]`));
-    (s.notes ?? []).forEach((n, j) => K(n, ["name", "x", "y", "page", "gmOnly"], `${at}.notes[${j}]`));
+    (s.notes ?? []).forEach((n, j) => K(n, ["name", "x", "y", "page", "gmOnly", "level"], `${at}.notes[${j}]`));
     (s.tiles ?? []).forEach((t, j) => { K(t, ["file", "x", "y", "w", "h", "elevation", "occlusion", "hidden", "rotation", "restrictions", "sort", "levels"], `${at}.tiles[${j}]`); K(t.occlusion, ["modes", "alpha"], `${at}.tiles[${j}].occlusion`); K(t.restrictions, ["light", "weather"], `${at}.tiles[${j}].restrictions`); });
     (s.regions ?? []).forEach((r, j) => {
       const rat = `${at}.regions[${j}]`;
@@ -506,7 +514,7 @@ const shiftShape = (h, dx, dy) => {
 function makeRegion(r, scene, tag, dx, dy) {
   const have = new Set([...(scene.levels ?? [])].map((l) => l.id)), levels = (r.levels ?? []).filter((l) => have.has(l));
   const behaviors = (r.behaviors ?? []).filter((b) => b.type !== "changeLevel" || levels.length >= 2)
-    .map((b) => ({ name: b.name ?? "", type: b.type, system: plain(b.system ?? {}) }));
+    .map((b) => ({ name: b.name ?? "", type: b.type, system: b.type === "displayScrollingText" ? onlyKeys(b.system, SCROLL_KEYS) : plain(b.system ?? {}) }));
   return { name: r.name, ...(r.color ? { color: r.color } : {}), visibility: r.visibility ?? 0, ...(levels.length ? { levels } : {}), flags: tag, shapes: r.shapes.map((h) => shiftShape(h, dx, dy)), behaviors };
 }
 /** A pack drawing. Hidden (or gmOnly) drawings are GM-only. The bundle's own flags are never copied. */
@@ -633,6 +641,8 @@ async function makeScene(def, ctx) {
   }
   // Map pins: a note per entry, linked to the imported journal page of that name (a pin whose page is missing is a text pin).
   const pins = (def.notes ?? []).map((n) => ({ x: n.x + dx, y: n.y + dy, text: n.name, fontSize: 32, iconSize: 40, texture: { src: "icons/svg/book.svg" },
+    // A pin on a level of its own: shown on that level only, at its elevation (else the viewed level shows it as "-10 ft").
+    ...(n.level && levelIds.includes(n.level) ? { levels: [n.level], elevation: defs.find((l) => l._id === n.level).elevation.bottom } : {}),
     ...(pinLink(pages[n.page], n.gmOnly) ? { entryId: pages[n.page].entryId, pageId: pages[n.page].pageId } : {}), global: false, flags: { [ID]: { pack, source: `note:${def.key}`, ...(n.gmOnly ? { gmOnly: true } : {}) } } }));
   const start = def.partyStart ?? [];
   if (start.length) {

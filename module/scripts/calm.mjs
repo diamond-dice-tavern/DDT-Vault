@@ -83,10 +83,30 @@ async function apply(token) {
     if (video?.paused) Promise.resolve(game.video.play(video, { volume: 0 })).catch(() => {}); // a quick hover-out pauses it again: that abort is harmless
     return;
   }
-  video?.pause();
+  if (video) holdStill(token, video);
   s.tex ??= foundry.canvas.getTexture(still) ?? await foundry.canvas.loadTexture(still, { fallback: undefined }).catch(() => null);
   // The token may have been destroyed, redrawn or changed while the still loaded: apply only if it still should be still.
   if (s.tex && ready(token) && state.get(token) === s && !shouldPlay(mode(), { hovered: token.hover, controlled: token.controlled, turn: isTurn(game.combat, token.id) })) setTexture(token, s.tex);
+}
+
+/**
+ * Keep a video stopped while its token shows the still. Foundry starts a token's video when the token is drawn, and until
+ * the first click it queues that start (game.video.pending) and runs it on that click, so a plain pause() is undone. Take
+ * the video out of the queue and pause it again whenever it starts while it should not be playing. Tokens with the same art
+ * share one video, so the video is held by a set of tokens, carries one listener ever, and stops only when none of them
+ * should play.
+ */
+const holders = new WeakMap(); // video -> Set of tokens showing its still
+const wants = (token) => shouldPlay(mode(), { hovered: token.hover, controlled: token.controlled, turn: isTurn(game.combat, token.id) });
+const anyWants = (video) => { for (const t of holders.get(video) ?? []) { if (t.destroyed || !state.has(t)) holders.get(video).delete(t); else if (wants(t)) return true; } return false; };
+function holdStill(token, video) {
+  let set = holders.get(video);
+  if (!set) { set = new Set(); holders.set(video, set); if (typeof video.addEventListener === "function") video.addEventListener("play", () => { if (!anyWants(video)) video.pause(); }); }
+  set.add(token);
+  if (anyWants(video)) return;
+  video.pause();
+  const queue = game.video.pending;
+  if (queue?.size) for (const entry of [...queue]) if (entry?.[0] === video) queue.delete(entry);
 }
 
 const all = () => { for (const t of canvas.tokens?.placeables ?? []) apply(t).catch(() => {}); };

@@ -859,6 +859,17 @@ test("regions: the safe behaviors validate, anything that runs code or points el
   assert.ok(!withB([{ type: "adjustDarknessLevel", system: { mode: 7, modifier: 0.5 } }]));
   assert.ok(!withB([{ type: "adjustDarknessLevel", system: { mode: 0, modifier: 3 } }]));
   assert.ok(!withB([{ type: "pauseGame", system: { once: "yes" } }]));
+  // displayScrollingText: a GM reminder shown over a token (text only, never code)
+  const dst = (system) => [{ type: "displayScrollingText", system }];
+  assert.ok(withB(dst({ events: ["tokenAnimateIn", "tokenTurnStart"], text: "Spinning blades: Dex save, 4d8 slashing", color: "#ff6040", visibility: 0, once: false })));
+  assert.ok(withB(dst({ text: "x", events: ["tokenTurnStart"] })));
+  assert.ok(!withB(dst({ text: 5 }))); assert.ok(!withB(dst({ text: "x".repeat(300) }))); assert.ok(!withB(dst({ text: "x", color: "red" })));
+  assert.ok(!withB(dst({ text: "x", visibility: 3 }))); assert.ok(!withB(dst({ text: "x", events: ["tokenEnter"] }))); assert.ok(!withB(dst({ text: "x", events: "tokenTurnStart" })));
+  assert.ok(!withB(dst({ text: "x", once: "yes" })));
+  const ok = { text: "x", events: ["tokenTurnStart"] };
+  for (const k of ["color", "visibility", "once", "events", "text"]) assert.ok(!withB(dst({ ...ok, [k]: null })), `null ${k} refused`);
+  assert.ok(!withB(dst({ events: ["tokenTurnStart"] })), "no text"); assert.ok(!withB(dst({ text: "", events: ["tokenTurnStart"] })), "empty text");
+  assert.ok(!withB(dst({ text: "x" })), "no events"); assert.ok(!withB(dst({ text: "x", events: [] })), "empty events");
   assert.ok(!withB("x")); assert.ok(!withB([null])); assert.ok(!withB([{ type: 5 }]));
 });
 
@@ -885,6 +896,14 @@ test("regions: a level the scene does not have is dropped, and a changeLevel wit
   const m = regionOf("Marker");
   assert.deepEqual(m.levels, ["defaultLevel0000"]);
   assert.deepEqual(m.behaviors.map((x) => x.type), ["suppressWeather"]);
+});
+
+test("regions: a scrolling-text behaviour is created from its five whitelisted keys only", async () => {
+  reset();
+  const b = regionBundle();
+  b.scenes[0].regions[2].behaviors = [{ type: "displayScrollingText", system: { text: "Dex save", events: ["tokenTurnStart"], color: "#ff6040", visibility: 1, once: true, script: "evil()", extra: 1 } }];
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  assert.deepEqual(regionOf("Marker").behaviors[0].system, { text: "Dex save", events: ["tokenTurnStart"], color: "#ff6040", visibility: 1, once: true });
 });
 
 test("regions: unknownFields knows region fields and flags a stray one", () => {
@@ -1579,4 +1598,20 @@ test("Update and Reset texts say plainly what is refreshed and what is kept", ()
   const all = JSON.stringify(lang);
   assert.match(all, /refreshes the pack's walls, lights and roofs \(doors you opened or locked stay as they are\)/);
   assert.match(all, /puts the pack's walls, lights and roofs back as we made them/);
+});
+
+test("levels: a pin on a level is created on it, at that level's elevation; a pin naming an unknown level is refused", async () => {
+  reset();
+  const b = levelBundle();
+  b.journal = [{ key: "gm", name: "GM note", pages: [{ name: "Act 1", html: "<p>x</p>" }] }];
+  b.scenes[0].notes = [{ name: "Floor", x: 10, y: 10, page: "Act 1" }, { name: "Bridge", x: 20, y: 20, page: "Act 1", level: UP }];
+  assert.ok(pi.validBundle(b, pack));
+  assert.deepEqual(pi.unknownFields(b), []);
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  const notes = world.scenes[0].notes;
+  const bridge = notes.find((n) => n.text === "Bridge"), floor = notes.find((n) => n.text === "Floor");
+  assert.deepEqual([...bridge.levels], [UP]); assert.equal(bridge.elevation, 20);
+  assert.ok(!floor.levels || [...floor.levels].length === 0, "a pin with no level is left as it was");
+  const bad = structuredClone(b); bad.scenes[0].notes[1].level = "nope"; assert.ok(!pi.validBundle(bad, pack));
+  const bad2 = structuredClone(b); bad2.scenes[0].notes[1].level = 5; assert.ok(!pi.validBundle(bad2, pack));
 });

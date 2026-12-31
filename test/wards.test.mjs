@@ -225,3 +225,10 @@ test("the Wards window never grows past the screen: its height is held to the vi
   assert.match(src.match(/\.ddt-vault-wards\s*\{([^}]*)\}/)?.[1] ?? "", /max-height:\s*100vh/, "an auto-height window is not clamped by Foundry, so CSS holds it");
   assert.match(src.match(/\.ddt-vault-wards \.window-content\s*\{([^}]*)\}/)[1], /overflow-y:\s*auto/);
 });
+
+test("window styles stay inside .window-content: a bare 'button' rule hits v14's header controls and blanks their icons", () => {
+  const rules = w.WARDS_STYLE.split("\n").filter((l) => /\bbutton\b/.test(l.split("{")[0]));
+  assert.ok(rules.length > 0);
+  for (const r of rules) assert.match(r.split("{")[0], /\.window-content/, r.slice(0, 60));
+  assert.doesNotMatch(w.WARDS_STYLE, /^\.ddt-vault-wards\s+(button|\*)\b/m);
+});

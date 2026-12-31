@@ -83,7 +83,7 @@ export const canOpen = (actor, user) => !!actor && !!user && !!actor.testUserPer
 /** Whisper the welcome card to the player and the GM. */
 export async function postWelcome(user, actor) {
   const { line, blurb } = heroInfo(actor);
-  const content = `<div class="ddt-welcome"><style>${STYLE}</style>
+  const content = `<div class="ddt-welcome">
     <img src="${esc(actor.img)}" alt="">
     <div><h3>${esc(L("Assign.WelcomeTitle", { player: user.name, actor: actor.name }))}</h3>
     ${line ? `<p class="line">${esc(line)}</p>` : ""}${blurb ? `<p>${esc(blurb)}</p>` : ""}
@@ -97,7 +97,7 @@ export function claimCardHtml(actors, claims = {}) {
     return `<li><img src="${esc(a.img)}" alt=""><span><strong>${esc(a.name)}</strong>${line ? `<br><em>${esc(line)}</em>` : ""}</span> ${c
       ? `<span class="taken">${esc(L("Assign.ClaimedBy", { player: c.userName }))}</span>`
       : `<button type="button" data-ddt-claim="${esc(a.id)}" aria-label="${esc(L("Assign.ClaimHero", { actor: a.name }))}">${esc(L("Assign.Claim"))}</button>`}</li>`; };
-  return `<div class="ddt-welcome ddt-claim"><style>${STYLE}</style><h3>${esc(L("Assign.ClaimTitle"))}</h3><p>${esc(L("Assign.ClaimIntro"))}</p><ul>${actors.map(row).join("")}</ul></div>`;
+  return `<div class="ddt-welcome ddt-claim"><h3>${esc(L("Assign.ClaimTitle"))}</h3><p>${esc(L("Assign.ClaimIntro"))}</p><ul>${actors.map(row).join("")}</ul></div>`;
 }
 
 /** GM: post the claim card for these heroes (only pregens and player characters), and record it in the GM-only setting. */
@@ -178,8 +178,20 @@ export async function onSocket(msg, senderId) {
   return handleClaim({ actorId, messageId }, game.users.get(senderId));
 }
 
+/**
+ * Chat content is cleaned on the server and a <style> tag is not among the tags it keeps, so the cards' look lives in the
+ * page head, added once on every client.
+ */
+export function addWelcomeStyle(doc = globalThis.document) {
+  if (!doc || doc.getElementById(STYLE_ID)) return false;
+  const el = doc.createElement("style"); el.id = STYLE_ID; el.textContent = WELCOME_STYLE; doc.head.append(el);
+  return true;
+}
+const STYLE_ID = `${ID}-welcome-style`;
+
 /** Wire the card buttons. Cheap test first: a message that is not ours is ignored. */
 export function registerWelcome() {
+  Hooks.once("init", () => addWelcomeStyle());
   Hooks.once("setup", () => { game.socket.on(CHANNEL, (msg, senderId) => onSocket(msg, senderId)); });
   Hooks.on("deleteChatMessage", (message) => { pruneDeleted(message).catch((err) => console.warn("ddt-vault | could not prune a claim entry", err)); });
   Hooks.on("renderChatMessageHTML", (message, html) => {
@@ -205,7 +217,7 @@ export function registerWelcome() {
   });
 }
 
-const STYLE = `
+export const WELCOME_STYLE = `
 .ddt-welcome { --brass:#c9a35a; display:flex; gap:10px; padding:8px; background:#1a171d; border:1px solid #3a3022; border-radius:4px; color:#e9dfc8; }
 .ddt-welcome.ddt-claim { flex-direction:column; } .ddt-welcome img { width:64px; height:64px; object-fit:cover; border:1px solid var(--brass); border-radius:4px; }
 .ddt-welcome h3 { margin:0 0 4px; font-family:var(--font-h1, "Modesto Condensed", serif); color:#f0e2c2; letter-spacing:.04em; border:0; }
