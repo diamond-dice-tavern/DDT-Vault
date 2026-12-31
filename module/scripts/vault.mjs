@@ -472,7 +472,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     if (tk?.advClear) { saveAdvView({}); return this.render(); }
     if (tk?.fx || tk?.fxAll || tk?.fxMissing) {
       return this.#busy(async () => {
-        try { const n = tk.fx ? await getFamily(b.dataset.fx) : tk.fxMissing ? ((await autoFx(patronStatus()))?.files ?? 0) : await getAllFx(patronStatus()); ui.notifications.info(L("Toolkit.Fx.Done", { count: n })); }
+        try { const n = tk.fx ? await getFamily(b.dataset.fx) : tk.fxMissing ? ((await autoFx(patronStatus(), { quiet: true }))?.files ?? 0) : await getAllFx(patronStatus()); ui.notifications.info(L("Toolkit.Fx.Done", { count: n })); }
         catch (e) { ui.notifications.warn(e.message); }
       });
     }

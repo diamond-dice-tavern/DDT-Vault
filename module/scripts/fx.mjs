@@ -94,10 +94,20 @@ export function durationsOf(families) {
   return Object.fromEntries(families.map((c) => [`${c.family}.${c.colour}`, Math.max(...c.files.map((f) => f.duration))]));
 }
 
-/** Register a ready tree with Sequencer (override: a re-register after a download replaces the old entries). False when there is nothing to do. */
+/** Take our namespace out of Sequencer's database. Registering a smaller tree over a bigger one throws otherwise (stale flattened entries). */
+function clearNamespace(db) {
+  const pre = `${NAMESPACE}.`;
+  if (db.entries && NAMESPACE in db.entries) delete db.entries[NAMESPACE];
+  if (Array.isArray(db.flattenedEntries)) db.flattenedEntries = db.flattenedEntries.filter((e) => !e.startsWith(pre));
+  if (Array.isArray(db.flattenedEntriesAdvanced)) db.flattenedEntriesAdvanced = db.flattenedEntriesAdvanced.filter((e) => !String(e?.path).startsWith(pre));
+  if (db.inverseFlattenedEntries instanceof Map) for (const [k, v] of [...db.inverseFlattenedEntries]) if (String(v).startsWith(pre)) db.inverseFlattenedEntries.delete(k);
+}
+/** Register a ready tree with Sequencer (our old entries are removed first, so a re-register after a download replaces them). False when there is nothing to do or Sequencer refused; never throws. */
 export function registerTree(tree, S = globalThis.Sequencer) {
-  if (!S?.Database?.registerEntries || !tree || !Object.keys(tree).length) return false;
-  return S.Database.registerEntries(NAMESPACE, tree, false, true) !== false;
+  const db = S?.Database;
+  if (!db?.registerEntries || !tree || !Object.keys(tree).length) return false;
+  try { clearNamespace(db); return db.registerEntries(NAMESPACE, tree, false, true) !== false; }
+  catch (e) { console.warn(`${ID} | effects not registered`, e); return false; }
 }
 export const registerEntries = (families, have, root, S = globalThis.Sequencer) => registerTree(entriesOf(families, have, root), S);
 
@@ -133,7 +143,9 @@ export function keysOf(items) {
 /** The families those keys stand for (key "a.b" is family id "a-b") that are not complete yet and that this patron may fetch (free always, premium with a valid pass). Pure. */
 export function missingFamilies(keys, families, have, patron = {}) {
   const ids = new Set([...keys].map((k) => k.replace(".", "-")));
-  return families.filter((c) => ids.has(c.id) && stateOf(c, have.get(c.id)) !== "all" && (c.tier === 0 || unlocked(c, patron)));
+  // A sound key may stand for its distance variants ("sound.bolt-ember" -> sound-bolt-ember-05ft ... -90ft).
+  const wanted = (c) => ids.has(c.id) || (c.id.startsWith("sound-") && /-\d\dft$/.test(c.id) && ids.has(c.id.replace(/-\d\dft$/, "")));
+  return families.filter((c) => wanted(c) && stateOf(c, have.get(c.id)) !== "all" && (c.tier === 0 || unlocked(c, patron)));
 }
 /** Fetch the families the given items need. Null when there is no Sequencer or nothing is missing; else { families, files }. Deps for tests. */
 export async function ensureFx(items, { families, have, patron, sequencer, download, refresh }) {
@@ -146,40 +158,90 @@ export async function ensureFx(items, { families, have, patron, sequencer, downl
   return { families: need.length, files };
 }
 
-/** Automated Animations would also animate this item (our flag is set and AA has not been turned off for it). Turn it off with flags.autoanimations.isEnabled = false. */
-export const aaConflict = (item) => !!game.modules.get("autoanimations")?.active && item?.flags?.autoanimations?.isEnabled !== false && !!item?.flags?.[ID]?.fx;
+/**
+ * Automated Animations matches an item by its name. Its per-item flags count only with a schema version (5 in AA 8), so
+ * flags.autoanimations.isEnabled = false alone does nothing. This opt-out is honoured: { killAnim: true, version: 5 }.
+ * (Or rename the item, or turn AA off for it in AA's own menu.)
+ */
+export const AA_OPTOUT = { killAnim: true, version: 5 };
+/** Automated Animations would also animate this item (our flag is set and AA's opt-out is not on it). */
+export const aaConflict = (item) => {
+  if (!game.modules.get("autoanimations")?.active || !item?.flags?.[ID]?.fx) return false;
+  const aa = item.flags.autoanimations;
+  return !(Number(aa?.version) >= AA_OPTOUT.version && (aa.killAnim || aa.isEnabled === false));
+};
+
+/* ---- area shapes and sound distance ---- */
+
+/** A placed template, whatever dnd5e gave: a region document (its first shape holds x, y, rotation, radius, angle, type) or an older template document. radius in pixels. */
+export function templateOf(t, grid = {}) {
+  const s = t?.shapes?.[0] ?? t ?? {};
+  const px = grid.size && grid.distance ? grid.size / grid.distance : null;
+  return {
+    x: s.x ?? t?.x, y: s.y ?? t?.y, rotation: s.rotation ?? t?.direction ?? 0,
+    radius: s.radius ?? (t?.distance != null && px ? t.distance * px : null), angle: s.angle ?? t?.angle ?? null, type: s.type ?? t?.t ?? null,
+  };
+}
+/** Where a template's far end is (the cone's tip along its centre line): rounded to a pixel. */
+const farEnd = (t, k = 1) => ({ x: Math.round(t.x + Math.cos((t.rotation * Math.PI) / 180) * t.radius * k), y: Math.round(t.y + Math.sin((t.rotation * Math.PI) / 180) * t.radius * k) });
+/** Sequencer's distance variants, as the grid squares from which each one plays (its own rule for a range key). */
+const FT_SQUARES = { "05ft": 0, "15ft": 2, "30ft": 5, "60ft": 9, "90ft": 15 };
+/** The key to play for a sound step: the key itself when registered, else its distance variant ("<key>-30ft") that the travel video's range picks for that many grid squares. Null when neither exists. */
+export function soundKey(key, known, squares) {
+  if (known.has(key)) return key;
+  const have = Object.keys(FT_SQUARES).filter((ft) => known.has(`${key}-${ft}`));
+  if (!have.length) return null;
+  const n = Number.isFinite(squares) ? squares : 5;
+  const at = have.filter((ft) => FT_SQUARES[ft] <= n).pop() ?? have[0];
+  return `${key}-${at}`;
+}
+const BURSTISH = /^(burst|sunrise)\./;
 
 /**
  * The steps to play, in order. targets: things to aim at (tokens); templates: placed template points { x, y }; known: Set of
  * keys Sequencer has; durations: ms by key; mode: "on" | "silent" | "off". `wait` is for Sequencer's waitUntilFinished
  * (negative: start the next step that long before this one ends); null: do not wait.
  */
-export function plan(flag, { targets = [], templates = [], known, durations = {}, mode = "on" }) {
+export function plan(flag, { targets = [], templates = [], known, durations = {}, mode = "on", squares }) {
   if (mode === "off" || !flag) return [];
   // A step is a key or an ordered list; the first one Sequencer has is the one that plays (the free core can back up a deluxe set).
   const pick = (v) => asList(v).find((k) => known.has(k)) ?? null;
-  const f = { ...flag, sound: pick(flag.sound), cast: pick(flag.cast), travel: pick(flag.travel), impact: pick(flag.impact) };
+  const f = { ...flag, sound: asList(flag.sound).map((k) => soundKey(k, known, squares)).find(Boolean) ?? null, cast: pick(flag.cast), travel: pick(flag.travel), impact: pick(flag.impact) };
   flag = f;
   const ok = (k) => !!k;
-  const aim = targets.length ? targets : templates;
+  const cones = (t) => t.type === "cone" && t.radius > 0;
+  // Bolts fly to targets, else to placed points (a cone starts at the caster, so nothing flies to it). Impacts fill the placed area when there is one.
+  const aim = targets.length ? targets : templates.filter((t) => !cones(t));
+  const hits = templates.length ? templates : targets;
   const scale = flag.scale ?? 1;
   const steps = [];
   if (ok(flag.sound) && mode !== "silent") steps.push({ role: "sound", db: flag.sound, at: "caster", wait: null });
-  const later = (ok(flag.travel) && aim.length) || (ok(flag.impact) && aim.length);
+  const later = (ok(flag.travel) && aim.length) || (ok(flag.impact) && hits.length);
   if (ok(flag.cast)) steps.push({ role: "cast", db: flag.cast, at: "caster", scale, wait: later ? -Math.round((durations[flag.cast] ?? 1000) * 0.5) : null });
-  if (ok(flag.travel)) aim.forEach((to, i) => steps.push({ role: "travel", db: flag.travel, at: "caster", to, wait: i === aim.length - 1 && ok(flag.impact) ? -Math.round((durations[flag.travel] ?? 800) * 0.25) : null }));
-  if (ok(flag.impact)) for (const at of aim) steps.push({ role: "impact", db: flag.impact, at, scale, wait: null });
+  const point = (a) => (targets.length ? a : { x: a.x, y: a.y });
+  if (ok(flag.travel)) aim.forEach((to, i) => steps.push({ role: "travel", db: flag.travel, at: "caster", to: point(to), wait: i === aim.length - 1 && ok(flag.impact) ? -Math.round((durations[flag.travel] ?? 800) * 0.25) : null }));
+  if (ok(flag.impact)) {
+    const cone = flag.impact.startsWith("cone.");
+    for (const h of hits) {
+      if (!templates.length) steps.push({ role: "impact", db: flag.impact, at: h, scale: flag.scale ?? (BURSTISH.test(flag.impact) ? 0.5 : 1), wait: null });
+      else if (cones(h)) steps.push(cone ? { role: "impact", db: flag.impact, at: { x: h.x, y: h.y }, to: farEnd(h), scale, wait: null } : { role: "impact", db: flag.impact, at: farEnd(h, 0.5), scale, wait: null });
+      else if (h.type === "circle" && h.radius > 0) steps.push({ role: "impact", db: flag.impact, at: { x: h.x, y: h.y }, size: Math.round(2 * h.radius * scale), scale, wait: null });
+      else steps.push({ role: "impact", db: flag.impact, at: { x: h.x, y: h.y }, scale, wait: null });
+    }
+  }
   return steps;
 }
 
-function run(steps, S, src) {
-  const seq = new S.Sequence();
+function run(steps, Seq, src) {
+  const seq = new Seq();
   for (const st of steps) {
     const db = `${NAMESPACE}.${st.db}`;
     if (st.role === "sound") { seq.sound().file(db).volume(0.8); continue; }
     const e = seq.effect().file(db);
     if (st.role === "cast") e.atLocation(src).belowTokens().scaleToObject(2.5 * st.scale);
     else if (st.role === "travel") e.atLocation(src).stretchTo(st.to);
+    else if (st.to) e.atLocation(st.at).stretchTo(st.to);
+    else if (st.size) e.atLocation(st.at).size(st.size);
     else e.atLocation(st.at).scale(st.scale);
     if (st.wait != null) e.waitUntilFinished(st.wait);
   }
@@ -189,16 +251,28 @@ function run(steps, S, src) {
 /** Play an activity's effects for everyone (Sequencer broadcasts). False when nothing was played. */
 export async function playFx(activity, results, S = globalThis.Sequencer) {
   const flag = fxOf(activity?.item, activity);
-  if (!flag || !S?.Sequence || !S.Database?.entryExists) return false;
+  // Sequence is a global of Sequencer (there is no Sequencer.Sequence).
+  const Seq = globalThis.Sequence ?? S?.Sequence;
+  if (!flag || !Seq || !S?.Database?.entryExists) return false;
   const mode = game.settings.get(ID, "fx");
   if (mode === "off") return false;
-  const known = new Set(STEP_KEYS.flatMap((k) => asList(flag[k])).filter((k) => k && S.Database.entryExists(`${NAMESPACE}.${k}`)));
+  const has = (k) => S.Database.entryExists(`${NAMESPACE}.${k}`);
+  const known = new Set();
+  for (const k of STEP_KEYS.flatMap((s) => asList(flag[s]))) {
+    if (has(k)) known.add(k);
+    for (const ft of Object.keys(FT_SQUARES)) if (has(`${k}-${ft}`)) known.add(`${k}-${ft}`);
+  }
   const src = activity.actor?.getActiveTokens?.()?.[0] ?? null;
-  const templates = (results?.templates ?? []).map((t) => ({ x: t.x, y: t.y }));
-  let steps = plan(flag, { targets: [...(game.user.targets ?? [])], templates, known, durations: game.settings.get(ID, "fxReady")?.durations ?? {}, mode });
+  const grid = globalThis.canvas?.scene?.grid;
+  const templates = (results?.templates ?? []).map((t) => templateOf(t, grid)).filter((t) => Number.isFinite(t.x) && Number.isFinite(t.y));
+  const targets = [...(game.user.targets ?? [])];
+  const first = (targets[0] ?? templates[0]);
+  const from = src?.center, to = first?.center ?? first, gs = globalThis.canvas?.grid?.size;
+  const squares = from && to && Number.isFinite(to.x) && gs ? Math.hypot(to.x - from.x, to.y - from.y) / gs : undefined;
+  let steps = plan(flag, { targets, templates, known, durations: game.settings.get(ID, "fxReady")?.durations ?? {}, mode, squares });
   if (!src) steps = steps.filter((s) => s.at !== "caster");
   if (!steps.length) return false;
-  await run(steps, S, src);
+  await run(steps, Seq, src);
   return true;
 }
 
@@ -306,7 +380,7 @@ export async function refreshFx() {
     const now = game.settings.get(ID, "fxReady");
     if (JSON.stringify(now?.tree ?? null) !== JSON.stringify(tree) || JSON.stringify(now?.durations ?? null) !== JSON.stringify(durations)) await game.settings.set(ID, "fxReady", { tree, durations });
   }
-  registerEntries(list, have, root());
+  try { registerEntries(list, have, root()); } catch (e) { console.warn(`${ID} | effects not registered`, e); }
   return have;
 }
 
@@ -321,13 +395,14 @@ export async function fxView(patron) {
 }
 
 /** After an import, or on the Toolkit button: fetch the effects the world's items name (GM only, needs Sequencer). Never throws. */
-export async function autoFx(patron) {
+export function autoToast(r, quiet) { if (r && !quiet) ui.notifications.info(L("Toolkit.Fx.AutoDone", r)); }
+export async function autoFx(patron, { quiet = false } = {}) {
   if (!game.user.isGM) return null;
   try {
     const list = await loadFx();
     if (!have.size && list.length) await refreshFx();
     const r = await ensureFx(worldFxItems(), { families: list, have, patron, sequencer: !!globalThis.Sequencer?.Database, download: (c) => downloadFamily(c, root()), refresh: refreshFx });
-    if (r) ui.notifications.info(L("Toolkit.Fx.AutoDone", r));
+    autoToast(r, quiet);
     return r;
   } catch (e) { console.warn(`${ID} | effects not fetched`, e); return null; }
 }
@@ -347,11 +422,14 @@ export async function getAllFx(patron) {
 }
 
 export function registerFx() {
-  Hooks.on("sequencerReady", () => { try { registerReady(); } catch (e) { console.warn(`${ID} | effects not registered`, e); } });
+  const early = () => { try { registerReady(); } catch (e) { console.warn(`${ID} | effects not registered`, e); } };
+  Hooks.on("sequencerReady", early);
+  // A client with no active scene may never get sequencerReady, but Sequencer's database exists by "ready".
+  Hooks.on("ready", () => { if (globalThis.Sequencer?.Database) early(); });
   // The activity's flags are read first and nothing else runs for the many items without effects.
   Hooks.on("dnd5e.postUseActivity", (activity, _config, results) => {
     if (!activity?.item?.flags?.[ID]?.fx) return;
-    if (aaConflict(activity.item) && !warned.has(activity.item.id)) { warned.add(activity.item.id); console.warn(`${ID} | ${activity.item.name} has Diamond Dice Tavern effects and Automated Animations is on for it too: set flags.autoanimations.isEnabled to false on the item.`); }
+    if (aaConflict(activity.item) && !warned.has(activity.item.id)) { warned.add(activity.item.id); console.warn(`${ID} | ${activity.item.name} has Diamond Dice Tavern effects and Automated Animations matches it by name too. Rename the item, turn Automated Animations off for it in its own menu, or set flags.autoanimations to { killAnim: true, version: 5 } on the item.`); }
     playFx(activity, results).catch((e) => console.warn(`${ID} | effect failed`, e));
   });
 }

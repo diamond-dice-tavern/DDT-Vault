@@ -7,10 +7,11 @@ const get = (o, k) => k.split(".").reduce((v, p) => v?.[p], o);
 const fmt = (k, d = {}) => Object.entries(d).reduce((t, [a, b]) => t.replace(`{${a}}`, b), get(lang, k) ?? k);
 const hooks = {};
 globalThis.Hooks = { on: (n, f) => (hooks[n] = f), once: (n, f) => (hooks[`once:${n}`] = f) };
-let mode = "on";
+let mode = "on", readySetting = null;
 globalThis.foundry = { utils: { getRoute: (p) => `/${p}` } };
 globalThis.game = { user: { isGM: true, targets: new Set() }, i18n: { localize: (k) => fmt(k), format: fmt }, modules: new Map(),
-  settings: { get: (_m, k) => (k === "fx" ? mode : k === "folder" ? "ddt-vault/tokens" : null) } };
+  settings: { get: (_m, k) => (k === "fx" ? mode : k === "folder" ? "ddt-vault/tokens" : k === "fxReady" ? readySetting : null) } };
+globalThis.canvas = { grid: { size: 100 }, scene: { grid: { size: 100, distance: 5 } } };
 const fx = await import("../module/scripts/fx.mjs");
 const fixture = JSON.parse(fs.readFileSync(new URL("./fixtures/fx.json", import.meta.url), "utf8"));
 const fam = (id) => fixture.families.find((f) => f.id === id);
@@ -127,12 +128,14 @@ test("plan: effects that are not registered are skipped; 'silent' drops sound; '
   assert.deepEqual(fx.plan(flag, { targets: ["t1"], templates: [], known, durations: dur, mode: "off" }), []);
 });
 
-// A fake Sequencer: every call on a section returns the section; the sections made are logged.
+// A fake Sequencer. The real Sequence class is a global (not Sequencer.Sequence); every call on a section returns the
+// section; the sections made are logged, and so is each call on an effect (name, args).
 function fakeSequencer(keys) {
-  const log = [];
-  const section = (kind) => { log.push(kind); const p = new Proxy({}, { get: (_, n) => (n === "then" ? undefined : () => p) }); return p; };
+  const log = [], calls = [];
+  const section = (kind) => { log.push(kind); const row = []; calls.push(row); const p = new Proxy({}, { get: (_, n) => (n === "then" ? undefined : (...a) => { row.push([n, ...a]); return p; }) }); return p; };
   const seqObj = { effect: () => section("effect"), sound: () => section("sound"), play: async () => { seqObj.played = true; } };
-  return { log, seqObj, Sequencer: { Sequence: function Sequence() { return seqObj; }, Database: { entryExists: (k) => keys.has(k.replace("ddt-vault.", "")) } } };
+  globalThis.Sequence = function Sequence() { return seqObj; };
+  return { log, calls, seqObj, Sequencer: { Database: { entryExists: (k) => keys.has(k.replace("ddt-vault.", "")) } } };
 }
 
 test("playFx: nothing happens with no Sequencer, no flag, or the setting off; one sequence plays otherwise", async () => {
@@ -166,12 +169,17 @@ test("postUseActivity hook: returns at the first test when the item carries no f
   assert.equal(typeof hooks.sequencerReady, "function");
 });
 
-test("aaConflict: our flag plus Automated Animations still on for the item", () => {
-  const item = (aa) => ({ flags: { "ddt-vault": { fx: { a1: flag } }, ...(aa === undefined ? {} : { autoanimations: { isEnabled: aa } }) } });
+test("aaConflict: our flag plus Automated Animations still matching the item (only a versioned killAnim, or isEnabled false, really turns it off)", () => {
+  const item = (aa) => ({ flags: { "ddt-vault": { fx: { a1: flag } }, ...(aa === undefined ? {} : { autoanimations: aa }) } });
   game.modules = new Map([["autoanimations", { active: true }]]);
   assert.equal(fx.aaConflict(item(undefined)), true);
-  assert.equal(fx.aaConflict(item(true)), true);
-  assert.equal(fx.aaConflict(item(false)), false);
+  assert.equal(fx.aaConflict(item({ isEnabled: true })), true);
+  assert.equal(fx.aaConflict(item({ isEnabled: false })), true, "AA ignores flags with no schema version, and still matches by item name");
+  assert.equal(fx.aaConflict(item({ killAnim: true })), true, "same: no version");
+  assert.equal(fx.aaConflict(item({ killAnim: true, version: 4 })), true, "an older schema is ignored too");
+  assert.equal(fx.aaConflict(item({ killAnim: true, version: 5 })), false);
+  assert.equal(fx.aaConflict(item({ isEnabled: false, version: 5 })), false);
+  assert.deepEqual(fx.AA_OPTOUT, { killAnim: true, version: 5 });
   game.modules = new Map();
   assert.equal(fx.aaConflict(item(undefined)), false, "AA is not installed");
 });
@@ -287,4 +295,142 @@ test("fxCard: a 'Download missing effects' button with the count, only when item
   assert.ok(get(lang, "DDTVAULT.Toolkit.Fx.Missing") && get(lang, "DDTVAULT.Toolkit.Fx.AutoDone"));
   const tk = await import("../module/scripts/toolkit.mjs");
   assert.deepEqual(tk.target("tk-fx-missing"), { fxMissing: true });
+});
+
+/* ---- live-test findings ---- */
+
+test("playFx uses the global Sequence class (there is no Sequencer.Sequence)", async () => {
+  const item = { flags: { "ddt-vault": { fx: { a1: { impact: "burst.ember" } } } } };
+  const s = fakeSequencer(new Set(["burst.ember"]));
+  assert.equal(s.Sequencer.Sequence, undefined);
+  game.user.targets = new Set([{ id: "tt" }]);
+  assert.equal(await fx.playFx({ id: "a1", item, actor: { getActiveTokens: () => [{ id: "k" }] } }, { templates: [] }, s.Sequencer), true);
+  assert.equal(s.seqObj.played, true);
+  game.user.targets = new Set();
+});
+
+test("templateOf: a dnd5e 6 region keeps its point, rotation and radius in shapes[0]; an older template document in x, y, direction, distance", () => {
+  assert.deepEqual(fx.templateOf({ shapes: [{ x: 300, y: 400, rotation: 90, radius: 150, angle: 53, type: "cone" }] }, { size: 100, distance: 5 }), { x: 300, y: 400, rotation: 90, radius: 150, angle: 53, type: "cone" });
+  assert.deepEqual(fx.templateOf({ x: 1, y: 2, direction: 45, distance: 30, t: "cone", angle: 53 }, { size: 100, distance: 5 }), { x: 1, y: 2, rotation: 45, radius: 600, angle: 53, type: "cone" });
+  assert.deepEqual(fx.templateOf({ x: 5, y: 6 }, { size: 100, distance: 5 }), { x: 5, y: 6, rotation: 0, radius: null, angle: null, type: null });
+});
+
+test("plan: a cone template plays the cone once, from the apex toward the template direction, however many targets there are", () => {
+  const cone = { x: 100, y: 100, rotation: 90, radius: 300, type: "cone" };
+  const steps = fx.plan({ impact: "cone.ember" }, { targets: ["t1", "t2"], templates: [cone], known: new Set(["cone.ember"]), durations: {}, mode: "on" });
+  assert.equal(steps.length, 1);
+  assert.deepEqual(steps[0], { role: "impact", db: "cone.ember", at: { x: 100, y: 100 }, to: { x: 100, y: 400 }, scale: 1, wait: null });
+  const east = fx.plan({ impact: "cone.ember" }, { targets: [], templates: [{ ...cone, rotation: 0 }], known: new Set(["cone.ember"]), durations: {}, mode: "on" });
+  assert.deepEqual(east[0].to, { x: 400, y: 100 });
+});
+
+test("plan: a circle template centres the burst on the template and sizes it to the diameter; targets do not override it", () => {
+  const circle = { x: 500, y: 600, rotation: 0, radius: 150, type: "circle" };
+  const steps = fx.plan({ impact: "burst.ember" }, { targets: ["t1", "t2"], templates: [circle], known: new Set(["burst.ember"]), durations: {}, mode: "on" });
+  assert.deepEqual(steps.map((x) => [x.role, x.at, x.size]), [["impact", { x: 500, y: 600 }, 300]]);
+});
+
+test("plan: a single target's burst plays at half size unless the flag says a scale; other impacts are unchanged", () => {
+  const k = new Set(["burst.ember", "impact.ember"]);
+  const at = (flag) => fx.plan(flag, { targets: ["t1"], templates: [], known: k, durations: {}, mode: "on" }).find((x) => x.role === "impact").scale;
+  assert.equal(at({ impact: "burst.ember" }), 0.5);
+  assert.equal(at({ impact: "burst.ember", scale: 2 }), 2);
+  assert.equal(at({ impact: "impact.ember" }), 1);
+});
+
+test("plan: a travel step is not drawn to a cone's own apex", () => {
+  const cone = { x: 100, y: 100, rotation: 0, radius: 300, type: "cone" };
+  const r = fx.plan({ travel: "bolt.ember", impact: "cone.ember" }, { targets: [], templates: [cone], known: new Set(["bolt.ember", "cone.ember"]), durations: {}, mode: "on" }).map((x) => x.role);
+  assert.deepEqual(r, ["impact"]);
+});
+
+test("playFx: a cone is one effect, anchored on the apex and stretched to the cone's far end; a circle is sized to its diameter", async () => {
+  const item = { flags: { "ddt-vault": { fx: { c: { impact: "cone.ember" }, b: { impact: "burst.ember" } } } } };
+  const actor = { getActiveTokens: () => [{ id: "k" }] };
+  game.user.targets = new Set([{ id: "t1" }, { id: "t2" }]);
+  const s = fakeSequencer(new Set(["cone.ember", "burst.ember"]));
+  await fx.playFx({ id: "c", item, actor }, { templates: [{ shapes: [{ x: 100, y: 100, rotation: 90, radius: 300, angle: 53, type: "cone" }] }] }, s.Sequencer);
+  assert.deepEqual(s.log, ["effect"]);
+  assert.deepEqual(s.calls[0].filter((c) => ["atLocation", "stretchTo"].includes(c[0])), [["atLocation", { x: 100, y: 100 }], ["stretchTo", { x: 100, y: 400 }]]);
+  const t = fakeSequencer(new Set(["cone.ember", "burst.ember"]));
+  await fx.playFx({ id: "b", item, actor }, { templates: [{ shapes: [{ x: 7, y: 8, rotation: 0, radius: 200, type: "circle" }] }] }, t.Sequencer);
+  assert.deepEqual(t.log, ["effect"]);
+  assert.deepEqual(t.calls[0].filter((c) => ["atLocation", "size"].includes(c[0])), [["atLocation", { x: 7, y: 8 }], ["size", 400]]);
+  game.user.targets = new Set();
+});
+
+test("sound: a plain key picks the distance variant that the travel video's own range picks; a key with no variants plays as it is", () => {
+  const v = new Set(["05ft", "15ft", "30ft", "60ft", "90ft"].map((d) => `sound.bolt-ember-${d}`));
+  const pick = (squares, key = "sound.bolt-ember", known = v) => fx.plan({ sound: key }, { targets: [], templates: [], known, durations: {}, mode: "on", squares })[0].db;
+  assert.equal(pick(1), "sound.bolt-ember-05ft");
+  assert.equal(pick(2), "sound.bolt-ember-15ft");
+  assert.equal(pick(4.9), "sound.bolt-ember-15ft");
+  assert.equal(pick(5), "sound.bolt-ember-30ft");
+  assert.equal(pick(9), "sound.bolt-ember-60ft");
+  assert.equal(pick(40), "sound.bolt-ember-90ft");
+  assert.equal(pick(6, "sound.bolt-ember-30ft"), "sound.bolt-ember-30ft", "an exact key is used as named");
+  assert.equal(pick(6, "sound.whoosh-1", new Set(["sound.whoosh-1"])), "sound.whoosh-1");
+  assert.equal(pick(undefined), "sound.bolt-ember-30ft", "no distance known: the middle one");
+  const some = new Set(["sound.bolt-ember-15ft", "sound.bolt-ember-60ft"]);
+  assert.equal(pick(1, "sound.bolt-ember", some), "sound.bolt-ember-15ft", "the nearest one that exists covers the short end");
+  assert.equal(pick(7, "sound.bolt-ember", some), "sound.bolt-ember-15ft");
+});
+
+test("playFx: the sound variant follows the distance to the first target (grid squares)", async () => {
+  const item = { flags: { "ddt-vault": { fx: { a: { travel: "bolt.ember", sound: "sound.bolt-ember" } } } } };
+  const keys = new Set(["bolt.ember", ...["05ft", "15ft", "30ft", "60ft", "90ft"].map((d) => `sound.bolt-ember-${d}`)]);
+  const s = fakeSequencer(keys);
+  game.user.targets = new Set([{ id: "t", center: { x: 1100, y: 100 } }]);
+  await fx.playFx({ id: "a", item, actor: { getActiveTokens: () => [{ id: "k", center: { x: 100, y: 100 } }] } }, { templates: [] }, s.Sequencer);
+  assert.deepEqual(s.calls[0].find((c) => c[0] === "file"), ["file", "ddt-vault.sound.bolt-ember-60ft"], "10 squares");
+  game.user.targets = new Set();
+});
+
+test("missingFamilies: a plain sound key stands for its distance-variant families", () => {
+  const f = (id) => ({ id, tier: 0, files: [{ key: `fx/${id}/${id}-0123456789.ogg` }] });
+  const list = [f("sound-bolt-ember-05ft"), f("sound-bolt-ember-30ft"), f("sound-bolt-frost-30ft"), f("sound-bolt-ember")];
+  assert.deepEqual(fx.missingFamilies(new Set(["sound.bolt-ember"]), list, new Map(), {}).map((c) => c.id), ["sound-bolt-ember-05ft", "sound-bolt-ember-30ft", "sound-bolt-ember"]);
+});
+
+test("ready hook: the ready tree is registered on the ready hook too, for a client with no active scene", () => {
+  fx.registerFx();
+  assert.equal(typeof hooks.ready, "function");
+  const done = [];
+  const old = globalThis.Sequencer;
+  globalThis.Sequencer = { Database: { registerEntries: (...a) => { done.push(a[0]); return true; }, entries: {}, flattenedEntries: [] } };
+  readySetting = { tree: { bolt: { ember: { file: "x.webm" } } } };
+  hooks.ready();
+  assert.deepEqual(done, ["ddt-vault"]);
+  globalThis.Sequencer = undefined;
+  hooks.ready();
+  assert.deepEqual(done, ["ddt-vault"], "no Sequencer yet: nothing, and no error");
+  globalThis.Sequencer = old;
+  readySetting = null;
+});
+
+test("registerTree: the old ddt-vault entries are removed first (a smaller tree over a bigger one), other modules are left alone, and a failure never throws", () => {
+  const seen = [];
+  const db = {
+    entries: { "ddt-vault": [1, 2, 3], other: [9] },
+    flattenedEntries: ["ddt-vault.bolt.ember", "ddt-vault.bolt.frost", "ddt-vaultx.keep", "other.x"],
+    flattenedEntriesAdvanced: [{ path: "ddt-vault.bolt.ember", file: "a" }, { path: "other.x", file: "b" }],
+    inverseFlattenedEntries: new Map([["a", "ddt-vault.bolt.ember"], ["b", "other.x"]]),
+    registerEntries(ns, tree, priv, override) { seen.push({ ns, override, ns_has: "ddt-vault" in this.entries, flat: [...this.flattenedEntries], adv: this.flattenedEntriesAdvanced.map((e) => e.path), inv: [...this.inverseFlattenedEntries.keys()] }); return true; },
+  };
+  assert.equal(fx.registerTree({ bolt: { ember: { file: "x" } } }, { Database: db }), true);
+  assert.deepEqual(seen[0], { ns: "ddt-vault", override: true, ns_has: false, flat: ["ddt-vaultx.keep", "other.x"], adv: ["other.x"], inv: ["b"] });
+  assert.deepEqual(Object.keys(db.entries), ["other"]);
+  const boom = { Database: { entries: {}, flattenedEntries: [], registerEntries() { throw new Error("stale"); } } };
+  assert.equal(fx.registerTree({ bolt: { ember: { file: "x" } } }, boom), false);
+});
+
+test("autoToast: the done toast is skipped when the caller shows its own", () => {
+  const said = [];
+  globalThis.ui = { notifications: { info: (m) => said.push(m) } };
+  fx.autoToast({ families: 1, files: 2 }, true);
+  assert.deepEqual(said, []);
+  fx.autoToast({ families: 1, files: 2 }, false);
+  assert.equal(said.length, 1);
+  fx.autoToast(null, false);
+  assert.equal(said.length, 1);
 });
