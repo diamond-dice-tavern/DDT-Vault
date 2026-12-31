@@ -208,6 +208,9 @@ const validPatrol = (p) => isObj(p) && str(p.who) && str(p.id) && Number.isFinit
 /** A journal page is html text, or an image page: { name, image: <file name of the bundle>, caption? }. */
 const validPage = (p) => isObj(p) && typeof p.name === "string" && (typeof p.html === "string" || str(p.image)) && (p.caption == null || typeof p.caption === "string");
 
+/** An item's animated icon flag, when it has one: both paths are "@file:<name>" of the pack's own files. */
+const validIcon = (i, files) => { const ic = i.data?.flags?.[ID]?.icon; return ic === undefined || (isObj(ic) && [ic.animated, ic.still].every((v) => typeof v === "string" && v.startsWith("@file:") && v.slice(6) in files)); };
+
 /** A pack bundle, checked against its catalog entry before anything is fetched or created. */
 export function validBundle(b, pack) {
   if (!isObj(b) || b.schema !== 1 || b.slug !== pack?.slug) return false;
@@ -224,7 +227,7 @@ export function validBundle(b, pack) {
   if (b.delivery != null && !validDelivery(b.delivery)) return false;
   if (b.guide != null && !validGuide(b.guide, { scenes: new Set(b.scenes.map((s) => s?.key)), journals: new Set(b.journal.map((j) => j.key)), actors: new Set(b.actors.map((a) => a.key)) })) return false;
   return b.actors.every((a) => validRecipe(a) || validPcActor(a) || validArtOnly(a)) && b.scenes.every((s) => validScene(s, actorKeys, pageNames, b.files)) && b.scenes.every((s) => typeof s.name === "string" && typeof s.background === "string" && s.background in b.files
-    && Number.isFinite(s.width) && Number.isFinite(s.height)) && b.items.every((i) => isObj(i.data)) && b.journal.every((j) => Array.isArray(j.pages) && j.pages.every(validPage));
+    && Number.isFinite(s.width) && Number.isFinite(s.height)) && b.items.every((i) => isObj(i.data) && validIcon(i, b.files)) && b.journal.every((j) => Array.isArray(j.pages) && j.pages.every(validPage));
 }
 
 /**
@@ -762,7 +765,7 @@ export async function importPack(pack, { fetcher, onProgress, reset = false } = 
   const resolve = (v) => (typeof v === "string" ? (v.startsWith("@file:") ? paths[v.slice(6)] ?? "" : v.startsWith("@item:") ? (ids[v.slice(6)] ? `Item.${ids[v.slice(6)]}` : "") : v)
     : Array.isArray(v) ? v.map(resolve) : isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolve(x)])) : v);
   const itemDoc = async (it) => {
-    const data = { ...resolve(plain(it.data)), folder: await folderOf("Item", it.folder), flags: stamped(it.data.flags, pack.slug, `item:${it.key}`) };
+    const data = { ...resolve(plain(it.data)), folder: await folderOf("Item", it.folder), flags: stamped(resolve(plain(it.data.flags ?? {})), pack.slug, `item:${it.key}`) };
     delete data._id;
     itemData[it.key] = data;
     return data;
@@ -771,6 +774,7 @@ export async function importPack(pack, { fetcher, onProgress, reset = false } = 
     const data = await itemDoc(it), old = game.items.find((d) => mine(d, pack.slug, `item:${it.key}`)), wk = `item:${it.key}`;
     if (old && keep) {
       const { up, w } = refreshed(old, ART.item, data, wprev[wk]);
+      if ("img" in up && data.flags[ID].icon) up[`flags.${ID}.icon`] = data.flags[ID].icon; // a refreshed animated img keeps its still beside it
       if (Object.keys(up).length) await old.update(up);
       wset(wk)(w); ids[it.key] = old.id;
     } else {
