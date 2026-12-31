@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { Collection as FoundryCollection } from "./helpers/foundry-fake.mjs";
 
 const lang = JSON.parse(fs.readFileSync(new URL("../module/lang/en.json", import.meta.url), "utf8"));
 const get = (o, k) => k.split(".").reduce((v, p) => v?.[p], o);
@@ -96,12 +97,8 @@ test("pairsFor: the rendered document's own icons are added to the world map, wh
   assert.equal(icons.pairsFor(null, base), base);
 });
 
-// A Foundry Collection (Map subclass): iterable, has .contents, but no flatMap, map, filter, some, every or find.
-class Collection extends Map {
-  constructor(list = []) { super(list.map((x, i) => [x.id ?? String(i), x])); }
-  [Symbol.iterator]() { return this.values(); } // as Foundry's Collection: values, not entries
-  get contents() { return Array.from(this.values()); }
-}
+// game.items, game.actors and actor.items are Foundry Collections (test/helpers/foundry-fake.mjs): map/filter/find, but no flatMap.
+const Collection = class extends FoundryCollection { constructor(list = []) { super(list.map((x, i) => [x.id ?? String(i), x])); } };
 
 test("worldIconItems: works on Collections that have no array methods (game.items, game.actors, actor.items)", () => {
   const a = item("a.webp", "a-s.webp"), b = item("b.webp", "b-s.webp");
