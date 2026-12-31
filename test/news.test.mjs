@@ -80,3 +80,13 @@ test("the news file is read from the bucket host, which sends the CORS header (t
   assert.equal(news.NEWS_URL, "https://vault.woodlandwilds.com/news.json");
   assert.ok(news.safeUrl(news.NEWS_URL));
 });
+
+test("unseen: a later item from the same day still shows after Seen (6)", () => {
+  const first = news.parseNews({ items: [item({ id: "1", date: "2026-12-20" })] });
+  const seen = news.seenValue(first);
+  assert.deepEqual(news.unseen(first, seen), []);
+  const later = news.parseNews({ items: [item({ id: "2", date: "2026-12-20" }), item({ id: "1", date: "2026-12-20" })] });
+  assert.deepEqual(news.unseen(later, seen).map((i) => i.id), ["2"]);
+  assert.deepEqual(news.unseen(later, "2026-12-19").map((i) => i.id).sort(), ["1", "2"], "an old stored date still works");
+  assert.match(news.seenValue([]), /^\d{4}-\d{2}-\d{2}$/);
+});

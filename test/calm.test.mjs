@@ -61,3 +61,93 @@ test("isTurn: only a started combat's current combatant counts", () => {
 test("every calm string exists in en.json", () => {
   for (const k of ["Name", "Hint", "Animated", "Hover", "Still"]) assert.ok(get(lang, `DDTVAULT.Settings.Calm.${k}`), k);
 });
+
+/* ---------- Foundry side, with stand-ins ---------- */
+
+const handlers = {}, reg = {};
+let getCalls = 0; const calmValue = "still";
+globalThis.Hooks = { once: (n, f) => { handlers["once:" + n] = f; }, on: (n, f) => { handlers[n] = f; } };
+globalThis.game = { ...globalThis.game, combat: null, video: { getVideoSource: (t) => t.video, play: () => Promise.resolve() },
+  settings: { get: (id, k) => { if (k === "calm") { getCalls++; return calmValue; } return "ddt-vault/tokens"; }, register: (id, k, o) => { reg[k] = o; } } };
+const textures = new Map();
+globalThis.foundry = { canvas: { getTexture: (s) => textures.get(s) ?? null, loadTexture: async (s) => { const t = { src: s }; textures.set(s, t); return t; } } };
+globalThis.canvas = { tokens: { placeables: [] } };
+calm.registerCalm();
+handlers["once:init"]();
+
+const flush = () => new Promise((r) => setTimeout(r, 5));
+function mkToken(over = {}) {
+  const t = { id: "t1", destroyed: false, hover: false, controlled: false, texture: { name: "anim" }, mesh: { texture: null },
+    document: { texture: { src: "ddt-vault/tokens/goblin-0123456789.webm" } }, video: { paused: false, pause() { this.paused = true; } }, refits: 0,
+    _refreshMeshSizeAndScale() { this.refits++; }, ...over };
+  t.texture.video = t.video;
+  t.mesh.texture = t.texture;
+  return t;
+}
+
+test("calm mode is cached: refreshToken never reads the setting (4)", async () => {
+  reg.calm.onChange("still");
+  const t = mkToken();
+  getCalls = 0;
+  handlers.refreshToken(t, { refreshMesh: true });
+  handlers.refreshToken(t, { refreshMesh: true });
+  await flush();
+  assert.equal(getCalls, 0);
+});
+
+const GOB = "ddt-vault/tokens/goblin-0123456789.webm", ORC = "ddt-vault/tokens/orc-aabbccddee.webm";
+const png = (webm) => webm.replace(/(\w+)-[0-9a-f]{10}\.webm/, (m, n) => (n === "goblin" ? "goblin-abcdef0123.png" : "orc-1122334455.png"));
+globalThis.foundry.utils = { getRoute: (r) => r };
+globalThis.foundry.applications = { apps: { FilePicker: { implementation: { browse: async () => ({ files: ["ddt-vault/tokens/goblin-0123456789.webm", "ddt-vault/tokens/goblin-abcdef0123.png", "ddt-vault/tokens/orc-aabbccddee.webm", "ddt-vault/tokens/orc-1122334455.png"] }) } } } };
+const setup = async (m) => { reg.calm.onChange(m); await flush(); };
+
+test("still swap uses the paired PNG and re-fits the mesh to its size (3)", async () => {
+  await setup("still");
+  const t = mkToken();
+  handlers.drawToken(t);
+  await flush();
+  assert.equal(t.mesh.texture.src, png(GOB));
+  assert.ok(t.refits > 0, "mesh re-fitted after the swap");
+  assert.equal(t.video.paused, true);
+});
+
+test("a token redrawn with other art drops the old creature's still (1)", async () => {
+  await setup("still");
+  const t = mkToken();
+  handlers.drawToken(t);
+  await flush();
+  assert.equal(t.mesh.texture.src, png(GOB));
+  // Foundry redraws the same Token object when texture.src changes: a fresh mesh, the new art.
+  t.document.texture.src = ORC; t.texture = { name: "anim2", video: t.video }; t.mesh = { texture: t.texture };
+  handlers.drawToken(t);
+  await flush();
+  assert.equal(t.mesh.texture.src, png(ORC));
+});
+
+test("a drag preview is left alone: its video is the original's (2)", async () => {
+  await setup("hover");
+  for (const over of [{ isPreview: true }, { _original: {} }]) {
+    const t = mkToken(over);
+    handlers.drawToken(t);
+    handlers.refreshToken(t, { refreshMesh: true });
+    await flush();
+    assert.equal(t.video.paused, false, JSON.stringify(Object.keys(over)));
+    assert.equal(t.mesh.texture, t.texture);
+  }
+});
+
+test("a token destroyed while its still loads is not touched (5)", async () => {
+  await setup("still");
+  textures.clear();
+  const t = mkToken();
+  const real = globalThis.foundry.canvas.loadTexture;
+  globalThis.foundry.canvas.loadTexture = async (s) => { await flush(); await flush(); return { src: s }; };
+  try {
+    handlers.drawToken(t);
+    await flush();
+    t.destroyed = true;
+    await new Promise((r) => setTimeout(r, 30));
+  } finally { globalThis.foundry.canvas.loadTexture = real; }
+  assert.equal(t.mesh.texture, t.texture, "mesh left as it was");
+  assert.equal(t.refits, 0);
+});

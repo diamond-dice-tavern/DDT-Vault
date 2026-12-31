@@ -32,8 +32,16 @@ export function parseNews(j) {
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, MAX_ITEMS);
 }
 
+const SEEN_IDS = "ids:";
+/** What "seen" stores: the ids of the items shown (an old install may still hold a plain date, which unseen() also reads). */
+export const seenValue = (items) => (items.length ? SEEN_IDS + items.map((i) => i.id).join(",") : new Date().toISOString().slice(0, 10));
+
 /** Items newer than the last visit; with no valid last visit, the newest few. */
 export function unseen(items, lastSeen) {
+  if (typeof lastSeen === "string" && lastSeen.startsWith(SEEN_IDS)) { // ids seen: a later item of the same day still shows
+    const have = new Set(lastSeen.slice(SEEN_IDS.length).split(","));
+    return items.filter((i) => !have.has(i.id));
+  }
   const t = Date.parse(lastSeen);
   if (!lastSeen) return items.slice(0, FIRST_VISIT);
   return Number.isNaN(t) ? items : items.filter((i) => Date.parse(i.date) > t);
@@ -77,7 +85,7 @@ export function currentNews() {
   if (!game.user.isGM || game.settings.get(ID, "newsShow") === false) return "";
   return newsStrip(unseen(filterNews(cache, { patreon: game.settings.get(ID, "newsPatreon") !== false }), game.settings.get(ID, "newsSeen")), { gm: true });
 }
-export const markNewsSeen = () => game.settings.set(ID, "newsSeen", cache[0]?.date ?? new Date().toISOString().slice(0, 10));
+export const markNewsSeen = () => game.settings.set(ID, "newsSeen", seenValue(cache));
 export function registerNews() {
   Hooks.once("init", () => {
     game.settings.register(ID, "newsShow", { name: "DDTVAULT.Settings.News.OptNews", hint: "DDTVAULT.Settings.News.OptNewsHint", scope: "client", config: true, type: Boolean, default: true });

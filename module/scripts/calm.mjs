@@ -50,35 +50,43 @@ export const isTurn = (combat, tokenId) => !!combat?.started && !!tokenId && com
 
 /* ---------- Foundry side ---------- */
 
-const state = new WeakMap(); // token -> { still, tex }
+const state = new WeakMap(); // token -> { src, still, tex }; src is the document texture the entry was made for
 const roots = () => [ART_HOST, `${folder()}/`, `modules/${ID}/`, "ddt-vault/packs/"];
-const mode = () => { try { return game.settings.get(ID, "calm"); } catch { return "animated"; } };
+let calmMode = "animated"; // cached: read once at init and on every change of the setting, not on every refresh
+const mode = () => calmMode;
 let pairs = new Map(), pairsReady;
 const loadPairs = () => (pairsReady ??= Promise.all([loadCatalog().catch(() => []), downloaded().catch(() => new Set())]).then(([c, h]) => { pairs = pairUp(c, h); }));
 const stillFor = (token) => stillOf(token.document?.texture?.src, roots(), pairs);
+const srcOf = (token) => token.document?.texture?.src;
+/** Swap the mesh texture, then re-fit it: a PNG and a WebM may differ in pixel size. */
+const setTexture = (token, tex) => { token.mesh.texture = tex; token._refreshMeshSizeAndScale?.(); };
+const ready = (token) => !token.destroyed && !!token.mesh;
 
 /** Bring one token in line with the mode. Returns at once for tokens that are not ours or when nothing needs to change. */
 async function apply(token) {
+  if (token.isPreview || token._original) return; // a drag preview shares the original's video: never pause it
   const m = mode();
   if (m !== "animated") await loadPairs();
+  if (token.destroyed) return;
   let s = state.get(token);
+  if (s && s.src !== srcOf(token)) { state.delete(token); s = undefined; } // the same Token object was redrawn with other art
   if (!s && m === "animated") return; // nothing was ever swapped on this token
   if (!token.mesh || !token.texture) return;
   const still = s?.still ?? stillFor(token);
   if (!still) return;
-  s ??= { still, tex: null };
+  s ??= { src: srcOf(token), still, tex: null };
   state.set(token, s);
   const play = shouldPlay(m, { hovered: token.hover, controlled: token.controlled, turn: isTurn(game.combat, token.id) });
   const video = game.video.getVideoSource(token.texture);
   if (play) {
-    if (token.mesh.texture !== token.texture) token.mesh.texture = token.texture;
+    if (token.mesh.texture !== token.texture) setTexture(token, token.texture);
     if (video?.paused) Promise.resolve(game.video.play(video, { volume: 0 })).catch(() => {}); // a quick hover-out pauses it again: that abort is harmless
     return;
   }
   video?.pause();
   s.tex ??= foundry.canvas.getTexture(still) ?? await foundry.canvas.loadTexture(still, { fallback: undefined }).catch(() => null);
-  // The token may have changed while the still loaded: apply only if it still should be still.
-  if (s.tex && token.mesh && !shouldPlay(mode(), { hovered: token.hover, controlled: token.controlled, turn: isTurn(game.combat, token.id) })) token.mesh.texture = s.tex;
+  // The token may have been destroyed, redrawn or changed while the still loaded: apply only if it still should be still.
+  if (s.tex && ready(token) && state.get(token) === s && !shouldPlay(mode(), { hovered: token.hover, controlled: token.controlled, turn: isTurn(game.combat, token.id) })) setTexture(token, s.tex);
 }
 
 const all = () => { for (const t of canvas.tokens?.placeables ?? []) apply(t).catch(() => {}); };
@@ -89,11 +97,12 @@ export function registerCalm() {
     game.settings.register(ID, "calm", {
       name: "DDTVAULT.Settings.Calm.Name", hint: "DDTVAULT.Settings.Calm.Hint", scope: "client", config: true, type: String, default: defaultMode(reduced),
       choices: { animated: L("Settings.Calm.Animated"), hover: L("Settings.Calm.Hover"), still: L("Settings.Calm.Still") },
-      onChange: () => all(),
+      onChange: (v) => { calmMode = v; all(); },
     });
+    try { calmMode = game.settings.get(ID, "calm"); } catch { calmMode = "animated"; }
   });
   // Cheap on purpose: every handler returns before doing anything unless the mode is not Animated or the token is already swapped.
-  Hooks.on("drawToken", (t) => { if (mode() !== "animated") apply(t).catch(() => {}); });
+  Hooks.on("drawToken", (t) => { state.delete(t); if (mode() !== "animated") apply(t).catch(() => {}); }); // a redraw starts from a fresh mesh
   Hooks.on("refreshToken", (t, flags) => { if (flags?.refreshMesh && (state.has(t) || mode() !== "animated")) apply(t).catch(() => {}); });
   Hooks.on("hoverToken", (t) => { if (state.has(t)) apply(t).catch(() => {}); });
   Hooks.on("controlToken", (t) => { if (state.has(t)) apply(t).catch(() => {}); });

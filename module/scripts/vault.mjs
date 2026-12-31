@@ -395,6 +395,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const t = e.target;
     if (t.dataset.deck != null || t.dataset.deckArt != null || t.dataset.deckSrc != null) { const r = decksInput(this.state.decks, t, e.type); if (r === "soon") this.#soon(250); else if (r) this.render(); return; }
     if (t.dataset.forge != null) { if (forgeInput(this.state.forge, t, e.type)) this.render(); return; }
+    if (t.tagName === "SELECT" && e.type === "input" && (t.dataset.adv || t.dataset.filter)) return; // a select fires input and change: act on change only
     if (t.dataset.adv) {
       if (t.dataset.adv === "text" && e.type === "change") return; // typing already re-rendered
       saveAdvView({ ...readAdvView(), [t.dataset.adv]: t.value });
