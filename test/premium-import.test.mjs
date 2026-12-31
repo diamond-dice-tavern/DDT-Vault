@@ -26,15 +26,17 @@ function collection(world, name, extra = {}) {
     async createEmbeddedDocuments(type, arr) { const made = arr.map((d) => new Embedded(d)); this[EMBED[type]].push(...made); return made; }
     async deleteEmbeddedDocuments(type, ids) { this[EMBED[type]] = this[EMBED[type]].filter((e) => !ids.includes(e.id)); }
     async updateEmbeddedDocuments(type, ups) { for (const u of ups) { const e = this[EMBED[type]].find((x) => x.id === u._id) ?? (this[EMBED[type]].push(new Embedded({ id: u._id })), this[EMBED[type]].at(-1)); for (const [k, v] of Object.entries(u)) if (k !== "_id") setAt(e, k, structuredClone(v)); } }
+    toObject() { return JSON.parse(JSON.stringify(this)); }
     async getTokenDocument(o) { return { toObject: () => ({ name: this.name, actorId: this.id, width: this.prototypeToken?.width ?? 1, ...o, flags: {} }) }; }
   };
 }
 class Embedded {
   constructor(d) { Object.assign(this, structuredClone(d)); this.id = d.id ?? d._id ?? `e${++seq}`; this.flags ??= {}; }
   getFlag(m, k) { return this.flags?.[m]?.[k]; }
+  toObject() { return JSON.parse(JSON.stringify(this)); }
 }
 
-const world = {}, uploads = [], dirs = new Set();
+const world = {}, uploads = [], dirs = new Set(), store = {};
 const SRD = [
   { _id: "m1", name: "Mage", type: "npc", system: { details: { cr: 6, biography: { public: "", value: "" } }, attributes: { hp: { max: 40 } }, traits: { dr: { value: [] }, size: "med" } },
     img: "icons/mage.webp", prototypeToken: { name: "Mage", width: 1, height: 1, texture: { src: "icons/mage.webp" } }, items: [{ _id: "i1", name: "Fire Bolt", type: "spell" }] },
@@ -57,7 +59,7 @@ const extraPacks = new Map();
 const actorsList = () => Object.assign(world.actors, { contents: world.actors,
   importFromCompendium: async (pk, id, upd = {}) => { const d = await pk.getDocument(id); return Actor.create({ ...d.toObject(), ...upd }); } });
 globalThis.game = { user: { isGM: true }, i18n: { localize: (k) => fmt(k), format: fmt },
-  settings: { get: (_m, k) => (k === "patron" ? { pass } : k === "folder" ? "ddt-vault/tokens" : undefined) },
+  settings: { get: (_m, k) => (k === "patron" ? { pass } : k === "folder" ? "ddt-vault/tokens" : store[k]), set: async (_m, k, v) => { store[k] = structuredClone(v); } },
   packs: new Map([["dnd5e.actors24", srdPack]]), modules: new Map(), get actors() { return actorsList(); },
   get scenes() { return world.scenes; }, get items() { return world.items; }, get journal() { return world.journal; }, get folders() { return world.folders; } };
 globalThis.File = class extends Blob { constructor(parts, name, o) { super(parts, o); this.name = name; } };
@@ -90,7 +92,7 @@ const fetcherFor = (b, calls = []) => async (url, opts) => {
   const body = url.endsWith("bundle-0123456789.json") ? JSON.stringify(b) : url.endsWith(".json") ? JSON.stringify({ srd: "Mage", overrides: { name: "Varrin" } }) : "img";
   return { status: 200, ok: true, blob: async () => new Blob([body]) };
 };
-const reset = () => { for (const k of Object.keys(world)) world[k].length = 0; uploads.length = 0; dirs.clear(); gate = null; pass = "pass-1"; extraPacks.clear(); game.packs = new Map([["dnd5e.actors24", srdPack], ...extraPacks]); };
+const reset = () => { for (const k of Object.keys(world)) world[k].length = 0; for (const k of Object.keys(store)) delete store[k]; uploads.length = 0; dirs.clear(); gate = null; pass = "pass-1"; extraPacks.clear(); game.packs = new Map([["dnd5e.actors24", srdPack], ...extraPacks]); };
 
 test("applyRecipe: name, system patch, trait union, token, own items, no _id; the SRD data is untouched", () => {
   const base = structuredClone(SRD[0]);
@@ -162,7 +164,7 @@ test("the import hints say plainly that importing again resets the imported docu
 test("importPack: files, folders, items, actors, scenes and journal are created and flagged", async () => {
   reset();
   const calls = [], progress = [];
-  const { sources, pregens: _p, ...n } = await pi.importPack(pack, { fetcher: fetcherFor(bundle(), calls), onProgress: (d, t) => progress.push([d, t]) });
+  const { sources, pregens: _p, mode: _m, guide: _g, ...n } = await pi.importPack(pack, { fetcher: fetcherFor(bundle(), calls), onProgress: (d, t) => progress.push([d, t]) });
   assert.deepEqual(sources.map((x) => x.from), ["recipe", "recipe", "recipe"]);
   assert.deepEqual(n, { items: 2, actors: 3, scenes: 1, journal: 1 });
   assert.ok(calls.every((c) => c.auth === "Bearer pass-1"), "every file is fetched with the pass");
@@ -1034,4 +1036,189 @@ test("levels: unknownFields knows the level fields and flags a stray one", () =>
   assert.deepEqual(pi.unknownFields(levelBundle()), []);
   const b = levelBundle(); b.scenes[0].levels[1].colour = 1; b.scenes[0].levels[1].elevation.mid = 1;
   assert.deepEqual(pi.unknownFields(b), ["scenes[0].levels[1].colour", "scenes[0].levels[1].elevation.mid"]);
+});
+
+// ---- Pack guide and delivery (download or stream) ----
+const GFREE = "https://vault.woodlandwilds.com/packs/free/";
+const gPack = { slug: "demo", name: "Demo Pack", tier: 0, rev: "r1", files: { bundle: "t0/packs/demo/bundle-0123456789.json" } };
+/** The demo bundle as a free (tier 0) pack: file keys, guide and delivery, plus one image journal page. */
+const gBundle = () => {
+  const b = bundle(); b.tier = 0;
+  b.files = Object.fromEntries(Object.entries(b.files).map(([n, k]) => [n, k.replace("t1/", "t0/")]));
+  b.delivery = { modes: ["download", "stream"], default: "download" };
+  b.actors[1].overrides.img = "@file:gatekeeper-token"; b.actors[2].overrides.img = "@file:gatekeeper-token";
+  b.journal[0].pages.push({ name: "The map", image: "map-a" });
+  b.guide = { title: "Demo: setup", intro: "<p>Hello</p>", stages: [
+    { id: "read", title: "Read", steps: [{ id: "book", html: "<p>Own the book.</p>", required: true }, { id: "note", html: "<p>n</p>", action: { type: "openJournal", target: "note", label: "Open" } }] },
+    { id: "maps", title: "Maps", steps: [{ id: "gate", html: "<p>g</p>", action: { type: "openScene", target: "gate", label: "Open" } }, { id: "place", html: "<p>p</p>", action: { type: "placeTokens", target: "gate", label: "Place" } },
+      { id: "art", html: "<p>a</p>", action: { type: "applyArt", target: "*", label: "Art" } }, { id: "mode", html: "<p>m</p>", action: { type: "toggleDelivery", target: "bundle", label: "Switch" } }] }] };
+  return b;
+};
+
+test("validBundle: guide and delivery are checked, and unknownFields knows their fields", () => {
+  assert.ok(pi.validBundle(gBundle(), gPack));
+  assert.deepEqual(pi.unknownFields(gBundle()), []);
+  const bad = (edit) => { const b = gBundle(); edit(b); return pi.validBundle(b, gPack); };
+  assert.ok(!bad((b) => { b.delivery = { modes: ["carrier"], default: "carrier" }; }));
+  assert.ok(!bad((b) => { b.guide.stages[1].steps[0].action.target = "nowhere"; }), "an action names a scene of the bundle");
+  assert.ok(!bad((b) => { b.guide.stages[0].steps[1].action.target = "gate"; }), "a journal action names a journal of the bundle");
+  assert.ok(!bad((b) => { b.guide.stages = []; }));
+  const b = gBundle(); b.guide.stages[0].steps[0].colour = "red"; b.delivery.region = "eu"; b.guide.stages[1].steps[0].action.icon = "x";
+  assert.deepEqual(pi.unknownFields(b), ["delivery.region", "guide.stages[0].steps[0].colour", "guide.stages[1].steps[0].action.icon"]);
+});
+
+test("importPack downloads by default and records the guide, delivery, mode and revision for the world", async () => {
+  reset();
+  const n = await pi.importPack(gPack, { fetcher: fetcherFor(gBundle()) });
+  assert.equal(n.mode, "download");
+  assert.equal(uploads.length, 2);
+  const rec = store.packs.demo;
+  assert.equal(rec.mode, "download"); assert.equal(rec.rev, "r1");
+  assert.equal(rec.guide.title, "Demo: setup");
+  assert.deepEqual(rec.delivery, { modes: ["download", "stream"], default: "download" });
+  assert.equal(rec.bundle, "t0/packs/demo/bundle-0123456789.json");
+  assert.equal(world.scenes[0].levels[0].background.src, "ddt-vault/packs/demo/map-a-0123456789.webp");
+});
+
+test("importPack with no guide in the bundle leaves a record without one", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  assert.equal(store.packs.demo.guide ?? null, null);
+  assert.equal(store.packs.demo.mode, "download");
+});
+
+test("importing again keeps the ticked steps that still exist and drops the ones that do not", async () => {
+  reset();
+  await pi.importPack(gPack, { fetcher: fetcherFor(gBundle()) });
+  store.packs.demo.ticks = ["book", "place", "gone"];
+  await pi.importPack(gPack, { fetcher: fetcherFor(gBundle()) });
+  assert.deepEqual(store.packs.demo.ticks, ["book", "place"]);
+});
+
+test("stream: nothing is copied; scenes, actors, items and journal pages point at the Vault; the record says stream", async () => {
+  reset();
+  const calls = [];
+  const n = await pi.importPack(gPack, { delivery: "stream", fetcher: fetcherFor(gBundle(), calls) });
+  assert.equal(n.mode, "stream");
+  assert.equal(uploads.length, 0, "no file is uploaded");
+  assert.equal(dirs.size, 0, "no data folder is made");
+  assert.equal(calls.length, 1, "only the bundle is fetched");
+  const map = `${GFREE}t0/packs/demo/map-a-0123456789.webp`, tok = `${GFREE}t0/packs/demo/gatekeeper-token-0123456789.png`;
+  assert.equal(world.scenes[0].levels[0].background.src, map);
+  const gk = world.actors.find((a) => a.name === "Gatekeeper");
+  assert.equal(gk.img, tok); assert.equal(gk.prototypeToken.texture.src, tok);
+  assert.equal(world.items[0].img, map);
+  assert.equal(world.journal[0].pages.find((p) => p.type === "image").src, map);
+  assert.equal(store.packs.demo.mode, "stream");
+});
+
+test("stream is refused for a premium pack and when the bundle does not offer it: the files are downloaded", async () => {
+  reset();
+  assert.equal((await pi.importPack(pack, { delivery: "stream", fetcher: fetcherFor(bundle()) })).mode, "download", "premium files need the pass");
+  assert.equal(uploads.length, 2);
+  reset();
+  const b = gBundle(); b.delivery = { modes: ["download"], default: "download" };
+  assert.equal((await pi.importPack(gPack, { delivery: "stream", fetcher: fetcherFor(b) })).mode, "download");
+  reset();
+  const c = gBundle(); delete c.delivery;
+  assert.equal((await pi.importPack(gPack, { delivery: "stream", fetcher: fetcherFor(c) })).mode, "download", "no delivery section means download only");
+});
+
+test("importing again uses the mode the world chose last, unless told otherwise", async () => {
+  reset();
+  await pi.importPack(gPack, { delivery: "stream", fetcher: fetcherFor(gBundle()) });
+  assert.equal((await pi.importPack(gPack, { fetcher: fetcherFor(gBundle()) })).mode, "stream");
+  assert.equal(uploads.length, 0);
+  assert.equal((await pi.importPack(gPack, { delivery: "download", fetcher: fetcherFor(gBundle()) })).mode, "download");
+  assert.equal(uploads.length, 2);
+});
+
+test("switchDelivery re-points the pack's documents both ways, copies files when going to download, and leaves the GM's own documents alone", async () => {
+  reset();
+  const f = fetcherFor(gBundle());
+  await pi.importPack(gPack, { delivery: "stream", fetcher: f });
+  const gm = await Actor.create({ name: "GM Own", img: `${GFREE}t0/packs/demo/map-a-0123456789.webp`, prototypeToken: { texture: { src: "mine.webm" } } });
+  const mineScene = await Scene.create({ name: "Mine", levels: [{ _id: "l", background: { src: `${GFREE}t0/packs/demo/map-a-0123456789.webp` } }] });
+  const out = await pi.switchDelivery(gPack, "download", { fetcher: f });
+  assert.equal(out.mode, "download");
+  assert.equal(uploads.length, 2, "the files were copied into the data folder first");
+  const local = "ddt-vault/packs/demo/map-a-0123456789.webp";
+  assert.equal(world.scenes.find((s) => s.name === "Inside the Gate").levels[0].background.src, local);
+  assert.equal(world.actors.find((a) => a.name === "Gatekeeper").img, "ddt-vault/packs/demo/gatekeeper-token-0123456789.png");
+  assert.equal(world.actors.find((a) => a.name === "Gatekeeper").prototypeToken.texture.src, "ddt-vault/packs/demo/gatekeeper-token-0123456789.png");
+  assert.equal(world.items[0].img, local);
+  assert.equal(world.journal[0].pages.find((p) => p.type === "image").src, local);
+  assert.equal(gm.img, `${GFREE}t0/packs/demo/map-a-0123456789.webp`, "an actor the pack did not make is not touched");
+  assert.equal(mineScene.levels[0].background.src, `${GFREE}t0/packs/demo/map-a-0123456789.webp`);
+  assert.equal(store.packs.demo.mode, "download");
+  await pi.switchDelivery(gPack, "stream", { fetcher: f });
+  assert.equal(world.scenes.find((s) => s.name === "Inside the Gate").levels[0].background.src, `${GFREE}t0/packs/demo/map-a-0123456789.webp`);
+  assert.equal(store.packs.demo.mode, "stream");
+  assert.equal(world.scenes.filter((s) => s.name === "Inside the Gate").length, 1, "nothing is duplicated");
+  assert.equal(world.actors.filter((a) => a.name === "Gatekeeper").length, 1);
+});
+
+test("switchDelivery: tokens placed on the scene move with it; a mode the pack does not offer is refused", async () => {
+  reset();
+  const f = fetcherFor(gBundle());
+  await pi.importPack(gPack, { delivery: "stream", fetcher: f });
+  world.scenes[0].tokens[0].texture = { src: `${GFREE}t0/packs/demo/gatekeeper-token-0123456789.png` };
+  await pi.switchDelivery(gPack, "download", { fetcher: f });
+  assert.equal(world.scenes[0].tokens[0].texture.src, "ddt-vault/packs/demo/gatekeeper-token-0123456789.png");
+  const b = gBundle(); b.delivery = { modes: ["download"], default: "download" };
+  await assert.rejects(() => pi.switchDelivery(gPack, "stream", { fetcher: fetcherFor(b) }), /does not offer/);
+  assert.equal(store.packs.demo.mode, "download");
+  await assert.rejects(() => pi.switchDelivery({ ...pack }, "stream", { fetcher: fetcherFor(bundle()) }), /does not offer|free/);
+});
+
+test("placePackTokens puts back only tokens never placed, once, and keeps the GM's moved and deleted ones", async () => {
+  reset();
+  const f = fetcherFor(gBundle());
+  await pi.importPack(gPack, { fetcher: f });
+  const scene = world.scenes[0];
+  assert.equal(await pi.placePackTokens(gPack, "gate", { fetcher: f }), 0, "right after an import everything is placed already");
+  // a token that was never placed (its actor was missing then): not in the placed list, not on the scene
+  scene.tokens = scene.tokens.filter((t) => t.flags["ddt-vault"].source !== "token:gate:1");
+  scene.flags["ddt-vault"].placed = scene.flags["ddt-vault"].placed.filter((id) => id !== "token:gate:1");
+  scene.tokens[0].x = 9999;
+  assert.equal(await pi.placePackTokens(gPack, "gate", { fetcher: f }), 1);
+  assert.equal(scene.tokens.filter((t) => t.flags["ddt-vault"].source === "token:gate:1").length, 1);
+  assert.equal(scene.tokens.find((t) => t.flags["ddt-vault"].source === "token:gate:0").x, 9999);
+  assert.equal(await pi.placePackTokens(gPack, "gate", { fetcher: f }), 0, "and not twice");
+  assert.equal(scene.tokens.length, 4);
+  await assert.rejects(() => pi.placePackTokens(gPack, "nowhere", { fetcher: f }), /no scene/i);
+});
+
+test("placePackTokens needs the scene to be imported first", async () => {
+  reset();
+  await assert.rejects(() => pi.placePackTokens(gPack, "gate", { fetcher: fetcherFor(gBundle()) }), /import/i);
+});
+
+test("applyPackArt puts our art on the GM's own actors of the same name, keeps their stats, counts the rest as missing", async () => {
+  reset();
+  const f = fetcherFor(gBundle());
+  await pi.importPack(gPack, { fetcher: f });
+  const mine = await Actor.create(own("Gatekeeper", 123));
+  const r = await pi.applyPackArt(gPack, "*", { fetcher: f });
+  assert.deepEqual(r.dressed, ["Gatekeeper"]);
+  assert.deepEqual(r.missing.sort(), ["Ward", "skeleton"]);
+  assert.equal(mine.img, "ddt-vault/packs/demo/gatekeeper-token-0123456789.png");
+  assert.equal(mine.system.attributes.hp.max, 123, "their stats are untouched");
+  assert.equal(mine.flags["ddt-vault"].theirs, true);
+  assert.equal(mine.flags["ddt-vault"].previous.img, "own.webp", "their old art is kept so it can be put back");
+  const again = await pi.applyPackArt(gPack, "*", { fetcher: f });
+  assert.equal(again.dressed.length, 1);
+  assert.equal(mine.flags["ddt-vault"].previous.img, "own.webp", "the first record of their art is kept, not overwritten by ours");
+  const one = await pi.applyPackArt(gPack, "ward", { fetcher: f });
+  assert.deepEqual([one.dressed, one.missing], [[], ["Ward"]]);
+  await assert.rejects(() => pi.applyPackArt(gPack, "ghost", { fetcher: f }), /no creature/i);
+});
+
+test("applyPackArt uses the Vault addresses when the pack streams", async () => {
+  reset();
+  const f = fetcherFor(gBundle());
+  await pi.importPack(gPack, { delivery: "stream", fetcher: f });
+  const mine = await Actor.create(own("Gatekeeper"));
+  await pi.applyPackArt(gPack, "*", { fetcher: f });
+  assert.equal(mine.img, `${GFREE}t0/packs/demo/gatekeeper-token-0123456789.png`);
 });
