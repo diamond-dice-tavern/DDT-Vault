@@ -1068,6 +1068,9 @@ test("validBundle: guide and delivery are checked, and unknownFields knows their
   assert.deepEqual(pi.unknownFields(b), ["delivery.region", "guide.stages[0].steps[0].colour", "guide.stages[1].steps[0].action.icon"]);
 });
 
+/** A world an older Vault left in stream mode: imported, then re-pointed to the Vault's addresses. */
+const streamed = async (f) => { await pi.importPack(gPack, { fetcher: f }); await pi.switchDelivery(gPack, "stream", { fetcher: f }); };
+
 test("importPack downloads by default and records the guide, delivery, mode and revision for the world", async () => {
   reset();
   const n = await pi.importPack(gPack, { fetcher: fetcherFor(gBundle()) });
@@ -1119,48 +1122,32 @@ test("the packs world setting stays small: a large guide is not copied into it, 
   await assert.rejects(() => gd.saveRecord("demo", { guide: b.guide }), /guide/, "saveRecord refuses guide text");
 });
 
-test("stream: nothing is copied; scenes, actors, items and journal pages point at the Vault; the record says stream", async () => {
+test("packs are download only: a requested stream and a bundle's stream offer are ignored", async () => {
   reset();
-  const calls = [];
-  const n = await pi.importPack(gPack, { delivery: "stream", fetcher: fetcherFor(gBundle(), calls) });
-  assert.equal(n.mode, "stream");
-  assert.equal(uploads.length, 0, "no file is uploaded");
-  assert.equal(dirs.size, 0, "no data folder is made");
-  assert.equal(calls.length, 1, "only the bundle is fetched");
-  const map = `${GFREE}t0/packs/demo/map-a-0123456789.webp`, tok = `${GFREE}t0/packs/demo/gatekeeper-token-0123456789.png`;
-  assert.equal(world.scenes[0].levels[0].background.src, map);
-  const gk = world.actors.find((a) => a.name === "Gatekeeper");
-  assert.equal(gk.img, tok); assert.equal(gk.prototypeToken.texture.src, tok);
-  assert.equal(world.items[0].img, map);
-  assert.equal(world.journal[0].pages.find((p) => p.type === "image").src, map);
+  assert.equal((await pi.importPack(gPack, { delivery: "stream", fetcher: fetcherFor(gBundle()) })).mode, "download");
+  assert.equal(uploads.length, 2, "files copied into the data folder");
+  assert.equal(world.scenes[0].levels[0].background.src, "ddt-vault/packs/demo/map-a-0123456789.webp");
+  assert.equal(store.packs.demo.mode, "download");
+  assert.equal((await pi.importPack(gPack, { fetcher: fetcherFor(gBundle()) })).mode, "download");
+  reset();
+  assert.equal((await pi.importPack(pack, { delivery: "stream", fetcher: fetcherFor(bundle()) })).mode, "download");
+});
+
+test("a world an older Vault set to stream is switched to download on its next Update, art refreshed", async () => {
+  reset();
+  const f = fetcherFor(gBundle());
+  await streamed(f);
   assert.equal(store.packs.demo.mode, "stream");
-});
-
-test("stream is refused for a premium pack and when the bundle does not offer it: the files are downloaded", async () => {
-  reset();
-  assert.equal((await pi.importPack(pack, { delivery: "stream", fetcher: fetcherFor(bundle()) })).mode, "download", "premium files need the pass");
-  assert.equal(uploads.length, 2);
-  reset();
-  const b = gBundle(); b.delivery = { modes: ["download"], default: "download" };
-  assert.equal((await pi.importPack(gPack, { delivery: "stream", fetcher: fetcherFor(b) })).mode, "download");
-  reset();
-  const c = gBundle(); delete c.delivery;
-  assert.equal((await pi.importPack(gPack, { delivery: "stream", fetcher: fetcherFor(c) })).mode, "download", "no delivery section means download only");
-});
-
-test("importing again uses the mode the world chose last, unless told otherwise", async () => {
-  reset();
-  await pi.importPack(gPack, { delivery: "stream", fetcher: fetcherFor(gBundle()) });
-  assert.equal((await pi.importPack(gPack, { fetcher: fetcherFor(gBundle()) })).mode, "stream");
-  assert.equal(uploads.length, 0);
-  assert.equal((await pi.importPack(gPack, { delivery: "download", fetcher: fetcherFor(gBundle()) })).mode, "download");
-  assert.equal(uploads.length, 2);
+  const n = await pi.importPack(gPack, { fetcher: f });
+  assert.equal(n.mode, "download"); assert.equal(store.packs.demo.mode, "download");
+  assert.equal(world.actors.find((a) => a.name === "Gatekeeper").img, "ddt-vault/packs/demo/gatekeeper-token-0123456789.png");
+  assert.equal(world.scenes[0].levels[0].background.src, "ddt-vault/packs/demo/map-a-0123456789.webp");
 });
 
 test("switchDelivery re-points the pack's documents both ways, copies files when going to download, and leaves the GM's own documents alone", async () => {
   reset();
   const f = fetcherFor(gBundle());
-  await pi.importPack(gPack, { delivery: "stream", fetcher: f });
+  await streamed(f);
   const gm = await Actor.create({ name: "GM Own", img: `${GFREE}t0/packs/demo/map-a-0123456789.webp`, prototypeToken: { texture: { src: "mine.webm" } } });
   const mineScene = await Scene.create({ name: "Mine", levels: [{ _id: "l", background: { src: `${GFREE}t0/packs/demo/map-a-0123456789.webp` } }] });
   const out = await pi.switchDelivery(gPack, "download", { fetcher: f });
@@ -1185,7 +1172,7 @@ test("switchDelivery re-points the pack's documents both ways, copies files when
 test("switchDelivery: tokens placed on the scene move with it; a mode the pack does not offer is refused", async () => {
   reset();
   const f = fetcherFor(gBundle());
-  await pi.importPack(gPack, { delivery: "stream", fetcher: f });
+  await streamed(f);
   world.scenes[0].tokens[0].texture = { src: `${GFREE}t0/packs/demo/gatekeeper-token-0123456789.png` };
   await pi.switchDelivery(gPack, "download", { fetcher: f });
   assert.equal(world.scenes[0].tokens[0].texture.src, "ddt-vault/packs/demo/gatekeeper-token-0123456789.png");
@@ -1198,13 +1185,13 @@ test("switchDelivery: tokens placed on the scene move with it; a mode the pack d
 test("switchDelivery also re-points tokens of the pack's actors on the GM's own scenes, and only those", async () => {
   reset();
   const f = fetcherFor(gBundle());
-  await pi.importPack(gPack, { delivery: "stream", fetcher: f });
+  await streamed(f);
   const gk = world.actors.find((a) => a.name === "Gatekeeper"), gm = await Actor.create({ name: "GM Own" });
-  const streamed = `${GFREE}t0/packs/demo/gatekeeper-token-0123456789.png`;
-  const mine = await Scene.create({ name: "Mine", tokens: [{ id: "t1", actorId: gk.id, texture: { src: streamed } }, { id: "t2", actorId: gm.id, texture: { src: streamed } }] });
+  const streamedSrc = `${GFREE}t0/packs/demo/gatekeeper-token-0123456789.png`;
+  const mine = await Scene.create({ name: "Mine", tokens: [{ id: "t1", actorId: gk.id, texture: { src: streamedSrc } }, { id: "t2", actorId: gm.id, texture: { src: streamedSrc } }] });
   await pi.switchDelivery(gPack, "download", { fetcher: f });
   assert.equal(mine.tokens.find((t) => t.id === "t1").texture.src, "ddt-vault/packs/demo/gatekeeper-token-0123456789.png");
-  assert.equal(mine.tokens.find((t) => t.id === "t2").texture.src, streamed, "a token of the GM's own actor is left alone");
+  assert.equal(mine.tokens.find((t) => t.id === "t2").texture.src, streamedSrc, "a token of the GM's own actor is left alone");
 });
 
 test("placePackTokens puts back only tokens never placed, once, and keeps the GM's moved and deleted ones", async () => {
@@ -1250,10 +1237,10 @@ test("applyPackArt puts our art on the GM's own actors of the same name, keeps t
   await assert.rejects(() => pi.applyPackArt(gPack, "ghost", { fetcher: f }), /no creature/i);
 });
 
-test("applyPackArt uses the Vault addresses when the pack streams", async () => {
+test("applyPackArt uses the Vault addresses for a world still in stream mode", async () => {
   reset();
   const f = fetcherFor(gBundle());
-  await pi.importPack(gPack, { delivery: "stream", fetcher: f });
+  await streamed(f);
   const mine = await Actor.create(own("Gatekeeper"));
   await pi.applyPackArt(gPack, "*", { fetcher: f });
   assert.equal(mine.img, `${GFREE}t0/packs/demo/gatekeeper-token-0123456789.png`);
@@ -1512,4 +1499,84 @@ test("Update on a world with no written-values record (older import) changes not
   const gk = world.actors.find((a) => a.name === "Gatekeeper"); gk.system.attributes.hp.max = 99;
   await pi.importPack(p2, { fetcher: fetch2(keepBundle(true)) });
   assert.equal(gk.system.attributes.hp.max, 99); assert.ok(world.actors.some((a) => a.name === "Newbie"));
+});
+
+// ---- review fixes for Update (keep the GM's edits) ----
+test("Update record: page bodies are kept as short hashes (150 long pages stay small), edited and unedited pages are still told apart", async () => {
+  reset();
+  const big = (rev) => { const b = keepBundle(rev); b.journal[0].pages = Array.from({ length: 150 }, (_, i) => ({ name: `P${i}`, html: `<p>${(rev ? "v2 " : "v1 ") + "lorem ipsum ".repeat(300)}${i}</p>` })); return b; };
+  await pi.importPack(pack, { fetcher: fetcherFor(big(false)) });
+  assert.ok(JSON.stringify(store.packs.demo.written).length < 15000, `written record is ${JSON.stringify(store.packs.demo.written).length} bytes`);
+  assert.ok(!JSON.stringify(store.packs.demo.written).includes("lorem"));
+  world.journal[0].pages.find((p) => p.name === "P7").text.content = "<p>GM</p>";
+  await pi.importPack(p2, { fetcher: fetch2(big(true)) });
+  assert.equal(world.journal[0].pages.find((p) => p.name === "P7").text.content, "<p>GM</p>", "edited page stays");
+  assert.ok(world.journal[0].pages.find((p) => p.name === "P8").text.content.startsWith("<p>v2 "), "unedited page refreshed");
+  assert.ok(JSON.stringify(store.packs.demo.written).length < 15000);
+});
+
+const doorBundle = (rev2) => {
+  const b = keepBundle(rev2);
+  b.scenes[0].walls = [{ c: [0, 0, 100, 0], door: 1, ds: 0 }, { c: [0, 10, 100, 10], door: 1, ds: 0 }, { c: [0, 20, 100, 20] }];
+  b.scenes[0].lights = [{ x: 10, y: 20, config: { dim: 5 } }, { x: 30, y: 40, config: { dim: 5 } }];
+  if (rev2) b.scenes[0].walls[1].c = [0, 11, 100, 11]; // moved by a fix: no carry-over
+  return b;
+};
+test("Update rebuilds walls and lights but keeps door states and light switches at the same coordinates", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(doorBundle(false)) });
+  const sc = world.scenes[0];
+  sc.walls.find((w) => w.c[1] === 25).ds = 2; // locked
+  sc.walls.find((w) => w.c[1] === 35).ds = 1; // open, but this door moves in rev 2
+  sc.lights.find((l) => l.x === 60).hidden = true;
+  const oldIds = sc.walls.map((w) => w.id);
+  await pi.importPack(p2, { fetcher: fetch2(doorBundle(true)) });
+  assert.equal(sc.walls.length, 3); assert.ok(sc.walls.every((w) => !oldIds.includes(w.id)), "rebuilt");
+  assert.equal(sc.walls.find((w) => w.c[1] === 25).ds, 2, "locked door stays locked");
+  assert.equal(sc.walls.find((w) => w.c[1] === 36).ds, 0, "a door that moved takes the pack's state");
+  assert.equal(sc.lights.find((l) => l.x === 60).hidden, true); assert.ok(!sc.lights.find((l) => l.x === 80).hidden);
+  await pi.importPack(p2, { fetcher: fetch2(doorBundle(true)), reset: true });
+  assert.equal(sc.walls.find((w) => w.c[1] === 25).ds, 0, "Reset to ours is the full rebuild");
+});
+
+test("switchDelivery repoints the stored baseline so an Update still refreshes untouched art afterwards", async () => {
+  reset();
+  const f = fetcherFor(gBundle());
+  await streamed(f);
+  await pi.switchDelivery(gPack, "download", { fetcher: f });
+  const w = JSON.stringify(store.packs.demo.written);
+  assert.ok(w.includes("ddt-vault/packs/demo/") && !w.includes(GFREE), "baseline now names the local copies");
+  const gk = world.actors.find((a) => a.name === "Gatekeeper"), before = gk.img;
+  const g2 = gBundle(); g2.files = { ...g2.files, "gatekeeper-token": "t0/packs/demo/gatekeeper-token-9999999999.png" };
+  const gp2 = { ...gPack, rev: "r2", files: { ...gPack.files, bundle: "t0/packs/demo/bundle-9999999999.json" } };
+  const f2 = async (url, o) => (url.endsWith("bundle-9999999999.json") ? { status: 200, ok: true, blob: async () => new Blob([JSON.stringify(g2)]) } : f(url, o));
+  await pi.importPack(gp2, { fetcher: f2 });
+  assert.notEqual(gk.img, before); assert.ok(gk.img.includes("9999999999"), "art refreshed after the switch");
+});
+
+test("first Update on an older record (no written): nothing overwritten, baseline seeded, the next Update refreshes; no page the GM deleted comes back", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(keepBundle()) });
+  delete store.packs.demo.written;
+  const gk = world.actors.find((a) => a.name === "Gatekeeper"), ward = world.actors.find((a) => a.name === "Ward"), j = world.journal[0];
+  gk.img = "mine.webp"; j.pages = j.pages.filter((p) => p.name !== "Other");
+  const first = await pi.importPack(p2, { fetcher: fetch2(keepBundle(true)) });
+  assert.equal(first.baselineSeeded, true);
+  assert.equal(gk.img, "mine.webp"); assert.equal(ward.img, "ddt-vault/packs/demo/map-a-0123456789.webp", "no overwrite on the seeding run");
+  assert.ok(store.packs.demo.written["actor:ward"], "baseline seeded");
+  assert.ok(!j.pages.some((p) => p.name === "Other"), "a deleted page is not re-added without a baseline");
+  assert.ok(get(lang, "Import.FirstUpdate") || lang.DDTVault?.Import?.FirstUpdate || JSON.stringify(lang).includes("First update after upgrading"));
+  gk.img = "mine2.webp"; // an edit made after the baseline exists
+  const p3 = { ...p2, rev: "r3", files: { ...p2.files, bundle: "t1/packs/demo/bundle-8888888888.json" } };
+  const b3 = keepBundle(true); for (const k of Object.keys(b3.files)) b3.files[k] = b3.files[k].replace("9999999999", "8888888888");
+  const second = await pi.importPack(p3, { fetcher: async (u, o) => (u.endsWith("bundle-8888888888.json") ? { status: 200, ok: true, blob: async () => new Blob([JSON.stringify(b3)]) } : fetch2(keepBundle(true))(u, o)) });
+  assert.equal(second.baselineSeeded, undefined);
+  assert.ok(ward.img.includes("8888888888"), "art refresh works from the second update");
+  assert.equal(gk.img, "mine2.webp");
+});
+
+test("Update and Reset texts say plainly what is refreshed and what is kept", () => {
+  const all = JSON.stringify(lang);
+  assert.match(all, /refreshes the pack's walls, lights and roofs \(doors you opened or locked stay as they are\)/);
+  assert.match(all, /puts the pack's walls, lights and roofs back as we made them/);
 });

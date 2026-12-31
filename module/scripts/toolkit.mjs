@@ -5,7 +5,6 @@
  */
 import { ID, L, esc } from "./catalog.mjs";
 import { FREE_BASE } from "./patron.mjs";
-import { MODES, validDelivery } from "./guide-data.mjs";
 
 const SITE = "https://tavern.woodlandwilds.com";
 export const GUIDE_LINKS = [
@@ -79,18 +78,8 @@ export function sortPacks(packs = []) {
   return [...packs].sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.name.localeCompare(b.name));
 }
 
-/**
- * How a pack's art reaches the world, as the card shows it: { modes, mode }. An installed pack shows what its world
- * uses; a new one the GM's pending choice, else the pack's own default (download). A free pack whose index entry does not
- * say offers both; the import itself falls back to download when its bundle does not offer streaming.
- */
-export function deliveryChoice(pack, record, pending) {
-  // An imported pack offers only what its bundle offered (a record without delivery came from a download-only bundle).
-  const modes = record ? (validDelivery(record.delivery) ? record.delivery.modes : ["download"])
-    : validDelivery(pack.delivery) ? pack.delivery.modes : pack.tier === 0 ? MODES : ["download"];
-  const wanted = record?.mode ?? pending ?? (validDelivery(pack.delivery) ? pack.delivery.default : "download");
-  return { modes, mode: modes.includes(wanted) ? wanted : "download" };
-}
+/** Packs are download only: the art is always copied into the world's data folder, so the card offers no choice. */
+export function deliveryChoice() { return { modes: ["download"], mode: "download" }; }
 
 /**
  * The pregenerated heroes one imported pack made (a row's Assign players offers only these). recorded: the actor ids the
@@ -99,7 +88,7 @@ export function deliveryChoice(pack, record, pending) {
 export const packPregenIds = (actors, _slug, recorded) => (Array.isArray(recorded) ? actors.filter((a) => recorded.includes(a.id)).map((a) => a.id) : []);
 
 /** The "Adventures" library: one row per pack of the free index. Optional fields: category, description, sizeMB, order, pregens, delivery. records: the world's pack records (guide, mode); delivery: pending choices by slug. */
-export function adventuresSection({ packs = [], folders = [], busy = "", busySlug = null, lmop = false, records = {}, delivery = {} } = {}) {
+export function adventuresSection({ packs = [], folders = [], busy = "", busySlug = null, lmop = false, records = {} } = {}) {
   const rows = sortPacks(packs).map((p) => {
     const st = packState(p, folders, busySlug === p.slug ? busy : busy && !busySlug ? busy : "");
     const done = st.mode === "again" || st.mode === "update";
@@ -108,17 +97,14 @@ export function adventuresSection({ packs = [], folders = [], busy = "", busySlu
     const state = done ? (st.mode === "update" ? L("Toolkit.Adventures.StateUpdate") : L("Toolkit.Adventures.StateIn", { rev: p.rev })) : L("Toolkit.Adventures.StateNot");
     const size = Number.isFinite(p.sizeMB) ? L("Toolkit.Adventures.Size", { mb: p.sizeMB }) : "";
     const label = st.text ?? L(st.label);
-    const rec = done ? records[p.slug] : null, dl = deliveryChoice(p, rec, delivery[p.slug]), working = st.mode === "busy";
-    const pick = dl.modes.length > 1 ? `<label class="ddt-vault-tk-delivery"><span>${esc(L("Delivery.Label"))}</span>
-          <select data-delivery="${esc(p.slug)}" aria-label="${esc(L("Toolkit.Adventures.DeliveryLabel", { name: p.name }))}" aria-describedby="ddt-tk-dl-${esc(p.slug)}"${working ? " disabled" : ""}>${dl.modes.map((m) => `<option value="${m}"${m === dl.mode ? " selected" : ""}>${esc(L(`Delivery.${m}`))}</option>`).join("")}</select></label>
-          <p class="ddt-vault-tk-gate" id="ddt-tk-dl-${esc(p.slug)}">${esc(L(`Delivery.${dl.mode}Hint`))}</p>` : "";
+    const rec = done ? records[p.slug] : null;
     return `<li class="ddt-vault-tk-adv" data-state="${st.mode}">
       <span class="ddt-vault-tk-adv-art">${thumb}</span>
       <div class="ddt-vault-tk-adv-body">
         <h4 id="ddt-tk-adv-${esc(p.slug)}">${esc(p.name)}</h4>
         <p class="ddt-vault-tk-gate">${[cat, size, state].filter(Boolean).map(esc).join(" \u00b7 ")}</p>
         ${p.description ? `<p>${esc(p.description)}</p>` : ""}
-        ${pick}
+        
         ${typeof p.notice === "string" && p.notice ? `<p class="ddt-vault-tk-notice">${esc(p.notice)}</p>` : ""}
       </div>
       <div class="ddt-vault-tk-adv-act">

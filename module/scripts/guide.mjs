@@ -13,7 +13,6 @@ export function guideHtml(record, { busy = false } = {}) {
   if (!guide && record?.guideBad) return `<div class="ddt-pg"><p class="hint" role="alert">${esc(L("Guide.Bad", { name: "" }))}</p></div>`;
   if (!guide) return `<div class="ddt-pg"><p class="hint">${esc(L("Guide.NoRecord", { name: "" }))}</p></div>`;
   const ticks = new Set(record.ticks ?? []), p = progress(guide, record.ticks), off = busy ? " disabled" : "";
-  const modes = record.delivery?.modes ?? [];
   const left = p.required - p.requiredDone;
   const stages = guide.stages.map((st) => `<section class="ddt-pg-stage" aria-labelledby="ddt-pg-${esc(st.id)}"><h3 id="ddt-pg-${esc(st.id)}">${esc(st.title)}</h3>
     <ol class="ddt-pg-steps">${st.steps.map((s, i) => {
@@ -26,7 +25,7 @@ export function guideHtml(record, { busy = false } = {}) {
   }).join("")}</ol></section>`).join("");
   return `<div class="ddt-pg">
     <header><h2>${esc(guide.title)}</h2>
-      <p class="ddt-pg-prog" aria-live="polite">${esc(L("Guide.Progress", { done: p.done, total: p.total }))}${p.required ? ` \u00b7 ${esc(L(left ? "Guide.RequiredLeft" : "Guide.RequiredDone", { count: left }))}` : ""}${modes.length > 1 && record.mode ? ` \u00b7 ${esc(L("Delivery.Current", { mode: L(`Delivery.${record.mode}`) }))}` : ""}</p>
+      <p class="ddt-pg-prog" aria-live="polite">${esc(L("Guide.Progress", { done: p.done, total: p.total }))}${p.required ? ` \u00b7 ${esc(L(left ? "Guide.RequiredLeft" : "Guide.RequiredDone", { count: left }))}` : ""}</p>
       <div class="ddt-pg-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${p.total}" aria-valuenow="${p.done}" aria-label="${esc(L("Guide.Progress", { done: p.done, total: p.total }))}"><span style="width:${p.total ? Math.round((p.done / p.total) * 100) : 0}%"></span></div>
     </header>
     ${guide.intro ? `<div class="ddt-pg-intro">${cleanHtml(guide.intro)}</div>` : ""}${stages}</div>`;
@@ -65,12 +64,7 @@ export async function runAction(action, { slug, deps }) {
       if (!ids.length) return notify.warn(L("Guide.NoPregens"));
       return deps.openAssign({ actorIds: ids });
     }
-    case "toggleDelivery": {
-      const rec = deps.getRecord(slug), next = (rec?.mode ?? "download") === "stream" ? "download" : "stream";
-      if (!rec?.delivery?.modes?.includes(next)) return notify.warn(L("Guide.NoMode", { name, mode: L(`Delivery.${next}`) }));
-      const r = await deps.switchDelivery(pack, next);
-      return notify.info(L("Guide.Switched", { name, mode: L(`Delivery.${r.mode}`), count: r.changed }));
-    }
+    case "toggleDelivery": return notify.warn(L("Guide.NotAvailable")); // packs are download only; an older guide may still carry this step
     default: return notify.warn(L("Guide.NeedsNewer"));
   }
 }

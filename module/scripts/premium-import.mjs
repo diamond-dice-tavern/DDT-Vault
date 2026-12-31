@@ -373,6 +373,14 @@ const pcContext = (name, ctx) => ({
 const ART = { actor: ["name", "img", "prototypeToken.texture.src"], item: ["name", "img"], scene: ["name"] };
 const dig = (o, path) => path.split(".").reduce((v, k) => v?.[k], o);
 const pick = (o, fields) => Object.fromEntries(fields.map((f) => [f, dig(o, f)]).filter(([, v]) => v !== undefined));
+/** A short content hash (53-bit, hex) so the world setting keeps a fingerprint of a page, never its text. */
+export function hashText(str) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+}
 /** keep mode: { up } is what to write on `doc`, { w } the values now known to be ours. No baseline (older import): nothing is written. */
 function refreshed(doc, fields, want, prev) {
   if (!prev) return { up: {}, w: undefined };
@@ -386,7 +394,7 @@ function refreshed(doc, fields, want, prev) {
   return { up, w };
 }
 
-async function makeActor(data, { pack, source, rev, pregen, recorded = null, keep = false, prev, written }) {
+async function makeActor(data, { pack, source, rev, pregen, recorded = null, keep = false, prev, written, seed = false }) {
   const flags = { ...(data.flags ?? {}), [ID]: { ...(data.flags?.[ID] ?? {}), ...stamp(pack, source, rev)[ID], ...(pregen ? { pregen: true } : {}) } };
   // A pregen is always made new here: one this pack recorded was kept before this point, and any other actor with its flags
   // (an owner can set them) is never rebuilt in place.
@@ -397,6 +405,7 @@ async function makeActor(data, { pack, source, rev, pregen, recorded = null, kee
   const ok = (a) => (pack == null ? true : recorded ? recorded.includes(a.id) : safeToAdopt(a));
   const old = pregen ? null : game.actors.find((a) => mine(a, pack, source) && !a.flags?.[ID]?.theirs && ok(a));
   if (!old) { const made = await Actor.create({ ...data, flags }); written?.(pick(data, ART.actor)); return made; }
+  if (keep && !prev && seed) { written?.(pick(old, ART.actor)); return old; } // first Update after an older import: the current values become the baseline, nothing is overwritten
   if (keep) { // Update: the GM's actor keeps its stats, items, name, biography and ownership; only art it still has as we wrote it is refreshed
     const { up, w } = refreshed(old, ART.actor, data, prev);
     if (Object.keys(up).length) await old.update(up);
@@ -535,7 +544,7 @@ async function placeSceneTokens(scene, def, { pack, actorOf, dispositionFor = ()
 }
 
 async function makeScene(def, ctx) {
-  const { pack, folder, paths, actorOf, dispositionFor, pages = {}, keep = false, prev, written } = ctx, source = `scene:${def.key}`, bg = paths[def.background];
+  const { pack, folder, paths, actorOf, dispositionFor, pages = {}, keep = false, seed = false, prev, written } = ctx, source = `scene:${def.key}`, bg = paths[def.background];
   const tag = { [ID]: { pack, source } };
   let scene = game.scenes.find((s) => mine(s, pack, source));
   const fields = { name: def.name, folder, width: def.width, height: def.height, padding: 0.25, navigation: false, tokenVision: true, fog: { mode: 1 },
@@ -554,6 +563,7 @@ async function makeScene(def, ctx) {
     // Update: the scene's name and each level's picture are refreshed only while the GM has not changed them; darkness, grid and
     // the GM's own levels stay. The pack's own walls, lights, tiles, regions and pins below are pack geometry and are still replaced;
     // tokens are never touched.
+    const seeding = !prev && seed; // older import: today's name and pictures become the baseline; nothing is overwritten this run
     const { up, w } = refreshed(scene, ART.scene, { name: def.name }, prev && { name: prev.name });
     if (Object.keys(up).length) await scene.update(up);
     const rows = defs.length ? defs.map(levelData) : [{ _id: FLOOR_LEVEL, background: { src: bg } }], have = new Set((scene.levels ?? []).map((l) => l.id));
@@ -562,12 +572,14 @@ async function makeScene(def, ctx) {
     const bgs = { ...(prev?.bg ?? {}) }, ups = [];
     for (const r of rows.filter((x) => have.has(x._id))) {
       const cur = (scene.levels ?? []).find((l) => l.id === r._id)?.background?.src;
-      if (prev?.bg && cur === prev.bg[r._id]) { bgs[r._id] = r.background.src; if (cur !== r.background.src) ups.push({ _id: r._id, background: { src: r.background.src } }); }
+      if (seeding) bgs[r._id] = cur;
+      else if (prev?.bg && cur === prev.bg[r._id]) { bgs[r._id] = r.background.src; if (cur !== r.background.src) ups.push({ _id: r._id, background: { src: r.background.src } }); }
     }
     if (ups.length) await scene.updateEmbeddedDocuments("Level", ups);
     const fresh = rows.filter((r) => !have.has(r._id));
     if (fresh.length) { await scene.createEmbeddedDocuments("Level", fresh); for (const r of fresh) bgs[r._id] = r.background.src; }
     if (prev) written?.({ name: w.name, bg: bgs });
+    else if (seeding) written?.({ name: scene.name, bg: bgs });
   } else {
     await scene.update({ name: def.name, "environment.darknessLevel": fields.environment.darknessLevel });
     written?.({ name: def.name, bg: Object.fromEntries((defs.length ? defs.map(levelData) : [{ _id: FLOOR_LEVEL, background: { src: bg } }]).map((l) => [l._id, l.background.src])) });
@@ -585,6 +597,13 @@ async function makeScene(def, ctx) {
   }
   // Walls, lights and wake regions are ours to replace; tokens the GM moved or deleted are left alone.
   const ours = (d) => d.flags?.[ID]?.pack === pack;
+  // An Update rebuilds this geometry (that is how a fix reaches a world) but keeps the live play state: a door's open/closed/locked
+  // state for a wall at the same coordinates, and whether a light at the same spot is switched off.
+  const doorState = new Map(), lightState = new Map();
+  if (keep) {
+    for (const w of scene.walls.filter(ours)) if (w.door && w.ds) doorState.set(w.c.join(","), w.ds);
+    for (const l of scene.lights.filter(ours)) lightState.set(`${l.x},${l.y}`, !!l.hidden);
+  }
   await scene.deleteEmbeddedDocuments("Wall", scene.walls.filter(ours).map((w) => w.id));
   await scene.deleteEmbeddedDocuments("AmbientLight", scene.lights.filter(ours).map((l) => l.id));
   await scene.deleteEmbeddedDocuments("Region", scene.regions.filter(ours).map((r) => r.id));
@@ -593,7 +612,7 @@ async function makeScene(def, ctx) {
   // Roofs are replaced like walls: a tile the GM moved goes back; the GM's own tiles (no pack flag) stay.
   await scene.deleteEmbeddedDocuments("Tile", (scene.tiles ?? []).filter(ours).map((t) => t.id));
   const { sceneX: dx, sceneY: dy } = scene.dimensions ?? { sceneX: 0, sceneY: 0 };
-  await scene.createEmbeddedDocuments("Wall", (def.walls ?? []).map((w) => ({ ...w, c: [w.c[0] + dx, w.c[1] + dy, w.c[2] + dx, w.c[3] + dy], flags: tag })));
+  await scene.createEmbeddedDocuments("Wall", (def.walls ?? []).map((w) => ({ ...w, c: [w.c[0] + dx, w.c[1] + dy, w.c[2] + dx, w.c[3] + dy], flags: tag, ...(doorState.has([w.c[0] + dx, w.c[1] + dy, w.c[2] + dx, w.c[3] + dy].join(",")) && w.door ? { ds: doorState.get([w.c[0] + dx, w.c[1] + dy, w.c[2] + dx, w.c[3] + dy].join(",")) } : {}) })));
   // v14 draws a tile around texture.anchorX/Y (default 0.5, the centre): 0 makes x, y the top-left corner.
   await scene.createEmbeddedDocuments("Tile", (def.tiles ?? []).filter((t) => paths[t.file]).map((t) => ({ texture: { src: paths[t.file], anchorX: 0, anchorY: 0 }, x: t.x + dx, y: t.y + dy, width: t.w, height: t.h,
     elevation: t.elevation ?? 10, occlusion: { modes: t.occlusion?.modes ?? [1], alpha: t.occlusion?.alpha ?? 0 }, restrictions: { light: t.restrictions?.light ?? false, weather: t.restrictions?.weather ?? true },
@@ -603,7 +622,7 @@ async function makeScene(def, ctx) {
   // is drawing the scene that was just made (Foundry draws a new scene when it is the viewed one, e.g. after the previous
   // scene's draw was interrupted). The lights are created with their final data and the error is harmless: the next draw
   // is clean. Not reproducible without a live world, and we never activate or view the scenes, so nothing here avoids it.
-  await scene.createEmbeddedDocuments("AmbientLight", (def.lights ?? []).map((l) => ({ ...l, x: l.x + dx, y: l.y + dy, flags: tag })));
+  await scene.createEmbeddedDocuments("AmbientLight", (def.lights ?? []).map((l) => ({ ...l, x: l.x + dx, y: l.y + dy, flags: tag, ...(lightState.has(`${l.x + dx},${l.y + dy}`) ? { hidden: lightState.get(`${l.x + dx},${l.y + dy}`) } : {}) })));
   await placeSceneTokens(scene, def, { pack, actorOf, dispositionFor });
   const regions = (def.regions ?? []).map((r) => makeRegion(r, scene, tag, dx, dy));
   for (const g of def.groups ?? []) {
@@ -697,12 +716,16 @@ async function copyFiles(pack, bundle, { fetcher, step = () => {} } = {}) {
  * document at the Vault's own address (free packs whose bundle offers it; anything else downloads). Without a choice the
  * mode this world used last is kept, else the bundle's default. Returns the counts made or updated, and the mode.
  */
-export async function importPack(pack, { fetcher, onProgress, delivery, reset = false } = {}) {
+export async function importPack(pack, { fetcher, onProgress, reset = false } = {}) {
   const bundle = await loadBundle(pack, fetcher);
   // Update (the default) keeps the GM's edits to the pack's documents; reset: true is "Reset to ours", the full rebuild.
-  const keep = !reset, wprev = keep ? getRecord(pack.slug)?.written ?? {} : {}, wnext = { ...wprev };
+  const rec0 = getRecord(pack.slug), keep = !reset, wprev = keep ? rec0?.written ?? {} : {}, wnext = { ...wprev };
+  const seed = keep && !!rec0 && !rec0.written; // a record an older Vault wrote: no baseline yet, this run makes one
   const wset = (k) => (w) => { if (w) wnext[k] = w; };
-  const mode = effectiveMode(bundle, delivery ?? getRecord(pack.slug)?.mode, pack.tier);
+  // Packs are download only: a requested mode or a bundle's streaming offer is ignored. A world an older Vault set to stream is
+  // switched to download first (its documents are re-pointed and the files copied), so the Update below sees its own paths.
+  if (rec0?.mode === "stream") await switchDelivery(pack, "download", { fetcher });
+  const mode = "download";
 
   const names = Object.keys(bundle.files), total = names.length + 1 + bundle.items.length + bundle.actors.length + bundle.scenes.length + bundle.journal.length;
   let done = 0;
@@ -762,7 +785,7 @@ export async function importPack(pack, { fetcher, onProgress, delivery, reset = 
   const ctx = { path: (n) => paths[n], item: (k) => { const { folder: _f, ...x } = itemData[k] ?? {}; return itemData[k] ? x : null; } };
   const prior = getRecord(pack.slug), priorPregens = recordedPregens(pack.slug), legacy = imported && !Array.isArray(prior?.actors);
   const priorActors = recordedActors(pack.slug) ?? (legacy ? null : []), legacyPregens = legacy && !Array.isArray(prior?.pregens);
-  const sources = [];
+  const sources = [], had = new Set(game.actors.map((a) => a.id)); // actors that existed before this import (an Update never refills a kept character)
   for (const r of bundle.actors) {
     const name = r.overrides?.name ?? r.key, folder = await folderOf("Actor", r.folder);
     // A pack's own pregen already in the world is the players' character by now: left entirely as it is (no rebuild, no art
@@ -794,8 +817,7 @@ export async function importPack(pack, { fetcher, onProgress, delivery, reset = 
       data.folder = folder;
       if (r.ownership != null) data.ownership = { default: r.ownership };
       if (r.artOnly) data.flags = { ...(data.flags ?? {}), [ID]: { artOnly: true } };
-      const had = new Set(game.actors.map((a) => a.id));
-      actors[r.key] = await makeActor(data, { pack: pack.slug, source: `actor:${r.key}`, pregen: !!r.pregen, recorded: priorActors, keep, prev: wprev[`actor:${r.key}`], written: wset(`actor:${r.key}`) });
+      actors[r.key] = await makeActor(data, { pack: pack.slug, source: `actor:${r.key}`, pregen: !!r.pregen, recorded: priorActors, keep, seed, prev: wprev[`actor:${r.key}`], written: wset(`actor:${r.key}`) });
       if (r.pc && (!keep || !had.has(actors[r.key].id))) await finishPc(actors[r.key]); // an Update never refills a kept character
       sources.push({ key: r.key, name, from: "recipe" });
     }
@@ -813,23 +835,29 @@ export async function importPack(pack, { fetcher, onProgress, delivery, reset = 
       : [{ name: p.name, type: "text", sort: i * 100, text: { content: noticeDone || gmPages.has(p.name) ? p.html : (noticeDone = true, notice + p.html), format: 1 }, ...(gmPages.has(p.name) ? { ownership: { default: 0 } } : {}) }]));
     const old = game.journal.find((d) => mine(d, pack.slug, `journal:${j.key}`)), wk = `journal:${j.key}`;
     const folder = await folderOf("JournalEntry", j.folder), ownership = { default: j.ownership ?? 0 };
-    const body = (p) => (p.type === "image" ? p.src : p.text?.content);
+    const body = (p) => (p.type === "image" ? p.src : p.text?.content), fp = (p) => hashText(String(body(p) ?? ""));
     let entry = old;
     if (old && keep) {
-      // Update: a page is refreshed only while it still holds what the last import wrote; the GM's edited pages, the entry's
-      // name, folder and ownership stay as they are. A page new in this rev is added.
+      // Update: a page is refreshed only while it still holds what the last import wrote (compared by hash; the setting never
+      // holds page text); the GM's edited pages, the entry's name, folder and ownership stay as they are. A page new in this rev
+      // is added to an entry with a baseline; an entry with none (older import) gets its baseline from what is there now and no
+      // page is added back (the GM may have renamed or deleted it).
       const prev = wprev[wk], w = { name: prev?.name, pages: { ...(prev?.pages ?? {}) } };
       if (prev) {
         const { up, w: nw } = refreshed(old, ["name"], { name: j.name }, { name: prev.name });
         if (Object.keys(up).length) await old.update(up);
         w.name = nw.name;
+      } else if (seed) {
+        w.name = old.name;
+        for (const p of old.pages) w.pages[p.name] = fp(p);
+        wnext[wk] = w;
       }
       const ups = [], adds = [];
-      for (const p of pages) {
-        const have = old.pages.find((x) => x.name === p.name), now = body(p);
-        if (!have) { if (!prev || !(p.name in w.pages)) { adds.push(p); w.pages[p.name] = now; } continue; }
-        if (prev && body(have) === prev.pages?.[p.name] && now !== body(have)) {
-          ups.push(p.type === "image" ? { _id: have.id, src: now } : { _id: have.id, "text.content": now });
+      if (prev) for (const p of pages) {
+        const have = old.pages.find((x) => x.name === p.name), now = fp(p);
+        if (!have) { if (!(p.name in w.pages)) { adds.push(p); w.pages[p.name] = now; } continue; }
+        if (fp(have) === prev.pages?.[p.name] && now !== fp(have)) {
+          ups.push(p.type === "image" ? { _id: have.id, src: body(p) } : { _id: have.id, "text.content": body(p) });
           w.pages[p.name] = now;
         }
       }
@@ -842,14 +870,14 @@ export async function importPack(pack, { fetcher, onProgress, delivery, reset = 
         await old.update({ name: j.name, folder, ownership });
         await old.createEmbeddedDocuments("JournalEntryPage", pages);
       } else entry = await JournalEntry.create({ name: j.name, folder, ownership, pages, flags: stamp(pack.slug, wk) });
-      wnext[wk] = { name: j.name, pages: Object.fromEntries(pages.map((p) => [p.name, body(p)])) };
+      wnext[wk] = { name: j.name, pages: Object.fromEntries(pages.map((p) => [p.name, fp(p)])) };
     }
     for (const p of entry.pages) pageIds[p.name] ??= { entryId: entry.id, pageId: p.id };
     count.journal++; step();
   }
   for (const s of bundle.scenes) {
     await makeScene(s, { pack: pack.slug, folder: await folderOf("Scene", s.folder), paths, actorOf: (k) => actors[k], dispositionFor: (k) => dispositions[k], pages: pageIds,
-      keep, prev: wprev[`scene:${s.key}`], written: wset(`scene:${s.key}`) });
+      keep, seed, prev: wprev[`scene:${s.key}`], written: wset(`scene:${s.key}`) });
     count.scenes++; step();
   }
   await patrolJournal(pack, bundle, await folderOf("JournalEntry", null));
@@ -861,7 +889,7 @@ export async function importPack(pack, { fetcher, onProgress, delivery, reset = 
   const guideJournalId = await guideJournal(pack, bundle.guide ?? null, await folderOf("JournalEntry", null), prior?.guideJournal);
   const stepIds = new Set(stepsOf(bundle.guide).map((x) => x.id));
   await saveRecord(pack.slug, (cur) => ({ guide: null, name: pack.name, guideJournal: guideJournalId, pregens, actors: Object.values(actors).map((a) => a.id), delivery: bundle.delivery ?? null, mode, rev: pack.rev, bundle: pack.files?.bundle ?? null, ticks: (cur.ticks ?? []).filter((id) => stepIds.has(id)), written: wnext }));
-  return { ...count, sources, pregens, mode, guide: !!bundle.guide };
+  return { ...count, sources, pregens, mode, guide: !!bundle.guide, ...(seed ? { baselineSeeded: true } : {}) };
 }
 
 /** The world's actor for a bundle actor key: the GM's own one our art was put on, else the one the pack built. */
@@ -943,12 +971,16 @@ async function repoint(slug, map) {
  */
 export async function switchDelivery(pack, to, { fetcher } = {}) {
   const bundle = await loadBundle(pack, fetcher);
-  if (effectiveMode(bundle, to, pack.tier) !== to) throw new Error(L("Guide.NoMode", { name: pack.name, mode: L(`Delivery.${to}`) }));
+  if (effectiveMode(bundle, to, pack.tier) !== to) throw new Error(L("Guide.NoMode", { name: pack.name, mode: to }));
   const from = getRecord(pack.slug)?.mode ?? "download";
   if (from === to) return { mode: to, changed: 0 };
   if (to === "download") await copyFiles(pack, bundle, { fetcher });
   const a = pathMap(bundle, pack.slug, from, PACK_ROOT), b = pathMap(bundle, pack.slug, to, PACK_ROOT);
   const changed = await repoint(pack.slug, Object.fromEntries(Object.keys(a).map((k) => [a[k], b[k]])));
-  await saveRecord(pack.slug, { mode: to });
+  // The baseline of what the last import wrote follows the paths (page fingerprints are swapped through their own hashes),
+  // so a later Update still sees art the GM has not touched as ours.
+  const swap = Object.fromEntries(Object.keys(a).map((k) => [a[k], b[k]])), hashes = Object.fromEntries(Object.entries(swap).map(([x, y]) => [hashText(x), hashText(y)]));
+  const written = getRecord(pack.slug)?.written;
+  await saveRecord(pack.slug, { mode: to, ...(written ? { written: swapPaths(written, { ...swap, ...hashes }).value } : {}) });
   return { mode: to, changed };
 }

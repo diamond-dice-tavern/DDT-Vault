@@ -264,10 +264,11 @@
       "ActorHint": "Makes an actor from your own D&D 5e creatures, changed to match, with our art on it. Importing again resets that actor to our version: your own changes to it, its items and its folder are lost.",
       "ActorDone": "{name} imported as {actor}.",
       "Packs": "Packs",
-      "PacksHint": "A whole pack in one go: its scenes, actors, items and journal, in folders named after the pack. Updating keeps your own changes to the imported actors, items, journal pages and scenes (stats, names, notes, token placement); it refreshes art you have not changed and adds what is new, and nothing is added twice. \"Reset to ours\" rebuilds everything from our version and loses your own changes.",
+      "PacksHint": "A whole pack in one go: its scenes, actors, items and journal, in folders named after the pack. Updating refreshes the pack's walls, lights and roofs (doors you opened or locked stay as they are) and keeps your own changes to the imported actors, items, journal pages and token placement (stats, names, notes); it refreshes art you have not changed and adds what is new, and nothing is added twice. \"Reset to ours\" rebuilds everything from our version and loses your own changes.",
       "AssignAsk": "{name} is imported. Hand its characters to your players now?",
       "Pack": "Import pack",
       "Progress": "Importing {done} of {total}",
+      "FirstUpdate": "First update after upgrading: art refresh starts from the next update.",
       "PackDone": "{name} imported: {scenes} scenes, {actors} actors, {items} items, {journal} journal entries.",
       "SrcWorld": "your actor",
       "SrcCompendium": "copied from your compendium",
@@ -440,6 +441,7 @@
       "NoScene": "{name} has no scene called {key}.",
       "NotImported": "Import {name} first: its scene {scene} is not in this world.",
       "NoActor": "{name} has no creature called {key}.",
+      "NotAvailable": "This step is not available: adventure art is always copied into your data folder.",
       "NoMode": "{name} does not offer {mode}.",
       "NoJournal": "That page is not in this world. Import {name} first.",
       "NoSceneOpen": "That scene is not in this world. Import {name} first.",
@@ -448,17 +450,10 @@
       "ArtDone": "Our art is on {dressed} of your actors.",
       "ArtMissing": "{count} creatures have no actor of yours yet: {names}.",
       "ArtNone": "None of your actors match this pack's creatures, so nothing changed.",
-      "NoPregens": "This pack has no ready-made characters to hand out.",
-      "Switched": "{name} now uses {mode}. {count} documents were updated."
+      "NoPregens": "This pack has no ready-made characters to hand out."
     },
     "Delivery": {
-      "Label": "Art",
-      "Current": "Art: {mode}",
-      "download": "Download",
-      "stream": "Stream",
-      "downloadHint": "Copies the art into your data folder. Works offline, uses disk space.",
-      "streamHint": "Copies nothing. The art loads from the Vault's server each time, for you and your players, so it needs the internet.",
-      "Change": "Change how this adventure's art is delivered"
+      "download": "Download"
     },
     "Assign": {
       "Title": "Assign players",
@@ -523,7 +518,7 @@
         "Reset": "Reset to ours\u2026",
         "ResetAria": "Reset {name} to ours: overwrites your edits to its documents",
         "ResetTitle": "Reset {name} to ours?",
-        "ResetText": "This rebuilds every actor, item, journal page and scene of {name} from our version. It overwrites any change you made to those documents: stats, hit points, names, biographies, ownership and token placement. Documents you created yourself are not touched.",
+        "ResetText": "This rebuilds every actor, item, journal page and scene of {name} from our version. It overwrites any change you made to those documents: stats, hit points, names, biographies, ownership and token placement, and puts the pack's walls, lights and roofs back as we made them. Documents you created yourself are not touched.",
         "ResetYes": "Reset to ours",
         "StateNot": "Not imported",
         "StateIn": "Imported, revision {rev}",
