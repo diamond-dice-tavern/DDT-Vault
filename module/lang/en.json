@@ -573,7 +573,25 @@
         "Done": "Effects downloaded ({count}).",
         "Missing": "Download missing effects ({count})",
         "AutoDone": "Spell effects: {files} files downloaded for {families} families.",
-        "Error": "{name}: {reason}"
+        "Error": "{name}: {reason}",
+        "Copied": "Copied",
+        "CopyFailed": "Could not copy. Select the text and copy it by hand.",
+        "CopyName": "Name",
+        "CopyNameAria": "Copy the Sequencer name for {name}",
+        "CopyPath": "Path",
+        "CopyPathAria": "Copy the file path for {name}",
+        "Preview": "Preview of {name}",
+        "NameRange": "Sequencer picks the distance variant for you.",
+        "UseTitle": "Use these effects",
+        "UseMacro": "In a macro:",
+        "UseAA": "In Automated Animations, add a custom entry that points at the Sequencer name (ddt-vault.<family>.<colour>).",
+        "UseSite": "More on the effects page",
+        "TermsTitle": "Terms",
+        "Terms": {
+          "Free": "Free effects: free to use, not for resale. Use them in your games, streams and videos, and point your own modules or content at them (free or paid) through the Vault's Sequencer names. You may include the free effect files in a free module if you credit Diamond Dice Tavern and include these terms. Never sell the files, put them in a paid product, or re-upload them as your own pack.",
+          "Premium": "Premium effects: made for our own creatures, items and spells. Patrons may link them in their own worlds once the Vault has downloaded them; they may not be shared or redistributed.",
+          "Credits": "Some sounds contain CC0 recordings; their credits are listed in the effects manifest."
+        }
       },
       "SrdArt": {
         "Title": "SRD monster art",

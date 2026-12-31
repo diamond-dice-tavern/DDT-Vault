@@ -38,7 +38,7 @@ jobs:
       - name: Zip
         run: |
           cp module/module.json module.json
-          cp LICENSE LICENSE-CONTENT.md module/ && cd module && zip -r ../module.zip .
+          cp LICENSE LICENSE-CONTENT.md LICENSE-EFFECTS.md module/ && cd module && zip -r ../module.zip .
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

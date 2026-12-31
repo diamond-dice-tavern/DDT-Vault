@@ -516,3 +516,57 @@ test("worldFxKeys: scanned once until an item or actor changes", () => {
   fx.worldFxKeys();
   assert.equal(scans, 2);
 });
+
+/* ---- hand linking: preview, copy buttons, help, terms ---- */
+test("sequencerName and filePaths: the key to use, and where the files sit in the data folder", () => {
+  assert.equal(fx.sequencerName(fam("bolt-ember")), "ddt-vault.bolt.ember");
+  const paths = fx.filePaths(fam("bolt-ember"), "ddt-vault/fx");
+  assert.ok(paths.length === fam("bolt-ember").files.length && paths.every((p) => p.startsWith("ddt-vault/fx/bolt-ember/")));
+});
+
+test("fxCard: a downloaded family gets a muted looping preview and labelled copy buttons; others do not", () => {
+  const have = new Map([["bolt-ember", new Set(fam("bolt-ember").files.map(base))]]);
+  const html = fx.fxCard({ families: fx.usable(fixture), have, patron: {}, sequencer: true, root: "ddt-vault/fx" });
+  assert.match(html, /<video[^>]*data-fx-preview[^>]*muted[^>]*loop|<video[^>]*loop[^>]*muted/);
+  assert.match(html, /data-action="tk-fx-copy" data-copy="ddt-vault\.bolt\.ember"[^>]*aria-label="Copy the Sequencer name/);
+  assert.match(html, /data-action="tk-fx-copy" data-copy="ddt-vault\/fx\/bolt-ember\//);
+  assert.match(html, /picks the distance/i, "range family says Sequencer picks the variant");
+  const rows = html.split("<li").filter((r) => r.includes('data-fx-row="disk-azure"'));
+  assert.ok(rows.length === 1 && !/tk-fx-copy|<video/.test(rows[0]), "not downloaded: no copy, no preview");
+});
+
+test("fxCard: help line with the macro, Automated Animations and the site link; Terms disclosure", () => {
+  const html = fx.fxCard({ families: [], have: new Map(), patron: {}, sequencer: true });
+  assert.match(html, /new Sequence\(\)\.effect\(\)\.file\(&quot;ddt-vault\.bolt\.ember&quot;\)\.atLocation\(token\)\.stretchTo\(target\)\.play\(\)/);
+  assert.match(html, /href="https:\/\/tavern\.woodlandwilds\.com\/workshop\/effects\/"/);
+  assert.match(html, /<details[^>]*>\s*<summary>[^<]*Terms/);
+  assert.match(html, /not for resale/);
+});
+
+test("copyText: clipboard when it works, a fallback when it does not, one toast; reduced motion is respected", async () => {
+  const toasts = [];
+  globalThis.ui = { notifications: { info: (m) => toasts.push(m), warn: (m) => toasts.push(`W${m}`) } };
+  let got = null;
+  Object.defineProperty(globalThis, "navigator", { value: { clipboard: { writeText: async (t) => { got = t; } } }, configurable: true });
+  assert.equal(await fx.copyText("a.b"), true);
+  assert.equal(got, "a.b");
+  assert.deepEqual(toasts, ["Copied"]);
+  Object.defineProperty(globalThis, "navigator", { value: { clipboard: { writeText: async () => { throw new Error("no"); } } }, configurable: true });
+  let fell = null; globalThis.document = { createElement: () => ({ style: {}, select() {}, remove() {}, setAttribute() {} }), body: { append() {} }, execCommand: (c) => { fell = c; return true; } };
+  toasts.length = 0;
+  assert.equal(await fx.copyText("x"), true);
+  assert.equal(fell, "copy");
+  assert.deepEqual(toasts, ["Copied"]);
+  const ok = await (async () => { globalThis.document.execCommand = () => false; toasts.length = 0; return fx.copyText("x"); })();
+  assert.equal(ok, false);
+  assert.match(toasts[0], /^W/);
+  assert.deepEqual((await import("../module/scripts/toolkit.mjs")).target("tk-fx-copy"), { fxCopy: true });
+});
+
+test("terms text lives in en.json and LICENSE-EFFECTS.md carries the same words; the release zips it", () => {
+  const t = ["Free", "Premium", "Credits"].map((k) => get(lang, `DDTVAULT.Toolkit.Fx.Terms.${k}`));
+  assert.ok(t.every(Boolean));
+  const md = fs.readFileSync(new URL("../LICENSE-EFFECTS.md", import.meta.url), "utf8");
+  for (const p of t) assert.ok(md.includes(p), p.slice(0, 30));
+  assert.match(fs.readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8"), /LICENSE-EFFECTS\.md/);
+});

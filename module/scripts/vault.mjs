@@ -12,7 +12,7 @@ import { getRecords, getRecord } from "./guide-data.mjs";
 import { openAssign } from "./assign.mjs";
 import { registerWards, WardWindow, isPackScene } from "./wards.mjs";
 import { registerLights } from "./lights.mjs";
-import { registerFx, registerFxSettings, fxView, getFamily, getAllFx, autoFx } from "./fx.mjs";
+import { registerFx, registerFxSettings, fxView, getFamily, getAllFx, autoFx, copyText, bindPreviews } from "./fx.mjs";
 import { registerWelcome, registerClaimSetting } from "./welcome.mjs";
 import { decksTab, decksInput, decksClick, newDecks, DECKS_STYLE } from "./decks.mjs";
 import { AutomationWindow, BACKUP_KEY } from "./automation.mjs";
@@ -361,6 +361,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     root.addEventListener("toggle", (e) => { if (e.target?.dataset?.deckOpen != null) decksInput(this.state.decks, e.target, "toggle"); }, true);
     root.addEventListener("focusin", (e) => { if (e.target.matches?.("input[data-path]")) e.target.select(); });
     root.addEventListener("keydown", (e) => this.#key(e));
+    bindPreviews(root);
   }
 
   /** Up and Down move through the suggestions, Enter picks one, Escape closes the list (and not the window). */
@@ -470,6 +471,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     }
     const tk = b.dataset.action?.startsWith("tk-") ? toolkitTarget(b.dataset.action) : null;
     if (tk?.advClear) { saveAdvView({}); return this.render(); }
+    if (tk?.fxCopy) return void copyText(b.dataset.copy ?? "");
     if (tk?.fx || tk?.fxAll || tk?.fxMissing) {
       return this.#busy(async () => {
         try { const n = tk.fx ? await getFamily(b.dataset.fx) : tk.fxMissing ? ((await autoFx(patronStatus(), { quiet: true }))?.files ?? 0) : await getAllFx(patronStatus()); ui.notifications.info(L("Toolkit.Fx.Done", { count: n })); }

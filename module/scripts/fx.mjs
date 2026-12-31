@@ -327,13 +327,27 @@ async function uploadTo(name, blob, dir) {
 
 const mb = (c) => Math.max(0.1, c.files.reduce((a, f) => a + f.bytes, 0) / 1e6).toFixed(1);
 const free = (c, patron) => c.tier === 0 || unlocked(c, patron);
-/** families: valid manifest families; have: Map id -> Set of names; patron: the patron status; sequencer: is Sequencer installed. */
-export function fxCard({ families = [], have = new Map(), patron = {}, sequencer = true, missing = 0 } = {}) {
+export const EFFECTS_URL = "https://tavern.woodlandwilds.com/workshop/effects/";
+const MACRO = 'new Sequence().effect().file("ddt-vault.bolt.ember").atLocation(token).stretchTo(target).play()';
+/** The name to give Sequencer (a macro, or an Automated Animations custom entry). */
+export const sequencerName = (c) => `${NAMESPACE}.${c.family}.${c.colour}`;
+/** Every file's path in the GM's data folder, one per file. */
+export const filePaths = (c, root) => c.files.map((f) => localPath(c, f, root));
+const copyBtn = (text, label, aria) => `<button type="button" class="ddt-vault-tk-fxcopy" data-action="tk-fx-copy" data-copy="${esc(text)}" aria-label="${esc(aria)}"><i class="fa-regular fa-copy" inert></i> ${esc(label)}</button>`;
+
+/** families: valid manifest families; have: Map id -> Set of names; patron: the patron status; sequencer: is Sequencer installed; root: the effects folder. */
+export function fxCard({ families = [], have = new Map(), patron = {}, sequencer = true, missing = 0, root = "ddt-vault/fx" } = {}) {
   const rows = families.map((c) => {
     const st = stateOf(c, have.get(c.id)), can = free(c, patron);
     const label = st === "all" ? L("Toolkit.Fx.Ready") : st === "part" ? L("Toolkit.Fx.Part") : !can ? L("Toolkit.Fx.Locked") : L("Toolkit.Fx.None");
-    return `<li class="ddt-vault-tk-fx" data-state="${st}"><span><strong>${esc(c.title)}</strong> <span class="ddt-vault-tk-gate">${esc([c.tier > 0 ? L("Toolkit.Fx.Premium") : "", `${mb(c)} MB`, label].filter(Boolean).join(" \u00b7 "))}</span></span>
-      ${st !== "all" && can ? `<button type="button" data-action="tk-fx-get" data-fx="${esc(c.id)}" aria-label="${esc(L("Toolkit.Fx.GetAria", { name: c.title }))}">${esc(L("Toolkit.Fx.Get"))}</button>` : ""}</li>`;
+    const here = c.files.filter((f) => have.get(c.id)?.has(baseName(f.key)));
+    const clip = here.find((f) => f.type === "video");
+    const ranged = c.files.some((f) => f.distance);
+    const links = here.length ? `<span class="ddt-vault-tk-fxlinks">${copyBtn(sequencerName(c), L("Toolkit.Fx.CopyName"), L("Toolkit.Fx.CopyNameAria", { name: c.title }))}${copyBtn(filePaths({ ...c, files: here }, root).join("\n"), L("Toolkit.Fx.CopyPath"), L("Toolkit.Fx.CopyPathAria", { name: c.title }))}</span>` : "";
+    const preview = clip ? `<video class="ddt-vault-tk-fxprev" data-fx-preview preload="metadata" muted loop playsinline tabindex="0" src="${esc(localPath(c, clip, root))}" aria-label="${esc(L("Toolkit.Fx.Preview", { name: c.title }))}"></video>` : "";
+    return `<li class="ddt-vault-tk-fx" data-state="${st}" data-fx-row="${esc(c.id)}">${preview}<span class="ddt-vault-tk-fxinfo"><strong>${esc(c.title)}</strong> <span class="ddt-vault-tk-gate">${esc([c.tier > 0 ? L("Toolkit.Fx.Premium") : "", `${mb(c)} MB`, label].filter(Boolean).join(" \u00b7 "))}</span>
+      ${here.length ? `<code class="ddt-vault-tk-fxname">${esc(sequencerName(c))}</code>${ranged ? ` <span class="ddt-vault-tk-gate">${esc(L("Toolkit.Fx.NameRange"))}</span>` : ""}` : ""}</span>
+      ${links}${st !== "all" && can ? `<button type="button" data-action="tk-fx-get" data-fx="${esc(c.id)}" aria-label="${esc(L("Toolkit.Fx.GetAria", { name: c.title }))}">${esc(L("Toolkit.Fx.Get"))}</button>` : ""}</li>`;
   }).join("");
   const needed = families.some((c) => stateOf(c, have.get(c.id)) !== "all" && free(c, patron));
   return `<article class="ddt-vault-tk-card ddt-vault-tk-fxcard" aria-labelledby="ddt-tk-fx">
@@ -343,12 +357,49 @@ export function fxCard({ families = [], have = new Map(), patron = {}, sequencer
     ${rows ? `<ul class="ddt-vault-tk-fxlist">${rows}</ul>` : `<p class="ddt-vault-tk-gate" data-empty>${esc(L("Toolkit.Fx.Empty"))}</p>`}
     ${missing ? `<button type="button" class="ddt-vault-primary" data-action="tk-fx-missing">${esc(L("Toolkit.Fx.Missing", { count: missing }))}</button>` : ""}
     ${needed ? `<button type="button" data-action="tk-fx-all">${esc(L("Toolkit.Fx.GetAll"))}</button>` : ""}
+    <div class="ddt-vault-tk-fxuse"><strong>${esc(L("Toolkit.Fx.UseTitle"))}</strong>
+      <p>${esc(L("Toolkit.Fx.UseMacro"))} <code>${esc(MACRO)}</code></p>
+      <p>${esc(L("Toolkit.Fx.UseAA"))} <a href="${EFFECTS_URL}" target="_blank" rel="noopener noreferrer">${esc(L("Toolkit.Fx.UseSite"))}</a></p></div>
+    <details class="ddt-vault-tk-fxterms"><summary>${esc(L("Toolkit.Fx.TermsTitle"))}</summary>
+      ${["Free", "Premium", "Credits"].map((k) => `<p>${esc(L(`Toolkit.Fx.Terms.${k}`))}</p>`).join("")}</details>
   </article>`;
+}
+
+/** Copy text to the clipboard (a hidden text field when the clipboard API is refused); one toast. */
+export async function copyText(text) {
+  let ok;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch {
+    try {
+      const t = document.createElement("textarea");
+      t.value = text; t.setAttribute("readonly", ""); Object.assign(t.style, { position: "fixed", opacity: "0" });
+      document.body.append(t); t.select(); ok = !!document.execCommand("copy"); t.remove();
+    } catch { ok = false; }
+  }
+  if (ok) ui.notifications.info(L("Toolkit.Fx.Copied")); else ui.notifications.warn(L("Toolkit.Fx.CopyFailed"));
+  return ok;
+}
+
+/** Hover or focus plays a preview; reduced motion keeps the first frame. Called once on the Toolkit's root. */
+export function bindPreviews(root) {
+  const reduced = () => !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const clip = (e) => e.target.closest?.("video[data-fx-preview]");
+  const on = (e) => { const v = clip(e); if (v && !reduced()) v.play?.().catch?.(() => {}); };
+  const off = (e) => { const v = clip(e); if (v) { v.pause?.(); v.currentTime = 0; } };
+  root.addEventListener("mouseover", on); root.addEventListener("focusin", on);
+  root.addEventListener("mouseout", off); root.addEventListener("focusout", off);
 }
 export const FX_STYLE = `
 .ddt-vault-tk-fxlist { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; max-height:260px; overflow:auto; }
 .ddt-vault-tk-fx { display:flex; align-items:center; justify-content:space-between; gap:8px; border-top:1px solid var(--line); padding-top:6px; }
 .ddt-vault-tk-fx button { flex:none; margin:0; }
+.ddt-vault-tk-fxinfo { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.ddt-vault-tk-fxprev { flex:none; width:56px; height:56px; object-fit:contain; background:#0006; border-radius:4px; }
+.ddt-vault-tk-fxlinks { display:flex; gap:4px; flex:none; }
+.ddt-vault-tk-fxcopy { font-size:11px; padding:2px 6px; }
+.ddt-vault-tk-fxname { font-size:11px; word-break:break-all; }
+.ddt-vault-tk-fxuse code { display:block; font-size:11px; word-break:break-all; margin-top:2px; }
+.ddt-vault-tk-fxterms { margin-top:6px; font-size:12px; }
+.ddt-vault-tk-fxterms summary { cursor:pointer; }
 `;
 
 /* -------------------- Foundry side -------------------- */
@@ -409,7 +460,7 @@ export const worldFxItems = () => [...game.items.contents, ...game.actors.conten
 export async function fxView(patron) {
   const list = await loadFx();
   if (!have.size && list.length) await refreshFx();
-  return { families: list, have, sequencer: !!globalThis.Sequencer?.Database, missing: missingFamilies(worldFxKeys(), list, have, patron).length };
+  return { families: list, have, sequencer: !!globalThis.Sequencer?.Database, root: root(), missing: missingFamilies(worldFxKeys(), list, have, patron).length };
 }
 /** The keys the world's items name, scanned once and kept until an item or actor changes (the Toolkit re-renders often during an import). */
 let keyCache = null;
