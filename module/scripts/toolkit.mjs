@@ -84,7 +84,9 @@ export function sortPacks(packs = []) {
  * say offers both; the import itself falls back to download when its bundle does not offer streaming.
  */
 export function deliveryChoice(pack, record, pending) {
-  const modes = validDelivery(record?.delivery) ? record.delivery.modes : validDelivery(pack.delivery) ? pack.delivery.modes : pack.tier === 0 ? MODES : ["download"];
+  // An imported pack offers only what its bundle offered (a record without delivery came from a download-only bundle).
+  const modes = record ? (validDelivery(record.delivery) ? record.delivery.modes : ["download"])
+    : validDelivery(pack.delivery) ? pack.delivery.modes : pack.tier === 0 ? MODES : ["download"];
   const wanted = record?.mode ?? pending ?? (validDelivery(pack.delivery) ? pack.delivery.default : "download");
   return { modes, mode: modes.includes(wanted) ? wanted : "download" };
 }

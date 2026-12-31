@@ -156,6 +156,9 @@ test("adventures card: no choice for a pack that only downloads, and the select 
   assert.doesNotMatch(tk.adventuresSection({ packs: [pack({ tier: 1 })], folders: [] }), /data-delivery/, "premium files need the pass");
   const busy = tk.adventuresSection({ packs: [pack()], folders: [], busy: "Importing", busySlug: "demo" });
   assert.match(busy, /<select data-delivery="demo"[^>]*disabled/);
+  // Imported from a bundle that offers no Stream (its record keeps delivery null): switching would only fail, so no select.
+  const dlOnly = tk.adventuresSection({ packs: [pack()], folders, records: { demo: { mode: "download", delivery: null, guide: null } } });
+  assert.doesNotMatch(dlOnly, /data-delivery/);
   const own = tk.adventuresSection({ packs: [pack({ delivery: { modes: ["download", "stream"], default: "stream" } })], folders: [] });
   assert.match(own, /<option value="stream" selected>/, "the pack's own default");
   assert.equal(tk.target("tk-adv-guide").guide, true);
