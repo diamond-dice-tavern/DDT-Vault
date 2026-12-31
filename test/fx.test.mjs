@@ -570,3 +570,45 @@ test("terms text lives in en.json and LICENSE-EFFECTS.md carries the same words;
   for (const p of t) assert.ok(md.includes(p), p.slice(0, 30));
   assert.match(fs.readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8"), /LICENSE-EFFECTS\.md/);
 });
+
+/* ---- transfer: from the first target to the second ---- */
+
+test("fxOf keeps transfer and transferImpact steps", () => {
+  const item = { flags: { "ddt-vault": { fx: { a: { transfer: "bolt.violet", transferImpact: ["burst.violet", "burst.ember"], impact: "burst.ember" } } } } };
+  assert.deepEqual(fx.fxOf(item, { id: "a" }), { transfer: "bolt.violet", transferImpact: ["burst.violet", "burst.ember"], impact: "burst.ember" });
+  assert.deepEqual([...fx.keysOf([item])].sort(), ["bolt.violet", "burst.ember", "burst.violet"]);
+});
+
+test("plan: transfer flies from the first target to the second, then bursts on the second", () => {
+  const t1 = { id: "t1" }, t2 = { id: "t2" };
+  const known = new Set(["bolt.violet", "burst.violet"]);
+  const steps = fx.plan({ transfer: "bolt.violet", transferImpact: "burst.violet" }, { targets: [t1, t2], known, durations: { "bolt.violet": 1000 }, mode: "on" });
+  assert.deepEqual(steps, [
+    { role: "transfer", db: "bolt.violet", from: t1, to: t2, wait: -250 },
+    { role: "transferImpact", db: "burst.violet", at: t2, scale: 0.5, wait: null },
+  ]);
+  const alone = fx.plan({ transfer: "bolt.violet" }, { targets: [t1, t2], known, durations: {}, mode: "on" });
+  assert.deepEqual(alone.map((s) => [s.role, s.wait]), [["transfer", null]]);
+});
+
+test("plan: transfer with fewer than two targets is skipped silently; other steps still play", () => {
+  const known = new Set(["bolt.violet", "burst.violet", "disk.azure"]);
+  const flag = { cast: "disk.azure", transfer: "bolt.violet", transferImpact: "burst.violet" };
+  assert.deepEqual(fx.plan(flag, { targets: [{ id: "t1" }], known, durations: {}, mode: "on" }).map((s) => s.role), ["cast"]);
+  assert.deepEqual(fx.plan(flag, { targets: [], known, durations: {}, mode: "on" }).map((s) => s.role), ["cast"]);
+});
+
+test("plan: transfer steps use the first registered key of a fallback list", () => {
+  const steps = fx.plan({ transfer: ["bolt.missing", "bolt.violet"] }, { targets: [{ id: "a" }, { id: "b" }], known: new Set(["bolt.violet"]), durations: {}, mode: "on" });
+  assert.equal(steps[0].db, "bolt.violet");
+});
+
+test("playFx plays a transfer between the first two targets", async () => {
+  const item = { flags: { "ddt-vault": { fx: { a: { transfer: "bolt.violet" } } } } };
+  game.user.targets = new Set([{ id: "t1" }, { id: "t2" }]);
+  const s = fakeSequencer(new Set(["bolt.violet"]));
+  assert.equal(await fx.playFx({ id: "a", item, actor: { getActiveTokens: () => [] } }, { templates: [] }, s.Sequencer), true);
+  assert.deepEqual(s.log, ["effect"]);
+  assert.deepEqual(s.calls[0].filter((c) => ["atLocation", "stretchTo"].includes(c[0])), [["atLocation", { id: "t1" }], ["stretchTo", { id: "t2" }]]);
+  game.user.targets = new Set();
+});
