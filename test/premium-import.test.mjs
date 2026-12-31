@@ -1662,3 +1662,8 @@ test("validBundle: @file references to inherited names (constructor, __proto__) 
   const ok = bundle(); ok.items[0].data.flags = { "ddt-vault": { icon: { animated: "@file:map-a", still: "@file:gatekeeper-token" } } };
   assert.ok(pi.validBundle(ok, pack));
 });
+
+test("a tile file or level background named like an Object property (constructor, __proto__) is refused", () => {
+  const b = regionBundle(); b.scenes[0].tiles = [{ file: "constructor", x: 0, y: 0, w: 100, h: 100 }];
+  assert.ok(!pi.validBundle(b, pack));
+});

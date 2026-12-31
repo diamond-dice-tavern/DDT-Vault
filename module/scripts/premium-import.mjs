@@ -98,7 +98,7 @@ function validLevels(levels, files) {
     if (!isObj(l) || typeof l._id !== "string" || !/^[A-Za-z0-9]{16}$/.test(l._id) || ids.has(l._id)) return null;
     if (!str(l.name) || l.name.length > 100 || !isObj(l.elevation) || !nums([l.elevation.bottom, l.elevation.top])) return null;
     if (l.elevation.bottom > l.elevation.top || Math.abs(l.elevation.bottom) > MAX_ELEVATION || Math.abs(l.elevation.top) > MAX_ELEVATION) return null;
-    if (l.background != null && !(typeof l.background === "string" && l.background in files)) return null;
+    if (l.background != null && !(typeof l.background === "string" && Object.hasOwn(files, l.background))) return null;
     ids.add(l._id);
   }
   return ids;
@@ -111,7 +111,7 @@ const MAX_TILE = 100000;
  * occlusion { modes: [1 fade, 8 vision...], alpha 0..1 }, hidden, rotation, restrictions { light, weather }, sort }.
  */
 function validTile(t, files) {
-  if (!isObj(t) || typeof t.file !== "string" || !(t.file in files) || !nums([t.x, t.y, t.w, t.h])) return false;
+  if (!isObj(t) || typeof t.file !== "string" || !Object.hasOwn(files, t.file) || !nums([t.x, t.y, t.w, t.h])) return false;
   if (t.w <= 0 || t.h <= 0 || t.w > MAX_TILE || t.h > MAX_TILE || Math.abs(t.x) > MAX_TILE || Math.abs(t.y) > MAX_TILE) return false;
   if (t.elevation != null && !Number.isFinite(t.elevation)) return false;
   if (t.rotation != null && !Number.isFinite(t.rotation)) return false;
