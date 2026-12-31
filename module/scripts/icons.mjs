@@ -85,8 +85,9 @@ export function swapIn(root, map, mode) {
 let mode = "animated"; // cached: read at init and on every change, never per render
 let map = new Map(), dirty = true;
 
-const items = () => [...(game.items ?? []), ...(game.actors ?? []).flatMap((a) => [...(a.items ?? [])])];
-const pairs = () => { if (dirty) { map = iconPairs(items()); dirty = false; } return map; };
+// Foundry Collections are iterable but have no array methods: spread first, then flatMap.
+export const worldIconItems = () => [...(game.items ?? []), ...[...(game.actors ?? [])].flatMap((a) => [...(a.items ?? [])])];
+const pairs = () => { if (dirty) { map = iconPairs(worldIconItems()); dirty = false; } return map; };
 const render = (el, app) => { if (mode === "still") swapIn(el, pairsFor(app, pairs()), mode); };
 
 export function registerIcons() {

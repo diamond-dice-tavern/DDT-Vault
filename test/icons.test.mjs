@@ -95,3 +95,20 @@ test("pairsFor: the rendered document's own icons are added to the world map, wh
   assert.equal(icons.pairsFor({}, base), base);
   assert.equal(icons.pairsFor(null, base), base);
 });
+
+// A Foundry Collection (Map subclass): iterable, has .contents, but no flatMap, map, filter, some, every or find.
+class Collection extends Map {
+  constructor(list = []) { super(list.map((x, i) => [x.id ?? String(i), x])); }
+  [Symbol.iterator]() { return this.values(); } // as Foundry's Collection: values, not entries
+  get contents() { return Array.from(this.values()); }
+}
+
+test("worldIconItems: works on Collections that have no array methods (game.items, game.actors, actor.items)", () => {
+  const a = item("a.webp", "a-s.webp"), b = item("b.webp", "b-s.webp");
+  const saved = globalThis.game;
+  globalThis.game = { ...saved, items: new Collection([a]), actors: new Collection([{ id: "x", items: new Collection([b]) }]) };
+  try {
+    assert.equal(typeof globalThis.game.actors.flatMap, "undefined");
+    assert.deepEqual(icons.worldIconItems(), [a, b]);
+  } finally { globalThis.game = saved; }
+});

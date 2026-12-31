@@ -457,7 +457,7 @@ export async function refreshFx() {
   const list = await loadFx();
   have = new Map();
   for (const c of list) have.set(c.id, await browseNames(`${root()}/${c.id}`));
-  if (isFxWriter()) {
+  if (game.user?.isGM) { // any GM: every path here is a GM action (Toolkit, Effects tab, autoFx), never a ready-time sync on every client
     const tree = entriesOf(list, have, root()), durations = durationsOf(list.filter((c) => tree[c.family]?.[c.colour]));
     const now = game.settings.get(ID, "fxReady");
     if (JSON.stringify(now?.tree ?? null) !== JSON.stringify(tree) || JSON.stringify(now?.durations ?? null) !== JSON.stringify(durations)) await game.settings.set(ID, "fxReady", { tree, durations });
@@ -465,9 +465,6 @@ export async function refreshFx() {
   try { registerEntries(list, have, root()); } catch (e) { console.warn(`${ID} | effects not registered`, e); }
   return have;
 }
-
-/** Only the active GM stores the ready tree (two GMs online would race); isGM when Foundry reports no active GM. */
-export const isFxWriter = () => (game.users?.activeGM ? !!game.users.activeGM.isSelf : !!game.user?.isGM);
 
 /** Every item in the world, and on world actors, that carries an fx flag. */
 export const worldFxItems = () => [...game.items.contents, ...game.actors.contents.flatMap((a) => a.items.contents)].filter((i) => i.flags?.[ID]?.fx);

@@ -488,20 +488,6 @@ test("downloadFamily: an empty file, an error page or a wrong size is rejected a
   assert.equal(fx.badBlob(new Blob(["x".repeat(f.files[0].bytes)]), f.files[0]), null);
 });
 
-test("isFxWriter: the active GM stores the ready tree; isGM when Foundry reports no active GM", () => {
-  const u = game.user;
-  try {
-    game.users = { activeGM: { isSelf: false } };
-    assert.equal(fx.isFxWriter(), false);
-    game.users = { activeGM: { isSelf: true } };
-    assert.equal(fx.isFxWriter(), true);
-    game.users = {};
-    assert.equal(fx.isFxWriter(), true);
-    game.user = { ...u, isGM: false };
-    assert.equal(fx.isFxWriter(), false);
-  } finally { game.user = u; delete game.users; }
-});
-
 test("worldFxKeys: scanned once until an item or actor changes", () => {
   let scans = 0;
   const item = { flags: { "ddt-vault": { fx: { "*": { impact: "burst.ember" } } } } };
@@ -611,4 +597,25 @@ test("playFx plays a transfer between the first two targets", async () => {
   assert.deepEqual(s.log, ["effect"]);
   assert.deepEqual(s.calls[0].filter((c) => ["atLocation", "stretchTo"].includes(c[0])), [["atLocation", { id: "t1" }], ["stretchTo", { id: "t2" }]]);
   game.user.targets = new Set();
+});
+
+test("refreshFx: any GM stores the ready tree (not only the active one); a player never does", async () => {
+  const savedGame = { ...game }, savedFetch = globalThis.fetch;
+  const writes = [];
+  globalThis.fetch = async () => ({ ok: true, json: async () => fixture });
+  globalThis.foundry = { ...globalThis.foundry, applications: { apps: { FilePicker: { implementation: { browse: async (_s, dir) => ({ files: (fam(dir.split("/").pop())?.files ?? []).map((f) => `${dir}/${base(f)}`) }) } } } } };
+  game.settings = { get: (_m, k) => (k === "folder" ? "ddt-vault/tokens" : k === "live" ? false : k === "fxReady" ? {} : null), set: async (_m, k, v) => { writes.push([k, v]); } };
+  game.modules = new Map([["ddt-vault", { flags: {} }]]);
+  try {
+    game.users = { activeGM: { isSelf: false } }; // another GM is the active one
+    game.user = { isGM: true };
+    fx.resetFx();
+    await fx.refreshFx();
+    assert.equal(writes.length, 1, "an assistant GM's download is shared");
+    assert.equal(writes[0][0], "fxReady");
+    writes.length = 0;
+    game.user = { isGM: false };
+    await fx.refreshFx();
+    assert.equal(writes.length, 0, "a player never writes");
+  } finally { Object.assign(game, savedGame); delete game.users; globalThis.fetch = savedFetch; }
 });
