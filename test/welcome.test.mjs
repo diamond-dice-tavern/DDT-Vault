@@ -221,3 +221,16 @@ test("only the active GM prunes: a second GM's client never writes the claims se
   assert.equal(await w.pruneDeleted(c), false);
   assert.ok(store.claims.card, "the second GM left the entry alone");
 });
+
+test("the card look is in the page head, not in the message: v14 strips a <style> from chat content", async () => {
+  reset();
+  await w.postWelcome(users[0], actors[0]);
+  assert.doesNotMatch(made[0].content, /<style/, "welcome card carries no style tag");
+  assert.doesNotMatch(w.claimCardHtml(actors.slice(0, 2)), /<style/, "claim card carries no style tag");
+  assert.match(w.WELCOME_STYLE, /\.ddt-welcome\s*\{/);
+  const added = [], d = { getElementById: (id) => added.find((e) => e.id === id) ?? null, createElement: () => ({}), head: { append: (e) => added.push(e) } };
+  assert.equal(w.addWelcomeStyle(d), true);
+  assert.equal(w.addWelcomeStyle(d), false, "added once");
+  assert.equal(added[0].textContent, w.WELCOME_STYLE);
+  assert.equal(w.addWelcomeStyle(null), false);
+});

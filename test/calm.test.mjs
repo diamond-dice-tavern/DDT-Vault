@@ -151,3 +151,25 @@ test("a token destroyed while its still loads is not touched (5)", async () => {
   assert.equal(t.mesh.texture, t.texture, "mesh left as it was");
   assert.equal(t.refits, 0);
 });
+
+test("a video that starts late (queued before the first click, or a play still in flight) is paused again while the still shows", async () => {
+  await setup("hover");
+  const listeners = {};
+  const video = { paused: false, pause() { this.paused = true; }, addEventListener: (n, f) => { listeners[n] = f; } };
+  const t = mkToken({ video });
+  t.texture.video = video; t.mesh.texture = t.texture;
+  const pending = [[video, 0], [{ other: true }, 0]];
+  globalThis.game.video.pending = new Set(pending);
+  handlers.drawToken(t);
+  await flush();
+  assert.equal(t.mesh.texture.src, png(GOB));
+  assert.equal(video.paused, true);
+  assert.deepEqual([...globalThis.game.video.pending], [pending[1]], "its entry is taken out of Foundry's start-on-first-click queue");
+  video.paused = false; listeners.play(); // something started it anyway
+  assert.equal(video.paused, true, "paused again at once");
+  t.hover = true; handlers.hoverToken(t); await flush();
+  assert.equal(t.mesh.texture, t.texture, "hover brings the video back");
+  video.paused = false; listeners.play();
+  assert.equal(video.paused, false, "while it should play, a play event is left alone");
+  delete globalThis.game.video.pending;
+});

@@ -83,10 +83,26 @@ async function apply(token) {
     if (video?.paused) Promise.resolve(game.video.play(video, { volume: 0 })).catch(() => {}); // a quick hover-out pauses it again: that abort is harmless
     return;
   }
-  video?.pause();
+  if (video) holdStill(token, s, video);
   s.tex ??= foundry.canvas.getTexture(still) ?? await foundry.canvas.loadTexture(still, { fallback: undefined }).catch(() => null);
   // The token may have been destroyed, redrawn or changed while the still loaded: apply only if it still should be still.
   if (s.tex && ready(token) && state.get(token) === s && !shouldPlay(mode(), { hovered: token.hover, controlled: token.controlled, turn: isTurn(game.combat, token.id) })) setTexture(token, s.tex);
+}
+
+/**
+ * Keep a video stopped while its token shows the still. Foundry starts a token's video when the token is drawn, and until
+ * the first click it queues that start (game.video.pending) and runs it on that click, so a plain pause() is undone. Take
+ * the video out of the queue and pause it again whenever it starts while it should not be playing.
+ */
+function holdStill(token, s, video) {
+  video.pause();
+  const queue = game.video.pending;
+  if (queue?.size) for (const entry of [...queue]) if (entry?.[0] === video) queue.delete(entry);
+  if (s.guarded === video || typeof video.addEventListener !== "function") return;
+  s.guarded = video;
+  video.addEventListener("play", () => {
+    if (state.get(token) === s && !shouldPlay(mode(), { hovered: token.hover, controlled: token.controlled, turn: isTurn(game.combat, token.id) })) video.pause();
+  });
 }
 
 const all = () => { for (const t of canvas.tokens?.placeables ?? []) apply(t).catch(() => {}); };
