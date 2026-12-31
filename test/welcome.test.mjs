@@ -213,3 +213,11 @@ test("deleting a claim card prunes its entry (GM only; other messages and player
   assert.equal(store.claims.card, undefined); assert.ok(store.claims.other);
   assert.equal(await w.pruneDeleted(c), false, "nothing left to prune");
 });
+
+test("only the active GM prunes: a second GM's client never writes the claims setting", async () => {
+  reset(); const c = card();
+  const gm2 = { ...users[2], id: "gm2", name: "GM2" };
+  me = gm2; active = users[2];
+  assert.equal(await w.pruneDeleted(c), false);
+  assert.ok(store.claims.card, "the second GM left the entry alone");
+});

@@ -533,7 +533,7 @@
         "ConfirmUndo": "You can change it back in Configure Compendium Art, or with Undo on this card, which restores the order saved now.",
         "Done": "Our art now comes first.",
         "UndoTitle": "Undo the art order?",
-        "UndoBody": "This puts back the compendium art order saved before you pressed Use our art first.",
+        "UndoBody": "This puts back the compendium art order saved before you pressed Use our art first. Any change you made in Configure Compendium Art since then is replaced too.",
         "Undone": "The previous art order is back.",
         "NothingToUndo": "There is no saved art order to restore."
       },

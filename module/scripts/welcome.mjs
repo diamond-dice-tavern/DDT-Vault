@@ -54,9 +54,9 @@ async function saveEntry(messageId, entry) {
   await game.settings.set(ID, CLAIMS_KEY, all);
   return entry;
 }
-/** GM: drop the entry of a claim card that was deleted, so the setting does not keep dead entries. */
+/** Active GM only: drop the entry of a claim card that was deleted, so the setting does not keep dead entries. */
 export async function pruneDeleted(message) {
-  if (!game.user?.isGM || !message?.id || !getFlag(message)?.claim) return false;
+  if (!game.user?.isGM || game.users.activeGM?.id !== game.user.id || !message?.id || !getFlag(message)?.claim) return false;
   if (!(message.id in readClaims())) return false;
   await saveEntry(message.id, null);
   return true;
@@ -181,7 +181,7 @@ export async function onSocket(msg, senderId) {
 /** Wire the card buttons. Cheap test first: a message that is not ours is ignored. */
 export function registerWelcome() {
   Hooks.once("setup", () => { game.socket.on(CHANNEL, (msg, senderId) => onSocket(msg, senderId)); });
-  Hooks.on("deleteChatMessage", (message) => { pruneDeleted(message); });
+  Hooks.on("deleteChatMessage", (message) => { pruneDeleted(message).catch((err) => console.warn("ddt-vault | could not prune a claim entry", err)); });
   Hooks.on("renderChatMessageHTML", (message, html) => {
     const f = getFlag(message);
     if (!f?.welcome && !f?.claim) return;
