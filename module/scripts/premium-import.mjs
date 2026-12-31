@@ -7,7 +7,7 @@
  */
 import { ID, L, download, applyArt, downloaded, isDownloaded, makeFolder, vaultFolder, previousArt } from "./catalog.mjs";
 import { fetchPremium, fetchPack } from "./patron.mjs";
-import { validDelivery, validGuide, effectiveMode, pathMap, swapPaths, stepsOf, GUIDE_FIELDS, GUIDE_SOURCE, getRecord, saveRecord, byId, gmOnlyDoc, recordedPregens, recordedActors } from "./guide-data.mjs";
+import { validDelivery, validGuide, effectiveMode, pathMap, swapPaths, stepsOf, GUIDE_FIELDS, GUIDE_SOURCE, getRecord, saveRecord, byId, gmOnlyDoc, recordedPregens, recordedActors, safeToAdopt } from "./guide-data.mjs";
 import { validPcActor, buildPc, finishPc, pickByName, PC_PACKS, PC_TYPES } from "./pregen.mjs";
 
 export const PACK_ROOT = "ddt-vault/packs";
@@ -373,8 +373,11 @@ async function makeActor(data, { pack, source, rev, pregen, recorded = null }) {
   // A pregen is always made new here: one this pack recorded was kept before this point, and any other actor with its flags
   // (an owner can set them) is never rebuilt in place.
   // A pack actor is rebuilt in place only when this pack's import recorded its id (recorded: the GM-only list); one that
-  // merely carries the pack's flags, which an owner can set, is left alone and a new actor is made.
-  const old = pregen ? null : game.actors.find((a) => mine(a, pack, source) && !a.flags?.[ID]?.theirs && (recorded == null || recorded.includes(a.id)));
+  // merely carries the pack's flags, which an owner can set, is left alone and a new actor is made. recorded null: no list
+  // yet (a world an older Vault imported into), so a flagged actor is adopted only if a GM last changed it and no player
+  // owns it. A creation (pack null) is not a pack actor and keeps the old rule.
+  const ok = (a) => (pack == null ? true : recorded ? recorded.includes(a.id) : safeToAdopt(a));
+  const old = pregen ? null : game.actors.find((a) => mine(a, pack, source) && !a.flags?.[ID]?.theirs && ok(a));
   if (!old) return Actor.create({ ...data, flags });
   const { items, ...rest } = data;
   await old.deleteEmbeddedDocuments("Item", old.items.map((i) => i.id));
@@ -660,6 +663,9 @@ export async function importPack(pack, { fetcher, onProgress, delivery } = {}) {
   if (mode === "download") await copyFiles(pack, bundle, { fetcher, step });
   else for (const _n of names) step();
 
+  // A world an older Vault imported this pack into: its Actor folder is there (only a GM can make folders) but no actor list
+  // was recorded. Only then are pack-flagged actors adopted (see makeActor) and flagged pregens kept.
+  const imported = game.folders.some((f) => f.type === "Actor" && f.flags?.[ID]?.pack === pack.slug);
   const roots = {}, subs = {};
   const rootOf = async (type) => (roots[type] ??= (await ensureFolder(type, pack.name, null, { pack: pack.slug })).id);
   const folderOf = async (type, key) => {
@@ -699,7 +705,8 @@ export async function importPack(pack, { fetcher, onProgress, delivery } = {}) {
   }
   const actors = {}, dispositions = Object.fromEntries(bundle.actors.map((r) => [r.key, dispositionOf(r.disposition ?? r.overrides?.disposition)]));
   const ctx = { path: (n) => paths[n], item: (k) => { const { folder: _f, ...x } = itemData[k] ?? {}; return itemData[k] ? x : null; } };
-  const prior = getRecord(pack.slug), priorPregens = recordedPregens(pack.slug), priorActors = recordedActors(pack.slug), legacyPregens = !!prior && !Array.isArray(prior.pregens);
+  const prior = getRecord(pack.slug), priorPregens = recordedPregens(pack.slug), legacy = imported && !Array.isArray(prior?.actors);
+  const priorActors = recordedActors(pack.slug) ?? (legacy ? null : []), legacyPregens = legacy && !Array.isArray(prior?.pregens);
   const sources = [];
   for (const r of bundle.actors) {
     const name = r.overrides?.name ?? r.key, folder = await folderOf("Actor", r.folder);
