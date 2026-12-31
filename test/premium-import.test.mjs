@@ -722,3 +722,16 @@ test("gmOnly pins: linked only when the page's journal is hidden from players; a
   assert.equal(secret.flags["ddt-vault"].gmOnly, true);
   assert.ok(gate.entryId, "ordinary pin keeps its link");
 });
+
+test("gmOnly pins: the page a GM-only pin opens is hidden on its own (ownership NONE), so sharing the journal later never shows it", async () => {
+  reset();
+  const b = fieldBundle();
+  b.journal[0].pages.push({ name: "Alarm (GM)", html: "<p>Bells.</p>" });
+  b.scenes[0].notes = [{ name: "The gate", x: 100, y: 200, page: "Act 1" }, { name: "Alarm", x: 5, y: 6, page: "Alarm (GM)", gmOnly: true }];
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  const entry = world.journal.find((j) => j.name === "GM note");
+  assert.deepEqual(entry.pages.find((p) => p.name === "Alarm (GM)").ownership, { default: 0 });
+  assert.equal(entry.pages.find((p) => p.name === "Act 1").ownership, undefined, "ordinary pages inherit the journal's ownership");
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  assert.deepEqual(world.journal.find((j) => j.name === "GM note").pages.find((p) => p.name === "Alarm (GM)").ownership, { default: 0 }, "kept on update");
+});

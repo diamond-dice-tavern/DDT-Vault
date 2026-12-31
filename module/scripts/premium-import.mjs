@@ -497,11 +497,13 @@ export async function importPack(pack, { fetcher, onProgress } = {}) {
     count.actors++; step();
   }
   const pageIds = {};
+  // A page a GM-only pin opens is hidden on its own (NONE beats the journal's ownership), so sharing the journal later never shows it.
+  const gmPages = new Set(bundle.scenes.flatMap((s) => (s.notes ?? []).filter((n) => n.gmOnly && n.page).map((n) => n.page)));
   for (const j of bundle.journal) {
     // An image page shows one of the pack's pictures; when that picture is not in the pack (art may be left out), the page is skipped.
     const pages = j.pages.flatMap((p, i) => (p.image
       ? (paths[p.image] ? [{ name: p.name, type: "image", sort: i * 100, src: paths[p.image], image: { caption: p.caption ?? "" } }] : [])
-      : [{ name: p.name, type: "text", sort: i * 100, text: { content: p.html, format: 1 } }]));
+      : [{ name: p.name, type: "text", sort: i * 100, text: { content: p.html, format: 1 }, ...(gmPages.has(p.name) ? { ownership: { default: 0 } } : {}) }]));
     const old = game.journal.find((d) => mine(d, pack.slug, `journal:${j.key}`));
     const folder = await folderOf("JournalEntry", j.folder), ownership = { default: j.ownership ?? 0 };
     let entry = old;
