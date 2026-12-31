@@ -10,6 +10,7 @@ import { cleanHtml, ACTION_TYPES, getRecord, saveRecord, toggled, progress } fro
 /** The window's HTML for a record. Pure. busy: an action is running (buttons wait). */
 export function guideHtml(record, { busy = false } = {}) {
   const guide = record?.guide;
+  if (!guide && record?.guideBad) return `<div class="ddt-pg"><p class="hint" role="alert">${esc(L("Guide.Bad", { name: "" }))}</p></div>`;
   if (!guide) return `<div class="ddt-pg"><p class="hint">${esc(L("Guide.NoRecord", { name: "" }))}</p></div>`;
   const ticks = new Set(record.ticks ?? []), p = progress(guide, record.ticks), off = busy ? " disabled" : "";
   const modes = record.delivery?.modes ?? [];
@@ -58,7 +59,9 @@ export async function runAction(action, { slug, deps }) {
       return;
     }
     case "assignPlayers": {
-      const ids = deps.game.actors.filter((a) => a.flags?.[ID]?.pack === slug && a.flags?.[ID]?.pregen).map((a) => a.id);
+      // Only the actors the GM's import recorded for this pack: a pregen flag an owner can set is never trusted alone.
+      const recorded = deps.getRecord(slug)?.pregens ?? [];
+      const ids = deps.game.actors.filter((a) => Array.isArray(recorded) && recorded.includes(a.id)).map((a) => a.id);
       if (!ids.length) return notify.warn(L("Guide.NoPregens"));
       return deps.openAssign({ actorIds: ids });
     }
@@ -87,11 +90,12 @@ export class PackGuideWindow extends Base {
   static show(slug) {
     if (!game.user.isGM) return ui.notifications.warn(L("Guide.GmOnly"));
     const rec = getRecord(slug);
+    if (!rec?.guide && rec?.guideBad) return ui.notifications.warn(L("Guide.Bad", { name: slug }));
     if (!rec?.guide) return ui.notifications.warn(L("Guide.NoRecord", { name: slug }));
     return (foundry.applications.instances.get(`${ID}-guide-${slug}`) ?? new PackGuideWindow(slug)).render({ force: true });
   }
   /** Whether a pack has a guide in this world (for the Adventures card). */
-  static has(slug) { return !!getRecord(slug)?.guide; }
+  static has(slug) { const r = getRecord(slug); return !!(r?.guide || r?.guideBad); }
 
   get title() { return L("Guide.Title", { name: getRecord(this.slug)?.guide?.title ?? this.slug }); }
   async _renderHTML() { return `<style>${GUIDE_STYLE}</style>${guideHtml(getRecord(this.slug), { busy: this.busy })}`; }

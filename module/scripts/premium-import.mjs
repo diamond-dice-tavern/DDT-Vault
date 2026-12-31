@@ -7,7 +7,7 @@
  */
 import { ID, L, download, applyArt, downloaded, isDownloaded, makeFolder, vaultFolder, previousArt } from "./catalog.mjs";
 import { fetchPremium, fetchPack } from "./patron.mjs";
-import { validDelivery, validGuide, effectiveMode, pathMap, swapPaths, stepsOf, GUIDE_FIELDS, GUIDE_SOURCE, getRecord, saveRecord } from "./guide-data.mjs";
+import { validDelivery, validGuide, effectiveMode, pathMap, swapPaths, stepsOf, GUIDE_FIELDS, GUIDE_SOURCE, getRecord, saveRecord, byId, gmOnlyDoc, recordedPregens, recordedActors, safeToAdopt } from "./guide-data.mjs";
 import { validPcActor, buildPc, finishPc, pickByName, PC_PACKS, PC_TYPES } from "./pregen.mjs";
 
 export const PACK_ROOT = "ddt-vault/packs";
@@ -368,9 +368,16 @@ const pcContext = (name, ctx) => ({
 });
 
 /** Create the actor, or update the one this recipe made before (matched by flag), replacing its items. */
-async function makeActor(data, { pack, source, rev, pregen }) {
+async function makeActor(data, { pack, source, rev, pregen, recorded = null }) {
   const flags = { ...(data.flags ?? {}), [ID]: { ...(data.flags?.[ID] ?? {}), ...stamp(pack, source, rev)[ID], ...(pregen ? { pregen: true } : {}) } };
-  const old = game.actors.find((a) => mine(a, pack, source) && !a.flags?.[ID]?.theirs);
+  // A pregen is always made new here: one this pack recorded was kept before this point, and any other actor with its flags
+  // (an owner can set them) is never rebuilt in place.
+  // A pack actor is rebuilt in place only when this pack's import recorded its id (recorded: the GM-only list); one that
+  // merely carries the pack's flags, which an owner can set, is left alone and a new actor is made. recorded null: no list
+  // yet (a world an older Vault imported into), so a flagged actor is adopted only if a GM last changed it and no player
+  // owns it. A creation (pack null) is not a pack actor and keeps the old rule.
+  const ok = (a) => (pack == null ? true : recorded ? recorded.includes(a.id) : safeToAdopt(a));
+  const old = pregen ? null : game.actors.find((a) => mine(a, pack, source) && !a.flags?.[ID]?.theirs && ok(a));
   if (!old) return Actor.create({ ...data, flags });
   const { items, ...rest } = data;
   await old.deleteEmbeddedDocuments("Item", old.items.map((i) => i.id));
@@ -596,13 +603,16 @@ async function patrolJournal(pack, bundle, folder) {
  * The pack's guide, kept in the flags of one GM-only journal (not in the world setting, which every client receives on each
  * change). Updated in place on a new import; removed when the bundle no longer has a guide.
  */
-async function guideJournal(pack, guide, folder) {
-  const source = GUIDE_SOURCE(pack.slug), old = game.journal.find((d) => mine(d, pack.slug, source));
-  if (!guide) { if (old) await old.delete?.(); return; }
+async function guideJournal(pack, guide, folder, recordedId) {
+  // Only the journal this pack's import recorded, still GM-only, is ever changed or deleted: a journal someone else made
+  // with the same flags is left alone, and a new GM-only one is made instead. Returns the id to record.
+  const source = GUIDE_SOURCE(pack.slug), found = byId(game.journal, recordedId);
+  const old = found && mine(found, pack.slug, source) && gmOnlyDoc(found) ? found : null;
+  if (!guide) { if (old) await old.delete?.(); return null; }
   const name = `${pack.name}: setup guide (GM)`, data = plain(guide);
   const pages = [{ name: "Setup guide", type: "text", sort: 0, text: { format: 1, content: "<p>The Vault keeps this pack's setup guide here. Open it from the Vault's Adventures card.</p>" } }];
-  if (old) await old.update({ name, folder, ownership: { default: 0 }, [`flags.${ID}.guide`]: data });
-  else await JournalEntry.create({ name, folder, ownership: { default: 0 }, pages, flags: { [ID]: { ...stamp(pack.slug, source)[ID], guide: data } } });
+  if (old) { await old.update({ name, folder, ownership: { default: 0 }, [`flags.${ID}.guide`]: data }); return old.id; }
+  return (await JournalEntry.create({ name, folder, ownership: { default: 0 }, pages, flags: { [ID]: { ...stamp(pack.slug, source)[ID], guide: data } } }))?.id ?? null;
 }
 
 /** The pack's bundle, fetched and checked. Throws a readable error. */
@@ -653,6 +663,9 @@ export async function importPack(pack, { fetcher, onProgress, delivery } = {}) {
   if (mode === "download") await copyFiles(pack, bundle, { fetcher, step });
   else for (const _n of names) step();
 
+  // A world an older Vault imported this pack into: its Actor folder is there (only a GM can make folders) but no actor list
+  // was recorded. Only then are pack-flagged actors adopted (see makeActor) and flagged pregens kept.
+  const imported = game.folders.some((f) => f.type === "Actor" && f.flags?.[ID]?.pack === pack.slug);
   const roots = {}, subs = {};
   const rootOf = async (type) => (roots[type] ??= (await ensureFolder(type, pack.name, null, { pack: pack.slug })).id);
   const folderOf = async (type, key) => {
@@ -692,12 +705,16 @@ export async function importPack(pack, { fetcher, onProgress, delivery } = {}) {
   }
   const actors = {}, dispositions = Object.fromEntries(bundle.actors.map((r) => [r.key, dispositionOf(r.disposition ?? r.overrides?.disposition)]));
   const ctx = { path: (n) => paths[n], item: (k) => { const { folder: _f, ...x } = itemData[k] ?? {}; return itemData[k] ? x : null; } };
+  const prior = getRecord(pack.slug), priorPregens = recordedPregens(pack.slug), legacy = imported && !Array.isArray(prior?.actors);
+  const priorActors = recordedActors(pack.slug) ?? (legacy ? null : []), legacyPregens = legacy && !Array.isArray(prior?.pregens);
   const sources = [];
   for (const r of bundle.actors) {
     const name = r.overrides?.name ?? r.key, folder = await folderOf("Actor", r.folder);
     // A pack's own pregen already in the world is the players' character by now: left entirely as it is (no rebuild, no art
     // or flag change). A GM's own actor of the same name never stands in for a pregen: the pack's flagged hero is always used.
-    const kept = r.pregen ? game.actors.find((a) => mine(a, pack.slug, `actor:${r.key}`) && a.flags?.[ID]?.pregen) : null;
+    // Kept only if this pack's import recorded it (an owner can set flags); a record from an older Vault has no list, so
+    // there the flagged hero is kept once and recorded now.
+    const kept = r.pregen ? game.actors.find((a) => mine(a, pack.slug, `actor:${r.key}`) && a.flags?.[ID]?.pregen && (legacyPregens || priorPregens.includes(a.id))) : null;
     if (kept) {
       actors[r.key] = kept;
       sources.push({ key: r.key, name: kept.name, from: "kept" });
@@ -722,7 +739,7 @@ export async function importPack(pack, { fetcher, onProgress, delivery } = {}) {
       data.folder = folder;
       if (r.ownership != null) data.ownership = { default: r.ownership };
       if (r.artOnly) data.flags = { ...(data.flags ?? {}), [ID]: { artOnly: true } };
-      actors[r.key] = await makeActor(data, { pack: pack.slug, source: `actor:${r.key}`, pregen: !!r.pregen });
+      actors[r.key] = await makeActor(data, { pack: pack.slug, source: `actor:${r.key}`, pregen: !!r.pregen, recorded: priorActors });
       if (r.pc) await finishPc(actors[r.key]);
       sources.push({ key: r.key, name, from: "recipe" });
     }
@@ -759,9 +776,9 @@ export async function importPack(pack, { fetcher, onProgress, delivery } = {}) {
   const pregens = bundle.actors.filter((r) => r.pregen && actors[r.key]).map((r) => actors[r.key].id);
   // What the guide window needs later, kept for this world: the guide in its GM-only journal; in the world setting only the
   // delivery choice, the revision and the ticks. Ticks are read at write time (a GM may tick a step while the import runs).
-  await guideJournal(pack, bundle.guide ?? null, await folderOf("JournalEntry", null));
+  const guideJournalId = await guideJournal(pack, bundle.guide ?? null, await folderOf("JournalEntry", null), prior?.guideJournal);
   const stepIds = new Set(stepsOf(bundle.guide).map((x) => x.id));
-  await saveRecord(pack.slug, (cur) => ({ guide: null, delivery: bundle.delivery ?? null, mode, rev: pack.rev, bundle: pack.files?.bundle ?? null, ticks: (cur.ticks ?? []).filter((id) => stepIds.has(id)) }));
+  await saveRecord(pack.slug, (cur) => ({ guide: null, guideJournal: guideJournalId, pregens, actors: Object.values(actors).map((a) => a.id), delivery: bundle.delivery ?? null, mode, rev: pack.rev, bundle: pack.files?.bundle ?? null, ticks: (cur.ticks ?? []).filter((id) => stepIds.has(id)) }));
   return { ...count, sources, pregens, mode, guide: !!bundle.guide };
 }
 

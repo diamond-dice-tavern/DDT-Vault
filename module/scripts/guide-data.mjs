@@ -128,15 +128,64 @@ export function toggled(guide, ticks, id, on) {
 }
 
 /**
- * Per-world pack records live in one world setting: { <slug>: { delivery, mode, ticks, rev, bundle } }. GM writes only.
- * The setting is sent to every client on each change (each tick), so it holds no bulky text: a pack's guide is kept in
- * the flags of the pack's GM-only guide journal (source "guide:<slug>") and joined in when a record is read. A record
- * written by an older Vault may still hold its guide; it is used until the next import moves it.
+ * Per-world pack records live in one world setting: { <slug>: { delivery, mode, ticks, rev, bundle, guideJournal, pregens } }.
+ * GM writes only. The setting is sent to every client on each change (each tick), so it holds no bulky text: a pack's
+ * guide is kept in the flags of the pack's GM-only guide journal, whose id the import records (guideJournal), and is
+ * joined in when a record is read. A record written by an older Vault may still hold its guide; it is used until the next
+ * import moves it. pregens: the ids of the actors the import made as the pack's ready-made heroes.
  */
 export const GUIDE_SOURCE = (slug) => `guide:${slug}`;
-const guideOf = (slug) => globalThis.game?.journal?.find?.((j) => j.flags?.[ID]?.pack === slug && j.flags?.[ID]?.source === GUIDE_SOURCE(slug))?.flags?.[ID]?.guide ?? null;
-const withGuide = (slug, rec) => { const guide = guideOf(slug) ?? rec.guide ?? null; return guide ? { ...rec, guide } : rec; };
+/** A document from a world collection by id (a stand-in list without get is searched). */
+export const byId = (coll, id) => (typeof id !== "string" ? null : coll?.get?.(id) ?? coll?.find?.((d) => d.id === id) ?? null);
+/**
+ * Trust: flags are written by whoever can edit a document, so a trusted player could make a journal that looks like a
+ * guide journal. A guide journal counts only when it is the one the GM's import recorded (its id is in the GM-only
+ * `packs` setting), it still carries the pack's guide flags, no player has any permission on it (default NONE, and every
+ * user named in its ownership with a level above NONE is a GM) and, when Foundry knows who last changed it, that was a GM.
+ */
+export function gmOnlyDoc(doc) {
+  const users = globalThis.game?.users, isGM = (id) => byId(users, id)?.isGM === true;
+  const own = doc?.ownership ?? {};
+  if ((own.default ?? 0) > 0) return false;
+  if (Object.entries(own).some(([k, lvl]) => k !== "default" && lvl > 0 && !isGM(k))) return false;
+  const by = doc?._stats?.lastModifiedBy, who = by ? byId(users, by) : null;
+  return !(who && !who.isGM);
+}
+/**
+ * A pack-flagged document an older Vault made (before imports recorded their ids) may be adopted only when a GM last
+ * changed it and no player owns it. An actor a player owns or last changed is never taken over.
+ */
+export function safeToAdopt(doc) {
+  const users = globalThis.game?.users, isGM = (id) => byId(users, id)?.isGM === true;
+  if (!isGM(doc?._stats?.lastModifiedBy)) return false;
+  const own = doc?.ownership ?? {};
+  return (own.default ?? 0) < 3 && !Object.entries(own).some(([k, lvl]) => k !== "default" && lvl >= 3 && !isGM(k));
+}
+/** Any target is accepted: the guide's shape is checked when it is read back (its targets were checked at import). */
+const ANY_KEYS = { scenes: { has: () => true }, journals: { has: () => true }, actors: { has: () => true } };
+/** The stored guide of a record: from the recorded journal only; a legacy record (no journal id) keeps its own copy. */
+function guideOf(slug, rec) {
+  if (rec.guideJournal == null) return rec.guide ?? null;
+  const j = byId(globalThis.game?.journal, rec.guideJournal), f = j?.flags?.[ID];
+  return j && f?.pack === slug && f?.source === GUIDE_SOURCE(slug) && gmOnlyDoc(j) ? f.guide ?? null : null;
+}
+/** The record with its guide joined in. A guide that fails the shape check is left out and marked guideBad, so the window explains instead of breaking. */
+const withGuide = (slug, rec) => {
+  const guide = guideOf(slug, rec), { guide: _g, guideBad: _b, ...rest } = rec;
+  if (guide == null) return rest;
+  let ok;
+  try { ok = validGuide(guide, ANY_KEYS); } catch { ok = false; }
+  return ok ? { ...rest, guide } : { ...rest, guideBad: true };
+};
 const stored = () => game.settings.get(ID, "packs") ?? {};
+/** The actor ids the GM's import made for one pack (record field actors), the only ones an import may rebuild in place; null when no list was recorded yet. */
+export const recordedActors = (slug) => { const p = stored()[slug]?.actors; return Array.isArray(p) ? p.filter((x) => typeof x === "string") : null; };
+/** The pregens the GM's import made for one pack (actor ids in the GM-only record). The pregen flag on an actor is never trusted on its own. */
+export const recordedPregens = (slug) => { const p = stored()[slug]?.pregens; return Array.isArray(p) ? p.filter((x) => typeof x === "string") : []; };
+/** Every pregen id any pack's import recorded. */
+export const allRecordedPregens = () => Object.keys(stored()).flatMap(recordedPregens);
+/** True when an actor is a pregen some pack's import recorded. */
+export const isRecordedPregen = (actor) => !!actor?.id && Object.keys(stored()).some((slug) => recordedPregens(slug).includes(actor.id));
 export const getRecords = () => Object.fromEntries(Object.entries(stored()).map(([slug, rec]) => [slug, withGuide(slug, rec ?? {})]));
 export const getRecord = (slug) => { const rec = stored()[slug]; return rec ? withGuide(slug, rec) : null; };
 /**

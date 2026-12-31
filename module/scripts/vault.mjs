@@ -434,7 +434,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     if (tk?.guide) return PackGuideWindow.show(b.dataset.pack);
     if (tk?.assign && b.dataset.pack) {
       // A pack row's Assign players offers that pack's own pregens only.
-      const ids = packPregenIds(game.actors.contents, b.dataset.pack);
+      const ids = packPregenIds(game.actors.contents, b.dataset.pack, getRecord(b.dataset.pack)?.pregens);
       return ids.length ? openAssign({ actorIds: ids }) : ui.notifications.warn(L("Guide.NoPregens"));
     }
     if (tk) return this.#openTool(tk);

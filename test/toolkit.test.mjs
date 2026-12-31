@@ -149,7 +149,9 @@ test("adventures row: Assign players carries its pack, and every row button's na
   assert.match(html, /data-action="tk-adv-guide" data-pack="dawnkeeper" aria-label="Open the guide for Dawnkeeper"/);
   const actors = [{ id: "a1", type: "character", flags: { "ddt-vault": { pack: "dawnkeeper", pregen: true } } }, { id: "a2", type: "npc", flags: { "ddt-vault": { pack: "dawnkeeper" } } },
     { id: "a3", type: "character", flags: { "ddt-vault": { pack: "other", pregen: true } } }, { id: "a4", type: "character", flags: {} }];
-  assert.deepEqual(tk.packPregenIds(actors, "dawnkeeper"), ["a1"], "only that pack's pregens are offered");
+  assert.deepEqual(tk.packPregenIds(actors, "dawnkeeper", ["a1"]), ["a1"], "only that pack's pregens are offered");
+  assert.deepEqual(tk.packPregenIds(actors, "dawnkeeper", []), [], "SECURITY: a flagged actor the import did not record is not offered");
+  assert.deepEqual(tk.packPregenIds(actors, "dawnkeeper", undefined), [], "no record: nothing offered");
 });
 
 test("adventures library: empty index says so, players do not see it, busy pack is disabled", () => {

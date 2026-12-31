@@ -91,8 +91,11 @@ export function deliveryChoice(pack, record, pending) {
   return { modes, mode: modes.includes(wanted) ? wanted : "download" };
 }
 
-/** The pregenerated heroes one imported pack made (a row's Assign players offers only these). */
-export const packPregenIds = (actors, slug) => actors.filter((a) => a.flags?.[ID]?.pack === slug && a.flags?.[ID]?.pregen === true).map((a) => a.id);
+/**
+ * The pregenerated heroes one imported pack made (a row's Assign players offers only these). recorded: the actor ids the
+ * GM's import wrote in the pack's GM-only record; a pregen flag on an actor is never trusted on its own (an owner can set it).
+ */
+export const packPregenIds = (actors, _slug, recorded) => (Array.isArray(recorded) ? actors.filter((a) => recorded.includes(a.id)).map((a) => a.id) : []);
 
 /** The "Adventures" library: one row per pack of the free index. Optional fields: category, description, sizeMB, order, pregens, delivery. records: the world's pack records (guide, mode); delivery: pending choices by slug. */
 export function adventuresSection({ packs = [], folders = [], busy = "", busySlug = null, lmop = false, records = {}, delivery = {} } = {}) {
