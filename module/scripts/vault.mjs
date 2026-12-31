@@ -12,7 +12,7 @@ import { getRecords, getRecord } from "./guide-data.mjs";
 import { openAssign } from "./assign.mjs";
 import { registerWards, WardWindow, isPackScene } from "./wards.mjs";
 import { registerLights } from "./lights.mjs";
-import { registerFx, registerFxSettings, fxView, getFamily, getAllFx } from "./fx.mjs";
+import { registerFx, registerFxSettings, fxView, getFamily, getAllFx, autoFx } from "./fx.mjs";
 import { registerWelcome, registerClaimSetting } from "./welcome.mjs";
 import { decksTab, decksInput, decksClick, newDecks, DECKS_STYLE } from "./decks.mjs";
 import { AutomationWindow, BACKUP_KEY } from "./automation.mjs";
@@ -130,7 +130,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const tested = this.state.tab === "toolkit" && game.user.isGM ? await loadTested() : null;
     const updates = tested ? assess(collect(game, tested), tested) : null;
     const srdArt = this.state.tab === "toolkit" && game.user.isGM ? { status: artStatusNow(), canUndo: artCanUndo() } : null;
-    const fx = this.state.tab === "toolkit" && game.user.isGM ? await fxView() : null;
+    const fx = this.state.tab === "toolkit" && game.user.isGM ? await fxView(patronStatus()) : null;
     const root = document.createElement("div");
     // ddt-vault-main: only this window's root is held to the window's height; Report, Automation and Wards share ddt-vault-root and must scroll.
     root.className = "ddt-vault-root ddt-vault-main";
@@ -470,9 +470,9 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     }
     const tk = b.dataset.action?.startsWith("tk-") ? toolkitTarget(b.dataset.action) : null;
     if (tk?.advClear) { saveAdvView({}); return this.render(); }
-    if (tk?.fx || tk?.fxAll) {
+    if (tk?.fx || tk?.fxAll || tk?.fxMissing) {
       return this.#busy(async () => {
-        try { const n = tk.fx ? await getFamily(b.dataset.fx) : await getAllFx(patronStatus()); ui.notifications.info(L("Toolkit.Fx.Done", { count: n })); }
+        try { const n = tk.fx ? await getFamily(b.dataset.fx) : tk.fxMissing ? ((await autoFx(patronStatus()))?.files ?? 0) : await getAllFx(patronStatus()); ui.notifications.info(L("Toolkit.Fx.Done", { count: n })); }
         catch (e) { ui.notifications.warn(e.message); }
       });
     }
@@ -537,6 +537,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     await this.#busy(async () => {
       if (b.dataset.action === "import-actor") {
         const actor = await importCreation(c);
+        autoFx(patronStatus()); // quietly fetch the spell effects the imported items name
         return ui.notifications.info(L("Import.ActorDone", { name: c.name, actor: actor.name }));
       }
       if (b.dataset.action === "copy") {
@@ -591,6 +592,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       s.packBusy = pack.slug;
       try {
         const n = await importPack(pack, { reset, onProgress: (done, total) => { s.progress = L("Import.Progress", { done, total }); this.render(); } });
+        autoFx(patronStatus()); // quietly fetch the spell effects the imported items name
         ui.notifications.info(L("Import.PackDone", { name: pack.name, scenes: n.scenes, actors: n.actors, items: n.items, journal: n.journal }));
         if (n.baselineSeeded) ui.notifications.info(L("Import.FirstUpdate"));
         const src = { world: "Import.SrcWorld", compendium: "Import.SrcCompendium", recipe: "Import.SrcRecipe" };

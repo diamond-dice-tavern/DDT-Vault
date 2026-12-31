@@ -48,6 +48,7 @@ export function target(action) {
     case "tk-art-config": return { artConfig: true };
     case "tk-fx-get": return { fx: true };
     case "tk-fx-all": return { fxAll: true };
+    case "tk-fx-missing": return { fxMissing: true };
     case "tk-adv-import": return { adventure: true };
     case "tk-adv-guide": return { guide: true };
     case "tk-adv-reset": return { reset: true };

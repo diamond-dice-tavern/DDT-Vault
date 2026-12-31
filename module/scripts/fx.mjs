@@ -105,16 +105,45 @@ export const registerEntries = (families, have, root, S = globalThis.Sequencer) 
 
 const KEY = /^[a-z0-9-]+\.[a-z0-9-]+$/;
 const STEP_KEYS = ["cast", "travel", "impact", "sound"];
-/** The cleaned fx entry for an activity (its own id, else "*"), or null. Pure. */
+const asList = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+/** The cleaned fx entry (each step a key, or an ordered list of keys: the first one registered plays) for an activity (its own id, else "*"), or null. Pure. */
 export function fxOf(item, activity) {
   const all = item?.flags?.[ID]?.fx ?? item?.getFlag?.(ID, "fx");
   const raw = all && activity ? (all[activity.id] ?? all["*"]) : null;
   if (!raw || typeof raw !== "object") return null;
   const out = {};
-  for (const k of STEP_KEYS) if (typeof raw[k] === "string" && KEY.test(raw[k])) out[k] = raw[k];
+  for (const k of STEP_KEYS) {
+    const v = typeof raw[k] === "string" ? raw[k] : Array.isArray(raw[k]) ? raw[k].filter((x) => typeof x === "string" && KEY.test(x)) : null;
+    if (typeof v === "string" ? KEY.test(v) : v?.length) out[k] = v;
+  }
   if (!Object.keys(out).length) return null;
   if (typeof raw.scale === "number" && Number.isFinite(raw.scale)) out.scale = Math.min(4, Math.max(0.25, raw.scale));
   return out;
+}
+
+/** Every Sequencer key named by the fx flags of the given items (any activity entry, any step, every key of a list). Pure. */
+export function keysOf(items) {
+  const keys = new Set();
+  for (const item of items) {
+    const all = item?.flags?.[ID]?.fx;
+    if (all && typeof all === "object") for (const e of Object.values(all)) for (const k of STEP_KEYS) for (const x of asList(e?.[k])) if (typeof x === "string" && KEY.test(x)) keys.add(x);
+  }
+  return keys;
+}
+/** The families those keys stand for (key "a.b" is family id "a-b") that are not complete yet and that this patron may fetch (free always, premium with a valid pass). Pure. */
+export function missingFamilies(keys, families, have, patron = {}) {
+  const ids = new Set([...keys].map((k) => k.replace(".", "-")));
+  return families.filter((c) => ids.has(c.id) && stateOf(c, have.get(c.id)) !== "all" && (c.tier === 0 || unlocked(c, patron)));
+}
+/** Fetch the families the given items need. Null when there is no Sequencer or nothing is missing; else { families, files }. Deps for tests. */
+export async function ensureFx(items, { families, have, patron, sequencer, download, refresh }) {
+  if (!sequencer) return null;
+  const need = missingFamilies(keysOf(items), families, have, patron);
+  if (!need.length) return null;
+  let files = 0;
+  for (const c of need) files += await download(c);
+  await refresh();
+  return { families: need.length, files };
 }
 
 /** Automated Animations would also animate this item (our flag is set and AA has not been turned off for it). Turn it off with flags.autoanimations.isEnabled = false. */
@@ -127,7 +156,11 @@ export const aaConflict = (item) => !!game.modules.get("autoanimations")?.active
  */
 export function plan(flag, { targets = [], templates = [], known, durations = {}, mode = "on" }) {
   if (mode === "off" || !flag) return [];
-  const ok = (k) => !!k && known.has(k);
+  // A step is a key or an ordered list; the first one Sequencer has is the one that plays (the free core can back up a deluxe set).
+  const pick = (v) => asList(v).find((k) => known.has(k)) ?? null;
+  const f = { ...flag, sound: pick(flag.sound), cast: pick(flag.cast), travel: pick(flag.travel), impact: pick(flag.impact) };
+  flag = f;
+  const ok = (k) => !!k;
   const aim = targets.length ? targets : templates;
   const scale = flag.scale ?? 1;
   const steps = [];
@@ -159,7 +192,7 @@ export async function playFx(activity, results, S = globalThis.Sequencer) {
   if (!flag || !S?.Sequence || !S.Database?.entryExists) return false;
   const mode = game.settings.get(ID, "fx");
   if (mode === "off") return false;
-  const known = new Set(STEP_KEYS.map((k) => flag[k]).filter((k) => k && S.Database.entryExists(`${NAMESPACE}.${k}`)));
+  const known = new Set(STEP_KEYS.flatMap((k) => asList(flag[k])).filter((k) => k && S.Database.entryExists(`${NAMESPACE}.${k}`)));
   const src = activity.actor?.getActiveTokens?.()?.[0] ?? null;
   const templates = (results?.templates ?? []).map((t) => ({ x: t.x, y: t.y }));
   let steps = plan(flag, { targets: [...(game.user.targets ?? [])], templates, known, durations: game.settings.get(ID, "fxReady")?.durations ?? {}, mode });
@@ -208,7 +241,7 @@ async function uploadTo(name, blob, dir) {
 const mb = (c) => Math.max(0.1, c.files.reduce((a, f) => a + f.bytes, 0) / 1e6).toFixed(1);
 const free = (c, patron) => c.tier === 0 || unlocked(c, patron);
 /** families: valid manifest families; have: Map id -> Set of names; patron: the patron status; sequencer: is Sequencer installed. */
-export function fxCard({ families = [], have = new Map(), patron = {}, sequencer = true } = {}) {
+export function fxCard({ families = [], have = new Map(), patron = {}, sequencer = true, missing = 0 } = {}) {
   const rows = families.map((c) => {
     const st = stateOf(c, have.get(c.id)), can = free(c, patron);
     const label = st === "all" ? L("Toolkit.Fx.Ready") : st === "part" ? L("Toolkit.Fx.Part") : !can ? L("Toolkit.Fx.Locked") : L("Toolkit.Fx.None");
@@ -221,6 +254,7 @@ export function fxCard({ families = [], have = new Map(), patron = {}, sequencer
     <p>${esc(L("Toolkit.Fx.Text"))}</p>
     ${sequencer ? "" : `<p class="ddt-vault-tk-gate" data-nosequencer><i class="fa-solid fa-circle-exclamation" inert></i> ${esc(L("Toolkit.Fx.NeedsSequencer"))}</p>`}
     ${rows ? `<ul class="ddt-vault-tk-fxlist">${rows}</ul>` : `<p class="ddt-vault-tk-gate" data-empty>${esc(L("Toolkit.Fx.Empty"))}</p>`}
+    ${missing ? `<button type="button" class="ddt-vault-primary" data-action="tk-fx-missing">${esc(L("Toolkit.Fx.Missing", { count: missing }))}</button>` : ""}
     ${needed ? `<button type="button" data-action="tk-fx-all">${esc(L("Toolkit.Fx.GetAll"))}</button>` : ""}
   </article>`;
 }
@@ -276,11 +310,26 @@ export async function refreshFx() {
   return have;
 }
 
-/** The state the Toolkit card shows. */
-export async function fxView() {
+/** Every item in the world, and on world actors, that carries an fx flag. */
+export const worldFxItems = () => [...game.items.contents, ...game.actors.contents.flatMap((a) => a.items.contents)].filter((i) => i.flags?.[ID]?.fx);
+
+/** The state the Toolkit card shows; missing: how many families the world's items name that are not downloaded (and this patron may get). */
+export async function fxView(patron) {
   const list = await loadFx();
   if (!have.size && list.length) await refreshFx();
-  return { families: list, have, sequencer: !!globalThis.Sequencer?.Database };
+  return { families: list, have, sequencer: !!globalThis.Sequencer?.Database, missing: missingFamilies(keysOf(worldFxItems()), list, have, patron).length };
+}
+
+/** After an import, or on the Toolkit button: fetch the effects the world's items name (GM only, needs Sequencer). Never throws. */
+export async function autoFx(patron) {
+  if (!game.user.isGM) return null;
+  try {
+    const list = await loadFx();
+    if (!have.size && list.length) await refreshFx();
+    const r = await ensureFx(worldFxItems(), { families: list, have, patron, sequencer: !!globalThis.Sequencer?.Database, download: (c) => downloadFamily(c, root()), refresh: refreshFx });
+    if (r) ui.notifications.info(L("Toolkit.Fx.AutoDone", r));
+    return r;
+  } catch (e) { console.warn(`${ID} | effects not fetched`, e); return null; }
 }
 export async function getFamily(id) {
   const c = (await loadFx()).find((x) => x.id === id);

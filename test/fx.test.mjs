@@ -214,3 +214,77 @@ test("every effects string exists in en.json, and the toolkit target for it is k
   assert.deepEqual(tk.target("tk-fx-get"), { fx: true });
   assert.deepEqual(tk.target("tk-fx-all"), { fxAll: true });
 });
+
+test("fxOf: a step may be a key or an ordered list of keys; bad entries in a list are dropped", () => {
+  const item = { flags: { "ddt-vault": { fx: { a1: { impact: ["deluxe.burst-ember", "burst.ember", "../x", 5], cast: "disk.azure", travel: ["../x"] } } } } };
+  assert.deepEqual(fx.fxOf(item, { id: "a1" }), { impact: ["deluxe.burst-ember", "burst.ember"], cast: "disk.azure" });
+});
+
+test("keysOf takes every key of a list", () => {
+  const item = { flags: { "ddt-vault": { fx: { a1: { impact: ["deluxe.burst-ember", "burst.ember"] } } } } };
+  assert.deepEqual([...fx.keysOf([item])].sort(), ["burst.ember", "deluxe.burst-ember"]);
+});
+
+test("plan: plays the first key of a list that is registered, falls back to the free core, skips when none is", () => {
+  const f = { impact: ["deluxe.burst-ember", "burst.ember"], cast: ["deluxe.disk-azure"] };
+  const s = fx.plan(f, { targets: ["t1"], templates: [], known: new Set(["burst.ember"]), durations: {}, mode: "on" });
+  assert.deepEqual(s.map((x) => [x.role, x.db]), [["impact", "burst.ember"]]);
+  const s2 = fx.plan(f, { targets: ["t1"], templates: [], known: new Set(["deluxe.burst-ember", "burst.ember"]), durations: {}, mode: "on" });
+  assert.equal(s2[0].db, "deluxe.burst-ember");
+});
+
+test("missingFamilies only fetches what this user may get: a locked premium first choice leaves the free fallback to fetch", () => {
+  const keys = fx.keysOf([{ flags: { "ddt-vault": { fx: { "*": { impact: ["burst.silver", "burst.ember"] } } } } }]);
+  assert.deepEqual(fx.missingFamilies(keys, fam2, new Map(), { linked: false }).map((c) => c.id), ["burst-ember"]);
+});
+
+test("playFx with a list: the registered key plays", async () => {
+  const item = { flags: { "ddt-vault": { fx: { a1: { impact: ["deluxe.burst-ember", "burst.ember"] } } } } };
+  const s = fakeSequencer(new Set(["burst.ember"]));
+  game.user.targets = new Set([{ id: "tt" }]);
+  assert.equal(await fx.playFx({ id: "a1", item, actor: { getActiveTokens: () => [{ id: "k" }] } }, { templates: [] }, s.Sequencer), true);
+  assert.deepEqual(s.log, ["effect"]);
+  game.user.targets = new Set();
+});
+
+test("the real manifest (120 families, all free) validates", { skip: !fs.existsSync("C:/Development/DiamondDiceTavern/homebrew/vfx/fx.json") && "manifest not on this machine" }, () => {
+  const real = JSON.parse(fs.readFileSync("C:/Development/DiamondDiceTavern/homebrew/vfx/fx.json", "utf8"));
+  const ok = fx.usable(real);
+  assert.equal(ok.length, real.families.length);
+  assert.equal(ok.length, 120);
+  assert.ok(ok.every((c) => c.tier === 0));
+});
+
+const fam2 = fx.usable(fixture);
+test("keysOf: every step of every activity entry on an item, deduplicated; junk ignored", () => {
+  const item = { flags: { "ddt-vault": { fx: { a1: { cast: "disk.azure", impact: "burst.ember", scale: 2 }, "*": { impact: "burst.ember", sound: "sound.whoosh-1" }, bad: { cast: "../x" } } } } };
+  assert.deepEqual([...fx.keysOf([item, { flags: {} }, null])].sort(), ["burst.ember", "disk.azure", "sound.whoosh-1"]);
+});
+
+test("missingFamilies: keys map to families (key a.b -> id a-b); complete or unknown ones are left out; locked premium too", () => {
+  const have = new Map([["disk-azure", new Set(fam("disk-azure").files.map(base))]]);
+  const keys = new Set(["disk.azure", "burst.ember", "sound.whoosh-1", "nope.nothing", "burst.silver"]);
+  assert.deepEqual(fx.missingFamilies(keys, fam2, have, { linked: false }).map((c) => c.id), ["burst-ember", "sound-whoosh-1"]);
+  assert.deepEqual(fx.missingFamilies(keys, fam2, have, { linked: true, level: 1, exp: Date.now() + 1e6 }).map((c) => c.id), ["burst-ember", "sound-whoosh-1", "burst-silver"]);
+});
+
+test("ensureFx: downloads what imported items name, refreshes, and reports counts; no Sequencer or nothing missing does nothing", async () => {
+  const items = [{ flags: { "ddt-vault": { fx: { "*": { impact: "burst.ember", sound: "sound.whoosh-1" } } } } }];
+  const got = [];
+  const deps = { families: fam2, have: new Map(), patron: {}, sequencer: true, download: async (c) => { got.push(c.id); return c.files.length; }, refresh: async () => { got.push("refresh"); } };
+  assert.deepEqual(await fx.ensureFx(items, deps), { families: 2, files: 2 });
+  assert.deepEqual(got, ["burst-ember", "sound-whoosh-1", "refresh"]);
+  got.length = 0;
+  assert.equal(await fx.ensureFx(items, { ...deps, sequencer: false }), null);
+  assert.equal(await fx.ensureFx([{ flags: {} }], deps), null);
+  assert.deepEqual(got, []);
+});
+
+test("fxCard: a 'Download missing effects' button with the count, only when items need families", async () => {
+  const html = fx.fxCard({ families: fam2, have: new Map(), patron: {}, sequencer: true, missing: 3 });
+  assert.match(html, /data-action="tk-fx-missing"/);
+  assert.doesNotMatch(fx.fxCard({ families: fam2, have: new Map(), patron: {}, sequencer: true, missing: 0 }), /tk-fx-missing/);
+  assert.ok(get(lang, "DDTVAULT.Toolkit.Fx.Missing") && get(lang, "DDTVAULT.Toolkit.Fx.AutoDone"));
+  const tk = await import("../module/scripts/toolkit.mjs");
+  assert.deepEqual(tk.target("tk-fx-missing"), { fxMissing: true });
+});
