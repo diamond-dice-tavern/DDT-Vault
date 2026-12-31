@@ -4,7 +4,7 @@
  * (Patreon, GM-only) stays where it already is.
  */
 import { ID, L, esc } from "./catalog.mjs";
-import { freeBase } from "./patron.mjs";
+import { freeFileUrl } from "./patron.mjs";
 import { knownIssuesCard } from "./report.mjs";
 import { updateCheckHtml, UPDATE_STYLE } from "./update-check.mjs";
 import { srdArtCard } from "./art-order.mjs";
@@ -136,7 +136,7 @@ export function adventuresSection({ packs = [], folders = [], busy = "", busySlu
   const rows = shown.map((p) => {
     const st = packState(p, folders, busySlug === p.slug ? busy : busy && !busySlug ? busy : "");
     const done = st.mode === "again" || st.mode === "update";
-    const thumb = p.files?.thumb ? `<img src="${esc(`${freeBase()}/${p.files.thumb}`)}" alt="" loading="lazy" width="96" height="96">` : "";
+    const thumb = p.files?.thumb ? `<img src="${esc(freeFileUrl(p.files.thumb))}" alt="" loading="lazy" width="96" height="96">` : "";
     const cat = CATEGORIES.includes(p.category) ? L(`Toolkit.Adventures.Cat.${p.category}`) : (p.category ?? "");
     const state = done ? (st.mode === "update" ? L("Toolkit.Adventures.StateUpdate") : L("Toolkit.Adventures.StateIn", { rev: p.rev })) : L("Toolkit.Adventures.StateNot");
     const size = Number.isFinite(p.sizeMB) ? L("Toolkit.Adventures.Size", { mb: p.sizeMB }) : "";

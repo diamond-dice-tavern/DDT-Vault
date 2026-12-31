@@ -23,11 +23,29 @@ export function contentChannel() {
   catch { return "release"; }
 }
 
-/** The public host for the channel's lists and files, ending in "/". */
-export const hostBase = (ch = contentChannel()) => `${HOST}${prefixOf(ch)}`;
+/**
+ * Live keys. Files are content-named, so the workshop's alpha upload skips a file that is already live and lists its key
+ * in the alpha list's top-level "liveKeys" (fx.json, premium.json, packs/free/index.json). On alpha, a key named there is
+ * read from its live address (no alpha/ prefix); every other key from alpha/. Release never looks at them. Only clean
+ * keys are kept: no "..", no leading "/", no "alpha/", only letters, digits and . _ / -.
+ */
+const liveKeys = new Set();
+const CLEAN = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
+export function noteLiveKeys(list) {
+  const keys = list?.liveKeys;
+  if (!Array.isArray(keys)) return;
+  for (const k of keys) if (typeof k === "string" && CLEAN.test(k) && !k.includes("..") && !k.startsWith(ALPHA_PREFIX)) liveKeys.add(k);
+}
+export const resetLiveKeys = () => liveKeys.clear();
 
-/** The sign-in service's path for premium files: /art/ on release, /alpha/art/ on alpha. */
-export const workerArtPath = (ch = contentChannel()) => `/${prefixOf(ch)}art/`;
+/** The key prefix to read this file under: "" on release or for a key the alpha list marks live, else the channel's. */
+export const prefixFor = (ch, key) => (key != null && liveKeys.has(key) ? "" : prefixOf(ch));
+
+/** The public host for the channel's lists and files, ending in "/". With a key: the host that serves that file. */
+export const hostBase = (ch = contentChannel(), key) => `${HOST}${prefixFor(ch, key)}`;
+
+/** The sign-in service's path for premium files: /art/ on release, /alpha/art/ on alpha (/art/ for a live key). */
+export const workerArtPath = (ch = contentChannel(), key) => `/${prefixFor(ch, key)}art/`;
 
 /** Should the setting be listed in the module settings? Only on an alpha build, or with ?ddt-alpha in the address. Pure. */
 export function channelVisible({ version, search } = {}) {

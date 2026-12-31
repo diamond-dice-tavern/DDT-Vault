@@ -98,7 +98,7 @@ export async function checkCatalogNow() {
 }
 
 /** A creature's grid picture: the hosted thumbnail with the live catalog, else the one shipped in the module. */
-export const thumbOf = (c) => (c.premium ? `${hostBase()}${c.files.thumb}` : source === "live" && c.files?.thumb ? `${ART_HOST}${c.files.thumb}` : foundry.utils.getRoute(`modules/${ID}/${c.thumb}`));
+export const thumbOf = (c) => (c.premium ? `${hostBase(undefined, c.files.thumb)}${c.files.thumb}` : source === "live" && c.files?.thumb ? `${ART_HOST}${c.files.thumb}` : foundry.utils.getRoute(`modules/${ID}/${c.thumb}`));
 
 /** An actor wears an older version of our art for this creature (the art was repainted since it was applied). */
 export const outdated = (c, actor) => actor?.flags?.[ID]?.art === c.slug && !!actor.flags[ID].rev && actor.flags[ID].rev !== c.rev;

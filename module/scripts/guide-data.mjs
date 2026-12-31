@@ -5,7 +5,7 @@
  * checked here and every piece of text is cleaned before it reaches the window.
  */
 import { ID, esc } from "./catalog.mjs";
-import { freeBase } from "./patron.mjs";
+import { freeFileUrl } from "./patron.mjs";
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const str = (v, max = 400) => typeof v === "string" && v.length > 0 && v.length <= max;
@@ -29,7 +29,7 @@ export function effectiveMode(bundle, wanted, tier) {
 
 /** Where each of the bundle's files is read from: the world's data folder (download) or the Vault's own address (stream). */
 export function pathMap(bundle, slug, mode, root = "ddt-vault/packs") {
-  return Object.fromEntries(Object.entries(bundle.files ?? {}).map(([name, key]) => [name, mode === "stream" ? `${freeBase()}/${key}` : `${root}/${slug}/${key.split("/").pop()}`]));
+  return Object.fromEntries(Object.entries(bundle.files ?? {}).map(([name, key]) => [name, mode === "stream" ? freeFileUrl(key) : `${root}/${slug}/${key.split("/").pop()}`]));
 }
 
 /** keys: { scenes, journals, actors } as Sets of the bundle's own keys. Actions name bundle keys, never ids or paths. */

@@ -5,7 +5,7 @@
  * paid tiers) and lasts two weeks; the Vault renews it quietly when it runs out, and "Check Patreon" renews it now.
  * What a GM downloaded while linked stays in their data folder after a membership ends.
  */
-import { hostBase, workerArtPath } from "./channel.mjs";
+import { hostBase, workerArtPath, noteLiveKeys } from "./channel.mjs";
 
 const ID = "ddt-vault";
 export const AUTH = "https://patron.woodlandwilds.com";
@@ -17,6 +17,8 @@ export const FREE_INDEX = `${FREE_BASE}/index.json`;
 export const premiumCatalogUrl = (ch) => `${hostBase(ch)}premium.json`;
 export const freeBase = (ch) => `${hostBase(ch)}packs/free`;
 export const freeIndexUrl = (ch) => `${freeBase(ch)}/index.json`;
+/** One free pack file (a list-native key such as t0/packs/<slug>/...): its live address when the alpha list marks it live. */
+export const freeFileUrl = (key, ch) => `${hostBase(ch, key)}packs/free/${key}`;
 // A pass can take up to a minute to become readable after the sign-in (Cloudflare KV caches a miss): keep asking
 // that long after the Patreon window closes.
 const POLL_MS = 2000, POLL_FOR = 5 * 60_000, AFTER_CLOSE = 70_000;
@@ -126,6 +128,7 @@ export async function loadPremium({ fetcher = fetch } = {}) {
   try {
     const res = await fetcher(premiumCatalogUrl(), { cache: "no-cache" });
     const j = res.ok ? await res.json() : null;
+    noteLiveKeys(j);
     premium = { tiers: Array.isArray(j?.tiers) ? j.tiers.filter((t) => Number.isInteger(t?.level) && typeof t.title === "string") : [],
       creatures: (Array.isArray(j?.creatures) ? j.creatures : []).filter(valid).map((c) => ({ ...c, premium: true })),
       packs: (Array.isArray(j?.packs) ? j.packs : []).filter(validPack) };
@@ -138,7 +141,7 @@ export const resetPremium = () => { premium = undefined; };
 export async function fetchPremium(c, kind, { fetcher = fetch } = {}) {
   const { pass } = get();
   if (!pass) throw new Error("relink");
-  const res = await fetcher(`${AUTH}${workerArtPath()}${c.files[kind]}`, { headers: { Authorization: `Bearer ${pass}` } });
+  const res = await fetcher(`${AUTH}${workerArtPath(undefined, c.files[kind])}${c.files[kind]}`, { headers: { Authorization: `Bearer ${pass}` } });
   if (res.status === 401) throw new Error("relink");
   if (res.status === 403) throw new Error("tier");
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -157,6 +160,7 @@ export async function loadFree({ fetcher = fetch } = {}) {
   try {
     const res = await fetcher(freeIndexUrl(), { cache: "no-cache" });
     const j = res.ok ? await res.json() : null;
+    noteLiveKeys(j);
     free = { packs: (Array.isArray(j?.packs) ? j.packs : []).filter(validFreePack) };
   } catch { free = { packs: [] }; }
   return free;
@@ -167,7 +171,7 @@ export const resetFree = () => { free = undefined; };
 export async function fetchFree(c, kind, { fetcher = fetch } = {}) {
   const key = c.files?.[kind];
   if (typeof key !== "string" || !/^t0\/packs\/[a-z0-9-]+\/[a-z0-9.-]+$/.test(key) || key.includes("..")) throw new Error("bad key");
-  const res = await fetcher(`${freeBase()}/${key}`, { credentials: "omit" });
+  const res = await fetcher(freeFileUrl(key), { credentials: "omit" });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.blob();
 }

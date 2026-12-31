@@ -75,3 +75,47 @@ test("premium files: alpha asks the sign-in service's /alpha/art/ path with the 
   await p.fetchPremium(c1, "webm", { fetcher });
   assert.equal(seen[0], "https://patron.woodlandwilds.com/art/t1/art/gate-guardian-0123456789.webm");
 });
+
+// ---- live keys: an alpha list may name files that exist only at their live key (the workshop did not upload them again) ----
+test("live keys: an alpha list's liveKeys are read from the live address, the rest from alpha/; release ignores them", async () => {
+  const KEY = "t0/packs/starter/bundle-0123456789.json", NEW = "t0/packs/starter/thumb-0123456789.webp";
+  const fetcher = async () => res(200, { packs: [], liveKeys: [KEY] });
+  const urls = [], get = async (u) => { urls.push(u); return res(200); };
+  channel = "alpha";
+  c.resetLiveKeys(); p.resetFree();
+  await p.loadFree({ fetcher });
+  await p.fetchFree({ files: { bundle: KEY, thumb: NEW } }, "bundle", { fetcher: get });
+  await p.fetchFree({ files: { bundle: KEY, thumb: NEW } }, "thumb", { fetcher: get });
+  assert.deepEqual(urls.splice(0), [`https://vault.woodlandwilds.com/packs/free/${KEY}`, `https://vault.woodlandwilds.com/alpha/packs/free/${NEW}`]);
+  assert.equal(p.freeFileUrl(KEY), `https://vault.woodlandwilds.com/packs/free/${KEY}`);
+  assert.equal(c.hostBase("alpha", "fx/a.webm"), "https://vault.woodlandwilds.com/alpha/");
+  c.noteLiveKeys({ liveKeys: ["fx/a.webm"] });
+  assert.equal(c.hostBase("alpha", "fx/a.webm"), "https://vault.woodlandwilds.com/");
+  assert.equal(c.hostBase("release", "fx/b.webm"), "https://vault.woodlandwilds.com/");
+  assert.equal(c.workerArtPath("alpha", "fx/a.webm"), "/art/");
+  assert.equal(c.workerArtPath("alpha", "fx/b.webm"), "/alpha/art/");
+  channel = "release";
+  assert.equal(p.freeFileUrl(NEW), `https://vault.woodlandwilds.com/packs/free/${NEW}`);
+});
+
+test("live keys: premium files named live go through /art/, the others /alpha/art/", async () => {
+  patronSaved = { pass: pass(1) };
+  const L1 = "t1/art/old-0123456789.webm", N1 = "t1/art/new-0123456789.webm";
+  c.resetLiveKeys(); c.noteLiveKeys({ liveKeys: [L1] });
+  const seen = [], fetcher = async (u) => { seen.push(u); return res(200); };
+  channel = "alpha";
+  await p.fetchPremium({ files: { webm: L1 } }, "webm", { fetcher });
+  await p.fetchPremium({ files: { webm: N1 } }, "webm", { fetcher });
+  assert.deepEqual(seen, [`https://patron.woodlandwilds.com/art/${L1}`, `https://patron.woodlandwilds.com/alpha/art/${N1}`]);
+  channel = "release";
+});
+
+test("live keys: only clean keys are accepted, anything else (a path trick, an alpha/ key, a non-string) is dropped", () => {
+  c.resetLiveKeys();
+  c.noteLiveKeys({ liveKeys: ["fx/ok-0123456789.webm", "../x", "fx/../x", "alpha/fx/x", "/abs", "a b", 7, null, "x\\y", ""] });
+  channel = "alpha";
+  assert.equal(c.hostBase("alpha", "fx/ok-0123456789.webm"), "https://vault.woodlandwilds.com/");
+  for (const k of ["../x", "fx/../x", "alpha/fx/x", "/abs", "a b", "x\\y", ""]) assert.equal(c.hostBase("alpha", k), "https://vault.woodlandwilds.com/alpha/", k);
+  c.noteLiveKeys(null); c.noteLiveKeys({ liveKeys: "fx/zz" });
+  channel = "release";
+});

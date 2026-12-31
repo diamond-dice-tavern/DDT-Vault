@@ -15,10 +15,10 @@
  */
 import { ID, L, esc, artBase, makeFolder } from "./catalog.mjs";
 import { fetchPremium, unlocked } from "./patron.mjs";
-import { hostBase } from "./channel.mjs";
+import { hostBase, noteLiveKeys } from "./channel.mjs";
 
 /** Where free effect files are read from: the module's own copy on a local-art test install, else the channel's host. */
-const fxBase = () => (game.modules?.get(ID)?.flags?.localArt ? artBase() : hostBase());
+const fxUrl = (key) => `${game.modules?.get(ID)?.flags?.localArt ? artBase() : hostBase(undefined, key)}${key}`;
 
 /** The Sequencer namespace (no periods allowed). It need not match a module id. */
 export const NAMESPACE = ID;
@@ -327,7 +327,7 @@ export async function downloadFamily(c, root, ops = {}) {
     for (const f of c.files) {
       const name = baseName(f.key);
       if (here.has(name)) continue;
-      const blob = c.tier > 0 ? await o.premium({ files: { file: f.key } }, "file") : await o.free(`${fxBase()}${f.key}`);
+      const blob = c.tier > 0 ? await o.premium({ files: { file: f.key } }, "file") : await o.free(fxUrl(f.key));
       const bad = badBlob(blob, f);
       if (bad) throw new Error(bad);
       await o.upload(name, blob, dir);
@@ -459,7 +459,7 @@ export function registerReady() {
 /** The manifest's valid families: the live file first, then the copy in the module; [] when neither can be read. */
 export async function loadFx() {
   if (families) return families;
-  const read = async (url, opts) => { try { const r = await fetch(url, opts); return r.ok ? usable(await r.json()) : null; } catch { return null; } };
+  const read = async (url, opts) => { try { const r = await fetch(url, opts); if (!r.ok) return null; const j = await r.json(); noteLiveKeys(j); return usable(j); } catch { return null; } };
   const live = game.settings.get(ID, "live") !== false && !game.modules.get(ID)?.flags?.localArt;
   const got = (live ? await read(manifestUrl(), { cache: "no-cache", signal: AbortSignal.timeout(4000) }) : null)
     ?? await read(foundry.utils.getRoute(`modules/${ID}/data/fx.json`), { cache: "no-cache" });
