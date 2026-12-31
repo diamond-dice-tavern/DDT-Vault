@@ -10,6 +10,7 @@ import { importCreation, importPack } from "./premium-import.mjs";
 import { openAssign } from "./assign.mjs";
 import { registerWards, WardWindow, isPackScene } from "./wards.mjs";
 import { registerLights } from "./lights.mjs";
+import { registerWelcome } from "./welcome.mjs";
 import { decksTab, decksInput, decksClick, newDecks, DECKS_STYLE } from "./decks.mjs";
 import { AutomationWindow, BACKUP_KEY } from "./automation.mjs";
 import { toolkitTab, TOOLKIT_STYLE, target as toolkitTarget, wardActor } from "./toolkit.mjs";
@@ -738,6 +739,7 @@ export function openVault(tab) {
 
 registerWards();
 registerLights();
+registerWelcome();
 
 Hooks.once("init", () => {
   game.settings.register(ID, "folder", {

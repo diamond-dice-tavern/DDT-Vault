@@ -106,6 +106,11 @@ export async function openAssign({ actorIds } = {}) {
   let actors = pregenActors(game.actors.contents);
   if (actorIds?.length) actors = game.actors.contents.filter((a) => actorIds.includes(a.id));
   if (!actors.length) { ui.notifications.warn(L("Assign.NoActors")); return []; }
+  const mode = await D.wait({ window: { title: L("Assign.Title") }, content: `<p>${esc(L("Assign.Mode"))}</p>`, rejectClose: false,
+    buttons: [{ action: "gm", label: L("Assign.ModeGM"), default: true }, { action: "players", label: L("Assign.ModePlayers") }] }).catch(() => null);
+  if (!mode) return [];
+  const { postWelcome, postClaimCard } = await import("./welcome.mjs");
+  if (mode === "players") { await postClaimCard(actors); ui.notifications.info(L("Assign.Posted")); return []; }
   const asked = await D.prompt({ window: { title: L("Assign.Title") }, content: assignForm(users, actors, suggest(users, actors), true),
     ok: { label: L("Assign.Review"), callback: (_e, button) => { const f = button.form.elements; return { picks: Object.fromEntries(users.map((u) => [u.id, f[`u-${u.id}`]?.value ?? ""])), link: !!f.link?.checked }; } }, rejectClose: false }).catch(() => null);
   if (!asked) return [];
@@ -115,6 +120,7 @@ export async function openAssign({ actorIds } = {}) {
   if (!(await D.confirm({ window: { title: L("Assign.Confirm") }, content: planLines(plan), rejectClose: false }).catch(() => false))) return [];
   const get = { user: (id) => game.users.get(id), actor: (id) => game.actors.get(id) };
   const done = await applyPlan(plan, get);
+  for (const c of done) await postWelcome(get.user(c.userId), get.actor(c.actorId)).catch((e) => console.warn(`${ID} | welcome card failed`, e));
   const undo = await D.wait({ window: { title: L("Assign.Done") }, content: planLines({ changes: done, problems: [], unchanged: 0 }), rejectClose: false,
     buttons: [{ action: "close", label: L("Assign.Close"), default: true }, { action: "undo", label: L("Assign.Undo") }] }).catch(() => "close");
   if (undo === "undo") { await undoPlan(done, get); ui.notifications.info(L("Assign.Undone", { count: done.length })); return []; }

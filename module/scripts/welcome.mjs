@@ -1,0 +1,147 @@
+/**
+ * Telling players who they are playing. After Assign players, each player gets a welcome card (whispered to them and the
+ * GM) with their hero's portrait, a line of facts and an "Open my sheet" button. In "Let players choose" mode the GM posts
+ * one claim card; a player's Claim click is only a request over the module socket, and the active GM's client checks it
+ * and does the writing (players cannot set ownership). First claim wins. Every hook here returns at once unless the chat
+ * card is ours, and non-GM clients never write anything.
+ */
+import { ID, L, esc } from "./catalog.mjs";
+import { buildPlan, applyPlan, undoPlan } from "./assign.mjs";
+
+const CHANNEL = `module.${ID}`;
+const OWNER = 3;
+const replaceOp = (v) => globalThis.foundry?.data?.operators?.ForcedReplacement?.create?.(v) ?? v;
+const gmIds = () => game.users.contents.filter((u) => u.isGM).map((u) => u.id);
+const plainText = (html) => String(html ?? "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+const getFlag = (doc) => doc?.flags?.[ID];
+
+/** Species, class and level as one line, and the first lines of the biography as plain text. Missing parts are left out, never invented. */
+export function heroInfo(actor) {
+  const items = [...(actor.items ?? [])];
+  const first = (type) => items.find((i) => i.type === type)?.name;
+  const level = actor.system?.details?.level;
+  const line = [first("race"), first("class"), level].filter(Boolean).join(" ");
+  const text = plainText(actor.system?.details?.biography?.value);
+  const blurb = text.length > 220 ? `${text.slice(0, 217).replace(/\s+\S*$/, "")}...` : text;
+  return { line: line.trim() && (first("race") || first("class")) ? line : "", blurb };
+}
+
+/** True when this user owns the actor, which is the only case "Open my sheet" does anything. */
+export const canOpen = (actor, user) => !!actor && !!user && !!actor.testUserPermission?.(user, "OWNER");
+
+/** Whisper the welcome card to the player and the GM. */
+export async function postWelcome(user, actor) {
+  const { line, blurb } = heroInfo(actor);
+  const content = `<div class="ddt-welcome"><style>${STYLE}</style>
+    <img src="${esc(actor.img)}" alt="">
+    <div><h3>${esc(L("Assign.WelcomeTitle", { player: user.name, actor: actor.name }))}</h3>
+    ${line ? `<p class="line">${esc(line)}</p>` : ""}${blurb ? `<p>${esc(blurb)}</p>` : ""}
+    <button type="button" data-ddt-open="${esc(actor.id)}"><i class="fa-solid fa-scroll" inert></i> ${esc(L("Assign.OpenSheet"))}</button></div></div>`;
+  return ChatMessage.create({ whisper: [...new Set([user.id, ...gmIds()])], content, flags: { [ID]: { welcome: { actorId: actor.id, userId: user.id } } } });
+}
+
+/** The claim card's body: the heroes still free with a Claim button each, and who has taken the others. */
+export function claimCardHtml(actors, claims = {}) {
+  const row = (a) => { const c = claims[a.id], { line } = heroInfo(a);
+    return `<li><img src="${esc(a.img)}" alt=""><span><strong>${esc(a.name)}</strong>${line ? `<em>${esc(line)}</em>` : ""}</span>${c
+      ? `<span class="taken">${esc(L("Assign.ClaimedBy", { player: c.userName }))}</span>`
+      : `<button type="button" data-ddt-claim="${esc(a.id)}">${esc(L("Assign.Claim"))}</button>`}</li>`; };
+  return `<div class="ddt-welcome ddt-claim"><style>${STYLE}</style><h3>${esc(L("Assign.ClaimTitle"))}</h3><p>${esc(L("Assign.ClaimIntro"))}</p><ul>${actors.map(row).join("")}</ul></div>`;
+}
+
+/** GM: post the claim card for these heroes. */
+export async function postClaimCard(actors) {
+  return ChatMessage.create({ content: claimCardHtml(actors), flags: { [ID]: { claim: { ids: actors.map((a) => a.id), claims: {} } } } });
+}
+
+const tell = (user, key, data) => ChatMessage.create({ whisper: [user.id], content: `<p class="ddt-welcome-note">${esc(L(key, data))}</p>` });
+const get = { user: (id) => game.users.get(id), actor: (id) => game.actors.get(id) };
+const playerOwns = (actor) => game.users.contents.some((u) => !u.isGM && actor.ownership?.[u.id] === OWNER);
+const redraw = (message, claim) => message.update({ content: claimCardHtml(claim.ids.map((id) => game.actors.get(id)).filter(Boolean), claim.claims), flags: { [ID]: { claim: replaceOp(claim) } } });
+
+let queue = Promise.resolve();
+/**
+ * Run on the active GM's client. req: { actorId, messageId }. sender: the user the socket says sent it. Returns "ok" or why
+ * not ("gm", "unknown", "taken", "hasHero"). Requests run one after another, so the first to arrive wins.
+ */
+export function handleClaim(req, sender, { message } = {}) {
+  const run = queue.then(() => claimNow(req, sender, message ?? game.messages?.get(req?.messageId)));
+  queue = run.catch(() => {});
+  return run;
+}
+async function claimNow(req, sender, message) {
+  if (sender?.isGM) return "gm";
+  const claim = getFlag(message)?.claim, actor = get.actor(req?.actorId);
+  if (!sender || !claim || !actor || !claim.ids.includes(actor.id)) return "unknown";
+  if (claim.claims[actor.id] || playerOwns(actor)) { await tell(sender, "Assign.Taken", { actor: actor.name }); return "taken"; }
+  if (sender.character) { await tell(sender, "Assign.HasHero", { actor: sender.character.name }); return "hasHero"; }
+  const plan = buildPlan(game.users.contents, [actor], { [sender.id]: actor.id }, { link: false });
+  const done = await applyPlan(plan, get);
+  if (!done.length) return "unknown";
+  const next = { ids: claim.ids, claims: { ...claim.claims, [actor.id]: { userId: sender.id, userName: sender.name, change: done[0] } } };
+  claim.claims = next.claims;
+  await redraw(message, next);
+  await postWelcome(sender, actor);
+  return "ok";
+}
+
+/** GM: take a claim back (Undo for a claim): the old ownership and character return, and the hero is free again. */
+export async function releaseClaim(message, actorId) {
+  const claim = getFlag(message)?.claim, c = claim?.claims?.[actorId];
+  if (!c) return false;
+  await undoPlan([c.change], get);
+  const claims = { ...claim.claims }; delete claims[actorId];
+  claim.claims = claims;
+  await redraw(message, { ids: claim.ids, claims });
+  return true;
+}
+
+/** A player's click: ask the active GM. The GM's own click needs no request. */
+export function requestClaim(actorId, messageId) {
+  if (!game.users.activeGM) return false;
+  game.socket.emit(CHANNEL, { action: "claim", args: [actorId, messageId] });
+  return true;
+}
+
+/** The socket listener: only the active GM acts, and only on "claim". */
+export async function onSocket(msg, senderId) {
+  if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return false;
+  if (!msg || msg.action !== "claim" || !Array.isArray(msg.args)) return false;
+  const [actorId, messageId] = msg.args;
+  if (typeof actorId !== "string" || typeof messageId !== "string") return false;
+  return handleClaim({ actorId, messageId }, game.users.get(senderId));
+}
+
+/** Wire the card buttons. Cheap test first: a message that is not ours is ignored. */
+export function registerWelcome() {
+  Hooks.once("setup", () => { game.socket.on(CHANNEL, (msg, senderId) => onSocket(msg, senderId)); });
+  Hooks.on("renderChatMessageHTML", (message, html) => {
+    const f = getFlag(message);
+    if (!f?.welcome && !f?.claim) return;
+    html.querySelectorAll("[data-ddt-open]").forEach((b) => b.addEventListener("click", () => {
+      const actor = game.actors.get(b.dataset.ddtOpen);
+      if (canOpen(actor, game.user)) actor.sheet.render(true); else ui.notifications.warn(L("Assign.NotYou"));
+    }));
+    html.querySelectorAll("[data-ddt-claim]").forEach((b) => b.addEventListener("click", () => {
+      if (game.user.isGM) return ui.notifications.info(L("Assign.GMNoClaim"));
+      if (!requestClaim(b.dataset.ddtClaim, message.id)) ui.notifications.warn(L("Assign.NoGM"));
+      else b.disabled = true;
+    }));
+    if (f.claim && game.user.isGM) for (const [id, c] of Object.entries(f.claim.claims ?? {})) {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = `${L("Assign.Release")}: ${c.userName}`;
+      b.addEventListener("click", async () => { if (await releaseClaim(message, id)) ui.notifications.info(L("Assign.Released")); });
+      html.querySelector(".ddt-claim")?.append(b);
+    }
+  });
+}
+
+const STYLE = `
+.ddt-welcome { --brass:#c9a35a; display:flex; gap:10px; padding:8px; background:#1a171d; border:1px solid #3a3022; border-radius:4px; color:#e9dfc8; }
+.ddt-welcome.ddt-claim { flex-direction:column; } .ddt-welcome img { width:64px; height:64px; object-fit:cover; border:1px solid var(--brass); border-radius:4px; }
+.ddt-welcome h3 { margin:0 0 4px; font-family:var(--font-h1, "Modesto Condensed", serif); color:#f0e2c2; letter-spacing:.04em; border:0; }
+.ddt-welcome p { margin:2px 0; } .ddt-welcome .line, .ddt-welcome em { color:var(--brass); font-size:12px; display:block; }
+.ddt-welcome ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.ddt-welcome li { display:flex; align-items:center; gap:8px; } .ddt-welcome li > span:first-of-type { flex:1; } .ddt-welcome .taken { color:#a89a80; font-size:12px; }
+.ddt-welcome button { margin-top:4px; }
+`;
