@@ -1,0 +1,50 @@
+// Item lights: an item whose flags["ddt-vault"].light names one of its activities lights the wielder's tokens when that
+// activity is used, and puts the token's own light back when it is used again (a toggle, like Kindle on the Dawnkeeper).
+//   flags["ddt-vault"].light = { activity: "<activity id>", bright, dim, color, animation: { type, speed, intensity } }
+// Runs on the client of the user who used the activity (an owner of the actor, so allowed to update its tokens), and
+// only on tokens of that actor in the scene being viewed. Everything else returns at the first cheap test.
+export const ID = "ddt-vault";
+const KEEP = "lightBefore";
+
+/** The item's light flag when `activity` is the one it names, else null. Pure. */
+export function lightOf(item, activity) {
+  const l = item?.flags?.[ID]?.light ?? item?.getFlag?.(ID, "light");
+  return l && activity && l.activity === activity.id ? l : null;
+}
+
+/** The update for one token: switch on (keeping what it had) or, when already on, restore. Pure. token: { light, flags }. */
+export function toggleUpdate(token, light, mode) {
+  const kept = token.flags?.[ID]?.[KEEP];
+  // mode "on" / "off" forces the state (a token already in it gets no update); no mode flips this token.
+  if (mode === "on" && kept) return null;
+  if (mode === "off" && !kept) return null;
+  // v14 removes a key with the ForcedDeletion operator ("-=" keys are deprecated); older cores and tests use "-=".
+  const Del = globalThis.foundry?.data?.operators?.ForcedDeletion;
+  if (kept) return { light: kept, ...(Del ? { [`flags.${ID}.${KEEP}`]: new Del() } : { [`flags.${ID}.-=${KEEP}`]: null }) };
+  const { bright, dim, color, animation } = light;
+  const now = token.light ?? {};
+  return { light: { ...now, bright, dim, color, ...(animation ? { animation } : {}), alpha: now.alpha || 0.25 },
+    [`flags.${ID}.${KEEP}`]: { bright: now.bright ?? 0, dim: now.dim ?? 0, color: now.color ?? null, alpha: now.alpha ?? 0.5, animation: now.animation ?? { type: null } } };
+}
+
+/** The tokens a use lights: a synthetic (unlinked) token's own token alone, otherwise the actor's linked tokens in this scene. */
+export function tokensOf(actor, scene = canvas?.scene) {
+  if (actor.isToken) return actor.token && actor.token.parent === scene && actor.token.isOwner ? [actor.token] : [];
+  return scene.tokens.filter((t) => t.actorId === actor.id && t.actorLink !== false && t.isOwner);
+}
+
+export async function useLight(activity) {
+  const light = lightOf(activity?.item, activity), actor = activity?.actor;
+  if (!light || !actor || !canvas?.scene) return false;
+  const mine = tokensOf(actor);
+  if (!mine.length) return false;
+  // One decision per use, from the first token, applied to all so a mixed set never ends up half lit.
+  const mode = mine[0].flags?.[ID]?.[KEEP] ? "off" : "on";
+  const ups = mine.map((t) => ({ t, u: toggleUpdate({ light: t.light?.toObject?.() ?? t.light, flags: t.flags }, light, mode) })).filter((x) => x.u).map((x) => ({ _id: x.t.id, ...x.u }));
+  if (ups.length) await canvas.scene.updateEmbeddedDocuments("Token", ups);
+  return true;
+}
+
+export function registerLights() {
+  Hooks.on("dnd5e.postUseActivity", (activity) => { useLight(activity).catch((e) => console.warn(`${ID} | item light failed`, e)); });
+}
