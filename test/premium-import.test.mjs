@@ -10,7 +10,7 @@ const fmt = (k, d = {}) => Object.entries(d).reduce((t, [a, b]) => t.replace(`{$
 // A small in-memory world: documents with flags, embedded collections, a file picker and one SRD compendium.
 let seq = 0;
 const setAt = (o, path, v) => { const ks = path.split("."), last = ks.pop(); ks.reduce((x, k) => (x[k] ??= {}), o)[last] = v; };
-const EMBED = { Item: "items", Wall: "walls", AmbientLight: "lights", Region: "regions", Token: "tokens", Level: "levels", JournalEntryPage: "pages", Note: "notes" };
+const EMBED = { Item: "items", Wall: "walls", AmbientLight: "lights", Region: "regions", Token: "tokens", Level: "levels", JournalEntryPage: "pages", Note: "notes", Tile: "tiles" };
 function collection(world, name, extra = {}) {
   const docs = world[name] = [];
   return class Doc {
@@ -734,4 +734,71 @@ test("gmOnly pins: the page a GM-only pin opens is hidden on its own (ownership 
   assert.equal(entry.pages.find((p) => p.name === "Act 1").ownership, undefined, "ordinary pages inherit the journal's ownership");
   await pi.importPack(pack, { fetcher: fetcherFor(b) });
   assert.deepEqual(world.journal.find((j) => j.name === "GM note").pages.find((p) => p.name === "Alarm (GM)").ownership, { default: 0 }, "kept on update");
+});
+
+// ---- Roof and canopy tiles ----
+const tileBundle = () => {
+  const b = bundle();
+  b.files["roof-a"] = "t1/packs/demo/roof-a-0123456789.webp";
+  b.scenes[0].tiles = [{ file: "roof-a", x: 200, y: 300, w: 400, h: 500 }];
+  return b;
+};
+const tileOf = (scene) => scene.tiles.map((t) => ({ x: t.x, y: t.y, width: t.width, height: t.height, elevation: t.elevation, modes: t.occlusion.modes, alpha: t.occlusion.alpha, ax: t.texture.anchorX, ay: t.texture.anchorY, src: t.texture.src }));
+
+test("tiles: a roof is created above token height, fade-occluding, anchored at its top-left corner, shifted by the scene padding", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(tileBundle()) });
+  const t = world.scenes[0].tiles;
+  assert.equal(t.length, 1);
+  assert.deepEqual(tileOf(world.scenes[0])[0], { x: 250, y: 325, width: 400, height: 500, elevation: 10, modes: [1], alpha: 0, ax: 0, ay: 0, src: t[0].texture.src });
+  assert.match(t[0].texture.src, /roof-a-0123456789\.webp$/);
+  assert.deepEqual(t[0].restrictions, { light: false, weather: true });
+  assert.equal(t[0].hidden, false);
+  assert.equal(t[0].flags["ddt-vault"].pack, "demo");
+});
+
+test("tiles: optional elevation, occlusion alpha and modes, hidden, rotation, restrictions and sort are carried", async () => {
+  reset();
+  const b = tileBundle();
+  b.scenes[0].tiles = [{ file: "roof-a", x: 0, y: 0, w: 100, h: 100, elevation: 20, occlusion: { modes: [1, 8], alpha: 0.2 }, hidden: true, rotation: 90, restrictions: { light: true, weather: false }, sort: 5 }];
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  const t = world.scenes[0].tiles[0];
+  assert.deepEqual([t.elevation, t.occlusion.modes, t.occlusion.alpha, t.hidden, t.rotation, t.restrictions, t.sort], [20, [1, 8], 0.2, true, 90, { light: true, weather: false }, 5]);
+});
+
+test("tiles: importing again replaces the pack's tiles (none doubled, a removed one deleted, a moved one put back), the GM's own tile stays", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(tileBundle()) });
+  const scene = world.scenes[0];
+  scene.tiles[0].x = 9999;
+  await scene.createEmbeddedDocuments("Tile", [{ x: 1, y: 1, width: 10, height: 10, flags: {} }]);
+  await pi.importPack(pack, { fetcher: fetcherFor(tileBundle()) });
+  assert.equal(scene.tiles.length, 2);
+  assert.ok(scene.tiles.some((t) => t.x === 250), "the moved roof is back where the pack put it");
+  assert.ok(!scene.tiles.some((t) => t.x === 9999));
+  const b = tileBundle(); delete b.scenes[0].tiles;
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  assert.equal(scene.tiles.length, 1, "a tile dropped from the bundle is deleted; the GM's own stays");
+});
+
+test("tiles: validBundle refuses a tile with no shipped file, a bad number, size or mode", () => {
+  const bad = (edit) => { const b = tileBundle(); edit(b.scenes[0].tiles[0], b); return pi.validBundle(b, pack); };
+  assert.ok(pi.validBundle(tileBundle(), pack));
+  assert.ok(!bad((t) => { t.file = "not-shipped"; }));
+  assert.ok(!bad((t) => { delete t.file; }));
+  assert.ok(!bad((t) => { t.x = "1"; })); assert.ok(!bad((t) => { t.y = NaN; }));
+  assert.ok(!bad((t) => { t.w = 0; })); assert.ok(!bad((t) => { t.h = -5; }));
+  assert.ok(!bad((t) => { t.w = 1e9; }), "absurd size");
+  assert.ok(!bad((t) => { t.elevation = Infinity; }));
+  assert.ok(!bad((t) => { t.occlusion = { modes: [99] }; })); assert.ok(!bad((t) => { t.occlusion = { modes: "1" }; }));
+  assert.ok(!bad((t) => { t.occlusion = { alpha: 2 }; })); assert.ok(!bad((t) => { t.occlusion = { alpha: -1 }; }));
+  assert.ok(!bad((t) => { t.hidden = "yes"; })); assert.ok(!bad((t) => { t.rotation = "x"; }));
+  assert.ok(!bad((t) => { t.restrictions = { light: 1 }; })); assert.ok(!bad((t) => { t.sort = 1.5; }));
+  assert.ok(!bad((_t, b) => { b.scenes[0].tiles = "x"; })); assert.ok(!bad((_t, b) => { b.scenes[0].tiles = [null]; }));
+});
+
+test("tiles: unknownFields knows the tile fields and flags a stray one", () => {
+  assert.deepEqual(pi.unknownFields(tileBundle()), []);
+  const b = tileBundle(); b.scenes[0].tiles[0].colour = "red"; b.scenes[0].tiles[0].occlusion = { modes: [1], radius: 3 };
+  assert.deepEqual(pi.unknownFields(b), ["scenes[0].tiles[0].colour", "scenes[0].tiles[0].occlusion.radius"]);
 });

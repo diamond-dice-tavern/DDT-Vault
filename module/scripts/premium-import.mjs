@@ -53,18 +53,38 @@ const srdItemName = (e) => (typeof e === "string" ? e : e.name);
 const nums = (a, n) => Array.isArray(a) && (n == null || a.length === n) && a.every((v) => typeof v === "number" && Number.isFinite(v));
 const optList = (v) => v == null || Array.isArray(v);
 /** A scene's walls, lights, tokens and wake groups: the shapes makeScene reads, and actors the bundle really has. */
-function validScene(s, actorKeys, pageNames) {
+function validScene(s, actorKeys, pageNames, files = {}) {
   const has = (k) => typeof k === "string" && actorKeys.has(k);
   const placed = (t) => isObj(t) && has(t.actor) && nums([t.x, t.y]);
-  if (![s.walls, s.lights, s.tokens, s.groups, s.notes, s.patrols].every(optList)) return false;
+  if (![s.walls, s.lights, s.tokens, s.groups, s.notes, s.patrols, s.tiles].every(optList)) return false;
   return (s.walls ?? []).every((w) => isObj(w) && nums(w.c, 4))
     && (s.lights ?? []).every((l) => isObj(l) && nums([l.x, l.y]))
     && (s.tokens ?? []).every((t) => placed(t) && validTokenFields(t))
     && (s.notes ?? []).every((n) => isObj(n) && str(n.name) && nums([n.x, n.y]) && (n.page == null || (typeof n.page === "string" && pageNames.has(n.page))) && (n.gmOnly == null || typeof n.gmOnly === "boolean"))
     && (s.patrols ?? []).every(validPatrol)
+    && (s.tiles ?? []).every((t) => validTile(t, files))
     && (s.partyStart == null || (Array.isArray(s.partyStart) && s.partyStart.length > 0 && s.partyStart.every((p) => nums(p, 2))))
     && (s.groups ?? []).every((g) => isObj(g) && typeof g.id === "string" && SLUG.test(g.id) && nums(g.trigger, 4)
       && Array.isArray(g.creatures) && g.creatures.every(placed));
+}
+
+const OCCLUSION_MODES = [1, 2, 4, 8];
+const MAX_TILE = 100000;
+/**
+ * A roof or canopy tile: { file: a name in the bundle's files, x, y, w, h in scene pixels (like walls and lights), optional elevation,
+ * occlusion { modes: [1 fade, 8 vision...], alpha 0..1 }, hidden, rotation, restrictions { light, weather }, sort }.
+ */
+function validTile(t, files) {
+  if (!isObj(t) || typeof t.file !== "string" || !(t.file in files) || !nums([t.x, t.y, t.w, t.h])) return false;
+  if (t.w <= 0 || t.h <= 0 || t.w > MAX_TILE || t.h > MAX_TILE || Math.abs(t.x) > MAX_TILE || Math.abs(t.y) > MAX_TILE) return false;
+  if (t.elevation != null && !Number.isFinite(t.elevation)) return false;
+  if (t.rotation != null && !Number.isFinite(t.rotation)) return false;
+  if (t.hidden != null && typeof t.hidden !== "boolean") return false;
+  if (t.sort != null && !Number.isInteger(t.sort)) return false;
+  const o = t.occlusion;
+  if (o != null && !(isObj(o) && (o.modes == null || (Array.isArray(o.modes) && o.modes.every((m) => OCCLUSION_MODES.includes(m)))) && (o.alpha == null || (Number.isFinite(o.alpha) && o.alpha >= 0 && o.alpha <= 1)))) return false;
+  const r = t.restrictions;
+  return r == null || (isObj(r) && ["light", "weather"].every((k) => r[k] == null || typeof r[k] === "boolean"));
 }
 
 /** A token's optional as (its name on the map), elevation, rotation and light (dim, bright, angle, alpha, color, animation). */
@@ -99,7 +119,7 @@ export function validBundle(b, pack) {
   if (b.srdItems != null && !validSrdItems(b.srdItems)) return false;
   if (!b.actors.every(validActorExtras)) return false;
   const pageNames = new Set(b.journal.flatMap((j) => (Array.isArray(j.pages) ? j.pages : []).map((p) => p?.name)));
-  return b.actors.every((a) => validRecipe(a) || validPcActor(a)) && b.scenes.every((s) => validScene(s, actorKeys, pageNames)) && b.scenes.every((s) => typeof s.name === "string" && typeof s.background === "string" && s.background in b.files
+  return b.actors.every((a) => validRecipe(a) || validPcActor(a)) && b.scenes.every((s) => validScene(s, actorKeys, pageNames, b.files)) && b.scenes.every((s) => typeof s.name === "string" && typeof s.background === "string" && s.background in b.files
     && Number.isFinite(s.width) && Number.isFinite(s.height)) && b.items.every((i) => isObj(i.data)) && b.journal.every((j) => Array.isArray(j.pages) && j.pages.every(validPage));
 }
 
@@ -119,13 +139,14 @@ export function unknownFields(b) {
   });
   (b.scenes ?? []).forEach((s, i) => {
     const at = `scenes[${i}]`;
-    K(s, ["key", "name", "folder", "background", "width", "height", "grid", "darkness", "globalLight", "walls", "lights", "tokens", "groups", "notes", "patrols", "partyStart"], at);
+    K(s, ["key", "name", "folder", "background", "width", "height", "grid", "darkness", "globalLight", "walls", "lights", "tokens", "groups", "notes", "patrols", "partyStart", "tiles"], at);
     K(s.grid, ["distance", "units"], `${at}.grid`);
     (s.walls ?? []).forEach((w, j) => K(w, ["c", "door", "ds", "move", "sight", "light", "sound", "dir", "threshold"], `${at}.walls[${j}]`));
     (s.lights ?? []).forEach((l, j) => K(l, ["x", "y", "walls", "hidden", "config"], `${at}.lights[${j}]`));
     (s.tokens ?? []).forEach((t, j) => { K(t, ["actor", "x", "y", "hidden", "unlinked", "as", "elevation", "rotation", "light"], `${at}.tokens[${j}]`); K(t.light, ["dim", "bright", "angle", "alpha", "color", "animation"], `${at}.tokens[${j}].light`); });
     (s.groups ?? []).forEach((g, j) => K(g, ["id", "label", "trigger", "creatures"], `${at}.groups[${j}]`));
     (s.notes ?? []).forEach((n, j) => K(n, ["name", "x", "y", "page", "gmOnly"], `${at}.notes[${j}]`));
+    (s.tiles ?? []).forEach((t, j) => { K(t, ["file", "x", "y", "w", "h", "elevation", "occlusion", "hidden", "rotation", "restrictions", "sort"], `${at}.tiles[${j}]`); K(t.occlusion, ["modes", "alpha"], `${at}.tiles[${j}].occlusion`); K(t.restrictions, ["light", "weather"], `${at}.tiles[${j}].restrictions`); });
     (s.patrols ?? []).forEach((p, j) => K(p, ["who", "id", "speed", "waypoints", "rotations", "pauses", "note"], `${at}.patrols[${j}]`));
   });
   (b.journal ?? []).forEach((j, i) => { K(j, ["key", "name", "folder", "ownership", "pages"], `journal[${i}]`); (j.pages ?? []).forEach((p, k) => K(p, ["name", "html", "image", "caption"], `journal[${i}].pages[${k}]`)); });
@@ -329,8 +350,14 @@ async function makeScene(def, ctx) {
   await scene.deleteEmbeddedDocuments("AmbientLight", scene.lights.filter(ours).map((l) => l.id));
   await scene.deleteEmbeddedDocuments("Region", scene.regions.filter(ours).map((r) => r.id));
   await scene.deleteEmbeddedDocuments("Note", (scene.notes ?? []).filter(ours).map((n) => n.id));
+  // Roofs are replaced like walls: a tile the GM moved goes back; the GM's own tiles (no pack flag) stay.
+  await scene.deleteEmbeddedDocuments("Tile", (scene.tiles ?? []).filter(ours).map((t) => t.id));
   const { sceneX: dx, sceneY: dy } = scene.dimensions ?? { sceneX: 0, sceneY: 0 };
   await scene.createEmbeddedDocuments("Wall", (def.walls ?? []).map((w) => ({ ...w, c: [w.c[0] + dx, w.c[1] + dy, w.c[2] + dx, w.c[3] + dy], flags: tag })));
+  // v14 draws a tile around texture.anchorX/Y (default 0.5, the centre): 0 makes x, y the top-left corner.
+  await scene.createEmbeddedDocuments("Tile", (def.tiles ?? []).filter((t) => paths[t.file]).map((t) => ({ texture: { src: paths[t.file], anchorX: 0, anchorY: 0 }, x: t.x + dx, y: t.y + dy, width: t.w, height: t.h,
+    elevation: t.elevation ?? 10, occlusion: { modes: t.occlusion?.modes ?? [1], alpha: t.occlusion?.alpha ?? 0 }, restrictions: { light: t.restrictions?.light ?? false, weather: t.restrictions?.weather ?? true },
+    hidden: !!t.hidden, rotation: t.rotation ?? 0, ...(t.sort != null ? { sort: t.sort } : {}), alpha: 1, flags: tag })));
   // KNOWN, NOT PREVENTED (first import logged 19 x "Cannot read properties of undefined (reading 'between')"): AmbientLight
   // _isLightSourceDisabled() calls canvas.darknessLevel.between(...), and darknessLevel is still undefined while the canvas
   // is drawing the scene that was just made (Foundry draws a new scene when it is the viewed one, e.g. after the previous
