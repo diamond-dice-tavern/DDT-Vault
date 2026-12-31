@@ -859,6 +859,13 @@ test("regions: the safe behaviors validate, anything that runs code or points el
   assert.ok(!withB([{ type: "adjustDarknessLevel", system: { mode: 7, modifier: 0.5 } }]));
   assert.ok(!withB([{ type: "adjustDarknessLevel", system: { mode: 0, modifier: 3 } }]));
   assert.ok(!withB([{ type: "pauseGame", system: { once: "yes" } }]));
+  // displayScrollingText: a GM reminder shown over a token (text only, never code)
+  const dst = (system) => [{ type: "displayScrollingText", system }];
+  assert.ok(withB(dst({ events: ["tokenAnimateIn", "tokenTurnStart"], text: "Spinning blades: Dex save, 4d8 slashing", color: "#ff6040", visibility: 0, once: false })));
+  assert.ok(withB(dst({ text: "x" })));
+  assert.ok(!withB(dst({ text: 5 }))); assert.ok(!withB(dst({ text: "x".repeat(300) }))); assert.ok(!withB(dst({ text: "x", color: "red" })));
+  assert.ok(!withB(dst({ text: "x", visibility: 3 }))); assert.ok(!withB(dst({ text: "x", events: ["tokenEnter"] }))); assert.ok(!withB(dst({ text: "x", events: "tokenTurnStart" })));
+  assert.ok(!withB(dst({ text: "x", once: "yes" })));
   assert.ok(!withB("x")); assert.ok(!withB([null])); assert.ok(!withB([{ type: 5 }]));
 });
 

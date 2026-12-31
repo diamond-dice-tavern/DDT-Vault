@@ -146,12 +146,17 @@ function validRegionShape(h) {
  * at another document (teleportToken, toggleBehavior) is accepted; a bundle with one is refused whole. Wake groups make their
  * own script region from `groups`, never from this list.
  */
+const SCROLL_EVENTS = ["tokenAnimateIn", "tokenAnimateOut", "tokenTurnStart", "tokenTurnEnd", "tokenRoundStart", "tokenRoundEnd"];
 const BEHAVIORS = {
   modifyMovementCost: (s) => isObj(s.difficulties) && Object.entries(s.difficulties).every(([k, v]) => /^[a-z]{2,12}$/.test(k) && (v === null || (Number.isFinite(v) && v >= 0 && v <= 5))),
   adjustDarknessLevel: (s) => [0, 1, 2].includes(s.mode) && Number.isFinite(s.modifier) && s.modifier >= 0 && s.modifier <= 1,
   changeLevel: (s) => s.movementActions == null || (Array.isArray(s.movementActions) && s.movementActions.length <= 20 && s.movementActions.every((a) => typeof a === "string" && /^[a-z]{2,20}$/.test(a))),
   suppressWeather: () => true,
   pauseGame: (s) => optBool(s.once),
+  // A GM reminder shown over a token (text only): which events, a short text, a colour, who sees it (0 GM, 1 observers, 2 anyone).
+  displayScrollingText: (s) => (s.events == null || (Array.isArray(s.events) && s.events.length <= 6 && s.events.every((e) => SCROLL_EVENTS.includes(e))))
+    && typeof s.text === "string" && s.text.length <= 200 && (s.color == null || HEX.test(s.color))
+    && (s.visibility == null || [0, 1, 2].includes(s.visibility)) && optBool(s.once),
 };
 const LEVEL_ID = /^[A-Za-z0-9]{16}$/;
 /** A scene region: { name, color, visibility 0-4, levels: [scene level ids], shapes: [...], behaviors: [{ type, name?, system }] }. */
