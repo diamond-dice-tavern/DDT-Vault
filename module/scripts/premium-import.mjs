@@ -75,13 +75,14 @@ function validTokenFields(t) {
   const l = t.light;
   if (l == null) return true;
   if (!isObj(l) || !["dim", "bright", "angle", "alpha"].every((k) => l[k] == null || Number.isFinite(l[k]))) return false;
+  if ((l.dim ?? 0) < 0 || (l.bright ?? 0) < 0 || (l.alpha ?? 0) < 0 || (l.alpha ?? 0) > 1 || (l.angle ?? 0) < 0 || (l.angle ?? 0) > 360) return false;
   if (l.color != null && !/^#[0-9a-fA-F]{6}$/.test(l.color)) return false;
   const a = l.animation;
   return a == null || (isObj(a) && str(a.type) && ["speed", "intensity"].every((k) => a[k] == null || Number.isFinite(a[k])));
 }
 /** A guard route: who, id, speed, waypoints [[x, y]...], optional pauses { index: rounds }, rotations and a note. Stored and shown, never run. */
 const validPatrol = (p) => isObj(p) && str(p.who) && str(p.id) && Number.isFinite(p.speed) && Array.isArray(p.waypoints) && p.waypoints.every((w) => nums(w, 2))
-  && (p.pauses == null || (isObj(p.pauses) && Object.values(p.pauses).every(Number.isFinite))) && (p.rotations == null || Array.isArray(p.rotations)) && (p.note == null || typeof p.note === "string");
+  && (p.pauses == null || (isObj(p.pauses) && Object.keys(p.pauses).every((k) => /^\d+$/.test(k)) && Object.values(p.pauses).every(Number.isFinite))) && (p.rotations == null || Array.isArray(p.rotations)) && (p.note == null || typeof p.note === "string");
 /** A journal page is html text, or an image page: { name, image: <file name of the bundle>, caption? }. */
 const validPage = (p) => isObj(p) && typeof p.name === "string" && (typeof p.html === "string" || str(p.image)) && (p.caption == null || typeof p.caption === "string");
 
@@ -297,6 +298,18 @@ const wakeScript = (group) => `if (!game.user.isGM || game.users.activeGM !== ga
 if (!event.data?.token?.actor?.hasPlayerOwner) return;
 await game.modules.get("${ID}")?.api?.wakeGroup?.(scene.uuid, behavior.uuid, ${JSON.stringify(group)});`;
 
+/**
+ * v14 shows a pin to a player only when they can see its linked page (LIMITED or better); with no link, only when the
+ * pin's author is not a GM. So a GM-only pin keeps its link only while the page's journal is hidden from players
+ * (default ownership below LIMITED); otherwise it is left unlinked, which our GM-created pin keeps GM-only.
+ */
+function pinLink(page, gmOnly) {
+  if (!page) return false;
+  if (!gmOnly) return true;
+  const entry = game.journal.find((j) => j.id === page.entryId);
+  return (entry?.ownership?.default ?? 0) < 1;
+}
+
 async function makeScene(def, ctx) {
   const { pack, folder, paths, actorOf, pages = {} } = ctx, source = `scene:${def.key}`, bg = paths[def.background];
   const tag = { [ID]: { pack, source } };
@@ -349,7 +362,7 @@ async function makeScene(def, ctx) {
   if (tokens.length) await scene.createEmbeddedDocuments("Token", tokens);
   // Map pins: a note per entry, linked to the imported journal page of that name (a pin whose page is missing is a text pin).
   const pins = (def.notes ?? []).map((n) => ({ x: n.x + dx, y: n.y + dy, text: n.name, fontSize: 32, iconSize: 40, texture: { src: "icons/svg/book.svg" },
-    ...(pages[n.page] ? { entryId: pages[n.page].entryId, pageId: pages[n.page].pageId } : {}), flags: { [ID]: { pack, source: `note:${def.key}`, ...(n.gmOnly ? { gmOnly: true } : {}) } } }));
+    ...(pinLink(pages[n.page], n.gmOnly) ? { entryId: pages[n.page].entryId, pageId: pages[n.page].pageId } : {}), global: false, flags: { [ID]: { pack, source: `note:${def.key}`, ...(n.gmOnly ? { gmOnly: true } : {}) } } }));
   const start = def.partyStart ?? [];
   if (start.length) {
     const cx = start.reduce((a, p) => a + p[0], 0) / start.length, cy = start.reduce((a, p) => a + p[1], 0) / start.length;
@@ -362,13 +375,13 @@ async function makeScene(def, ctx) {
   return scene;
 }
 
-const esc = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const esc = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 /** One GM-only journal listing every guard route of the pack (who, speed, waypoints, pauses, note), a page per scene. Reading only: nothing moves by itself. */
 async function patrolJournal(pack, bundle, folder) {
   const source = `patrols:${pack.slug}`, old = game.journal.find((d) => mine(d, pack.slug, source));
   const pages = bundle.scenes.filter((s) => s.patrols?.length).map((s, i) => ({ name: s.name, type: "text", sort: i * 100,
     text: { format: 1, content: s.patrols.map((p) => `<h3>${esc(p.who)} (${esc(p.id)})</h3><p>Speed ${p.speed} squares a round. Route (scene pixels): ${p.waypoints.map((w) => `${w[0]},${w[1]}`).join(" > ")}.`
-      + (p.pauses ? ` Pauses: ${Object.entries(p.pauses).map(([k, v]) => `${v} round(s) at stop ${k}`).join("; ")}.` : "") + `</p>${p.note ? `<p>${esc(p.note)}</p>` : ""}`).join("") } }));
+      + (p.pauses ? ` Pauses: ${Object.entries(p.pauses).map(([k, v]) => `${esc(v)} round(s) at stop ${esc(k)}`).join("; ")}.` : "") + `</p>${p.note ? `<p>${esc(p.note)}</p>` : ""}`).join("") } }));
   if (!pages.length) return;
   const name = `${pack.name}: guard patrols (GM)`;
   if (old) {
@@ -454,7 +467,16 @@ export async function importPack(pack, { fetcher, onProgress } = {}) {
   const sources = [];
   for (const r of bundle.actors) {
     const name = r.overrides?.name ?? r.key, folder = await folderOf("Actor", r.folder);
-    const theirs = await findTheirs(r, r.key, pack.slug, folder);
+    // A pack's own pregen already in the world is the players' character by now: left entirely as it is (no rebuild, no art
+    // or flag change). A GM's own actor of the same name never stands in for a pregen: the pack's flagged hero is always used.
+    const kept = r.pregen ? game.actors.find((a) => mine(a, pack.slug, `actor:${r.key}`) && a.flags?.[ID]?.pregen) : null;
+    if (kept) {
+      actors[r.key] = kept;
+      sources.push({ key: r.key, name: kept.name, from: "kept" });
+      count.actors++; step();
+      continue;
+    }
+    const theirs = r.pregen ? null : await findTheirs(r, r.key, pack.slug, folder);
     if (theirs) {
       actors[r.key] = await dressTheirs(theirs.actor, r, ctx, pack.slug, r.key);
       sources.push({ key: r.key, name: theirs.actor.name, from: theirs.from });

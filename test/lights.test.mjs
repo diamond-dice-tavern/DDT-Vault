@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 const hooks = {};
 globalThis.Hooks = { on: (n, f) => (hooks[n] = f) };
 const updates = [];
-const tok = (id, actorId, light = { bright: 0, dim: 0, color: null, alpha: 0.5, animation: { type: null } }, flags = {}, isOwner = true) => ({ id, actorId, light, flags, isOwner });
+const tok = (id, actorId, light = { bright: 0, dim: 0, color: null, alpha: 0.5, animation: { type: null } }, flags = {}, isOwner = true, actorLink = true) => ({ id, actorId, light, flags, isOwner, actorLink });
 let tokens = [];
 globalThis.canvas = { scene: { tokens: { filter: (f) => tokens.filter(f) }, updateEmbeddedDocuments: async (_n, u) => { updates.push(u); } } };
 const l = await import("../module/scripts/lights.mjs");
@@ -60,4 +60,36 @@ test("toggleUpdate on v14 removes the kept light with ForcedDeletion, not the de
     assert.ok(off["flags.ddt-vault.lightBefore"] instanceof ForcedDeletion);
     assert.equal("flags.ddt-vault.-=lightBefore" in off, false);
   } finally { delete globalThis.foundry; }
+});
+
+test("a synthetic token actor lights only its own token, not the base actor's linked tokens", async () => {
+  updates.length = 0;
+  const mineTok = tok("syn", "a1", undefined, {}, true, false); mineTok.parent = canvas.scene;
+  tokens = [tok("t1", "a1"), mineTok];
+  assert.equal(await l.useLight({ id: "kin", item, actor: { id: "a1", isToken: true, token: mineTok } }), true);
+  assert.deepEqual(updates[0].map((u) => u._id), ["syn"]);
+  updates.length = 0;
+  assert.equal(await l.useLight(kindle), true);
+  assert.deepEqual(updates[0].map((u) => u._id), ["t1"], "the base actor skips unlinked tokens");
+});
+
+test("one decision per use: a mixed set (one lit, one not) all end in the same state", async () => {
+  updates.length = 0;
+  const lit = tok("lit", "a1", undefined, { "ddt-vault": { lightBefore: { bright: 0, dim: 0, color: null, alpha: 0.5, animation: { type: null } } } });
+  tokens = [lit, tok("dark", "a1")];
+  await l.useLight(kindle);
+  assert.deepEqual(updates[0].map((u) => u._id), ["lit"], "first is lit, so the use switches off, and the dark one is left");
+  updates.length = 0;
+  tokens = [tok("dark", "a1"), lit];
+  await l.useLight(kindle);
+  assert.deepEqual(updates[0].map((u) => u._id), ["dark"], "first is dark, so the use switches on, the lit one is not re-kept");
+});
+
+test("a failing use is caught and logged, not an unhandled rejection", async () => {
+  const warns = []; const w = console.warn; console.warn = (...a) => warns.push(a);
+  const saved = canvas.scene.updateEmbeddedDocuments;
+  canvas.scene.updateEmbeddedDocuments = async () => { throw new Error("nope"); };
+  tokens = [tok("t1", "a1")];
+  try { hooks["dnd5e.postUseActivity"](kindle); await new Promise((r) => setTimeout(r, 10)); } finally { console.warn = w; canvas.scene.updateEmbeddedDocuments = saved; }
+  assert.equal(warns.length, 1);
 });

@@ -440,15 +440,30 @@ test("free pack: pregenerated actors are flagged and reported, the revision is k
   assert.ok(world.folders.filter((f) => f.flags["ddt-vault"].pack === "starter").every((f) => f.flags["ddt-vault"].rev === "r8"));
 });
 
-test("free pack: the GM's own actor of that name is dressed, never replaced, and still counts as a pregen", async () => {
+test("free pack: a pregen never matches the GM's own actor of that name; the pack's own flagged hero is made and reported", async () => {
   reset(); pass = undefined;
   const mine = await Actor.create({ name: "Torvi", type: "character", system: { details: { cr: 3 } } });
   const out = await pi.importPack(freePack, { fetcher: freeFetcher(freeBundle(), []) });
-  assert.equal(world.actors.filter((a) => a.name === "Torvi").length, 1);
+  assert.equal(world.actors.filter((a) => a.name === "Torvi").length, 2);
   assert.equal(mine.system.details.cr, 3, "their stats untouched");
-  assert.deepEqual(out.pregens, [mine.id]);
+  assert.equal(mine.flags["ddt-vault"], undefined, "their actor gets no flag");
+  const ours = world.actors.find((a) => a !== mine && a.name === "Torvi");
+  assert.deepEqual(out.pregens, [ours.id]);
 });
 
+test("free pack: on Update an existing pregen is left entirely as the players have it", async () => {
+  reset(); pass = undefined;
+  await pi.importPack(freePack, { fetcher: freeFetcher(freeBundle(), []) });
+  const torvi = world.actors.find((a) => a.name === "Torvi");
+  await torvi.update({ "system.details.xp": 900, name: "Torvi (lvl 3)" });
+  await torvi.createEmbeddedDocuments("Item", [{ name: "Loot", type: "loot" }]);
+  const out = await pi.importPack({ ...freePack, rev: "r8" }, { fetcher: freeFetcher(freeBundle(), []) });
+  assert.equal(world.actors.filter((a) => a.flags?.["ddt-vault"]?.pregen).length, 1);
+  assert.equal(torvi.name, "Torvi (lvl 3)"); assert.equal(torvi.system.details.xp, 900);
+  assert.ok(torvi.items.some((i) => i.name === "Loot"), "items kept");
+  assert.deepEqual(out.pregens, [torvi.id]);
+  assert.ok(out.sources.some((s) => s.key === "hero" && s.from === "kept"));
+});
 test("free pack: a bundle from the paid folder is refused", async () => {
   reset(); pass = undefined;
   const b = freeBundle(); b.files["map-a"] = key("map-a");
@@ -503,14 +518,16 @@ test("pregen import: a character with class, species, background and gear from t
   assert.equal(world.scenes[0].tokens.length, 1, "the scene places the character like any other actor");
 });
 
-test("pregen import: importing again keeps one character and replaces its items", async () => {
+test("pregen import: importing again keeps one character exactly as it is (no rebuild, no finishPc)", async () => {
   reset(); pass = undefined; withPcPacks();
   await pi.importPack(freePack, { fetcher: freeFetcher(pcBundle(), []) });
   const first = world.actors[0];
   await first.createEmbeddedDocuments("Item", [{ name: "Junk", type: "loot" }]);
+  const n = first.items.length;
   await pi.importPack({ ...freePack, rev: "r8" }, { fetcher: freeFetcher(pcBundle(), []) });
   assert.equal(world.actors.length, 1);
-  assert.deepEqual(world.actors[0].items.map((i) => i.name), ["Fighter", "Dwarf", "Dwarven Resilience", "Soldier", "Shield", "Torch"]);
+  assert.equal(world.actors[0].items.length, n);
+  assert.ok(world.actors[0].items.some((i) => i.name === "Junk"), "the players' progress stays");
 });
 
 test("pregen import: a name missing from the GM's compendium stops with a message naming it, and no character is made", async () => {
@@ -523,13 +540,13 @@ test("pregen import: a name missing from the GM's compendium stops with a messag
   await assert.rejects(() => pi.importPack(freePack, { fetcher: freeFetcher(b2, []) }), /dnd5e\.spells24/);
 });
 
-test("pregen import: the GM's own character of that name is dressed, never rebuilt", async () => {
+test("pregen import: the GM's own character of that name is left alone and the pack makes its own", async () => {
   reset(); pass = undefined; withPcPacks();
   const mine = await Actor.create({ name: "Torvi Ashgrip", type: "character", system: { details: { level: 7 } }, items: [{ name: "My Axe", type: "weapon" }] });
   const out = await pi.importPack(freePack, { fetcher: freeFetcher(pcBundle(), []) });
-  assert.equal(world.actors.length, 1);
+  assert.equal(world.actors.length, 2);
   assert.deepEqual(mine.items.map((i) => i.name), ["My Axe"]);
-  assert.deepEqual(out.pregens, [mine.id]);
+  assert.ok(!out.pregens.includes(mine.id));
 });
 
 // ---- Pack fields: token as/elevation/rotation/light, scene notes/patrols/partyStart, itemEdits, SRD items, image pages ----
@@ -565,7 +582,7 @@ test("pack fields: notes pin the imported journal pages, patrols and party start
   assert.deepEqual(scene.flags["ddt-vault"].partyStart, [[100, 100], [200, 100], [100, 200], [200, 200]]);
   const pj = world.journal.find((j) => j.name === "Demo Pack: guard patrols (GM)");
   assert.equal(pj.ownership.default, 0);
-  assert.match(pj.pages[0].text.content, /Garrick \(P1\)/); assert.match(pj.pages[0].text.content, /10,20 &gt; 30,40|10,20 > 30,40/); assert.match(pj.pages[0].text.content, /&lt;moves>/);
+  assert.match(pj.pages[0].text.content, /Garrick \(P1\)/); assert.match(pj.pages[0].text.content, /10,20 &gt; 30,40|10,20 > 30,40/); assert.match(pj.pages[0].text.content, /&lt;moves&gt;/);
 });
 
 test("pack fields: image pages use the pack's picture and a page whose picture is not shipped is skipped", async () => {
@@ -671,4 +688,37 @@ test("an item's own ddt-vault flags (light, note) survive the import stamp", asy
   assert.equal(f["ddt-vault"].note, "ours");
   assert.equal(f["ddt-vault"].source, `item:${b.items[0].key}`, "still stamped");
   assert.deepEqual(f.other, { x: 1 });
+});
+
+test("patrol journal: pause keys and every text are escaped; validPatrol wants numeric pause keys", async () => {
+  reset();
+  const b = fieldBundle();
+  b.scenes[0].patrols[0] = { who: 'G"<b>', id: "P1", speed: 4, waypoints: [[1, 2], [3, 4]], pauses: { 0: 2 }, note: 'a > b "q"' };
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  const html = world.journal.find((j) => /patrols/.test(j.name)).pages[0].text.content;
+  assert.ok(!/G"<b>/.test(html) && /&quot;/.test(html) && /&gt;/.test(html) && /&lt;b&gt;/.test(html));
+  const evil = fieldBundle(); evil.scenes[0].patrols[0].pauses = { "<img onerror=x>": 1 };
+  assert.ok(!pi.validBundle(evil, pack), "non-numeric pause key refused");
+  const ok = fieldBundle(); ok.scenes[0].patrols[0].pauses = { 0: 1, 12: 2 };
+  assert.ok(pi.validBundle(ok, pack));
+});
+
+test("token light ranges: negative size, alpha outside 0..1, angle outside 0..360, non-finite elevation are refused", () => {
+  const bad = (edit) => { const b = fieldBundle(); edit(b.scenes[0].tokens[0]); return pi.validBundle(b, pack); };
+  assert.ok(!bad((t) => { t.light.dim = -1; })); assert.ok(!bad((t) => { t.light.bright = -5; }));
+  assert.ok(!bad((t) => { t.light.alpha = 1.5; })); assert.ok(!bad((t) => { t.light.alpha = -0.1; }));
+  assert.ok(!bad((t) => { t.light.angle = 361; })); assert.ok(!bad((t) => { t.light.angle = -1; }));
+  assert.ok(!bad((t) => { t.elevation = Infinity; }));
+  assert.ok(bad((t) => { t.light.angle = 360; t.light.alpha = 0; t.light.dim = 0; }));
+});
+
+test("gmOnly pins: linked only when the page's journal is hidden from players; a visible journal gets an unlinked (author-GM-only) pin", async () => {
+  reset();
+  const b = fieldBundle(); b.journal[0].ownership = 2;
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  const secret = world.scenes[0].notes.find((n) => n.text === "Secret"), gate = world.scenes[0].notes.find((n) => n.text === "The gate");
+  assert.equal(secret.entryId, undefined, "would be visible to players through the open page");
+  assert.equal(secret.global, false);
+  assert.equal(secret.flags["ddt-vault"].gmOnly, true);
+  assert.ok(gate.entryId, "ordinary pin keeps its link");
 });
