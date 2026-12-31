@@ -185,10 +185,23 @@ export function fakeSequence() {
   return { Sequence, ...rec, get log() { return rec.log; }, get calls() { return rec.calls; }, get played() { return rec.played; } };
 }
 
-/** Sequencer (Database only, which is what the module uses) and the global Sequence class. */
+/**
+ * Sequencer's EffectManager as far as the module uses it: `persisted` lists effects as { data: { name } } (what Sequencer
+ * keeps in scene flags across a reload); `effects` is the same list; getEffects({ name }) takes a string, with * as a
+ * wildcard, or a RegExp, and no filter returns all; endEffects({ name }) removes those named and logs them in `ended`.
+ */
+export function fakeEffectManager(persisted = []) {
+  const em = { persisted, ended: [], get effects() { return em.persisted; } };
+  const match = (q, n) => (q instanceof RegExp ? q.test(n) : String(q).includes("*") ? new RegExp(`^${String(q).split("*").map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`).test(n) : q === n);
+  em.getEffects = ({ name } = {}) => em.persisted.filter((e) => name === undefined || match(name, e.data?.name ?? ""));
+  em.endEffects = ({ name } = {}) => { em.ended.push({ name }); em.persisted = em.persisted.filter((e) => name !== undefined && !match(name, e.data?.name ?? "")); };
+  return em;
+}
+
+/** Sequencer (Database and EffectManager, which is what the module uses) and the global Sequence class. */
 export function fakeSequencer(known = []) {
   const seq = fakeSequence();
-  return { Sequencer: { Database: fakeSequencerDatabase(known) }, Sequence: seq.Sequence, record: seq };
+  return { Sequencer: { Database: fakeSequencerDatabase(known), EffectManager: fakeEffectManager() }, Sequence: seq.Sequence, record: seq };
 }
 
 /**

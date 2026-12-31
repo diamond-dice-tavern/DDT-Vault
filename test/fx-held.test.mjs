@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { installFoundry } from "./helpers/foundry-fake.mjs";
+import { installFoundry, fakeEffectManager } from "./helpers/foundry-fake.mjs";
 
 const f = installFoundry({ isGM: true, sequencer: true, settings: { "ddt-vault.fx": "on", "ddt-vault.folder": "ddt-vault/tokens", "ddt-vault.fxReady": { tree: {}, durations: {} } } });
 const fx = await import("../module/scripts/fx.mjs");
@@ -50,7 +50,7 @@ test("playOnCanvas (c): a wall with no target is drawn from the token along its 
   const s = f.sequencer;
   s.Sequencer.Database.registerEntries("ddt-vault", { wall: { ember: { file: { "30ft": "a", "60ft": "b" } } } });
   setReady({ tree: { wall: { ember: { file: { "30ft": "a", "60ft": "b" } } } }, durations: {} });
-  globalThis.canvas = { grid: { size: 100 }, tokens: { controlled: [{ center: { x: 500, y: 500 }, document: { rotation: 0 } }] } };
+  globalThis.canvas = { grid: { size: 100 }, scene: { grid: { size: 100, distance: 5 } }, tokens: { controlled: [{ center: { x: 500, y: 500 }, document: { rotation: 0 } }] } };
   globalThis.ui = { notifications: { warn() {} } };
   const c = { id: "wall-ember", family: "wall", colour: "ember", kind: "wall", title: "w", tier: 0, files: [] };
   const before = s.record.calls.length;
@@ -103,11 +103,11 @@ test("held (e): a concentration cast persists and names its disk and beam, the i
   assert.equal(impact.find((x) => x[0] === "delay")[1], 1500 + 750);
   assert.equal(travel.find((x) => x[0] === "delay")[1], 1500);
   // another effect being deleted, or none held for it, does nothing
-  assert.equal(fx.onDeleteEffect({ flags: { dnd5e: { item: { uuid: "Actor.a.Item.other" } } } }, f.sequencer.Sequencer), 0);
+  assert.equal(fx.onDeleteEffect({ statuses: new Set(["concentrating"]), flags: { dnd5e: { item: { uuid: "Actor.a.Item.other" } } } }, f.sequencer.Sequencer), 0);
   assert.deepEqual(ended, []);
-  assert.equal(fx.onDeleteEffect({ flags: { dnd5e: { item: { uuid: "Actor.a.Item.i" } } } }, f.sequencer.Sequencer), 1);
+  assert.equal(fx.onDeleteEffect({ statuses: new Set(["concentrating"]), flags: { dnd5e: { item: { uuid: "Actor.a.Item.i" } } } }, f.sequencer.Sequencer), 1);
   assert.deepEqual(ended, [{ name }]);
-  assert.equal(fx.onDeleteEffect({ flags: { dnd5e: { item: { uuid: "Actor.a.Item.i" } } } }, f.sequencer.Sequencer), 0, "ended once");
+  assert.equal(fx.onDeleteEffect({ statuses: new Set(["concentrating"]), flags: { dnd5e: { item: { uuid: "Actor.a.Item.i" } } } }, f.sequencer.Sequencer), 0, "ended once");
 });
 
 test("held (e): without concentration it plays once as before; the deleteActiveEffect hook is registered and returns early when nothing is held", async () => {
@@ -122,4 +122,120 @@ test("held (e): without concentration it plays once as before; the deleteActiveE
   let read = false;
   h[0]({ get flags() { read = true; return {}; } });
   assert.equal(read, false, "nothing held: the effect is not even read");
+});
+
+// ---- review fixes: held effects across reloads, concentration only, grid distance ----
+const conc = (uuid, itemUuid = "Actor.a.Item.i") => ({ uuid, statuses: new Set(["concentrating"]), flags: { dnd5e: { item: { uuid: itemUuid } } } });
+const tok = { id: "tok1", center: { x: 100, y: 100 }, document: {} };
+const act2 = (over = {}) => activity({ actor: { uuid: "Actor.a", getActiveTokens: () => [tok] }, ...over });
+const fresh = () => { f.sequencer.Sequencer.EffectManager = fakeEffectManager(); f.user.targets = new Set([target]); reg(); setReady({ tree: {}, durations: { "disk.azure": 3000, "bolt.ember": 1000 } }); };
+const lastRows = (n) => f.sequencer.record.calls.slice(n);
+const S = () => f.sequencer.Sequencer;
+const heldNames = (rows) => rows.filter((r) => names(r).includes("persist")).map((r) => r.find((x) => x[0] === "name")[1]);
+
+test("held (1): a concentration effect in the results names the held effects by its uuid, and the disk and beam attach to the caster token", async () => {
+  fresh();
+  const before = f.sequencer.record.calls.length;
+  await fx.playFx(act2(), { templates: [], effects: [conc("Actor.a.ActiveEffect.c1")] }, S());
+  const rows = lastRows(before);
+  assert.deepEqual(heldNames(rows), ["ddt-held-e:Actor.a.ActiveEffect.c1", "ddt-held-e:Actor.a.ActiveEffect.c1"]);
+  for (const r of rows.filter((x) => names(x).includes("persist"))) assert.ok(names(r).includes("attachTo"), "ends with the token");
+  assert.ok(rows.filter((x) => !names(x).includes("persist")).every((r) => !names(r).includes("attachTo")), "the burst is not attached");
+  // deleting that effect ends them by name
+  assert.equal(fx.onDeleteEffect(conc("Actor.a.ActiveEffect.c1"), S()), 1);
+  assert.deepEqual(S().EffectManager.ended, [{ name: "ddt-held-e:Actor.a.ActiveEffect.c1" }]);
+});
+
+test("held (1): with no effect uuid yet the name carries the item uuid and the token id", async () => {
+  fresh();
+  const before = f.sequencer.record.calls.length;
+  await fx.playFx(act2(), { templates: [] }, S());
+  const [n] = heldNames(lastRows(before));
+  assert.match(n, /^ddt-held-i:Actor\.a\.Item\.i\|tok1#\d+$/);
+  fx.endHeld("Actor.a.Item.i", S());
+});
+
+const world = (live) => { // fromUuidSync for what is alive
+  globalThis.fromUuidSync = (u) => live[u] ?? null;
+  globalThis.canvas = { scene: { grid: { size: 100, distance: 5 }, tokens: { get: (id) => (id === "tok1" ? {} : undefined) } } };
+};
+const persisted = (...n) => S().EffectManager.persisted.push(...n.map((name) => ({ data: { name } })));
+
+test("held (1): on ready, persisted held effects whose concentration effect is gone end; live ones stay and are adopted; others untouched", () => {
+  fresh();
+  const em = S().EffectManager = fakeEffectManager();
+  persisted("ddt-held-e:Actor.a.ActiveEffect.live", "ddt-held-e:Actor.a.ActiveEffect.dead", "ddt-held-i:Actor.a.Item.gone|tok1#3", "ddt-held-i:Actor.a.Item.i|tok9#4", "someone-elses");
+  world({ "Actor.a.ActiveEffect.live": conc("Actor.a.ActiveEffect.live"), "Actor.a.Item.i": { uuid: "Actor.a.Item.i", actor: { effects: [] } } });
+  f.users.activeGM; // the fake user is the active GM
+  assert.equal(fx.sweepHeld(S()), 3);
+  assert.deepEqual(em.ended.map((e) => e.name).sort(), ["ddt-held-e:Actor.a.ActiveEffect.dead", "ddt-held-i:Actor.a.Item.gone|tok1#3", "ddt-held-i:Actor.a.Item.i|tok9#4"]);
+  assert.deepEqual(em.persisted.map((e) => e.data.name).sort(), ["ddt-held-e:Actor.a.ActiveEffect.live", "someone-elses"]);
+  assert.equal(fx.heldCountFor("Actor.a.Item.i"), 1, "the live one is adopted, so deleting its concentration effect still ends it");
+  assert.equal(fx.onDeleteEffect(conc("Actor.a.ActiveEffect.live"), S()), 1);
+  assert.deepEqual(em.ended.at(-1), { name: "ddt-held-e:Actor.a.ActiveEffect.live" });
+});
+
+test("held (1): the item-uuid form lives while the actor still concentrates on the item; only the active GM sweeps; nothing persisted is cheap", () => {
+  fresh();
+  const em = S().EffectManager = fakeEffectManager();
+  persisted("ddt-held-i:Actor.a.Item.i|tok1#1");
+  world({ "Actor.a.Item.i": { uuid: "Actor.a.Item.i", actor: { effects: [conc("e1")] } } });
+  assert.equal(fx.sweepHeld(S()), 0);
+  assert.deepEqual(em.ended, []);
+  const gu = globalThis.game.user;
+  globalThis.game.user = { isActiveGM: false, isGM: true };
+  try { persisted("ddt-held-e:Actor.a.ActiveEffect.dead"); assert.equal(fx.sweepHeld(S()), 0); assert.deepEqual(em.ended, [], "a client that is not the active GM does not sweep"); }
+  finally { globalThis.game.user = gu; }
+  S().EffectManager = fakeEffectManager();
+  assert.equal(fx.sweepHeld(S()), 0, "nothing persisted");
+});
+
+test("held (1): ready and canvasReady sweep; deleting the actor or its token ends what it held, and does nothing when nothing is held", async () => {
+  fresh();
+  fx.registerFx();
+  for (const h of ["ready", "canvasReady", "deleteActor", "deleteToken"]) assert.ok(f.hooks.handlers(h).length >= 1, h);
+  const onActor = f.hooks.handlers("deleteActor").at(-1), onToken = f.hooks.handlers("deleteToken").at(-1);
+  assert.doesNotThrow(() => { onActor({ uuid: "Actor.a" }); onToken({ actor: { uuid: "Actor.a" } }); }, "nothing held");
+  await fx.playFx(act2(), { templates: [], effects: [conc("Actor.a.ActiveEffect.c2")] }, S());
+  S().EffectManager.ended.length = 0; // a recast ends what an earlier test left held
+  onActor({ uuid: "Actor.zzz" });
+  assert.deepEqual(S().EffectManager.ended, [], "another actor's held effects stay");
+  onToken({ actor: { uuid: "Actor.a" } });
+  assert.deepEqual(S().EffectManager.ended, [{ name: "ddt-held-e:Actor.a.ActiveEffect.c2" }]);
+  await fx.playFx(act2(), { templates: [], effects: [conc("Actor.a.ActiveEffect.c3")] }, S());
+  onActor({ uuid: "Actor.a" });
+  assert.deepEqual(S().EffectManager.ended.at(-1), { name: "ddt-held-e:Actor.a.ActiveEffect.c3" });
+});
+
+test("held (2): only an activity with duration.concentration holds; the item's concentration property alone does not", async () => {
+  fresh();
+  const item = { uuid: "Actor.a.Item.p", flags: activity().item.flags, system: { properties: new Set(["concentration"]) } };
+  assert.equal(fx.heldUuid({ item, duration: { concentration: false } }), null);
+  assert.equal(fx.heldUuid({ item, duration: {} }), null);
+  assert.equal(fx.heldUuid({ item, duration: { concentration: true } }), "Actor.a.Item.p");
+  const before = f.sequencer.record.calls.length;
+  await fx.playFx(act2({ item, duration: { concentration: false } }), { templates: [] }, S());
+  assert.deepEqual(heldNames(lastRows(before)), []);
+});
+
+test("held (3): a deleted effect that is not a concentration effect ends nothing, even for a held item", async () => {
+  fresh();
+  await fx.playFx(act2(), { templates: [], effects: [conc("Actor.a.ActiveEffect.c4")] }, S());
+  const other = { uuid: "x", statuses: new Set(["blinded"]), flags: { dnd5e: { item: { uuid: "Actor.a.Item.i" } } } };
+  assert.equal(fx.onDeleteEffect(other, S()), 0);
+  assert.equal(fx.onDeleteEffect({ uuid: "y", system: { type: "concentrating" }, flags: { dnd5e: { item: { uuid: "Actor.a.Item.i" } } } }, S()), 1, "system.type counts too");
+});
+
+test("playOnCanvas (4): the fallback line length uses the scene's grid distance", async () => {
+  const s = f.sequencer;
+  s.Sequencer.Database.registerEntries("ddt-vault", { wall: { ember: { file: { "30ft": "a", "60ft": "b" } } } });
+  setReady({ tree: { wall: { ember: { file: { "30ft": "a", "60ft": "b" } } } }, durations: {} });
+  f.user.targets = new Set();
+  globalThis.canvas = { grid: { size: 100 }, scene: { grid: { size: 100, distance: 10 } }, tokens: { controlled: [{ center: { x: 500, y: 500 }, document: { rotation: 0 } }] } };
+  globalThis.ui = { notifications: { warn() {} } };
+  const c = { id: "wall-ember", family: "wall", colour: "ember", kind: "wall", title: "w", tier: 0, files: [] };
+  const before = s.record.calls.length;
+  await B.playOnCanvas(c, { list: [c], have: new Map(), patron: {} }, undefined, s.Sequencer);
+  const row = s.record.calls.slice(before).find((r) => names(r).includes("stretchTo"));
+  assert.deepEqual(row.find((x) => x[0] === "stretchTo")[1], { x: 500, y: 500 + 300 }, "30 ft at 10 ft a square is 3 squares");
 });

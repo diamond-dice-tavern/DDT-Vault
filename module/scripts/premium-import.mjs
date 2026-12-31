@@ -444,9 +444,11 @@ function fxRefreshUp(doc, want, slug, warned) {
 
 /** keep mode, build actors: each of the actor's items whose name a bundle item (`wanted`, the new actor data's items) shares gets fxRefreshUp. */
 async function refreshOwnFx(actor, wanted, slug) {
-  const ups = [], warned = new Set();
+  const ups = [], warned = new Set(), seen = new Map();
   for (const it of actor.items) {
-    const u = fxRefreshUp(it, (wanted ?? []).find((x) => x.name === it.name), slug, warned);
+    // Same-named items pair off one to one, in order: the nth world item takes the nth bundle item of that name.
+    const n = seen.get(it.name) ?? 0; seen.set(it.name, n + 1);
+    const u = fxRefreshUp(it, (wanted ?? []).filter((x) => x.name === it.name)[n], slug, warned);
     if (u) ups.push({ _id: it.id, ...u });
   }
   if (ups.length) await actor.updateEmbeddedDocuments("Item", ups);

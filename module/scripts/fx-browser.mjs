@@ -414,7 +414,7 @@ export async function playOnCanvas(c, x, distance, S = globalThis.Sequencer) {
   const keyed = flag.impact;
   if (src && !(game.user.targets?.size) && keyed && (ranged.has(keyed) || /^(wall|beam)\./.test(keyed))) {
     const rot = (Number(src.document?.rotation ?? src.rotation ?? 0) + 90) % 360;
-    templates = [{ x: src.center.x, y: src.center.y, rotation: rot, type: "line", length: ((distance ?? 30) / 5) * (gs ?? 100) }];
+    templates = [{ x: src.center.x, y: src.center.y, rotation: rot, type: "line", length: ((distance ?? 30) / (Number(canvas.scene?.grid?.distance) || 5)) * (gs ?? 100) }];
     targets = [];
   }
   const steps = plan(flag, { targets, templates, known, durations: ready?.durations ?? {}, mode, squares, ranged, notes });

@@ -1927,3 +1927,21 @@ test("fx refresh: Reset to ours still rebuilds the items with the bundle's fx", 
   assert.deepEqual(wItem("Book").flags["ddt-vault"].fx, FX2);
   assert.deepEqual(aItem("Staff").flags["ddt-vault"].fx, FX2);
 });
+
+test("fx refresh: an actor with two same-named items refreshes them one to one, in order", async () => {
+  reset();
+  const two = (a, b) => {
+    const x = fxBundle(null);
+    x.items.push({ key: "staff2", data: { name: "Staff", type: "feat", system: { description: { value: "<p>y</p>" } }, flags: {} } });
+    x.items.find((i) => i.key === "staff").data.flags = { "ddt-vault": { fx: a } };
+    x.items.find((i) => i.key === "staff2").data.flags = { "ddt-vault": { fx: b } };
+    x.actors[0].overrides.itemRefs = ["staff", "staff2"];
+    return x;
+  };
+  const FXA = { "*": { cast: "bolt.a" } }, FXB = { "*": { cast: "bolt.b" } }, FXC = { "*": { cast: "bolt.c" } }, FXD = { "*": { cast: "bolt.d" } };
+  await pi.importPack(gPack, { fetcher: fetcherFor(two(FXA, FXB)) });
+  const staffs = () => world.actors.find((a) => a.name === "Gatekeeper").items.filter((i) => i.name === "Staff");
+  assert.deepEqual(staffs().map((i) => i.flags["ddt-vault"].fx), [FXA, FXB]);
+  await pi.importPack(gPack, { fetcher: fetcherFor(two(FXC, FXD)) });
+  assert.deepEqual(staffs().map((i) => i.flags["ddt-vault"].fx), [FXC, FXD]);
+});

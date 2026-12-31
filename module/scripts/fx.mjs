@@ -308,7 +308,7 @@ export function run(steps, Seq, src, opts = {}) {
     if (st.role === "sound") { const s = seq.sound().file(db).volume(0.8); if (st.ms > 0) s.duration(st.ms); continue; }
     const e = seq.effect().file(db);
     if (st.delay) e.delay(st.delay);
-    if (st.hold && opts.name) e.persist().name(opts.name);
+    if (st.hold && opts.name) { e.persist().name(opts.name); if (src && (st.role === "cast" || st.role === "travel")) e.attachTo(src, st.role === "travel" ? { followRotation: false } : undefined); }
     if (st.role === "cast") e.atLocation(src).belowTokens().scaleToObject(2.5 * st.scale);
     else if (st.role === "travel") e.atLocation(src).stretchTo(st.to);
     else if (st.role === "transfer") e.atLocation(st.from).stretchTo(st.to);
@@ -356,7 +356,7 @@ export async function playFx(activity, results, S = globalThis.Sequencer) {
   if (!src) steps = steps.filter((s) => s.role === "sound" || s.at !== "caster");
   if (!steps.length) return false;
   let name;
-  if (holdKey && steps.some((s) => s.hold)) { endHeld(holdKey, S); name = `${ID}-held-${holdKey}-${++heldCount}`; held.set(holdKey, [...(held.get(holdKey) ?? []), name]); }
+  if (holdKey && steps.some((s) => s.hold)) { endHeld(holdKey, S); name = heldName(holdKey, src, results); held.set(holdKey, [...(held.get(holdKey) ?? []), name]); }
   await run(steps, Seq, src, { name });
   return true;
 }
@@ -376,11 +376,66 @@ export function rangedKeys(tree) {
 /** Item uuid -> names of the persisted effects this client started for it. */
 const held = new Map();
 let heldCount = 0;
-/** The item uuid to hold effects under when the activity needs concentration (the held effects end with the caster's concentration effect), else null. */
+/** The item uuid to hold effects under when the activity needs concentration (dnd5e makes a concentration effect only then; the held effects end with it), else null. */
 export function heldUuid(activity) {
   const item = activity?.item;
   if (!item?.uuid) return null;
-  return activity.duration?.concentration || item.system?.properties?.has?.("concentration") ? item.uuid : null;
+  return activity.duration?.concentration ? item.uuid : null;
+}
+const isConcentration = (e) => !!(e?.statuses?.has?.("concentrating") || e?.system?.type === "concentrating");
+const HELD = "ddt-held-";
+/**
+ * A deterministic name, so a held effect Sequencer keeps across a reload can be found again: by the concentration effect's uuid
+ * when the results carry it, else by the item's uuid and the caster token's id (and a counter, so a recast never ends itself).
+ */
+function heldName(itemUuid, src, results) {
+  const eff = (results?.effects ?? []).find((e) => isConcentration(e) && e.uuid);
+  return eff ? `${HELD}e:${eff.uuid}` : `${HELD}i:${itemUuid}|${src?.id ?? src?.document?.id ?? ""}#${++heldCount}`;
+}
+/** Where a held name's effect can still be found: { item, alive }. */
+function heldState(name) {
+  const m = /^ddt-held-(e|i):(.*)$/.exec(name);
+  if (!m) return null;
+  try {
+    if (m[1] === "e") {
+      const eff = globalThis.fromUuidSync?.(m[2]);
+      if (!eff || !isConcentration(eff)) return { item: null, alive: false };
+      return { item: eff.flags?.dnd5e?.item?.uuid ?? null, alive: true };
+    }
+    const [item, rest] = m[2].split("|"), tokenId = rest.split("#")[0];
+    const doc = globalThis.fromUuidSync?.(item);
+    const scene = globalThis.canvas?.scene;
+    if (!doc || (tokenId && scene?.tokens && !scene.tokens.get(tokenId))) return { item, alive: false };
+    const conc = [...(doc.actor?.effects ?? [])].some((e) => isConcentration(e) && e.flags?.dnd5e?.item?.uuid === item);
+    return { item, alive: conc };
+  } catch { return { item: null, alive: true }; } // when unsure, leave it
+}
+/**
+ * After a reload (ready, canvasReady): the active GM ends persisted held effects whose concentration effect, item or token no
+ * longer resolves, and takes back the ones still live so deleting their concentration effect ends them. Returns how many it ended.
+ */
+export function sweepHeld(S = globalThis.Sequencer) {
+  if (!game.user?.isActiveGM) return 0;
+  const em = S?.EffectManager;
+  if (!em) return 0;
+  let list;
+  try { list = em.effects ?? em.getEffects?.({}) ?? []; } catch { return 0; }
+  const found = new Set([...list].map((e) => e?.data?.name).filter((n) => typeof n === "string" && n.startsWith(HELD)));
+  let ended = 0;
+  for (const name of found) {
+    const st = heldState(name);
+    if (!st) continue;
+    if (st.alive) { if (st.item && !(held.get(st.item) ?? []).includes(name)) held.set(st.item, [...(held.get(st.item) ?? []), name]); continue; }
+    try { em.endEffects({ name }); ended++; } catch (e) { console.warn(`${ID} | held effect not ended`, e); }
+  }
+  return ended;
+}
+/** End what was held for an actor that was deleted, or whose token was. Cheap: nothing held, nothing to read. */
+export function endHeldFor(actorUuid, S = globalThis.Sequencer) {
+  if (!held.size || !actorUuid) return 0;
+  let n = 0;
+  for (const uuid of [...held.keys()]) if (uuid.startsWith(`${actorUuid}.Item.`)) n += endHeld(uuid, S);
+  return n;
 }
 /** End what this client held for an item (broadcast by Sequencer). */
 export function endHeld(uuid, S = globalThis.Sequencer) {
@@ -390,9 +445,10 @@ export function endHeld(uuid, S = globalThis.Sequencer) {
   for (const name of names) { try { S?.EffectManager?.endEffects?.({ name }); } catch (e) { console.warn(`${ID} | held effect not ended`, e); } }
   return names.length;
 }
-/** A deleted ActiveEffect that was a concentration effect on a held item ends its effects. Returns what it ended. Cheap: nothing held, nothing to read. */
+/** A deleted concentration effect on a held item ends its effects. Returns what it ended. Cheap: nothing held, nothing to read. */
 export function onDeleteEffect(effect, S = globalThis.Sequencer) {
   if (!held.size) return 0;
+  if (!isConcentration(effect)) return 0;
   const uuid = effect?.flags?.dnd5e?.item?.uuid ?? effect?.getFlag?.("dnd5e", "item")?.uuid;
   return uuid && held.has(uuid) ? endHeld(uuid, S) : 0;
 }
@@ -612,8 +668,11 @@ export function registerFx() {
   for (const h of ["createItem", "updateItem", "deleteItem", "createActor", "deleteActor"]) Hooks.on(h, resetFxKeys);
   Hooks.on("sequencerReady", early);
   Hooks.on("deleteActiveEffect", (effect) => { onDeleteEffect(effect); });
+  Hooks.on("deleteActor", (actor) => { endHeldFor(actor?.uuid); });
+  Hooks.on("deleteToken", (token) => { endHeldFor(token?.actor?.uuid); });
+  Hooks.on("canvasReady", () => { sweepHeld(); });
   // A client with no active scene may never get sequencerReady, but Sequencer's database exists by "ready".
-  Hooks.on("ready", () => { if (globalThis.Sequencer?.Database) early(); });
+  Hooks.on("ready", () => { if (globalThis.Sequencer?.Database) early(); sweepHeld(); });
   // The activity's flags are read first and nothing else runs for the many items without effects.
   Hooks.on("dnd5e.postUseActivity", (activity, _config, results) => {
     if (!activity?.item?.flags?.[ID]?.fx) return;
