@@ -1222,3 +1222,117 @@ test("applyPackArt uses the Vault addresses when the pack streams", async () => 
   await pi.applyPackArt(gPack, "*", { fetcher: f });
   assert.equal(mine.img, `${GFREE}t0/packs/demo/gatekeeper-token-0123456789.png`);
 });
+
+// ---- dropItems, art-only actors, disposition, notice ----
+const actorBundle = () => {
+  const b = bundle();
+  b.actors.push({ key: "mage-npc", srd: "Mage", dropItems: ["Fire Bolt"], overrides: { name: "Hedge Mage", disposition: "neutral" } });
+  b.actors.push({ key: "clerk", artOnly: true, disposition: "neutral", overrides: { name: "Town Clerk", img: "@file:gatekeeper-token", token: { src: "@file:gatekeeper-token", scale: 1 }, biography: "<p>A clerk.</p>" } });
+  b.scenes[0].tokens.push({ actor: "mage-npc", x: 500, y: 500 }, { actor: "clerk", x: 520, y: 500 });
+  return b;
+};
+
+test("dropItems: applyDropItems removes whole items by name from a copy and skips names it does not have", () => {
+  const data = { items: [{ name: "Fire Bolt" }, { name: "Staff" }, { name: "Dagger" }] };
+  assert.deepEqual(pi.applyDropItems(data, ["Fire Bolt", "Nothing"]).items.map((i) => i.name), ["Staff", "Dagger"]);
+  assert.deepEqual(pi.applyDropItems({ items: [{ name: "A" }] }, undefined).items.map((i) => i.name), ["A"]);
+  assert.deepEqual(pi.applyDropItems({}, ["A"]), {});
+});
+
+test("dropItems: a built actor loses the named items; the SRD actor and a GM's own actor are untouched", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(actorBundle()) });
+  const a = world.actors.find((x) => x.name === "Hedge Mage");
+  assert.deepEqual(a.items.map((i) => i.name), [], "Fire Bolt dropped");
+  assert.equal(SRD[0].items.length, 1, "the compendium copy is never edited");
+  reset();
+  await Actor.create({ name: "Hedge Mage", type: "npc", items: [{ name: "Fire Bolt", type: "spell" }] });
+  await pi.importPack(pack, { fetcher: fetcherFor(actorBundle()) });
+  assert.equal(world.actors.find((x) => x.name === "Hedge Mage").items.length, 1, "the GM's own actor keeps its items");
+});
+
+test("dropItems: validBundle wants a list of names, on the actor or its overrides", () => {
+  const bad = (v) => { const b = actorBundle(); b.actors[3].dropItems = v; return pi.validBundle(b, pack); };
+  assert.ok(bad(["Fire Bolt"]));
+  assert.ok(!bad("Fire Bolt")); assert.ok(!bad([1])); assert.ok(!bad([""])); assert.ok(!bad([null]));
+  const b = actorBundle(); b.actors[3].overrides.dropItems = [5];
+  assert.ok(!pi.validBundle(b, pack));
+});
+
+test("art-only actor: a minimal npc with our portrait, token and biography, flagged art-only; re-import makes no copy", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(actorBundle()) });
+  await pi.importPack(pack, { fetcher: fetcherFor(actorBundle()) });
+  const clerks = world.actors.filter((x) => x.name === "Town Clerk");
+  assert.equal(clerks.length, 1);
+  const c = clerks[0];
+  assert.equal(c.type, "npc");
+  assert.equal(c.img, "ddt-vault/packs/demo/gatekeeper-token-0123456789.png");
+  assert.equal(c.prototypeToken.texture.src, "ddt-vault/packs/demo/gatekeeper-token-0123456789.png");
+  assert.equal(c.system.details.biography.value, "<p>A clerk.</p>");
+  assert.equal(c.flags["ddt-vault"].artOnly, true);
+  assert.equal(c.flags["ddt-vault"].source, "actor:clerk");
+  assert.equal(c.items.length, 0);
+});
+
+test("art-only actor: the GM's own actor of that name is used and only dressed (theirs first)", async () => {
+  reset();
+  await Actor.create({ name: "Town Clerk", type: "npc", system: { details: { biography: { value: "mine" } } }, items: [{ name: "Quill", type: "loot" }] });
+  const r = await pi.importPack(pack, { fetcher: fetcherFor(actorBundle()) });
+  const c = world.actors.find((x) => x.name === "Town Clerk");
+  assert.equal(c.system.details.biography.value, "mine");
+  assert.equal(c.items.length, 1);
+  assert.equal(r.sources.find((s) => s.key === "clerk").from, "world");
+});
+
+test("art-only actor: validBundle needs artOnly true, a name, no srd mix-up, text biography", () => {
+  const bad = (edit) => { const b = actorBundle(); edit(b.actors[4]); return pi.validBundle(b, pack); };
+  assert.ok(bad(() => {}));
+  assert.ok(!bad((a) => { a.artOnly = "yes"; }));
+  assert.ok(!bad((a) => { delete a.overrides.name; }));
+  assert.ok(!bad((a) => { a.overrides.biography = 5; }));
+  assert.ok(!bad((a) => { delete a.overrides; }));
+  assert.ok(!bad((a) => { a.overrides.system = "x"; }));
+});
+
+test("disposition: set on the prototype token of a built actor and on every placed token; a GM's own actor prototype is left alone", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(actorBundle()) });
+  const scene = world.scenes[0], by = (n) => world.actors.find((a) => a.name === n);
+  assert.equal(by("Hedge Mage").prototypeToken.disposition, 0, "overrides.disposition neutral");
+  assert.equal(by("Town Clerk").prototypeToken.disposition, 0, "actor-level disposition neutral");
+  assert.equal(scene.tokens.find((t) => t.name === "Hedge Mage").disposition, 0);
+  assert.equal(scene.tokens.find((t) => t.name === "Town Clerk").disposition, 0);
+  assert.equal(scene.tokens.find((t) => t.name === "Gatekeeper").disposition, undefined, "no disposition given, none forced");
+  reset();
+  await Actor.create({ name: "Town Clerk", type: "npc", prototypeToken: { disposition: -1 } });
+  await pi.importPack(pack, { fetcher: fetcherFor(actorBundle()) });
+  assert.equal(world.actors.find((a) => a.name === "Town Clerk").prototypeToken.disposition, -1);
+  assert.equal(world.scenes[0].tokens.find((t) => t.name === "Town Clerk").disposition, 0, "the pack's placed token still comes in neutral");
+});
+
+test("disposition: words and numbers are accepted, anything else is refused", () => {
+  const ok = (v) => { const b = actorBundle(); b.actors[3].disposition = v; return pi.validBundle(b, pack); };
+  for (const v of ["friendly", "neutral", "hostile", "secret", 1, 0, -1, -2]) assert.ok(ok(v), String(v));
+  for (const v of ["angry", 2, -3, 0.5, true, {}]) assert.ok(!ok(v), String(v));
+});
+
+test("notice: shown at the top of the first imported journal page, escaped, once after a second import", async () => {
+  reset();
+  const p = { ...pack, notice: "Fan <b>Content</b> & more" };
+  await pi.importPack(p, { fetcher: fetcherFor(bundle()) });
+  await pi.importPack(p, { fetcher: fetcherFor(bundle()) });
+  const html = world.journal[0].pages[0].text.content;
+  assert.ok(html.startsWith("<p class=\"ddt-vault-notice\"><em>Fan &lt;b&gt;Content&lt;/b&gt; &amp; more</em></p>"), html);
+  assert.equal(html.match(/ddt-vault-notice/g).length, 1);
+  assert.ok(html.endsWith("<p>A clerk.</p>"));
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  assert.equal(world.journal[0].pages[0].text.content, "<p>A clerk.</p>", "no notice, no change");
+});
+
+test("unknownFields: dropItems, artOnly and disposition are known; a stray field is still named", () => {
+  assert.deepEqual(pi.unknownFields(actorBundle()), []);
+  const b = actorBundle(); b.actors[3].mystery = 1; b.actors[4].overrides.disposition = "neutral";
+  assert.deepEqual(pi.unknownFields(b), ["actors[3].mystery"]);
+});

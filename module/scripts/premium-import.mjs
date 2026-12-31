@@ -34,17 +34,27 @@ function setAt(o, path, value) {
 }
 
 const SLUG = /^[a-z0-9-]+$/;
-/** An actor recipe: { srd, pack?, also?: [aliases the GM's own actor may go by], overrides: { name, img, token, bare, system, union, itemRefs } }. */
+const DISPOSITIONS = { secret: -2, hostile: -1, neutral: 0, friendly: 1 };
+/** A token disposition as the number Foundry stores: a word (friendly, neutral, hostile, secret) or -2, -1, 0, 1. undefined when none is given. */
+export const dispositionOf = (v) => (typeof v === "string" ? DISPOSITIONS[v] : Number.isInteger(v) && Object.values(DISPOSITIONS).includes(v) ? v : undefined);
+const validDisposition = (v) => v == null || dispositionOf(v) !== undefined;
+/** An actor recipe: { srd, pack?, also?: [aliases the GM's own actor may go by], disposition?, dropItems?, overrides: { name, img, token, bare, system, union, itemRefs } }. */
 export const validRecipe = (r) => isObj(r) && typeof r.srd === "string" && r.srd.length > 0 && (r.overrides == null || isObj(r.overrides))
   && (r.pack == null || /^[\w-]+\.[\w-]+$/.test(r.pack)) && validActorExtras(r);
 
 const str = (v) => typeof v === "string" && v.length > 0;
-/** itemEdits: [{ name, dropDamage?: [damage types], description? }]; srdItems: ["Name" | { name, qty? }]. Both live in overrides (or on the actor). */
+/** An art-only actor (no stat source): { artOnly: true, overrides: { name, img?, token?, biography? (html text), system? }, disposition? }. Made as a minimal npc. */
+export const validArtOnly = (a) => isObj(a) && a.artOnly === true && a.srd == null && isObj(a.overrides) && str(a.overrides.name)
+  && (a.overrides.biography == null || typeof a.overrides.biography === "string") && (a.overrides.system == null || isObj(a.overrides.system))
+  && (a.overrides.token == null || isObj(a.overrides.token)) && (a.overrides.img == null || typeof a.overrides.img === "string") && validActorExtras(a);
+/** itemEdits: [{ name, dropDamage?: [damage types], description? }]; srdItems: ["Name" | { name, qty? }]; dropItems: ["Name"]; disposition. All live in overrides (or on the actor). */
 function validActorExtras(a) {
   for (const o of [a, a.overrides ?? {}]) {
     if (o.itemEdits != null && !(Array.isArray(o.itemEdits) && o.itemEdits.every((e) => isObj(e) && str(e.name) && (e.dropDamage != null || e.description != null)
       && (e.dropDamage == null || (Array.isArray(e.dropDamage) && e.dropDamage.length > 0 && e.dropDamage.every(str))) && (e.description == null || typeof e.description === "string")))) return false;
     if (o.srdItems != null && !validSrdItems(o.srdItems)) return false;
+    if (o.dropItems != null && !(Array.isArray(o.dropItems) && o.dropItems.every(str))) return false;
+    if (!validDisposition(o.disposition)) return false;
   }
   return true;
 }
@@ -205,7 +215,7 @@ export function validBundle(b, pack) {
   const pageNames = new Set(b.journal.flatMap((j) => (Array.isArray(j.pages) ? j.pages : []).map((p) => p?.name)));
   if (b.delivery != null && !validDelivery(b.delivery)) return false;
   if (b.guide != null && !validGuide(b.guide, { scenes: new Set(b.scenes.map((s) => s?.key)), journals: new Set(b.journal.map((j) => j.key)), actors: new Set(b.actors.map((a) => a.key)) })) return false;
-  return b.actors.every((a) => validRecipe(a) || validPcActor(a)) && b.scenes.every((s) => validScene(s, actorKeys, pageNames, b.files)) && b.scenes.every((s) => typeof s.name === "string" && typeof s.background === "string" && s.background in b.files
+  return b.actors.every((a) => validRecipe(a) || validPcActor(a) || validArtOnly(a)) && b.scenes.every((s) => validScene(s, actorKeys, pageNames, b.files)) && b.scenes.every((s) => typeof s.name === "string" && typeof s.background === "string" && s.background in b.files
     && Number.isFinite(s.width) && Number.isFinite(s.height)) && b.items.every((i) => isObj(i.data)) && b.journal.every((j) => Array.isArray(j.pages) && j.pages.every(validPage));
 }
 
@@ -222,8 +232,8 @@ export function unknownFields(b) {
   (b.folders ?? []).forEach((f, i) => K(f, ["key", "type", "name"], `folders[${i}]`));
   (b.items ?? []).forEach((x, i) => K(x, ["key", "data", "folder"], `items[${i}]`));
   (b.actors ?? []).forEach((a, i) => {
-    K(a, ["key", "srd", "pack", "also", "folder", "overrides", "pregen", "pc", "ownership", "itemEdits", "srdItems"], `actors[${i}]`);
-    K(a.overrides, ["name", "tokenName", "img", "token", "bare", "system", "union", "itemRefs", "itemEdits", "srdItems", "biography"], `actors[${i}].overrides`);
+    K(a, ["key", "srd", "pack", "also", "folder", "overrides", "pregen", "pc", "ownership", "itemEdits", "srdItems", "dropItems", "artOnly", "disposition"], `actors[${i}]`);
+    K(a.overrides, ["name", "tokenName", "img", "token", "bare", "system", "union", "itemRefs", "itemEdits", "srdItems", "dropItems", "disposition", "biography"], `actors[${i}].overrides`);
     K(a.overrides?.token, ["src", "scale", "squares", "lock"], `actors[${i}].overrides.token`);
   });
   (b.scenes ?? []).forEach((s, i) => {
@@ -296,6 +306,21 @@ export function applyItemEdits(data, edits) {
     }
   }
   return data;
+}
+
+/** Whole embedded items removed by name from actor data (a copy, never a compendium document). Names it does not have are skipped. Returns the data. */
+export function applyDropItems(data, names) {
+  const drop = new Set(names ?? []);
+  if (drop.size && Array.isArray(data.items)) data.items = data.items.filter((i) => !drop.has(i.name));
+  return data;
+}
+
+/** A minimal npc for a character with no stat source: our portrait, token and biography, nothing else. */
+export function artOnlyData(r, ctx = {}) {
+  const o = r.overrides, base = { name: o.name, type: "npc", img: "icons/svg/mystery-man.svg", system: {}, prototypeToken: { name: o.tokenName ?? o.name, actorLink: false }, items: [] };
+  const out = applyRecipe(base, { overrides: { ...o, biography: undefined, itemRefs: undefined, bare: true } }, ctx);
+  if (typeof o.biography === "string") out.system = merge(out.system ?? {}, { details: { biography: { value: o.biography } } });
+  return out;
 }
 
 /** The GM's own SRD item of this name (first of these compendiums that has it), as plain data with no _id; null when none has it. */
@@ -454,18 +479,18 @@ function makeDrawing(d, tag, dx, dy) {
  * every source id ever placed is recorded in a scene flag, and only ids never placed are added. A token whose actor is
  * not in the world yet is skipped and not recorded, so it can be placed later. Returns how many tokens were made.
  */
-async function placeSceneTokens(scene, def, { pack, actorOf }) {
+async function placeSceneTokens(scene, def, { pack, actorOf, dispositionFor = () => undefined }) {
   const { sceneX: dx, sceneY: dy } = scene.dimensions ?? { sceneX: 0, sceneY: 0 };
   const have = new Set(scene.tokens.map((t) => t.flags?.[ID]?.source).filter(Boolean));
   const before = scene.flags?.[ID]?.placed ?? [], seen = new Set([...have, ...before]);
   const tokens = [];
   const place = async (actorKey, x, y, hidden, source2, extra = {}, unlinked = false, t = {}) => {
     if (seen.has(source2)) return;
-    const actor = actorOf(actorKey);
+    const actor = actorOf(actorKey), disp = dispositionFor(actorKey);
     if (!actor) return;
     const td = (await actor.getTokenDocument({ hidden })).toObject(), size = (td.width ?? 1) * 100;
     seen.add(source2);
-    tokens.push({ ...td, ...(unlinked ? { actorLink: false } : {}), ...(t.as ? { name: t.as } : {}), ...(t.level ? { level: t.level, elevation: t.elevation ?? (def.levels ?? []).find((l) => l._id === t.level)?.elevation.bottom ?? 0 } : t.elevation != null ? { elevation: t.elevation } : {}),
+    tokens.push({ ...td, ...(disp !== undefined ? { disposition: disp } : {}), ...(unlinked ? { actorLink: false } : {}), ...(t.as ? { name: t.as } : {}), ...(t.level ? { level: t.level, elevation: t.elevation ?? (def.levels ?? []).find((l) => l._id === t.level)?.elevation.bottom ?? 0 } : t.elevation != null ? { elevation: t.elevation } : {}),
       ...(t.rotation != null ? { rotation: t.rotation } : {}), ...(t.light ? { light: { ...(td.light ?? {}), ...plain(t.light), ...(t.light.animation ? { animation: { ...(td.light?.animation ?? {}), ...t.light.animation } } : {}) } } : {}), x: x + dx - size / 2, y: y + dy - size / 2, hidden, flags: { ...td.flags, [ID]: { pack, source: source2, ...extra } } });
   };
   for (const [i, t] of (def.tokens ?? []).entries()) await place(t.actor, t.x, t.y, !!t.hidden, `token:${def.key}:${i}`, {}, !!t.unlinked, t);
@@ -478,7 +503,7 @@ async function placeSceneTokens(scene, def, { pack, actorOf }) {
 }
 
 async function makeScene(def, ctx) {
-  const { pack, folder, paths, actorOf, pages = {} } = ctx, source = `scene:${def.key}`, bg = paths[def.background];
+  const { pack, folder, paths, actorOf, dispositionFor, pages = {} } = ctx, source = `scene:${def.key}`, bg = paths[def.background];
   const tag = { [ID]: { pack, source } };
   let scene = game.scenes.find((s) => mine(s, pack, source));
   const fields = { name: def.name, folder, width: def.width, height: def.height, padding: 0.25, navigation: false, tokenVision: true, fog: { mode: 1 },
@@ -527,7 +552,7 @@ async function makeScene(def, ctx) {
   // scene's draw was interrupted). The lights are created with their final data and the error is harmless: the next draw
   // is clean. Not reproducible without a live world, and we never activate or view the scenes, so nothing here avoids it.
   await scene.createEmbeddedDocuments("AmbientLight", (def.lights ?? []).map((l) => ({ ...l, x: l.x + dx, y: l.y + dy, flags: tag })));
-  await placeSceneTokens(scene, def, { pack, actorOf });
+  await placeSceneTokens(scene, def, { pack, actorOf, dispositionFor });
   const regions = (def.regions ?? []).map((r) => makeRegion(r, scene, tag, dx, dy));
   for (const g of def.groups ?? []) {
     const [x, y, w, h] = g.trigger;
@@ -653,7 +678,7 @@ export async function importPack(pack, { fetcher, onProgress, delivery } = {}) {
     if (old) await old.update(doc); else await Item.create(doc);
     count.items++;
   }
-  const actors = {};
+  const actors = {}, dispositions = Object.fromEntries(bundle.actors.map((r) => [r.key, dispositionOf(r.disposition ?? r.overrides?.disposition)]));
   const ctx = { path: (n) => paths[n], item: (k) => { const { folder: _f, ...x } = itemData[k] ?? {}; return itemData[k] ? x : null; } };
   const sources = [];
   for (const r of bundle.actors) {
@@ -672,8 +697,11 @@ export async function importPack(pack, { fetcher, onProgress, delivery } = {}) {
       actors[r.key] = await dressTheirs(theirs.actor, r, ctx, pack.slug, r.key);
       sources.push({ key: r.key, name: theirs.actor.name, from: theirs.from });
     } else {
-      const data = r.pc ? await buildPc(r, pcContext(name, ctx)) : applyRecipe(await srdData(r, name), r, ctx);
+      const data = r.pc ? await buildPc(r, pcContext(name, ctx)) : r.artOnly ? artOnlyData(r, ctx) : applyRecipe(await srdData(r, name), r, ctx);
       applyItemEdits(data, [...(r.itemEdits ?? []), ...(r.overrides?.itemEdits ?? [])]);
+      applyDropItems(data, [...(r.dropItems ?? []), ...(r.overrides?.dropItems ?? [])]);
+      const disp = dispositionOf(r.disposition ?? r.overrides?.disposition);
+      if (disp !== undefined) data.prototypeToken = { ...(data.prototypeToken ?? {}), disposition: disp };
       for (const e of [...(r.srdItems ?? []), ...(r.overrides?.srdItems ?? [])]) {
         const item = await srdItemData(srdItemName(e), e.qty);
         if (!item) throw new Error(L("Import.NoSrdItem", { name, item: srdItemName(e) }));
@@ -681,6 +709,7 @@ export async function importPack(pack, { fetcher, onProgress, delivery } = {}) {
       }
       data.folder = folder;
       if (r.ownership != null) data.ownership = { default: r.ownership };
+      if (r.artOnly) data.flags = { ...(data.flags ?? {}), [ID]: { artOnly: true } };
       actors[r.key] = await makeActor(data, { pack: pack.slug, source: `actor:${r.key}`, pregen: !!r.pregen });
       if (r.pc) await finishPc(actors[r.key]);
       sources.push({ key: r.key, name, from: "recipe" });
@@ -690,11 +719,13 @@ export async function importPack(pack, { fetcher, onProgress, delivery } = {}) {
   const pageIds = {};
   // A page a GM-only pin opens is hidden on its own (NONE beats the journal's ownership), so sharing the journal later never shows it.
   const gmPages = new Set(bundle.scenes.flatMap((s) => (s.notes ?? []).filter((n) => n.gmOnly && n.page).map((n) => n.page)));
+  const notice = typeof pack.notice === "string" && pack.notice ? `<p class="ddt-vault-notice"><em>${esc(pack.notice)}</em></p>` : "";
+  let noticeDone = !notice;
   for (const j of bundle.journal) {
     // An image page shows one of the pack's pictures; when that picture is not in the pack (art may be left out), the page is skipped.
     const pages = j.pages.flatMap((p, i) => (p.image
       ? (paths[p.image] ? [{ name: p.name, type: "image", sort: i * 100, src: paths[p.image], image: { caption: p.caption ?? "" } }] : [])
-      : [{ name: p.name, type: "text", sort: i * 100, text: { content: p.html, format: 1 }, ...(gmPages.has(p.name) ? { ownership: { default: 0 } } : {}) }]));
+      : [{ name: p.name, type: "text", sort: i * 100, text: { content: noticeDone || gmPages.has(p.name) ? p.html : (noticeDone = true, notice + p.html), format: 1 }, ...(gmPages.has(p.name) ? { ownership: { default: 0 } } : {}) }]));
     const old = game.journal.find((d) => mine(d, pack.slug, `journal:${j.key}`));
     const folder = await folderOf("JournalEntry", j.folder), ownership = { default: j.ownership ?? 0 };
     let entry = old;
@@ -707,7 +738,7 @@ export async function importPack(pack, { fetcher, onProgress, delivery } = {}) {
     count.journal++; step();
   }
   for (const s of bundle.scenes) {
-    await makeScene(s, { pack: pack.slug, folder: await folderOf("Scene", s.folder), paths, actorOf: (k) => actors[k], pages: pageIds });
+    await makeScene(s, { pack: pack.slug, folder: await folderOf("Scene", s.folder), paths, actorOf: (k) => actors[k], dispositionFor: (k) => dispositions[k], pages: pageIds });
     count.scenes++; step();
   }
   await patrolJournal(pack, bundle, await folderOf("JournalEntry", null));
@@ -733,7 +764,8 @@ export async function placePackTokens(pack, sceneKey, { fetcher } = {}) {
   if (!def) throw new Error(L("Guide.NoScene", { name: pack.name, key: sceneKey }));
   const scene = game.scenes.find((s) => mine(s, pack.slug, `scene:${sceneKey}`));
   if (!scene) throw new Error(L("Guide.NotImported", { name: pack.name, scene: def.name }));
-  return placeSceneTokens(scene, def, { pack: pack.slug, actorOf: packActor(pack.slug) });
+  const disp = Object.fromEntries(bundle.actors.map((r) => [r.key, dispositionOf(r.disposition ?? r.overrides?.disposition)]));
+  return placeSceneTokens(scene, def, { pack: pack.slug, actorOf: packActor(pack.slug), dispositionFor: (k) => disp[k] });
 }
 
 /**
