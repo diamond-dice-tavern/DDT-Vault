@@ -174,6 +174,13 @@
       "Head": { "State": "State", "Module": "Module", "Why": "What it adds", "Link": "Get it" }
     },
     "Settings": {
+      "Fx": {
+        "Name": "Spell effects",
+        "Hint": "Play Diamond Dice Tavern effects (rune disks, bolts, bursts, sounds) for the powers you use, on items that have them. Needs the Sequencer module. Without sound still shows the effects; other players hear the sound when you play it.",
+        "On": "On",
+        "Silent": "Without sound",
+        "Off": "Off"
+      },
       "Folder": "Download folder",
       "FolderHint": "Where downloaded tokens go in your data folder. They stay there if you update or uninstall the Vault.",
       "Live": "Use the live catalog",
@@ -550,6 +557,22 @@
       "Details": "Details"
     },
     "Toolkit": {
+      "Fx": {
+        "Title": "Spell effects",
+        "Text": "Rune disks, bolts and bursts for our own spells and items, played with Sequencer. Download the families you want into your data folder; items that name one in their flags play it when the power is used.",
+        "Empty": "No effects are published yet.",
+        "NeedsSequencer": "Sequencer is not installed or not active, so effects will not play. You can still download them now.",
+        "GetAll": "Download all you can",
+        "Get": "Download",
+        "GetAria": "Download {name}",
+        "Ready": "Ready",
+        "Part": "Partly downloaded",
+        "None": "Not downloaded",
+        "Premium": "Premium",
+        "Locked": "Needs a higher Patreon tier",
+        "Done": "Effects downloaded: {count} files.",
+        "Error": "{name}: {reason}"
+      },
       "SrdArt": {
         "Title": "SRD monster art",
         "Text": "Creatures dragged out of the dnd5e SRD compendiums can arrive wearing our animated token and portrait. dnd5e ships its own art for the same creatures and Foundry uses the first package in Configure Compendium Art, so ours only shows when the Vault is above dnd5e there.",

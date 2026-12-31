@@ -1,0 +1,308 @@
+/**
+ * Spell effects. Our own video and sound families are listed in an effects manifest (fx.json, next to the token catalog),
+ * downloaded per family into the GM's data folder like tokens (free from our host, premium through the Patreon pass),
+ * registered with Sequencer under the namespace "ddt-vault", and played from a per-activity item flag:
+ *   flags["ddt-vault"].fx = { "<activity id>" | "*": { cast, travel, impact, sound, scale } }
+ * where each step names a Sequencer key under our namespace, "<family>.<colour>" (cast: a disk under the caster; travel: a
+ * projectile from the caster to each target, with distance variants; impact: a burst at each target or placed template;
+ * sound: a sound at the start). Runs only on the client of the user who used the activity; Sequencer broadcasts it.
+ * Everything above the "Foundry side" line is pure and tested without Foundry.
+ *
+ * Manifest (schema 1): { schema, updated, families: [ { id: "<family>-<colour>", family, colour, title, kind, tier, rev,
+ *   template?: [grid px, start pad, end pad], markers?: { loop: { start, end }, forcedEnd },
+ *   files: [ { key, type: "video"|"audio", distance?: ft, duration: ms, size?: px, bytes } ] } ] }
+ * Keys are "fx/<id>/<name>-<10 hex>.webm|ogg" for free families and "t<tier>/fx/..." for premium ones.
+ */
+import { ID, L, esc, ART_HOST, artBase, makeFolder } from "./catalog.mjs";
+import { fetchPremium, unlocked } from "./patron.mjs";
+
+/** The Sequencer namespace (no periods allowed). It need not match a module id. */
+export const NAMESPACE = ID;
+/** The newest manifest layout this version understands. */
+export const SCHEMA = 1;
+export const KINDS = ["projectile", "disk", "burst", "aura", "cone", "wall", "impact", "sound"];
+/** Art is drawn at 200 px per 5 ft grid square (the JB2A and Boss Loot convention). */
+const GRID_PX = 200;
+
+const word = /^[a-z0-9-]+$/;
+const num = (v, lo, hi) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
+const baseName = (key) => key.split("/").pop();
+const prefix = (tier) => (tier > 0 ? `t${tier}/` : "");
+
+const validFile = (f, c) => !!f && typeof f.key === "string" && f.key.startsWith(`${prefix(c.tier)}fx/${c.id}/`)
+  && new RegExp(`^${prefix(c.tier)}fx/${c.id}/[a-z0-9-]+-[0-9a-f]{10}\\.${c.kind === "sound" ? "ogg" : "webm"}$`).test(f.key)
+  && f.type === (c.kind === "sound" ? "audio" : "video")
+  && (f.distance == null || (c.kind !== "sound" && Number.isInteger(f.distance) && f.distance >= 1 && f.distance <= 300))
+  && num(f.duration, 0, 600000) && (f.size == null || num(f.size, 1, 8000)) && num(f.bytes, 0, 50e6);
+/** One manifest family that is safe to download, register and show. The manifest is read from the network, so all of it is checked. */
+export function validFamily(c) {
+  return !!c && [c.id, c.family, c.colour].every((s) => typeof s === "string" && word.test(s)) && c.id === `${c.family}-${c.colour}`
+    && typeof c.title === "string" && typeof c.rev === "string" && KINDS.includes(c.kind)
+    && Number.isInteger(c.tier) && c.tier >= 0 && c.tier <= 9
+    && (c.template == null || (Array.isArray(c.template) && c.template.length === 3 && c.template.every((n) => num(n, 0, 4000))))
+    && (c.markers == null || (num(c.markers.loop?.start, 0, 600000) && num(c.markers.loop?.end, 0, 600000) && num(c.markers.forcedEnd, 0, 600000)))
+    && Array.isArray(c.files) && c.files.length > 0 && c.files.every((f) => validFile(f, c));
+}
+/** The valid families of a manifest this version can read, or null (not a manifest, or a newer schema: wait for a module update). */
+export function usable(j) {
+  if (!j || !Array.isArray(j.families) || (j.schema ?? 1) > SCHEMA) return null;
+  return j.families.filter(validFamily);
+}
+
+/** The effects folder: a sibling of the token folder ("ddt-vault/tokens" -> "ddt-vault/fx"). */
+export const fxFolderOf = (tokenFolder) => {
+  const parts = String(tokenFolder ?? "").replace(/^\/+|\/+$/g, "").split("/").filter(Boolean);
+  parts.pop();
+  return [...parts, "fx"].join("/");
+};
+/** Where a family's file lands in the GM's data folder. */
+export const localPath = (c, f, root) => `${root}/${c.id}/${baseName(f.key)}`;
+
+/** "none", "part" or "all" files of a family are in its folder. have: Set of file names. */
+export function stateOf(c, have = new Set()) {
+  const n = c.files.filter((f) => have.has(baseName(f.key))).length;
+  return n === 0 ? "none" : n === c.files.length ? "all" : "part";
+}
+
+/**
+ * The Sequencer entries for the files that exist: { <family>: { <colour>: { file, _template?, _markers? } } }. A file with a
+ * distance becomes a range key ("30ft"); several takes at one distance, or several plain files, become a list (Sequencer picks one).
+ * have: Map family id -> Set of file names present.
+ */
+export function entriesOf(families, have, root) {
+  const tree = {};
+  for (const c of families) {
+    const here = have.get(c.id);
+    const files = c.files.filter((f) => here?.has(baseName(f.key)));
+    if (!files.length) continue;
+    const pick = (list) => (list.length === 1 ? list[0] : list);
+    const paths = (list) => pick(list.map((f) => localPath(c, f, root)));
+    const ranged = files.filter((f) => f.distance);
+    let file;
+    if (ranged.length) {
+      file = {};
+      for (const f of ranged) (file[`${String(f.distance).padStart(2, "0")}ft`] ??= []).push(f);
+      for (const k of Object.keys(file)) file[k] = paths(file[k]);
+    } else file = paths(files);
+    const template = c.template ?? (c.kind === "sound" ? null : [GRID_PX, 0, 0]);
+    (tree[c.family] ??= {})[c.colour] = { file, ...(template ? { _template: template } : {}), ...(c.markers ? { _markers: c.markers } : {}) };
+  }
+  return tree;
+}
+/** The longest take of each key, in ms: { "bolt.ember": 1300 }. */
+export function durationsOf(families) {
+  return Object.fromEntries(families.map((c) => [`${c.family}.${c.colour}`, Math.max(...c.files.map((f) => f.duration))]));
+}
+
+/** Register a ready tree with Sequencer (override: a re-register after a download replaces the old entries). False when there is nothing to do. */
+export function registerTree(tree, S = globalThis.Sequencer) {
+  if (!S?.Database?.registerEntries || !tree || !Object.keys(tree).length) return false;
+  return S.Database.registerEntries(NAMESPACE, tree, false, true) !== false;
+}
+export const registerEntries = (families, have, root, S = globalThis.Sequencer) => registerTree(entriesOf(families, have, root), S);
+
+/* ---- the per-activity flag ---- */
+
+const KEY = /^[a-z0-9-]+\.[a-z0-9-]+$/;
+const STEP_KEYS = ["cast", "travel", "impact", "sound"];
+/** The cleaned fx entry for an activity (its own id, else "*"), or null. Pure. */
+export function fxOf(item, activity) {
+  const all = item?.flags?.[ID]?.fx ?? item?.getFlag?.(ID, "fx");
+  const raw = all && activity ? (all[activity.id] ?? all["*"]) : null;
+  if (!raw || typeof raw !== "object") return null;
+  const out = {};
+  for (const k of STEP_KEYS) if (typeof raw[k] === "string" && KEY.test(raw[k])) out[k] = raw[k];
+  if (!Object.keys(out).length) return null;
+  if (typeof raw.scale === "number" && Number.isFinite(raw.scale)) out.scale = Math.min(4, Math.max(0.25, raw.scale));
+  return out;
+}
+
+/** Automated Animations would also animate this item (our flag is set and AA has not been turned off for it). Turn it off with flags.autoanimations.isEnabled = false. */
+export const aaConflict = (item) => !!game.modules.get("autoanimations")?.active && item?.flags?.autoanimations?.isEnabled !== false && !!item?.flags?.[ID]?.fx;
+
+/**
+ * The steps to play, in order. targets: things to aim at (tokens); templates: placed template points { x, y }; known: Set of
+ * keys Sequencer has; durations: ms by key; mode: "on" | "silent" | "off". `wait` is for Sequencer's waitUntilFinished
+ * (negative: start the next step that long before this one ends); null: do not wait.
+ */
+export function plan(flag, { targets = [], templates = [], known, durations = {}, mode = "on" }) {
+  if (mode === "off" || !flag) return [];
+  const ok = (k) => !!k && known.has(k);
+  const aim = targets.length ? targets : templates;
+  const scale = flag.scale ?? 1;
+  const steps = [];
+  if (ok(flag.sound) && mode !== "silent") steps.push({ role: "sound", db: flag.sound, at: "caster", wait: null });
+  const later = (ok(flag.travel) && aim.length) || (ok(flag.impact) && aim.length);
+  if (ok(flag.cast)) steps.push({ role: "cast", db: flag.cast, at: "caster", scale, wait: later ? -Math.round((durations[flag.cast] ?? 1000) * 0.5) : null });
+  if (ok(flag.travel)) aim.forEach((to, i) => steps.push({ role: "travel", db: flag.travel, at: "caster", to, wait: i === aim.length - 1 && ok(flag.impact) ? -Math.round((durations[flag.travel] ?? 800) * 0.25) : null }));
+  if (ok(flag.impact)) for (const at of aim) steps.push({ role: "impact", db: flag.impact, at, scale, wait: null });
+  return steps;
+}
+
+function run(steps, S, src) {
+  const seq = new S.Sequence();
+  for (const st of steps) {
+    const db = `${NAMESPACE}.${st.db}`;
+    if (st.role === "sound") { seq.sound().file(db).volume(0.8); continue; }
+    const e = seq.effect().file(db);
+    if (st.role === "cast") e.atLocation(src).belowTokens().scaleToObject(2.5 * st.scale);
+    else if (st.role === "travel") e.atLocation(src).stretchTo(st.to);
+    else e.atLocation(st.at).scale(st.scale);
+    if (st.wait != null) e.waitUntilFinished(st.wait);
+  }
+  return seq.play();
+}
+
+/** Play an activity's effects for everyone (Sequencer broadcasts). False when nothing was played. */
+export async function playFx(activity, results, S = globalThis.Sequencer) {
+  const flag = fxOf(activity?.item, activity);
+  if (!flag || !S?.Sequence || !S.Database?.entryExists) return false;
+  const mode = game.settings.get(ID, "fx");
+  if (mode === "off") return false;
+  const known = new Set(STEP_KEYS.map((k) => flag[k]).filter((k) => k && S.Database.entryExists(`${NAMESPACE}.${k}`)));
+  const src = activity.actor?.getActiveTokens?.()?.[0] ?? null;
+  const templates = (results?.templates ?? []).map((t) => ({ x: t.x, y: t.y }));
+  let steps = plan(flag, { targets: [...(game.user.targets ?? [])], templates, known, durations: game.settings.get(ID, "fxReady")?.durations ?? {}, mode });
+  if (!src) steps = steps.filter((s) => s.at !== "caster");
+  if (!steps.length) return false;
+  await run(steps, S, src);
+  return true;
+}
+
+/* ---- download ---- */
+
+/**
+ * Copy a family's files into <root>/<id>/, skipping the ones already there. Returns how many it fetched. Throws with the
+ * family's name and a readable reason. ops (for tests): have(dir), folder(dir), free(url), premium(c, kind), upload(name, blob, dir).
+ */
+export async function downloadFamily(c, root, ops = {}) {
+  const dir = `${root}/${c.id}`;
+  const o = { have: browseNames, folder: makeFolder, free: fetchFree, premium: fetchPremium, upload: uploadTo, ...ops };
+  let n = 0;
+  try {
+    await o.folder(dir);
+    const here = await o.have(dir);
+    for (const f of c.files) {
+      const name = baseName(f.key);
+      if (here.has(name)) continue;
+      const blob = c.tier > 0 ? await o.premium({ files: { file: f.key } }, "file") : await o.free(`${artBase()}${f.key}`);
+      await o.upload(name, blob, dir);
+      n++;
+    }
+  } catch (e) { throw new Error(L("Toolkit.Fx.Error", { name: c.title, reason: e.message === "relink" ? L("Patron.ErrorRelink", { name: c.title }) : e.message === "tier" ? L("Patron.ErrorTier", { name: c.title }) : e.message }), { cause: e }); }
+  return n;
+}
+async function fetchFree(url) { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.blob(); }
+async function browseNames(dir) {
+  try { return new Set((await foundry.applications.apps.FilePicker.implementation.browse("data", dir)).files.map((f) => decodeURIComponent(f.split("/").pop()))); }
+  catch { return new Set(); }
+}
+async function uploadTo(name, blob, dir) {
+  const file = new File([blob], name, { type: name.endsWith(".ogg") ? "audio/ogg" : "video/webm" });
+  const r = await foundry.applications.apps.FilePicker.implementation.upload("data", dir, file, {}, { notify: false });
+  if (!r?.path && r?.status !== "success") throw new Error("upload failed");
+}
+
+/* ---- the Toolkit card ---- */
+
+const mb = (c) => Math.max(0.1, c.files.reduce((a, f) => a + f.bytes, 0) / 1e6).toFixed(1);
+const free = (c, patron) => c.tier === 0 || unlocked(c, patron);
+/** families: valid manifest families; have: Map id -> Set of names; patron: the patron status; sequencer: is Sequencer installed. */
+export function fxCard({ families = [], have = new Map(), patron = {}, sequencer = true } = {}) {
+  const rows = families.map((c) => {
+    const st = stateOf(c, have.get(c.id)), can = free(c, patron);
+    const label = st === "all" ? L("Toolkit.Fx.Ready") : st === "part" ? L("Toolkit.Fx.Part") : !can ? L("Toolkit.Fx.Locked") : L("Toolkit.Fx.None");
+    return `<li class="ddt-vault-tk-fx" data-state="${st}"><span><strong>${esc(c.title)}</strong> <span class="ddt-vault-tk-gate">${esc([c.tier > 0 ? L("Toolkit.Fx.Premium") : "", `${mb(c)} MB`, label].filter(Boolean).join(" \u00b7 "))}</span></span>
+      ${st !== "all" && can ? `<button type="button" data-action="tk-fx-get" data-fx="${esc(c.id)}" aria-label="${esc(L("Toolkit.Fx.GetAria", { name: c.title }))}">${esc(L("Toolkit.Fx.Get"))}</button>` : ""}</li>`;
+  }).join("");
+  const needed = families.some((c) => stateOf(c, have.get(c.id)) !== "all" && free(c, patron));
+  return `<article class="ddt-vault-tk-card ddt-vault-tk-fxcard" aria-labelledby="ddt-tk-fx">
+    <h3 id="ddt-tk-fx"><i class="fa-solid fa-wand-sparkles" inert></i> ${esc(L("Toolkit.Fx.Title"))}</h3>
+    <p>${esc(L("Toolkit.Fx.Text"))}</p>
+    ${sequencer ? "" : `<p class="ddt-vault-tk-gate" data-nosequencer><i class="fa-solid fa-circle-exclamation" inert></i> ${esc(L("Toolkit.Fx.NeedsSequencer"))}</p>`}
+    ${rows ? `<ul class="ddt-vault-tk-fxlist">${rows}</ul>` : `<p class="ddt-vault-tk-gate" data-empty>${esc(L("Toolkit.Fx.Empty"))}</p>`}
+    ${needed ? `<button type="button" data-action="tk-fx-all">${esc(L("Toolkit.Fx.GetAll"))}</button>` : ""}
+  </article>`;
+}
+export const FX_STYLE = `
+.ddt-vault-tk-fxlist { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; max-height:260px; overflow:auto; }
+.ddt-vault-tk-fx { display:flex; align-items:center; justify-content:space-between; gap:8px; border-top:1px solid var(--line); padding-top:6px; }
+.ddt-vault-tk-fx button { flex:none; margin:0; }
+`;
+
+/* -------------------- Foundry side -------------------- */
+
+let families, have = new Map();
+const warned = new Set();
+const manifestUrl = () => `${ART_HOST}fx.json`;
+const root = () => fxFolderOf(game.settings.get(ID, "folder") || "ddt-vault/tokens");
+
+export function registerFxSettings() {
+  // Per client: effects for the powers you use. "silent" skips the sound step (others still hear it: Sequencer broadcasts the sound).
+  game.settings.register(ID, "fx", { name: "DDTVAULT.Settings.Fx.Name", hint: "DDTVAULT.Settings.Fx.Hint", scope: "client", config: true, type: String, default: "on",
+    choices: { on: "DDTVAULT.Settings.Fx.On", silent: "DDTVAULT.Settings.Fx.Silent", off: "DDTVAULT.Settings.Fx.Off" } });
+  // What the GM has downloaded, as a ready Sequencer tree (every client registers it; players cannot browse the GM's folders).
+  game.settings.register(ID, "fxReady", { scope: "world", config: false, type: Object, default: {}, restricted: true, onChange: () => registerReady() });
+}
+
+/** Every client: register what the GM's last refresh found. */
+export function registerReady() {
+  const ready = game.settings.get(ID, "fxReady");
+  return registerTree(ready?.tree);
+}
+
+/** The manifest's valid families: the live file first, then the copy in the module; [] when neither can be read. */
+export async function loadFx() {
+  if (families) return families;
+  const read = async (url, opts) => { try { const r = await fetch(url, opts); return r.ok ? usable(await r.json()) : null; } catch { return null; } };
+  const live = game.settings.get(ID, "live") !== false && !game.modules.get(ID)?.flags?.localArt;
+  families = (live ? await read(manifestUrl(), { cache: "no-cache", signal: AbortSignal.timeout(4000) }) : null)
+    ?? await read(foundry.utils.getRoute(`modules/${ID}/data/fx.json`), { cache: "no-cache" }) ?? [];
+  return families;
+}
+export const resetFx = () => { families = undefined; };
+
+/** GM: browse the family folders, remember what is there, store the ready tree for everyone and register it. */
+export async function refreshFx() {
+  const list = await loadFx();
+  have = new Map();
+  for (const c of list) have.set(c.id, await browseNames(`${root()}/${c.id}`));
+  if (game.user.isGM) {
+    const tree = entriesOf(list, have, root()), durations = durationsOf(list.filter((c) => tree[c.family]?.[c.colour]));
+    const now = game.settings.get(ID, "fxReady");
+    if (JSON.stringify(now?.tree ?? null) !== JSON.stringify(tree) || JSON.stringify(now?.durations ?? null) !== JSON.stringify(durations)) await game.settings.set(ID, "fxReady", { tree, durations });
+  }
+  registerEntries(list, have, root());
+  return have;
+}
+
+/** The state the Toolkit card shows. */
+export async function fxView() {
+  const list = await loadFx();
+  if (!have.size && list.length) await refreshFx();
+  return { families: list, have, sequencer: !!globalThis.Sequencer?.Database };
+}
+export async function getFamily(id) {
+  const c = (await loadFx()).find((x) => x.id === id);
+  if (!c) return 0;
+  const n = await downloadFamily(c, root());
+  await refreshFx();
+  return n;
+}
+/** Every family the patron level allows and that is not complete yet. Returns the number of files fetched. */
+export async function getAllFx(patron) {
+  let n = 0;
+  for (const c of await loadFx()) if (free(c, patron) && stateOf(c, have.get(c.id)) !== "all") n += await downloadFamily(c, root());
+  await refreshFx();
+  return n;
+}
+
+export function registerFx() {
+  Hooks.on("sequencerReady", () => { try { registerReady(); } catch (e) { console.warn(`${ID} | effects not registered`, e); } });
+  // The activity's flags are read first and nothing else runs for the many items without effects.
+  Hooks.on("dnd5e.postUseActivity", (activity, _config, results) => {
+    if (!activity?.item?.flags?.[ID]?.fx) return;
+    if (aaConflict(activity.item) && !warned.has(activity.item.id)) { warned.add(activity.item.id); console.warn(`${ID} | ${activity.item.name} has Diamond Dice Tavern effects and Automated Animations is on for it too: set flags.autoanimations.isEnabled to false on the item.`); }
+    playFx(activity, results).catch((e) => console.warn(`${ID} | effect failed`, e));
+  });
+}

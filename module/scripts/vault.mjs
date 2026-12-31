@@ -12,6 +12,7 @@ import { getRecords, getRecord } from "./guide-data.mjs";
 import { openAssign } from "./assign.mjs";
 import { registerWards, WardWindow, isPackScene } from "./wards.mjs";
 import { registerLights } from "./lights.mjs";
+import { registerFx, registerFxSettings, fxView, getFamily, getAllFx } from "./fx.mjs";
 import { registerWelcome, registerClaimSetting } from "./welcome.mjs";
 import { decksTab, decksInput, decksClick, newDecks, DECKS_STYLE } from "./decks.mjs";
 import { AutomationWindow, BACKUP_KEY } from "./automation.mjs";
@@ -129,6 +130,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const tested = this.state.tab === "toolkit" && game.user.isGM ? await loadTested() : null;
     const updates = tested ? assess(collect(game, tested), tested) : null;
     const srdArt = this.state.tab === "toolkit" && game.user.isGM ? { status: artStatusNow(), canUndo: artCanUndo() } : null;
+    const fx = this.state.tab === "toolkit" && game.user.isGM ? await fxView() : null;
     const root = document.createElement("div");
     // ddt-vault-main: only this window's root is held to the window's height; Report, Automation and Wards share ddt-vault-root and must scroll.
     root.className = "ddt-vault-root ddt-vault-main";
@@ -137,7 +139,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     root.innerHTML = `<style>${STYLE}${FORGE_STYLE}${DECKS_STYLE}${TOOLKIT_STYLE}</style>
       <header class="ddt-vault-head">${catalogLine(this.state.busy)}</header>
       <nav class="ddt-vault-tabs" role="tablist">${tabs.map(([t, icon, label]) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${this.state.tab === t}"><i class="fa-solid ${icon}" inert></i> ${esc(L(label))}</button>`).join("")}</nav>
-      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy, suggest: suggestions }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), known, updates, srdArt, newsHtml: currentNews(), firstSteps: game.user.isGM ? stepsState(getRecords()) : null, adventures: { packs: free?.packs ?? [], folders: game.folders.contents, busy: this.state.progress, busySlug: this.state.packBusy, lmop: !!game.modules.get("ddt-lmop")?.active, records: getRecords(), view: readAdvView() } }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
+      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy, suggest: suggestions }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), known, updates, srdArt, fx, newsHtml: currentNews(), firstSteps: game.user.isGM ? stepsState(getRecords()) : null, adventures: { packs: free?.packs ?? [], folders: game.folders.contents, busy: this.state.progress, busySlug: this.state.packBusy, lmop: !!game.modules.get("ddt-lmop")?.active, records: getRecords(), view: readAdvView() } }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
       <p class="ddt-vault-notice">${esc(L("Notice"))}</p>`;
     return root;
   }
@@ -468,6 +470,12 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     }
     const tk = b.dataset.action?.startsWith("tk-") ? toolkitTarget(b.dataset.action) : null;
     if (tk?.advClear) { saveAdvView({}); return this.render(); }
+    if (tk?.fx || tk?.fxAll) {
+      return this.#busy(async () => {
+        try { const n = tk.fx ? await getFamily(b.dataset.fx) : await getAllFx(patronStatus()); ui.notifications.info(L("Toolkit.Fx.Done", { count: n })); }
+        catch (e) { ui.notifications.warn(e.message); }
+      });
+    }
     if (tk?.adventure) return this.#importPack(b.dataset.pack, true);
     if (tk?.reset) return this.#resetPack(b.dataset.pack);
     if (tk?.guide) return PackGuideWindow.show(b.dataset.pack);
@@ -801,6 +809,7 @@ export function openVault(tab) {
 
 registerWards();
 registerLights();
+registerFx();
 registerWelcome();
 registerCalm();
 registerNews();
@@ -830,6 +839,7 @@ Hooks.once("init", () => {
   // Claim cards: who claimed which hero and the Undo data, written by the GM's client only (players can forge chat flags, not this).
   registerClaimSetting();
   registerArtOrderSetting();
+  registerFxSettings();
   game.settings.registerMenu(ID, "vault", {
     name: "DDTVAULT.Title", label: "DDTVAULT.Open", hint: "DDTVAULT.Hint",
     icon: "fa-solid fa-vault", type: VaultApp, restricted: true,

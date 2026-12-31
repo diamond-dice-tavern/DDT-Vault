@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "updated": "2026-12-31T00:00:00Z",
+  "families": [
+    {
+      "id": "bolt-ember", "family": "bolt", "colour": "ember", "title": "Ember bolt", "kind": "projectile", "tier": 0, "rev": "1",
+      "template": [200, 200, 200],
+      "files": [
+        { "key": "fx/bolt-ember/bolt-ember-30ft-0123456789.webm", "type": "video", "distance": 30, "duration": 900, "size": 400, "bytes": 800000 },
+        { "key": "fx/bolt-ember/bolt-ember-30ft-b-0123456789.webm", "type": "video", "distance": 30, "duration": 950, "size": 400, "bytes": 810000 },
+        { "key": "fx/bolt-ember/bolt-ember-60ft-0123456789.webm", "type": "video", "distance": 60, "duration": 1300, "size": 400, "bytes": 1200000 }
+      ]
+    },
+    {
+      "id": "disk-azure", "family": "disk", "colour": "azure", "title": "Azure rune disk", "kind": "disk", "tier": 0, "rev": "1",
+      "markers": { "loop": { "start": 1200, "end": 2400 }, "forcedEnd": 3200 },
+      "files": [{ "key": "fx/disk-azure/disk-azure-0123456789.webm", "type": "video", "duration": 3600, "size": 1200, "bytes": 2000000 }]
+    },
+    {
+      "id": "burst-ember", "family": "burst", "colour": "ember", "title": "Ember burst", "kind": "burst", "tier": 0, "rev": "1",
+      "files": [{ "key": "fx/burst-ember/burst-ember-0123456789.webm", "type": "video", "duration": 1500, "size": 800, "bytes": 1400000 }]
+    },
+    {
+      "id": "sound-whoosh-1", "family": "sound", "colour": "whoosh-1", "title": "Whoosh", "kind": "sound", "tier": 0, "rev": "1",
+      "files": [{ "key": "fx/sound-whoosh-1/sound-whoosh-1-0123456789.ogg", "type": "audio", "duration": 700, "bytes": 40000 }]
+    },
+    {
+      "id": "burst-silver", "family": "burst", "colour": "silver", "title": "Silver burst", "kind": "burst", "tier": 1, "rev": "1",
+      "files": [{ "key": "t1/fx/burst-silver/burst-silver-0123456789.webm", "type": "video", "duration": 1600, "size": 800, "bytes": 1500000 }]
+    }
+  ]
+}

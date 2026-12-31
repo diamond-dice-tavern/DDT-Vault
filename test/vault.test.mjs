@@ -132,9 +132,10 @@ test("registers the settings and the menu on init, and adds the Vault and Toolki
   const reg = [], menus = [];
   game.settings.register = (...a) => reg.push(a); game.settings.registerMenu = (...a) => menus.push(a);
   once.init();
-  assert.deepEqual(reg.map((r) => r[1]), ["folder", "live", "advView", "patron", "packs", "automationBackup", "updateNotice", "updateNoticeSeen", "claims", "artOrderBackup"]);
+  assert.deepEqual(reg.map((r) => r[1]), ["folder", "live", "advView", "patron", "packs", "automationBackup", "updateNotice", "updateNoticeSeen", "claims", "artOrderBackup", "fx", "fxReady"]);
   assert.equal(reg[2][2].scope, "client"); assert.equal(reg[2][2].config, false, "the Adventures search choice stays in this browser");
   assert.equal(reg[9][2].scope, "world"); assert.equal(reg[9][2].restricted, true, "the saved art order for Undo is GM-written only");
+  assert.equal(reg[10][2].scope, "client", "the effects mode is each player's own"); assert.equal(reg[11][2].scope, "world"); assert.equal(reg[11][2].restricted, true, "the ready effects tree is GM-written only");
   assert.equal(reg[8][2].scope, "world"); assert.equal(reg[8][2].restricted, true, "claim cards' state is GM-written only (players can forge chat flags, not this)");
   assert.equal(reg[3][2].scope, "client", "the Patreon pass stays in this browser, never in the world");
   assert.equal(reg[4][2].scope, "world", "the pack records (art delivery, ticked steps) belong to the world");
