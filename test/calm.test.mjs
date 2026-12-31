@@ -173,3 +173,19 @@ test("a video that starts late (queued before the first click, or a play still i
   assert.equal(video.paused, false, "while it should play, a play event is left alone");
   delete globalThis.game.video.pending;
 });
+
+test("tokens sharing one video: hover plays it, the other's stillness does not pause it; redraws add no listeners", async () => {
+  await setup("hover");
+  let added = 0; const listeners = [];
+  const video = { paused: false, pause() { this.paused = true; }, addEventListener: (n, f) => { added++; listeners.push(f); } };
+  const mk = (id) => { const t = mkToken({ id, video }); t.texture.video = video; t.mesh.texture = t.texture; return t; };
+  const a = mk("A"), b = mk("B");
+  for (const t of [a, b]) { handlers.drawToken(t); } await flush();
+  assert.equal(video.paused, true);
+  b.hover = true; video.paused = false; handlers.hoverToken(b); await flush(); listeners.forEach((f) => f());
+  assert.equal(video.paused, false, "wolf B hovered: the shared video plays");
+  b.hover = false; handlers.hoverToken(b); await flush();
+  assert.equal(video.paused, true, "hover ended: nobody wants it");
+  for (let i = 0; i < 5; i++) { handlers.drawToken(a); await flush(); }
+  assert.equal(added, 1, "one listener per video, ever");
+});
