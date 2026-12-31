@@ -17,6 +17,7 @@ import { decksTab, decksInput, decksClick, newDecks, DECKS_STYLE } from "./decks
 import { AutomationWindow, BACKUP_KEY } from "./automation.mjs";
 import { ReportWindow, installCapture, loadKnownIssues, knownIssuesFor } from "./report.mjs";
 import { assess, collect, loadTested, maybeNotice } from "./update-check.mjs";
+import { registerArtOrderSetting, currentStatus as artStatusNow, canUndo as artCanUndo, useOursFirst, undoArtOrder, openArtConfig } from "./art-order.mjs";
 import { toolkitTab, TOOLKIT_STYLE, target as toolkitTarget, wardActor, packPregenIds } from "./toolkit.mjs";
 import { listActorPacks, compScanHtml, compScanAction, sourceSwitch } from "./compendium-scan.mjs";
 import { status as patronStatus, unlocked, link as patronLink, check as patronCheck, unlink as patronUnlink, autoCheck, loadPremium, resetPremium, loadFree } from "./patron.mjs";
@@ -119,6 +120,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const known = this.state.tab === "toolkit" && game.user.isGM ? knownIssuesFor(await loadKnownIssues(), new Map([...game.modules].filter(([, m]) => m.active).map(([id, m]) => [id, m.version]))) : [];
     const tested = this.state.tab === "toolkit" && game.user.isGM ? await loadTested() : null;
     const updates = tested ? assess(collect(game, tested), tested) : null;
+    const srdArt = this.state.tab === "toolkit" && game.user.isGM ? { status: artStatusNow(), canUndo: artCanUndo() } : null;
     const root = document.createElement("div");
     root.className = "ddt-vault-root";
     const tabs = [["browse", "fa-images", "Tab.Browse"], ["scan", "fa-magnifying-glass", "Tab.Scan"], ["modules", "fa-puzzle-piece", "Tab.Modules"], ["patron", "fa-crown", "Tab.Patron"], ["toolkit", "fa-toolbox", "Tab.Toolkit"], ...(game.user.isGM ? [["forge", "fa-hammer", "Forge.Tab"], ["decks", "fa-clone", "Decks.Tab"]] : [])];
@@ -126,7 +128,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     root.innerHTML = `<style>${STYLE}${FORGE_STYLE}${DECKS_STYLE}${TOOLKIT_STYLE}</style>
       <header class="ddt-vault-head">${catalogLine(this.state.busy)}</header>
       <nav class="ddt-vault-tabs" role="tablist">${tabs.map(([t, icon, label]) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${this.state.tab === t}"><i class="fa-solid ${icon}" inert></i> ${esc(L(label))}</button>`).join("")}</nav>
-      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy, suggest: suggestions }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), known, updates, adventures: { packs: free?.packs ?? [], folders: game.folders.contents, busy: this.state.progress, busySlug: this.state.packBusy, lmop: !!game.modules.get("ddt-lmop")?.active, records: getRecords() } }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
+      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy, suggest: suggestions }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), known, updates, srdArt, adventures: { packs: free?.packs ?? [], folders: game.folders.contents, busy: this.state.progress, busySlug: this.state.packBusy, lmop: !!game.modules.get("ddt-lmop")?.active, records: getRecords() } }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
       <p class="ddt-vault-notice">${esc(L("Notice"))}</p>`;
     return root;
   }
@@ -145,6 +147,9 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
   #openTool(tk) {
     if (tk.automation) return AutomationWindow.show();
     if (tk.report) return ReportWindow.show(patronStatus);
+    if (tk.artFirst) return useOursFirst().then(() => this.render());
+    if (tk.artUndo) return undoArtOrder().then(() => this.render());
+    if (tk.artConfig) return openArtConfig();
     if (tk.assign) return openAssign();
     if (tk.wards) {
       if (!isPackScene(canvas.scene)) return ui.notifications.warn(L("Wards.NotHere"));
@@ -791,6 +796,7 @@ Hooks.once("init", () => {
   game.settings.register(ID, "updateNoticeSeen", { scope: "client", config: false, type: String, default: "" });
   // Claim cards: who claimed which hero and the Undo data, written by the GM's client only (players can forge chat flags, not this).
   registerClaimSetting();
+  registerArtOrderSetting();
   game.settings.registerMenu(ID, "vault", {
     name: "DDTVAULT.Title", label: "DDTVAULT.Open", hint: "DDTVAULT.Hint",
     icon: "fa-solid fa-vault", type: VaultApp, restricted: true,

@@ -514,6 +514,29 @@
       "Details": "Details"
     },
     "Toolkit": {
+      "SrdArt": {
+        "Title": "SRD monster art",
+        "Text": "Creatures dragged out of the dnd5e SRD compendiums can arrive wearing our animated token and portrait. dnd5e ships its own art for the same creatures and Foundry uses the first package in Configure Compendium Art, so ours only shows when the Vault is above dnd5e there.",
+        "State": {
+          "first": "Our art first: yes. SRD creatures arrive with our token and portrait.",
+          "behind": "Our art first: no. dnd5e\u2019s own art wins for SRD creatures.",
+          "missing": "Our art mapping is not registered in this world, so there is nothing to order."
+        },
+        "Off": "Our portraits and tokens are both switched off in Configure Compendium Art.",
+        "Button": "Use our art first",
+        "Undo": "Undo",
+        "Open": "Open Configure Compendium Art",
+        "ConfirmTitle": "Use our art first?",
+        "ConfirmBody": "This changes one core world setting, the compendium art order: Diamond Dice Tavern Vault moves to just above D&D Fifth Edition. Nothing else changes. Foundry then asks to reload so every player sees it.",
+        "Before": "Now:",
+        "After": "After:",
+        "ConfirmUndo": "You can change it back in Configure Compendium Art, or with Undo on this card, which restores the order saved now.",
+        "Done": "Our art now comes first.",
+        "UndoTitle": "Undo the art order?",
+        "UndoBody": "This puts back the compendium art order saved before you pressed Use our art first.",
+        "Undone": "The previous art order is back.",
+        "NothingToUndo": "There is no saved art order to restore."
+      },
       "Updates": {
         "Title": "Update check",
         "Text": "Your Foundry, system and key module versions against the setups we have tested. It only reads: nothing is changed. Foundry's own update checks trust what each author declares; this adds what we ran together.",

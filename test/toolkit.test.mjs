@@ -188,3 +188,13 @@ test("free index: extra optional fields stay valid", async () => {
   assert.ok(!validFreePack(P("n", { notice: 5 })));
   assert.ok(!validFreePack(P("n", { notice: "x".repeat(2000) })));
 });
+
+test("SRD monster art card: GM only, shown when given, buttons go to the art order actions", () => {
+  const srdArt = { status: { state: "behind" }, canUndo: false };
+  assert.match(tk.toolkitTab({ gm: true, patron: {}, srdArt }), /data-action="tk-art-first"/);
+  assert.doesNotMatch(tk.toolkitTab({ gm: false, patron: {}, srdArt }), /tk-art-/);
+  assert.doesNotMatch(tk.toolkitTab({ gm: true, patron: {} }), /tk-art-/);
+  assert.deepEqual(tk.target("tk-art-first"), { artFirst: true });
+  assert.deepEqual(tk.target("tk-art-undo"), { artUndo: true });
+  assert.deepEqual(tk.target("tk-art-config"), { artConfig: true });
+});
