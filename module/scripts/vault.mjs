@@ -117,7 +117,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
   async _renderHTML() {
     const [list, have, prem] = await Promise.all([loadCatalog(), downloaded(), this.state.tab === "patron" ? loadPremium() : null]);
     const free = this.state.tab === "toolkit" ? await loadFree() : null;
-    const known = this.state.tab === "toolkit" && game.user.isGM ? knownIssuesFor(await loadKnownIssues(), new Map([...game.modules].filter(([, m]) => m.active).map(([id, m]) => [id, m.version]))) : [];
+    const known = this.state.tab === "toolkit" && game.user.isGM ? knownIssuesFor(await loadKnownIssues(), new Map([...game.modules.entries()].filter(([, m]) => m.active).map(([id, m]) => [id, m.version]))) : [];
     const tested = this.state.tab === "toolkit" && game.user.isGM ? await loadTested() : null;
     const updates = tested ? assess(collect(game, tested), tested) : null;
     const srdArt = this.state.tab === "toolkit" && game.user.isGM ? { status: artStatusNow(), canUndo: artCanUndo() } : null;
