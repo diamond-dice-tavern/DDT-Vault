@@ -38,6 +38,7 @@ export function target(action) {
     case "tk-assign": return { assign: true };
     case "tk-adv-import": return { adventure: true };
     case "tk-adv-guide": return { guide: true };
+    case "tk-adv-reset": return { reset: true };
     default: return null;
   }
 }
@@ -122,6 +123,7 @@ export function adventuresSection({ packs = [], folders = [], busy = "", busySlu
       </div>
       <div class="ddt-vault-tk-adv-act">
         <button type="button" data-action="tk-adv-import" data-pack="${esc(p.slug)}" aria-label="${esc(L("Toolkit.Adventures.ImportAria", { action: label, name: p.name }))}"${st.disabled ? " disabled" : ""}>${esc(label)}</button>
+        ${done ? `<button type="button" class="ddt-vault-tk-reset" data-action="tk-adv-reset" data-pack="${esc(p.slug)}" aria-label="${esc(L("Toolkit.Adventures.ResetAria", { name: p.name }))}"><i class="fa-solid fa-rotate-left" inert></i> ${esc(L("Toolkit.Adventures.Reset"))}</button>` : ""}
         ${done && rec?.guide ? `<button type="button" data-action="tk-adv-guide" data-pack="${esc(p.slug)}" aria-label="${esc(L("Toolkit.Adventures.GuideAria", { name: p.name }))}"><i class="fa-solid fa-compass" inert></i> ${esc(L("Toolkit.Adventures.OpenGuide"))}</button>` : ""}
         ${done && p.pregens ? `<button type="button" data-action="tk-assign" data-pack="${esc(p.slug)}" aria-label="${esc(L("Toolkit.Adventures.AssignAria", { name: p.name }))}">${esc(L("Toolkit.Assign.Button"))}</button>` : ""}
       </div>

@@ -200,7 +200,7 @@ test("importPack: files, folders, items, actors, scenes and journal are created 
   assert.equal(world.journal[0].ownership.default, 0, "the GM note is for the GM");
 });
 
-test("importPack again updates in place: nothing is duplicated, moved tokens stay, removed walls come back once, a deleted token stays deleted", async () => {
+test("importPack with reset (Reset to ours) updates in place: nothing is duplicated, moved tokens stay, removed walls come back once, a deleted token stays deleted", async () => {
   reset();
   await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
   const scene = world.scenes[0];
@@ -208,7 +208,7 @@ test("importPack again updates in place: nothing is duplicated, moved tokens sta
   scene.tokens = scene.tokens.filter((t) => t.flags["ddt-vault"].source !== "token:gate:1"); // and deleted one
   const b = bundle(); b.actors[0].overrides.name = "Gatekeeper II"; b.items[1].data.name = "Staff II"; b.journal[0].pages[0].html = "<p>Longer.</p>";
   const before = uploads.length;
-  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  await pi.importPack(pack, { fetcher: fetcherFor(b), reset: true });
   assert.equal(world.actors.length, 3); assert.equal(world.items.length, 2); assert.equal(world.scenes.length, 1); assert.equal(world.journal.length, 1);
   assert.equal(world.actors.find((a) => a.flags["ddt-vault"].source === "actor:gatekeeper").name, "Gatekeeper II");
   assert.deepEqual(world.actors.find((a) => a.name === "Gatekeeper II").items.map((i) => i.name), ["Fire Bolt", "Staff II"], "items are replaced, not doubled");
@@ -1456,4 +1456,60 @@ test("legacy world (no recorded actor list): GM-made pack actors are adopted and
     assert.equal(world.actors.filter((a) => a.flags?.["ddt-vault"]?.pregen).length, 1);
     assert.equal(torvi.name, "Torvi (Ann)"); assert.deepEqual(store.packs.starter.pregens, [torvi.id]);
   } finally { game.users = saved; }
+});
+
+// ---- Update keeps the GM's own edits; "Reset to ours" is the full rebuild ----
+const keepBundle = (rev2 = false) => {
+  const b = bundle(), k2 = (n, e = "webp") => (rev2 ? `t1/packs/demo/${n}-9999999999.${e}` : key(n, e));
+  b.files = { "map-a": k2("map-a"), "gatekeeper-token": k2("gatekeeper-token", "png") };
+  b.actors[1].overrides.img = "@file:map-a"; // ward: unchanged by the GM, so it gets the new art
+  b.journal[0].pages.push({ name: "Other", html: rev2 ? "<p>Other v2.</p>" : "<p>Other.</p>" });
+  b.journal[0].pages[0].html = rev2 ? "<p>Clerk v2.</p>" : "<p>A clerk.</p>";
+  if (rev2) { b.items.push({ key: "rope", data: { name: "Rope", type: "feat" } }); b.actors.push({ key: "newbie", srd: "Commoner", overrides: { name: "Newbie" } }); }
+  return b;
+};
+const p2 = { ...pack, rev: "r2", files: { ...pack.files, bundle: "t1/packs/demo/bundle-9999999999.json" } };
+const fetch2 = (b) => async (url, opts) => ((url.endsWith("bundle-9999999999.json")) ? { status: 200, ok: true, blob: async () => new Blob([JSON.stringify(b)]) } : fetcherFor(b)(url, opts));
+
+test("Update keeps the GM's edits (HP, name, own art, edited page), refreshes untouched art and text, creates what is new", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(keepBundle()) });
+  const gk = world.actors.find((a) => a.name === "Gatekeeper"), ward = world.actors.find((a) => a.name === "Ward");
+  gk.system.attributes.hp.max = 99; gk.name = "Gate Boss"; gk.img = "mine.webp";
+  world.journal[0].pages[0].text.content = "<p>GM notes</p>";
+  await pi.importPack(p2, { fetcher: fetch2(keepBundle(true)) });
+  assert.equal(world.actors.find((a) => a.id === gk.id).system.attributes.hp.max, 99, "the GM's HP survives");
+  assert.equal(gk.name, "Gate Boss"); assert.equal(gk.img, "mine.webp", "art the GM changed is kept");
+  assert.equal(ward.img, "ddt-vault/packs/demo/map-a-9999999999.webp", "unchanged art is refreshed");
+  assert.equal(gk.items.length, 2, "its items are not rebuilt");
+  assert.ok(world.actors.some((a) => a.name === "Newbie"), "a new actor in this rev is created");
+  assert.ok(world.items.some((i) => i.name === "Rope"), "and a new item");
+  assert.equal(world.actors.length, 4); assert.equal(world.items.length, 3);
+  assert.equal(world.journal[0].pages.find((p) => p.name === "Who he was").text.content, "<p>GM notes</p>", "an edited page stays");
+  assert.equal(world.journal[0].pages.find((p) => p.name === "Other").text.content, "<p>Other v2.</p>", "an untouched page is refreshed");
+  assert.equal(world.scenes[0].levels[0].background.src, "ddt-vault/packs/demo/map-a-9999999999.webp", "the scene's map is refreshed");
+  assert.equal(world.items.find((i) => i.name === "Book").img, "ddt-vault/packs/demo/map-a-9999999999.webp");
+  assert.equal(store.packs.demo.rev, "r2");
+});
+
+test("Reset to ours (reset: true) is the full rebuild: the GM's edits go, HP is ours again", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(keepBundle()) });
+  const gk = world.actors.find((a) => a.name === "Gatekeeper");
+  gk.system.attributes.hp.max = 99; gk.name = "Gate Boss"; gk.img = "mine.webp";
+  world.journal[0].pages[0].text.content = "<p>GM notes</p>";
+  await pi.importPack(p2, { fetcher: fetch2(keepBundle(true)), reset: true });
+  assert.equal(gk.system.attributes.hp.max, 40); assert.equal(gk.name, "Gatekeeper");
+  assert.equal(gk.img, "ddt-vault/packs/demo/gatekeeper-token-9999999999.png");
+  assert.equal(world.journal[0].pages.find((p) => p.name === "Who he was").text.content, "<p>Clerk v2.</p>");
+  assert.equal(world.actors.length, 4);
+});
+
+test("Update on a world with no written-values record (older import) changes nothing it cannot prove is ours, but still creates new documents", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(keepBundle()) });
+  delete store.packs.demo.written;
+  const gk = world.actors.find((a) => a.name === "Gatekeeper"); gk.system.attributes.hp.max = 99;
+  await pi.importPack(p2, { fetcher: fetch2(keepBundle(true)) });
+  assert.equal(gk.system.attributes.hp.max, 99); assert.ok(world.actors.some((a) => a.name === "Newbie"));
 });

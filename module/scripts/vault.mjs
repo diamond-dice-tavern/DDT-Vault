@@ -431,6 +431,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     }
     const tk = b.dataset.action?.startsWith("tk-") ? toolkitTarget(b.dataset.action) : null;
     if (tk?.adventure) return this.#importPack(b.dataset.pack, true);
+    if (tk?.reset) return this.#resetPack(b.dataset.pack);
     if (tk?.guide) return PackGuideWindow.show(b.dataset.pack);
     if (tk?.assign && b.dataset.pack) {
       // A pack row's Assign players offers that pack's own pregens only.
@@ -525,8 +526,17 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     });
   }
 
+  /** "Reset to ours": the full rebuild of a pack's documents, after a confirm that says it overwrites the GM's edits. */
+  async #resetPack(slug) {
+    const pack = (await loadFree()).packs.find((p) => p.slug === slug);
+    if (!pack || !game.user.isGM) return;
+    const ok = await foundry.applications.api.DialogV2.confirm({ window: { title: L("Toolkit.Adventures.ResetTitle", { name: pack.name }) }, content: `<p>${esc(L("Toolkit.Adventures.ResetText", { name: pack.name }))}</p>`,
+      yes: { label: L("Toolkit.Adventures.ResetYes") }, rejectClose: false }).catch(() => false);
+    if (ok) return this.#importPack(slug, true, true);
+  }
+
   /** free: a pack of the free index, found by slug (no Patreon). */
-  async #importPack(slug, free = false) {
+  async #importPack(slug, free = false, reset = false) {
     const pack = free ? (await loadFree()).packs.find((p) => p.slug === slug) : (await loadPremium()).packs.find((p) => p.slug === slug);
     if (!pack) return;
     const s = this.state;
@@ -535,7 +545,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       let made = null, opened = false;
       try {
         const wanted = getRecord(pack.slug)?.mode ?? s.delivery[pack.slug];
-        const n = await importPack(pack, { delivery: free ? wanted : undefined, onProgress: (done, total) => { s.progress = L("Import.Progress", { done, total }); this.render(); } });
+        const n = await importPack(pack, { delivery: free ? wanted : undefined, reset, onProgress: (done, total) => { s.progress = L("Import.Progress", { done, total }); this.render(); } });
         ui.notifications.info(L("Import.PackDone", { name: pack.name, scenes: n.scenes, actors: n.actors, items: n.items, journal: n.journal }));
         const src = { world: "Import.SrcWorld", compendium: "Import.SrcCompendium", recipe: "Import.SrcRecipe" };
         ui.notifications.info(L("Import.PackSources", { list: n.sources.map((x) => `${x.name} (${L(src[x.from])})`).join(", ") }));

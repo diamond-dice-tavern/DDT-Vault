@@ -136,6 +136,8 @@ test("adventures library: every pack of the index is listed in order, with its o
   assert.match(html, />Update<\/button>/);
   assert.match(html, />Import<\/button>/);
   assert.match(html, /Import again/);
+  assert.equal([...html.matchAll(/data-action="tk-adv-reset"/g)].length, 2, "a reset button on every imported pack (update or again), none on the one not imported");
+  assert.deepEqual(tk.target("tk-adv-reset"), { reset: true });
   const assign = [...html.matchAll(/data-action="tk-assign"/g)].length;
   assert.equal(assign, 2, "one Assign players on the card list's own card plus the dawnkeeper row (it has pregens and is imported)");
   assert.doesNotMatch(html, /Needs a linked Patreon[^<]*<\/p>\s*<button[^>]*tk-adv/, "no Patreon gate");
@@ -145,7 +147,9 @@ test("adventures row: Assign players carries its pack, and every row button's na
   const packs = [P("dawnkeeper", { name: "Dawnkeeper", pregens: true, rev: "r5" })];
   const html = tk.adventuresSection({ packs, folders: F("dawnkeeper", "r5"), records: { dawnkeeper: { guide: { title: "g", stages: [] } } } });
   assert.match(html, /data-action="tk-assign" data-pack="dawnkeeper" aria-label="Assign players for Dawnkeeper"/);
-  assert.match(html, /data-action="tk-adv-import" data-pack="dawnkeeper" aria-label="Import again \(resets it to ours\): Dawnkeeper"/);
+  assert.match(html, /data-action="tk-adv-import" data-pack="dawnkeeper" aria-label="Import again: Dawnkeeper"/);
+  assert.match(html, /data-action="tk-adv-reset" data-pack="dawnkeeper" aria-label="Reset Dawnkeeper to ours[^"]*"/, "a separate, labelled reset button");
+  assert.doesNotMatch(html, /resets it to ours/);
   assert.match(html, /data-action="tk-adv-guide" data-pack="dawnkeeper" aria-label="Open the guide for Dawnkeeper"/);
   const actors = [{ id: "a1", type: "character", flags: { "ddt-vault": { pack: "dawnkeeper", pregen: true } } }, { id: "a2", type: "npc", flags: { "ddt-vault": { pack: "dawnkeeper" } } },
     { id: "a3", type: "character", flags: { "ddt-vault": { pack: "other", pregen: true } } }, { id: "a4", type: "character", flags: {} }];
