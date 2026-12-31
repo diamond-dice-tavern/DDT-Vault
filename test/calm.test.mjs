@@ -10,16 +10,28 @@ const calm = await import("../module/scripts/calm.mjs");
 const ours = "https://vault.example.org/art/goblin-0123456789.webm";
 const ROOTS = ["https://vault.example.org/", "ddt-vault/", "modules/ddt-vault/"];
 
-test("stillOf: our webm maps to its png, anything else is left alone", () => {
-  assert.equal(calm.stillOf(ours, ROOTS), "https://vault.example.org/art/goblin-0123456789.png");
-  assert.equal(calm.stillOf("ddt-vault/tokens/goblin-0123456789.webm", ROOTS), "ddt-vault/tokens/goblin-0123456789.png");
-  assert.equal(calm.stillOf("ddt-vault/packs/dawnkeeper/orc-aabbccddee.webm?v=2", ROOTS), "ddt-vault/packs/dawnkeeper/orc-aabbccddee.png");
-  assert.equal(calm.stillOf("tokens/other/goblin-0123456789.webm", ROOTS), null, "not under our paths");
-  assert.equal(calm.stillOf("ddt-vault/tokens/goblin.webm", ROOTS), null, "not a catalog file name");
-  assert.equal(calm.stillOf("ddt-vault/tokens/goblin-0123456789.png", ROOTS), null, "already a still");
-  assert.equal(calm.stillOf("https://evil.example.net/ddt-vault/goblin-0123456789.webm", ROOTS), null);
-  assert.equal(calm.stillOf(undefined, ROOTS), null);
-  assert.equal(calm.stillOf(42, ROOTS), null);
+const PAIRS = new Map([["goblin-0123456789.webm", "goblin-abcdef0123.png"], ["orc-aabbccddee.webm", "orc-1122334455.png"]]);
+
+test("stillOf: our webm maps to its own png (a different hash), anything else is left alone", () => {
+  assert.equal(calm.stillOf(ours, ROOTS, PAIRS), "https://vault.example.org/art/goblin-abcdef0123.png");
+  assert.equal(calm.stillOf("ddt-vault/tokens/goblin-0123456789.webm", ROOTS, PAIRS), "ddt-vault/tokens/goblin-abcdef0123.png");
+  assert.equal(calm.stillOf("ddt-vault/packs/dawnkeeper/orc-aabbccddee.webm?v=2", ROOTS, PAIRS), "ddt-vault/packs/dawnkeeper/orc-1122334455.png");
+  assert.equal(calm.stillOf("ddt-vault/packs/lost-mine/token-ogre-0011223344.webm", ROOTS, PAIRS), null, "no still exists for pack tokens");
+  assert.equal(calm.stillOf("ddt-vault/tokens/goblin-0123456789.webm", ROOTS, undefined), null, "no pairs yet");
+  assert.equal(calm.stillOf("tokens/other/goblin-0123456789.webm", ROOTS, PAIRS), null, "not under our paths");
+  assert.equal(calm.stillOf("ddt-vault/tokens/goblin.webm", ROOTS, PAIRS), null, "not a catalog file name");
+  assert.equal(calm.stillOf("ddt-vault/tokens/goblin-0123456789.png", ROOTS, PAIRS), null, "already a still");
+  assert.equal(calm.stillOf("https://evil.example.net/ddt-vault/goblin-0123456789.webm", ROOTS, PAIRS), null);
+  assert.equal(calm.stillOf(undefined, ROOTS, PAIRS), null);
+  assert.equal(calm.stillOf(42, ROOTS, PAIRS), null);
+});
+
+test("pairUp: catalog pairs first, then older downloads with exactly one png of that name", () => {
+  const p = calm.pairUp([{ files: { webm: "art/goblin-0123456789.webm", png: "art/goblin-abcdef0123.png" } }, { files: {} }, null],
+    new Set(["goblin-0123456789.webm", "old-1111111111.webm", "old-2222222222.png", "two-3333333333.webm", "two-4444444444.png", "two-5555555555.png"]));
+  assert.equal(p.get("goblin-0123456789.webm"), "goblin-abcdef0123.png");
+  assert.equal(p.get("old-1111111111.webm"), "old-2222222222.png");
+  assert.equal(p.has("two-3333333333.webm"), false, "two stills of one name: ambiguous, left animated");
 });
 
 test("modeFor: stored choice wins, reduced motion defaults to still", () => {

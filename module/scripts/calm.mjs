@@ -4,7 +4,7 @@
  * token mesh texture is swapped (and the video paused), so the scene, other players and the GM are untouched.
  * Everything above the "Foundry side" line is pure and tested without Foundry.
  */
-import { ID, L, ART_HOST, folder } from "./catalog.mjs";
+import { ID, L, ART_HOST, folder, loadCatalog, downloaded } from "./catalog.mjs";
 
 export const MODES = ["animated", "hover", "still"];
 const FILE = /^[a-z0-9-]+-[0-9a-f]{10}\.webm$/;
@@ -12,12 +12,30 @@ const FILE = /^[a-z0-9-]+-[0-9a-f]{10}\.webm$/;
 /** The mode a client starts with: still when the browser asks for reduced motion. */
 export const defaultMode = (reduced) => (reduced ? "still" : "animated");
 
-/** The matching PNG for one of our catalog WebMs, or null for anything else (other art, other paths, a non-catalog name). */
-export function stillOf(src, roots) {
+/**
+ * The matching PNG for one of our catalog WebMs, or null for anything else (other art, other paths, a name the catalog
+ * does not pair with a still, such as pack tokens). The PNG has its own content hash, so it comes from `pairs`
+ * (WebM file name -> PNG file name), never from swapping the extension.
+ */
+export function stillOf(src, roots, pairs) {
   if (typeof src !== "string") return null;
   const path = src.split(/[?#]/)[0];
   if (!roots.some((r) => path.startsWith(r))) return null;
-  return FILE.test(path.split("/").pop()) ? path.replace(/\.webm$/, ".png") : null;
+  const name = path.split("/").pop();
+  const png = FILE.test(name) ? pairs?.get(name) : null;
+  return png ? path.slice(0, path.length - name.length) + png : null;
+}
+
+/** WebM -> PNG file names from catalog entries, plus the downloaded folder's own pairs (same slug, one PNG) for older downloads. */
+export function pairUp(creatures = [], have = new Set()) {
+  const base = (f) => String(f ?? "").split("/").pop();
+  const pairs = new Map();
+  for (const c of creatures) if (c?.files?.webm && c?.files?.png) pairs.set(base(c.files.webm), base(c.files.png));
+  const slug = (f) => f.replace(/-[0-9a-f]{10}\.(webm|png)$/, "");
+  const pngs = new Map();
+  for (const f of have) if (/-[0-9a-f]{10}\.png$/.test(f)) pngs.set(slug(f), pngs.has(slug(f)) ? null : f);
+  for (const f of have) if (FILE.test(f) && !pairs.has(f) && pngs.get(slug(f))) pairs.set(f, pngs.get(slug(f)));
+  return pairs;
 }
 
 /** Should the video play right now? An unknown mode never hides art. */
@@ -35,11 +53,14 @@ export const isTurn = (combat, tokenId) => !!combat?.started && !!tokenId && com
 const state = new WeakMap(); // token -> { still, tex }
 const roots = () => [ART_HOST, `${folder()}/`, `modules/${ID}/`, "ddt-vault/packs/"];
 const mode = () => { try { return game.settings.get(ID, "calm"); } catch { return "animated"; } };
-const stillFor = (token) => stillOf(token.document?.texture?.src, roots());
+let pairs = new Map(), pairsReady;
+const loadPairs = () => (pairsReady ??= Promise.all([loadCatalog().catch(() => []), downloaded().catch(() => new Set())]).then(([c, h]) => { pairs = pairUp(c, h); }));
+const stillFor = (token) => stillOf(token.document?.texture?.src, roots(), pairs);
 
 /** Bring one token in line with the mode. Returns at once for tokens that are not ours or when nothing needs to change. */
 async function apply(token) {
   const m = mode();
+  if (m !== "animated") await loadPairs();
   let s = state.get(token);
   if (!s && m === "animated") return; // nothing was ever swapped on this token
   if (!token.mesh || !token.texture) return;
