@@ -9,7 +9,10 @@ const fmt = (k, d = {}) => Object.entries(d).reduce((t, [a, b]) => t.replace(`{$
 
 // A small in-memory world: documents with flags, embedded collections, a file picker and one SRD compendium.
 let seq = 0;
-const setAt = (o, path, v) => { const ks = path.split("."), last = ks.pop(); ks.reduce((x, k) => (x[k] ??= {}), o)[last] = v; };
+const isO = (v) => v && typeof v === "object" && !Array.isArray(v);
+// Like Foundry's update: objects merge into what is there; a "==key" replaces that key wholesale.
+const setAt = (o, path, v) => { const ks = path.split("."), last = ks.pop(), host = ks.reduce((x, k) => (x[k] ??= {}), o);
+  if (last.startsWith("==")) host[last.slice(2)] = v; else if (isO(v) && isO(host[last]) && ks[0] !== undefined) host[last] = { ...host[last], ...v }; else host[last] = v; };
 const EMBED = { Item: "items", Wall: "walls", AmbientLight: "lights", Region: "regions", Token: "tokens", Level: "levels", JournalEntryPage: "pages", Note: "notes", Tile: "tiles", Drawing: "drawings" };
 function collection(world, name, extra = {}) {
   const docs = world[name] = [];
@@ -93,6 +96,8 @@ const fetcherFor = (b, calls = []) => async (url, opts) => {
   const body = url.endsWith("bundle-0123456789.json") ? JSON.stringify(b) : url.endsWith(".json") ? JSON.stringify({ srd: "Mage", overrides: { name: "Varrin" } }) : "img";
   return { status: 200, ok: true, blob: async () => new Blob([body]) };
 };
+// Removes the pack's own same-named actor in place (world.actors must stay the one array the fake documents push into).
+const dropOthers = (keep) => { for (let i = world.actors.length; i--;) if (world.actors[i] !== keep && world.actors[i].name === keep.name) world.actors.splice(i, 1); };
 const reset = () => { for (const k of Object.keys(world)) world[k].length = 0; for (const k of Object.keys(store)) delete store[k]; uploads.length = 0; dirs.clear(); gate = null; pass = "pass-1"; extraPacks.clear(); game.packs = new Map([["dnd5e.actors24", srdPack], ...extraPacks]); };
 
 test("applyRecipe: name, system patch, trait union, token, own items, no _id; the SRD data is untouched", () => {
@@ -1750,7 +1755,7 @@ test("itemEdits flags: applying a pack's art to the GM's own dragon sets only th
   const f = fetcherFor(b);
   await pi.importPack(gPack, { fetcher: f });
   const mine = await Actor.create({ ...own("Venomfang", 189), items: [{ name: "Poison Breath", type: "feat", system: { x: 1 }, flags: { dnd5e: { k: 1 } } }, { name: "Bite", type: "weapon" }] });
-  world.actors = world.actors.filter((a) => a === mine || !(a.name === "Venomfang"));
+  dropOthers(mine);
   const r = await pi.applyPackArt(gPack, "wyrm", { fetcher: f });
   assert.deepEqual(r.dressed, ["Venomfang"]);
   const [pb, bt] = mine.items;
@@ -1760,6 +1765,41 @@ test("itemEdits flags: applying a pack's art to the GM's own dragon sets only th
   assert.deepEqual(pb.system, { x: 1 }, "their item data is untouched");
   assert.equal(bt.flags["ddt-vault"], undefined);
   assert.equal(mine.system.attributes.hp.max, 189);
+  } finally { SRD.pop(); }
+});
+
+test("itemEdits flags: the GM's own fx flag on their actor's item is never overwritten", async () => {
+  reset(); SRD.push(DRAGON);
+  try {
+    const b = gBundle();
+    b.actors.push({ key: "wyrm", srd: "Young Green Dragon", overrides: { name: "Venomfang", img: "@file:gatekeeper-token", itemEdits: [BREATH_EDIT] } });
+    const f = fetcherFor(b);
+    await pi.importPack(gPack, { fetcher: f });
+    const GMFX = { "*": { cast: "cone.mine" } };
+    const mine = await Actor.create({ ...own("Venomfang", 189), items: [{ name: "Poison Breath", type: "feat", flags: { "ddt-vault": { fx: GMFX } } }] });
+    dropOthers(mine);
+    await pi.applyPackArt(gPack, "wyrm", { fetcher: f });
+    assert.deepEqual(mine.items[0].flags["ddt-vault"].fx, GMFX);
+    assert.equal(mine.items[0].flags["ddt-vault"].fxFromPack, undefined);
+    assert.equal(mine.items[0].flags.autoanimations, undefined, "the AA opt-out follows the fx flag");
+  } finally { SRD.pop(); }
+});
+
+test("itemEdits flags: a pack-written fx flag is marked with the pack and replaced wholesale, removed steps disappear", async () => {
+  reset(); SRD.push(DRAGON);
+  try {
+    const b = gBundle();
+    b.actors.push({ key: "wyrm", srd: "Young Green Dragon", overrides: { name: "Venomfang", img: "@file:gatekeeper-token", itemEdits: [BREATH_EDIT] } });
+    const f = fetcherFor(b);
+    await pi.importPack(gPack, { fetcher: f });
+    const mine = await Actor.create({ ...own("Venomfang", 189), items: [{ name: "Poison Breath", type: "feat" }] });
+    dropOthers(mine);
+    await pi.applyPackArt(gPack, "wyrm", { fetcher: f });
+    assert.deepEqual(mine.items[0].flags["ddt-vault"].fx, BREATH_FX);
+    assert.equal(mine.items[0].flags["ddt-vault"].fxFromPack, gPack.slug);
+    b.actors.at(-1).overrides.itemEdits = [{ ...BREATH_EDIT, flags: { ...BREATH_EDIT.flags, "ddt-vault": { fx: { a1: { cast: "cone.poison" } } } } }];
+    await pi.applyPackArt(gPack, "wyrm", { fetcher: fetcherFor(b) });
+    assert.deepEqual(mine.items[0].flags["ddt-vault"].fx, { a1: { cast: "cone.poison" } }, "no stale '*' step left");
   } finally { SRD.pop(); }
 });
 

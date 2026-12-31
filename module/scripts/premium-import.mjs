@@ -309,12 +309,12 @@ export function applyRecipe(data, recipe, ctx = {}) {
  * only them), gets a new description and/or our fx flag and the AA opt-out (edit.flags, validated again here). An edit
  * naming no item is skipped. Returns the data.
  */
-export function applyItemEdits(data, edits) {
+export function applyItemEdits(data, edits, slug) {
   for (const e of edits ?? []) {
     const drop = new Set(e.dropDamage ?? []);
     for (const it of (data.items ?? []).filter((x) => x.name === e.name)) {
       if (e.description != null) it.system = merge(it.system ?? {}, { description: { value: e.description } });
-      if (e.flags != null && validItemFlags(e.flags)) it.flags = { ...(it.flags ?? {}), ...itemFlagUpdate(it.flags, e.flags) };
+      if (e.flags != null && validItemFlags(e.flags)) it.flags = { ...(it.flags ?? {}), ...itemFlagUpdate(it.flags, e.flags, slug) };
       if (!drop.size) continue;
       const only = (types) => (types ?? []).length > 0 && types.every((t) => drop.has(t));
       const base = it.system?.damage?.base;
@@ -331,7 +331,7 @@ export function applyItemEdits(data, edits) {
 }
 
 /** The flags of an item after an edit's flags: the module's own flag keeps its other keys, fx and the AA opt-out are replaced (a copy). */
-const itemFlagUpdate = (have, f) => structuredClone(Object.fromEntries(Object.entries(f).map(([m, v]) => [m, m === ID ? { ...(have?.[m] ?? {}), ...v } : v])));
+const itemFlagUpdate = (have, f, slug) => structuredClone(Object.fromEntries(Object.entries(f).map(([m, v]) => [m, m === ID ? { ...(have?.[m] ?? {}), ...v, ...(v.fx !== undefined && slug ? { fxFromPack: slug } : {}) } : v])));
 
 /** Whole embedded items removed by name from actor data (a copy, never a compendium document). Names it does not have are skipped. Returns the data. */
 export function applyDropItems(data, names) {
@@ -435,7 +435,7 @@ async function makeActor(data, { pack, source, rev, pregen, recorded = null, kee
     const { up, w } = refreshed(old, ART.actor, data, prev);
     if (Object.keys(up).length) await old.update(up);
     if (w) written?.(w);
-    await dressItemFlags(old, edits); // our own effect flags on the items they name are refreshed; the rest of the item stays the GM's
+    await dressItemFlags(old, edits, pack); // our own effect flags on the items they name are refreshed; the rest of the item stays the GM's
     return old;
   }
   written?.(pick(data, ART.actor));
@@ -478,15 +478,29 @@ async function dressTheirs(actor, r, ctx, packSlug, key) {
   if (t.lock != null) up["prototypeToken.lockRotation"] = !!t.lock;
   if (t.src) up["prototypeToken.ring.enabled"] = false;
   await actor.update(up);
-  await dressItemFlags(actor, [...(r.itemEdits ?? []), ...(o.itemEdits ?? [])]);
+  await dressItemFlags(actor, [...(r.itemEdits ?? []), ...(o.itemEdits ?? [])], packSlug);
   return actor;
 }
 
-/** Only the flags of an item edit (our fx flag, the AA opt-out) go onto the GM's own actor's matching items; nothing else of the item changes. */
-async function dressItemFlags(actor, edits) {
+/**
+ * Only the flags of an item edit (our fx flag, the AA opt-out) go onto the GM's own actor's matching items; nothing else of
+ * the item changes. An item whose fx flag the GM set themselves (no flags["ddt-vault"].fxFromPack) is left alone; one with
+ * none, or whose fx a pack wrote (fxFromPack names the pack), gets the recipe's. The fx object is replaced wholesale ("=="
+ * key), so steps the recipe dropped do not linger.
+ */
+async function dressItemFlags(actor, edits, slug) {
   const ups = [];
   for (const e of edits.filter((x) => x.flags != null && validItemFlags(x.flags)))
-    for (const it of actor.items.filter((x) => x.name === e.name)) ups.push({ _id: it.id, flags: { ...(it.flags ?? {}), ...itemFlagUpdate(it.flags, e.flags) } });
+    for (const it of actor.items.filter((x) => x.name === e.name)) {
+      const cur = it.flags?.[ID];
+      if (cur?.fx !== undefined && !cur.fxFromPack) continue;
+      const u = { _id: it.id };
+      for (const [m, v] of Object.entries(structuredClone(e.flags))) {
+        if (m !== ID) { u[`flags.${m}`] = v; continue; }
+        if (v.fx !== undefined) { u[`flags.${ID}.==fx`] = v.fx; if (slug) u[`flags.${ID}.fxFromPack`] = slug; }
+      }
+      ups.push(u);
+    }
   if (ups.length) await actor.updateEmbeddedDocuments("Item", ups);
 }
 
@@ -843,7 +857,7 @@ export async function importPack(pack, { fetcher, onProgress, reset = false } = 
       sources.push({ key: r.key, name: theirs.actor.name, from: theirs.from });
     } else {
       const data = r.pc ? await buildPc(r, pcContext(name, ctx)) : r.artOnly ? artOnlyData(r, ctx) : applyRecipe(await srdData(r, name), r, ctx);
-      applyItemEdits(data, [...(r.itemEdits ?? []), ...(r.overrides?.itemEdits ?? [])]);
+      applyItemEdits(data, [...(r.itemEdits ?? []), ...(r.overrides?.itemEdits ?? [])], pack.slug);
       applyDropItems(data, [...(r.dropItems ?? []), ...(r.overrides?.dropItems ?? [])]);
       const disp = dispositionOf(r.disposition ?? r.overrides?.disposition);
       if (disp !== undefined) data.prototypeToken = { ...(data.prototypeToken ?? {}), disposition: disp };
