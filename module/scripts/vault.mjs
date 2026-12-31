@@ -118,7 +118,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     root.innerHTML = `<style>${STYLE}${FORGE_STYLE}${DECKS_STYLE}${TOOLKIT_STYLE}</style>
       <header class="ddt-vault-head">${catalogLine(this.state.busy)}</header>
       <nav class="ddt-vault-tabs" role="tablist">${tabs.map(([t, icon, label]) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${this.state.tab === t}"><i class="fa-solid ${icon}" inert></i> ${esc(L(label))}</button>`).join("")}</nav>
-      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy, suggest: suggestions }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), starter: { pack: free?.packs[0], folders: game.folders.contents, busy: this.state.packBusy === free?.packs[0]?.slug ? this.state.progress : "" } }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
+      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy, suggest: suggestions }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), adventures: { packs: free?.packs ?? [], folders: game.folders.contents, busy: this.state.progress, busySlug: this.state.packBusy, lmop: !!game.modules.get("ddt-lmop")?.active } }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
       <p class="ddt-vault-notice">${esc(L("Notice"))}</p>`;
     return root;
   }
@@ -137,7 +137,6 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
   #openTool(tk) {
     if (tk.automation) return AutomationWindow.show();
     if (tk.assign) return openAssign();
-    if (tk.starter) return this.#importPack("starter", true);
     if (tk.wards) {
       if (!isPackScene(canvas.scene)) return ui.notifications.warn(L("Wards.NotHere"));
       const actor = wardActor(canvas.tokens?.controlled ?? [], game.user.character);
@@ -427,6 +426,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       return;
     }
     const tk = b.dataset.action?.startsWith("tk-") ? toolkitTarget(b.dataset.action) : null;
+    if (tk?.adventure) return this.#importPack(b.dataset.pack, true);
     if (tk) return this.#openTool(tk);
     const list = await loadCatalog();
     const c = this.state.tab === "patron" ? (await loadPremium()).creatures.find((x) => x.slug === this.state.slug) : list.find((x) => x.slug === this.state.slug);
@@ -515,9 +515,9 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     });
   }
 
-  /** free: the starter adventure, the first pack of the free index (no Patreon). */
+  /** free: a pack of the free index, found by slug (no Patreon). */
   async #importPack(slug, free = false) {
-    const pack = free ? (await loadFree()).packs[0] : (await loadPremium()).packs.find((p) => p.slug === slug);
+    const pack = free ? (await loadFree()).packs.find((p) => p.slug === slug) : (await loadPremium()).packs.find((p) => p.slug === slug);
     if (!pack) return;
     const s = this.state;
     return this.#busy(async () => {

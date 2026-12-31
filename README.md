@@ -51,3 +51,7 @@ Everything for official adventures is free, and stays free. If you'd like to kee
 Code: MIT (`LICENSE`). Token art: free to use in your games, not for resale or redistribution (`LICENSE-CONTENT.md`).
 
 Diamond Dice Tavern Vault is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
+
+## Adventures library
+
+The Toolkit tab (GM only) lists every pack of the free index (`packs/free/index.json`) with its thumbnail, category, size, description and state (not imported, imported at a revision, update available), and imports or updates it from the Vault, with Assign players when the pack ships ready-made characters. Optional index fields: `category` (`starter`, `official`), `description`, `sizeMB`, `order`, `pregens`. If the separate Lost Mine of Phandelver module is active, the card warns not to import both into one world.

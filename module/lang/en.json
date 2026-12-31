@@ -453,14 +453,20 @@
         "Text": "Bring a whole premium pack (scenes, creatures, items, journal) into your world in one go.",
         "Button": "Open packs"
       },
-      "Starter": {
-        "Title": "Starter adventure",
-        "Text": "A free one-shot for a new table: maps, scenes, creatures, items and a journal, with the demo party ready to play it. No Patreon needed.",
-        "Soon": "Coming soon",
-        "SoonText": "The free starter adventure is not published yet. This button turns on when it is.",
-        "Import": "Import starter adventure",
-        "Update": "Update starter adventure",
-        "Again": "Import again (resets it to ours)"
+      "Adventures": {
+        "Title": "Adventures",
+        "Text": "Free adventures from our library, imported into this world straight from the Vault: maps, scenes, creatures, items and a journal. No Patreon needed.",
+        "Soon": "No adventures are published yet. They appear here when they are.",
+        "Soon2": "Coming soon",
+        "Import": "Import",
+        "Update": "Update",
+        "Again": "Import again (resets it to ours)",
+        "StateNot": "Not imported",
+        "StateIn": "Imported, revision {rev}",
+        "StateUpdate": "Update available",
+        "Size": "{mb} MB",
+        "Cat": { "starter": "Starter", "official": "Official adventure" },
+        "LmopNote": "The separate Diamond Dice Tavern Stage for Lost Mine of Phandelver module is active. The Vault's Lost Mine is the same content: do not import both into one world."
       },
       "Assign": {
         "Title": "Assign players",
