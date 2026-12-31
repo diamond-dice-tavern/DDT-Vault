@@ -4,7 +4,7 @@
  * Everything above the "Foundry side" line is pure and tested without Foundry.
  */
 import { ID, L, esc, fold } from "./catalog.mjs";
-import { KINDS, NAMESPACE, AA_OPTOUT, stateOf, localPath, fxView, getFamily, plan, run, knownKeys } from "./fx.mjs";
+import { KINDS, NAMESPACE, AA_OPTOUT, stateOf, localPath, fxView, getFamily, plan, run, knownKeys, rangedKeys } from "./fx.mjs";
 import { unlocked } from "./patron.mjs";
 
 /** Colour -> damage types, so "fire" finds the ember families. */
@@ -408,7 +408,17 @@ export async function playOnCanvas(c, x, distance, S = globalThis.Sequencer) {
   if (!targets.length && src && !flag.cast) targets = [src];
   const gs = canvas.grid?.size, to = targets[0]?.center;
   const squares = src && to && gs ? Math.hypot(to.x - src.center.x, to.y - src.center.y) / gs : distance ? distance / 5 : undefined;
-  const steps = plan(flag, { targets, templates: [], known, durations: game.settings.get(ID, "fxReady")?.durations ?? {}, mode, squares });
+  const ready = game.settings.get(ID, "fxReady"), notes = [], ranged = rangedKeys(ready?.tree);
+  // A wall or beam needs two points: with no target it is drawn from the token along its facing, at the chosen distance (30 ft by default).
+  let templates = [];
+  const keyed = flag.impact;
+  if (src && !(game.user.targets?.size) && keyed && (ranged.has(keyed) || /^(wall|beam)\./.test(keyed))) {
+    const rot = (Number(src.document?.rotation ?? src.rotation ?? 0) + 90) % 360;
+    templates = [{ x: src.center.x, y: src.center.y, rotation: rot, type: "line", length: ((distance ?? 30) / 5) * (gs ?? 100) }];
+    targets = [];
+  }
+  const steps = plan(flag, { targets, templates, known, durations: ready?.durations ?? {}, mode, squares, ranged, notes });
+  if (notes.length) console.info(`${ID} | ${notes.join("; ")}`);
   if (!steps.length) return !!ui.notifications.warn(L("FxB.NotRegistered")) && false;
   await run(steps, Seq, src);
   return true;

@@ -89,7 +89,7 @@ export function entriesOf(families, have, root) {
       for (const k of Object.keys(file)) file[k] = paths(file[k]);
     } else file = paths(files);
     const template = c.template ?? (c.kind === "sound" ? null : [GRID_PX, 0, 0]);
-    (tree[c.family] ??= {})[c.colour] = { file, ...(template ? { _template: template } : {}), ...(c.markers ? { _markers: c.markers } : {}) };
+    (tree[c.family] ??= {})[c.colour] = { file, ...(template ? { _template: template } : {}), ...(c.markers && c.kind !== "sound" ? { _markers: c.markers } : {}) };
   }
   return tree;
 }
@@ -106,11 +106,17 @@ function clearNamespace(db) {
   if (Array.isArray(db.flattenedEntriesAdvanced)) db.flattenedEntriesAdvanced = db.flattenedEntriesAdvanced.filter((e) => !String(e?.path).startsWith(pre));
   if (db.inverseFlattenedEntries instanceof Map) for (const [k, v] of [...db.inverseFlattenedEntries]) if (String(v).startsWith(pre)) db.inverseFlattenedEntries.delete(k);
 }
+/** A sound must never loop on its markers (an older stored tree may still carry them): the tree with them taken off the "sound" family. */
+export function withoutSoundMarkers(tree) {
+  if (!tree?.sound || !Object.values(tree.sound).some((e) => e && typeof e === "object" && "_markers" in e)) return tree;
+  const sound = Object.fromEntries(Object.entries(tree.sound).map(([k, e]) => { if (e && typeof e === "object" && "_markers" in e) { const { _markers, ...rest } = e; return [k, rest]; } return [k, e]; }));
+  return { ...tree, sound };
+}
 /** Register a ready tree with Sequencer (our old entries are removed first, so a re-register after a download replaces them). False when there is nothing to do or Sequencer refused; never throws. */
 export function registerTree(tree, S = globalThis.Sequencer) {
   const db = S?.Database;
   if (!db?.registerEntries || !tree || !Object.keys(tree).length) return false;
-  try { clearNamespace(db); return db.registerEntries(NAMESPACE, tree, false, true) !== false; }
+  try { clearNamespace(db); return db.registerEntries(NAMESPACE, withoutSoundMarkers(tree), false, true) !== false; }
   catch (e) { console.warn(`${ID} | effects not registered`, e); return false; }
 }
 export const registerEntries = (families, have, root, S = globalThis.Sequencer) => registerTree(entriesOf(families, have, root), S);
@@ -194,17 +200,27 @@ export const aaConflict = (item) => {
 
 /* ---- area shapes and sound distance ---- */
 
+/** length and width in pixels of a line (dnd5e 6 shape { type: "line", length, width }; an older "ray" template: distance and width in grid units), only when there is one. */
+const lineOf = (s, t, px) => {
+  const ray = t?.t === "ray" && s === t && px;
+  const length = ray ? (t.distance != null ? t.distance * px : null) : s.length ?? null;
+  const width = ray ? (t.width != null ? t.width * px : null) : s.width ?? null;
+  return { ...(length != null ? { length } : {}), ...(width != null ? { width } : {}) };
+};
 /** A placed template, whatever dnd5e gave: a region document (its first shape holds x, y, rotation, radius, angle, type) or an older template document. radius in pixels. */
 export function templateOf(t, grid = {}) {
   const s = t?.shapes?.[0] ?? t ?? {};
   const px = grid.size && grid.distance ? grid.size / grid.distance : null;
   return {
     x: s.x ?? t?.x, y: s.y ?? t?.y, rotation: s.rotation ?? t?.direction ?? 0,
-    radius: s.radius ?? (t?.distance != null && px ? t.distance * px : null), angle: s.angle ?? t?.angle ?? null, type: s.type ?? t?.t ?? null,
+    radius: s.radius ?? (t?.distance != null && px && t?.t !== "ray" ? t.distance * px : null), angle: s.angle ?? t?.angle ?? null,
+    type: s.type ?? (t?.t === "ray" ? "line" : t?.t) ?? null,
+    // A line or wall (dnd5e 6: shape { type: "line", length px, width }; an older "ray" template: distance and width in grid units).
+    ...lineOf(s, t, px),
   };
 }
 /** Where a template's far end is (the cone's tip along its centre line): rounded to a pixel. */
-const farEnd = (t, k = 1) => ({ x: Math.round(t.x + Math.cos((t.rotation * Math.PI) / 180) * t.radius * k), y: Math.round(t.y + Math.sin((t.rotation * Math.PI) / 180) * t.radius * k) });
+const farEnd = (t, k = 1) => ({ x: Math.round(t.x + Math.cos((t.rotation * Math.PI) / 180) * (t.radius ?? t.length) * k), y: Math.round(t.y + Math.sin((t.rotation * Math.PI) / 180) * (t.radius ?? t.length) * k) });
 /** Sequencer's distance variants, as the grid squares from which each one plays (its own rule for a range key). */
 const FT_SQUARES = { "05ft": 0, "15ft": 2, "30ft": 5, "60ft": 9, "90ft": 15 };
 /** The key to play for a sound step: the key itself when registered, else its distance variant ("<key>-30ft") that the travel video's range picks for that many grid squares. Null when neither exists. */
@@ -217,13 +233,15 @@ export function soundKey(key, known, squares) {
   return `${key}-${at}`;
 }
 const BURSTISH = /^(burst|sunrise)\./;
+/** Keys that are drawn along a line between two points (their video comes in distance variants). */
+const LINEISH = /^(wall|beam)\./;
 
 /**
  * The steps to play, in order. targets: things to aim at (tokens); templates: placed template points { x, y }; known: Set of
  * keys Sequencer has; durations: ms by key; mode: "on" | "silent" | "off". `wait` is for Sequencer's waitUntilFinished
  * (negative: start the next step that long before this one ends); null: do not wait.
  */
-export function plan(flag, { targets = [], templates = [], known, durations = {}, mode = "on", squares }) {
+export function plan(flag, { targets = [], templates = [], known, durations = {}, mode = "on", squares, ranged = new Set(), held = false, notes = [] }) {
   if (mode === "off" || !flag) return [];
   // A step is a key or an ordered list; the first one Sequencer has is the one that plays (the free core can back up a deluxe set).
   const pick = (v) => asList(v).find((k) => known.has(k)) ?? null;
@@ -236,7 +254,9 @@ export function plan(flag, { targets = [], templates = [], known, durations = {}
   const hits = templates.length ? templates : targets;
   const scale = flag.scale ?? 1;
   const steps = [];
-  if (ok(flag.sound) && mode !== "silent") steps.push({ role: "sound", db: flag.sound, at: "caster", wait: null });
+  const isRanged = (k) => ranged.has(k) || LINEISH.test(k);
+  const lines = (t) => t.type === "line" && t.length > 0;
+  if (ok(flag.sound) && mode !== "silent") steps.push({ role: "sound", db: flag.sound, at: "caster", wait: null, ms: durations[flag.sound] > 0 ? durations[flag.sound] : null });
   const later = (ok(flag.travel) && aim.length) || (ok(flag.impact) && hits.length);
   if (ok(flag.cast)) steps.push({ role: "cast", db: flag.cast, at: "caster", scale, wait: later ? -Math.round((durations[flag.cast] ?? 1000) * 0.5) : null });
   const point = (a) => (targets.length ? a : { x: a.x, y: a.y });
@@ -244,7 +264,8 @@ export function plan(flag, { targets = [], templates = [], known, durations = {}
   if (ok(flag.impact)) {
     const cone = flag.impact.startsWith("cone.");
     for (const h of hits) {
-      if (!templates.length) steps.push({ role: "impact", db: flag.impact, at: h, scale: flag.scale ?? (BURSTISH.test(flag.impact) ? 0.5 : 1), wait: null });
+      if (lines(h) && isRanged(flag.impact)) steps.push({ role: "impact", db: flag.impact, at: { x: h.x, y: h.y }, to: farEnd(h), wait: null });
+      else if (!templates.length) steps.push({ role: "impact", db: flag.impact, at: h, scale: flag.scale ?? (BURSTISH.test(flag.impact) ? 0.5 : 1), wait: null });
       else if (cones(h)) steps.push(cone ? { role: "impact", db: flag.impact, at: { x: h.x, y: h.y }, to: farEnd(h), scale, wait: null } : { role: "impact", db: flag.impact, at: farEnd(h, 0.5), scale, wait: null });
       else if (h.type === "circle" && h.radius > 0) steps.push({ role: "impact", db: flag.impact, at: { x: h.x, y: h.y }, size: Math.round(2 * h.radius * scale), scale, wait: null });
       else steps.push({ role: "impact", db: flag.impact, at: { x: h.x, y: h.y }, scale, wait: null });
@@ -256,15 +277,38 @@ export function plan(flag, { targets = [], templates = [], known, durations = {}
     steps.push({ role: "transfer", db: flag.transfer, from, to, wait: burst ? -Math.round((durations[flag.transfer] ?? 800) * 0.25) : null });
     if (burst) steps.push({ role: "transferImpact", db: flag.transferImpact, at: to, scale: flag.scale ?? (BURSTISH.test(flag.transferImpact) ? 0.5 : 1), wait: null });
   }
-  return steps;
+  // A distance-variant key needs two points: with none, Sequencer fails on the bare entry, so the step is skipped (and says so).
+  const out = steps.filter((st) => {
+    if (st.to || !isRanged(st.db) || st.role === "sound") return true;
+    notes.push(`${st.role} ${st.db} has distance variants and nothing to stretch to (no target or line): skipped`);
+    return false;
+  });
+  if (held) hold(out, durations);
+  return out;
+}
+/** Held effects (the caster concentrates): the cast disk and the bolts stay until ended, so nothing can wait for them; later steps start by delay instead. */
+function hold(steps, durations) {
+  let base = 0, t = 0;
+  for (const st of steps) {
+    if (st.role === "impact") { if (t) st.delay = t; continue; }
+    if (st.role !== "cast" && st.role !== "travel") continue;
+    st.hold = true;
+    const d = durations[st.db] ?? (st.role === "cast" ? 1000 : 800);
+    if (st.role === "travel" && base) st.delay = base;
+    if (st.wait != null) { if (st.role === "cast") base = t = Math.round(d * 0.5); else t = base + Math.round(d * 0.75); st.wait = null; }
+  }
 }
 
-export function run(steps, Seq, src) {
+/** Play the steps. opts.name: held steps (cast, travel) persist under this name until Sequencer.EffectManager.endEffects({ name }). */
+export function run(steps, Seq, src, opts = {}) {
   const seq = new Seq();
   for (const st of steps) {
     const db = `${NAMESPACE}.${st.db}`;
-    if (st.role === "sound") { seq.sound().file(db).volume(0.8); continue; }
+    // A sound plays once: no markers, and it ends at its known length (a looped bed would otherwise never stop).
+    if (st.role === "sound") { const s = seq.sound().file(db).volume(0.8); if (st.ms > 0) s.duration(st.ms); continue; }
     const e = seq.effect().file(db);
+    if (st.delay) e.delay(st.delay);
+    if (st.hold && opts.name) e.persist().name(opts.name);
     if (st.role === "cast") e.atLocation(src).belowTokens().scaleToObject(2.5 * st.scale);
     else if (st.role === "travel") e.atLocation(src).stretchTo(st.to);
     else if (st.role === "transfer") e.atLocation(st.from).stretchTo(st.to);
@@ -304,12 +348,55 @@ export async function playFx(activity, results, S = globalThis.Sequencer) {
   const first = (targets[0] ?? templates[0]);
   const from = src?.center, to = first?.center ?? first, gs = globalThis.canvas?.grid?.size;
   const squares = from && to && Number.isFinite(to.x) && gs ? Math.hypot(to.x - from.x, to.y - from.y) / gs : undefined;
-  let steps = plan(flag, { targets, templates, known, durations: game.settings.get(ID, "fxReady")?.durations ?? {}, mode, squares });
+  const ready = game.settings.get(ID, "fxReady");
+  const holdKey = heldUuid(activity);
+  const notes = [];
+  let steps = plan(flag, { targets, templates, known, durations: ready?.durations ?? {}, mode, squares, ranged: rangedKeys(ready?.tree), held: !!holdKey && !!src, notes });
+  if (notes.length) console.info(`${ID} | ${notes.join("; ")}`);
   if (!src) steps = steps.filter((s) => s.role === "sound" || s.at !== "caster");
   if (!steps.length) return false;
-  await run(steps, Seq, src);
+  let name;
+  if (holdKey && steps.some((s) => s.hold)) { endHeld(holdKey, S); name = `${ID}-held-${holdKey}-${++heldCount}`; held.set(holdKey, [...(held.get(holdKey) ?? []), name]); }
+  await run(steps, Seq, src, { name });
   return true;
 }
+
+/** The Sequencer keys ("wall.ember") whose registered entry has distance variants ("30ft"). tree: the stored ready tree. Pure. */
+export function rangedKeys(tree) {
+  const out = new Set();
+  for (const [fam, colours] of Object.entries(tree ?? {})) for (const [col, e] of Object.entries(colours ?? {})) {
+    const f = e?.file;
+    if (f && typeof f === "object" && !Array.isArray(f) && Object.keys(f).some((k) => /^\d+ft$/.test(k))) out.add(`${fam}.${col}`);
+  }
+  return out;
+}
+
+/* ---- held effects: a concentration spell's disk and beams stay until concentration ends ---- */
+
+/** Item uuid -> names of the persisted effects this client started for it. */
+const held = new Map();
+let heldCount = 0;
+/** The item uuid to hold effects under when the activity needs concentration (the held effects end with the caster's concentration effect), else null. */
+export function heldUuid(activity) {
+  const item = activity?.item;
+  if (!item?.uuid) return null;
+  return activity.duration?.concentration || item.system?.properties?.has?.("concentration") ? item.uuid : null;
+}
+/** End what this client held for an item (broadcast by Sequencer). */
+export function endHeld(uuid, S = globalThis.Sequencer) {
+  const names = held.get(uuid);
+  if (!names) return 0;
+  held.delete(uuid);
+  for (const name of names) { try { S?.EffectManager?.endEffects?.({ name }); } catch (e) { console.warn(`${ID} | held effect not ended`, e); } }
+  return names.length;
+}
+/** A deleted ActiveEffect that was a concentration effect on a held item ends its effects. Returns what it ended. Cheap: nothing held, nothing to read. */
+export function onDeleteEffect(effect, S = globalThis.Sequencer) {
+  if (!held.size) return 0;
+  const uuid = effect?.flags?.dnd5e?.item?.uuid ?? effect?.getFlag?.("dnd5e", "item")?.uuid;
+  return uuid && held.has(uuid) ? endHeld(uuid, S) : 0;
+}
+export const heldCountFor = (uuid) => held.get(uuid)?.length ?? 0;
 
 /* ---- download ---- */
 
@@ -524,6 +611,7 @@ export function registerFx() {
   const early = () => { try { registerReady(); } catch (e) { console.warn(`${ID} | effects not registered`, e); } };
   for (const h of ["createItem", "updateItem", "deleteItem", "createActor", "deleteActor"]) Hooks.on(h, resetFxKeys);
   Hooks.on("sequencerReady", early);
+  Hooks.on("deleteActiveEffect", (effect) => { onDeleteEffect(effect); });
   // A client with no active scene may never get sequencerReady, but Sequencer's database exists by "ready".
   Hooks.on("ready", () => { if (globalThis.Sequencer?.Database) early(); });
   // The activity's flags are read first and nothing else runs for the many items without effects.
