@@ -198,3 +198,18 @@ test("a claim saved while another write landed keeps that write: the entry is re
   actors[1].update = realUpdate;
   assert.deepEqual(Object.keys(store.claims.card.claims).sort(), ["a1", "a2"]);
 });
+
+test("claim card: name, class line and 'Played by' are separated, not run together", () => {
+  const html = w.claimCardHtml([actors[0]], { a1: { userId: "u1", userName: "Ann" } });
+  assert.match(html, /<\/strong><br><em>Dwarf Fighter 3<\/em><\/span> <span class="taken">/);
+});
+
+test("deleting a claim card prunes its entry (GM only; other messages and players ignored)", async () => {
+  reset(); const c = card(); store.claims.other = { ids: ["a1"], claims: {} };
+  me = users[0]; assert.equal(await w.pruneDeleted(c), false); assert.ok(store.claims.card, "a player's client never writes");
+  me = users[2];
+  assert.equal(await w.pruneDeleted(doc({ id: "chat", flags: {} })), false);
+  assert.equal(await w.pruneDeleted(c), true);
+  assert.equal(store.claims.card, undefined); assert.ok(store.claims.other);
+  assert.equal(await w.pruneDeleted(c), false, "nothing left to prune");
+});

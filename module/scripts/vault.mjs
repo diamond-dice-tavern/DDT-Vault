@@ -550,9 +550,9 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const pack = free ? (await loadFree()).packs.find((p) => p.slug === slug) : (await loadPremium()).packs.find((p) => p.slug === slug);
     if (!pack) return;
     const s = this.state;
-    return this.#busy(async () => {
+    let made = null, opened = false;
+    await this.#busy(async () => {
       s.packBusy = pack.slug;
-      let made = null, opened = false;
       try {
         const n = await importPack(pack, { reset, onProgress: (done, total) => { s.progress = L("Import.Progress", { done, total }); this.render(); } });
         ui.notifications.info(L("Import.PackDone", { name: pack.name, scenes: n.scenes, actors: n.actors, items: n.items, journal: n.journal }));
@@ -562,10 +562,10 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
         if (game.user.isGM && n.guide) opened = true;
         else if (free && game.user.isGM && n.pregens?.length) made = n.pregens;
       } finally { s.progress = ""; s.packBusy = null; }
-      // A pack with a guide opens it (its "assign players" step hands out the characters); one without asks about its characters straight away.
-      if (opened) return PackGuideWindow.show(pack.slug);
-      if (made && await foundry.applications.api.DialogV2.confirm({ window: { title: L("Assign.Title") }, content: `<p>${esc(L("Import.AssignAsk", { name: pack.name }))}</p>`, rejectClose: false }).catch(() => false)) await openAssign({ actorIds: made });
     });
+    // After the import is over (the card already reads imported): a pack with a guide opens it (its "assign players" step hands out the characters); one without asks about its characters straight away.
+    if (opened) return PackGuideWindow.show(pack.slug);
+    if (made && await foundry.applications.api.DialogV2.confirm({ window: { title: L("Assign.Title") }, content: `<p>${esc(L("Import.AssignAsk", { name: pack.name }))}</p>`, rejectClose: false }).catch(() => false)) await openAssign({ actorIds: made });
   }
 
   async #scanClick(action, list) {

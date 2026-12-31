@@ -54,6 +54,13 @@ async function saveEntry(messageId, entry) {
   await game.settings.set(ID, CLAIMS_KEY, all);
   return entry;
 }
+/** GM: drop the entry of a claim card that was deleted, so the setting does not keep dead entries. */
+export async function pruneDeleted(message) {
+  if (!game.user?.isGM || !message?.id || !getFlag(message)?.claim) return false;
+  if (!(message.id in readClaims())) return false;
+  await saveEntry(message.id, null);
+  return true;
+}
 /** Register the GM-only setting (world scope: only a GM can write it). */
 export function registerClaimSetting() {
   game.settings.register(ID, CLAIMS_KEY, { scope: "world", config: false, type: Object, default: {}, restricted: true });
@@ -87,7 +94,7 @@ export async function postWelcome(user, actor) {
 /** The claim card's body: the heroes still free with a Claim button each, and who has taken the others. */
 export function claimCardHtml(actors, claims = {}) {
   const row = (a) => { const c = claims[a.id], { line } = heroInfo(a);
-    return `<li><img src="${esc(a.img)}" alt=""><span><strong>${esc(a.name)}</strong>${line ? `<em>${esc(line)}</em>` : ""}</span>${c
+    return `<li><img src="${esc(a.img)}" alt=""><span><strong>${esc(a.name)}</strong>${line ? `<br><em>${esc(line)}</em>` : ""}</span> ${c
       ? `<span class="taken">${esc(L("Assign.ClaimedBy", { player: c.userName }))}</span>`
       : `<button type="button" data-ddt-claim="${esc(a.id)}" aria-label="${esc(L("Assign.ClaimHero", { actor: a.name }))}">${esc(L("Assign.Claim"))}</button>`}</li>`; };
   return `<div class="ddt-welcome ddt-claim"><style>${STYLE}</style><h3>${esc(L("Assign.ClaimTitle"))}</h3><p>${esc(L("Assign.ClaimIntro"))}</p><ul>${actors.map(row).join("")}</ul></div>`;
@@ -174,6 +181,7 @@ export async function onSocket(msg, senderId) {
 /** Wire the card buttons. Cheap test first: a message that is not ours is ignored. */
 export function registerWelcome() {
   Hooks.once("setup", () => { game.socket.on(CHANNEL, (msg, senderId) => onSocket(msg, senderId)); });
+  Hooks.on("deleteChatMessage", (message) => { pruneDeleted(message); });
   Hooks.on("renderChatMessageHTML", (message, html) => {
     const f = getFlag(message);
     if (!f?.welcome && !f?.claim) return;
