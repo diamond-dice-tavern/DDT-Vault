@@ -1,5 +1,7 @@
 # Diamond Dice Tavern Vault & DM Toolkit
 
+[![Downloads](https://img.shields.io/github/downloads/diamond-dice-tavern/DDT-Vault/total?label=downloads)](https://github.com/diamond-dice-tavern/DDT-Vault/releases) [![Latest version downloads](https://img.shields.io/github/downloads/diamond-dice-tavern/DDT-Vault/latest/total?label=latest%20version)](https://github.com/diamond-dice-tavern/DDT-Vault/releases/latest)
+
 Free animated token art for official D&D monsters and SRD vehicles, for Foundry VTT v14 and dnd5e.
 
 <p align="center">
