@@ -51,3 +51,13 @@ test("failure paths: another activity, no flag, no tokens, no scene change nothi
   assert.equal(updates.length, 0);
   assert.equal(typeof hooks["dnd5e.postUseActivity"], "function");
 });
+
+test("toggleUpdate on v14 removes the kept light with ForcedDeletion, not the deprecated -= key", () => {
+  class ForcedDeletion {}
+  globalThis.foundry = { data: { operators: { ForcedDeletion } } };
+  try {
+    const off = l.toggleUpdate({ light: {}, flags: { "ddt-vault": { lightBefore: { bright: 0, dim: 0 } } } }, LIGHT);
+    assert.ok(off["flags.ddt-vault.lightBefore"] instanceof ForcedDeletion);
+    assert.equal("flags.ddt-vault.-=lightBefore" in off, false);
+  } finally { delete globalThis.foundry; }
+});

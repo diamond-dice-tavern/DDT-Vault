@@ -15,7 +15,9 @@ export function lightOf(item, activity) {
 /** The update for one token: switch on (keeping what it had) or, when already on, restore. Pure. token: { light, flags }. */
 export function toggleUpdate(token, light) {
   const kept = token.flags?.[ID]?.[KEEP];
-  if (kept) return { light: kept, [`flags.${ID}.-=${KEEP}`]: null };
+  // v14 removes a key with the ForcedDeletion operator ("-=" keys are deprecated); older cores and tests use "-=".
+  const Del = globalThis.foundry?.data?.operators?.ForcedDeletion;
+  if (kept) return { light: kept, ...(Del ? { [`flags.${ID}.${KEEP}`]: new Del() } : { [`flags.${ID}.-=${KEEP}`]: null }) };
   const { bright, dim, color, animation } = light;
   const now = token.light ?? {};
   return { light: { ...now, bright, dim, color, ...(animation ? { animation } : {}), alpha: now.alpha || 0.25 },
