@@ -209,7 +209,7 @@ const validPatrol = (p) => isObj(p) && str(p.who) && str(p.id) && Number.isFinit
 const validPage = (p) => isObj(p) && typeof p.name === "string" && (typeof p.html === "string" || str(p.image)) && (p.caption == null || typeof p.caption === "string");
 
 /** An item's animated icon flag, when it has one: both paths are "@file:<name>" of the pack's own files. */
-const validIcon = (i, files) => { const ic = i.data?.flags?.[ID]?.icon; return ic === undefined || (isObj(ic) && [ic.animated, ic.still].every((v) => typeof v === "string" && v.startsWith("@file:") && v.slice(6) in files)); };
+const validIcon = (i, files) => { const ic = i.data?.flags?.[ID]?.icon; return ic === undefined || (isObj(ic) && [ic.animated, ic.still].every((v) => typeof v === "string" && v.startsWith("@file:") && Object.hasOwn(files, v.slice(6)))); };
 
 /** A pack bundle, checked against its catalog entry before anything is fetched or created. */
 export function validBundle(b, pack) {
@@ -226,7 +226,7 @@ export function validBundle(b, pack) {
   const pageNames = new Set(b.journal.flatMap((j) => (Array.isArray(j.pages) ? j.pages : []).map((p) => p?.name)));
   if (b.delivery != null && !validDelivery(b.delivery)) return false;
   if (b.guide != null && !validGuide(b.guide, { scenes: new Set(b.scenes.map((s) => s?.key)), journals: new Set(b.journal.map((j) => j.key)), actors: new Set(b.actors.map((a) => a.key)) })) return false;
-  return b.actors.every((a) => validRecipe(a) || validPcActor(a) || validArtOnly(a)) && b.scenes.every((s) => validScene(s, actorKeys, pageNames, b.files)) && b.scenes.every((s) => typeof s.name === "string" && typeof s.background === "string" && s.background in b.files
+  return b.actors.every((a) => validRecipe(a) || validPcActor(a) || validArtOnly(a)) && b.scenes.every((s) => validScene(s, actorKeys, pageNames, b.files)) && b.scenes.every((s) => typeof s.name === "string" && typeof s.background === "string" && Object.hasOwn(b.files, s.background)
     && Number.isFinite(s.width) && Number.isFinite(s.height)) && b.items.every((i) => isObj(i.data) && validIcon(i, b.files)) && b.journal.every((j) => Array.isArray(j.pages) && j.pages.every(validPage));
 }
 

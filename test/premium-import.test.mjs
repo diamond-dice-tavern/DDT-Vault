@@ -1651,3 +1651,14 @@ test("importPack keeps the icon flag, resolved to the pack's own files, beside t
   assert.deepEqual(s.flags["ddt-vault"].icon, { animated: "ddt-vault/packs/demo/gem-anim-0123456789.webp", still: "ddt-vault/packs/demo/gem-still-0123456789.webp" });
   assert.equal(s.flags["ddt-vault"].pack, "demo");
 });
+
+test("validBundle: @file references to inherited names (constructor, __proto__) are refused", () => {
+  for (const name of ["constructor", "__proto__", "toString"]) {
+    const bg = bundle(); bg.scenes[0].background = name;
+    assert.ok(!pi.validBundle(bg, pack), `scene background ${name}`);
+    const ic = bundle(); ic.items[0].data.flags = { "ddt-vault": { icon: { animated: "@file:map-a", still: `@file:${name}` } } };
+    assert.ok(!pi.validBundle(ic, pack), `icon still ${name}`);
+  }
+  const ok = bundle(); ok.items[0].data.flags = { "ddt-vault": { icon: { animated: "@file:map-a", still: "@file:gatekeeper-token" } } };
+  assert.ok(pi.validBundle(ok, pack));
+});
