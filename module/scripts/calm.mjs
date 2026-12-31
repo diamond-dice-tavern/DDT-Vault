@@ -72,7 +72,7 @@ async function apply(token) {
   const video = game.video.getVideoSource(token.texture);
   if (play) {
     if (token.mesh.texture !== token.texture) token.mesh.texture = token.texture;
-    if (video?.paused) game.video.play(video, { volume: 0 });
+    if (video?.paused) Promise.resolve(game.video.play(video, { volume: 0 })).catch(() => {}); // a quick hover-out pauses it again: that abort is harmless
     return;
   }
   video?.pause();
