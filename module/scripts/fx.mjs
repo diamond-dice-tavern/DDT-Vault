@@ -152,10 +152,14 @@ export async function ensureFx(items, { families, have, patron, sequencer, downl
   if (!sequencer) return null;
   const need = missingFamilies(keysOf(items), families, have, patron);
   if (!need.length) return null;
+  return { families: need.length, files: await downloadThenRefresh(need, download, refresh) };
+}
+/** Download each family, and register whatever arrived even when a later family fails (the error is rethrown after the refresh). Returns the files fetched. */
+export async function downloadThenRefresh(need, download, refresh) {
   let files = 0;
-  for (const c of need) files += await download(c);
-  await refresh();
-  return { families: need.length, files };
+  try { for (const c of need) files += await download(c); }
+  finally { await refresh(); }
+  return files;
 }
 
 /**
@@ -270,7 +274,7 @@ export async function playFx(activity, results, S = globalThis.Sequencer) {
   const from = src?.center, to = first?.center ?? first, gs = globalThis.canvas?.grid?.size;
   const squares = from && to && Number.isFinite(to.x) && gs ? Math.hypot(to.x - from.x, to.y - from.y) / gs : undefined;
   let steps = plan(flag, { targets, templates, known, durations: game.settings.get(ID, "fxReady")?.durations ?? {}, mode, squares });
-  if (!src) steps = steps.filter((s) => s.at !== "caster");
+  if (!src) steps = steps.filter((s) => s.role === "sound" || s.at !== "caster");
   if (!steps.length) return false;
   await run(steps, Seq, src);
   return true;
@@ -293,11 +297,20 @@ export async function downloadFamily(c, root, ops = {}) {
       const name = baseName(f.key);
       if (here.has(name)) continue;
       const blob = c.tier > 0 ? await o.premium({ files: { file: f.key } }, "file") : await o.free(`${artBase()}${f.key}`);
+      const bad = badBlob(blob, f);
+      if (bad) throw new Error(bad);
       await o.upload(name, blob, dir);
       n++;
     }
   } catch (e) { throw new Error(L("Toolkit.Fx.Error", { name: c.title, reason: e.message === "relink" ? L("Patron.ErrorRelink", { name: c.title }) : e.message === "tier" ? L("Patron.ErrorTier", { name: c.title }) : e.message }), { cause: e }); }
   return n;
+}
+/** Why a downloaded file must not be uploaded (empty, an error page, or not the size the manifest promises); null when it is fine. Pure. */
+export function badBlob(blob, f) {
+  if (!blob || !blob.size) return "empty download";
+  if (/^text\/html/i.test(blob.type ?? "")) return "not a media file";
+  if (f?.bytes > 0 && blob.size !== f.bytes) return `size ${blob.size} does not match ${f.bytes}`;
+  return null;
 }
 async function fetchFree(url) { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.blob(); }
 async function browseNames(dir) {
@@ -364,9 +377,11 @@ export async function loadFx() {
   if (families) return families;
   const read = async (url, opts) => { try { const r = await fetch(url, opts); return r.ok ? usable(await r.json()) : null; } catch { return null; } };
   const live = game.settings.get(ID, "live") !== false && !game.modules.get(ID)?.flags?.localArt;
-  families = (live ? await read(manifestUrl(), { cache: "no-cache", signal: AbortSignal.timeout(4000) }) : null)
-    ?? await read(foundry.utils.getRoute(`modules/${ID}/data/fx.json`), { cache: "no-cache" }) ?? [];
-  return families;
+  const got = (live ? await read(manifestUrl(), { cache: "no-cache", signal: AbortSignal.timeout(4000) }) : null)
+    ?? await read(foundry.utils.getRoute(`modules/${ID}/data/fx.json`), { cache: "no-cache" });
+  // Only a manifest that was read is remembered: after a failed fetch the next call tries again.
+  if (got?.length) families = got;
+  return got ?? [];
 }
 export const resetFx = () => { families = undefined; };
 
@@ -375,7 +390,7 @@ export async function refreshFx() {
   const list = await loadFx();
   have = new Map();
   for (const c of list) have.set(c.id, await browseNames(`${root()}/${c.id}`));
-  if (game.user.isGM) {
+  if (isFxWriter()) {
     const tree = entriesOf(list, have, root()), durations = durationsOf(list.filter((c) => tree[c.family]?.[c.colour]));
     const now = game.settings.get(ID, "fxReady");
     if (JSON.stringify(now?.tree ?? null) !== JSON.stringify(tree) || JSON.stringify(now?.durations ?? null) !== JSON.stringify(durations)) await game.settings.set(ID, "fxReady", { tree, durations });
@@ -384,6 +399,9 @@ export async function refreshFx() {
   return have;
 }
 
+/** Only the active GM stores the ready tree (two GMs online would race); isGM when Foundry reports no active GM. */
+export const isFxWriter = () => (game.users?.activeGM ? !!game.users.activeGM.isSelf : !!game.user?.isGM);
+
 /** Every item in the world, and on world actors, that carries an fx flag. */
 export const worldFxItems = () => [...game.items.contents, ...game.actors.contents.flatMap((a) => a.items.contents)].filter((i) => i.flags?.[ID]?.fx);
 
@@ -391,8 +409,12 @@ export const worldFxItems = () => [...game.items.contents, ...game.actors.conten
 export async function fxView(patron) {
   const list = await loadFx();
   if (!have.size && list.length) await refreshFx();
-  return { families: list, have, sequencer: !!globalThis.Sequencer?.Database, missing: missingFamilies(keysOf(worldFxItems()), list, have, patron).length };
+  return { families: list, have, sequencer: !!globalThis.Sequencer?.Database, missing: missingFamilies(worldFxKeys(), list, have, patron).length };
 }
+/** The keys the world's items name, scanned once and kept until an item or actor changes (the Toolkit re-renders often during an import). */
+let keyCache = null;
+export const worldFxKeys = () => (keyCache ??= keysOf(worldFxItems()));
+export const resetFxKeys = () => { keyCache = null; };
 
 /** After an import, or on the Toolkit button: fetch the effects the world's items name (GM only, needs Sequencer). Never throws. */
 export function autoToast(r, quiet) { if (r && !quiet) ui.notifications.info(L("Toolkit.Fx.AutoDone", r)); }
@@ -409,20 +431,17 @@ export async function autoFx(patron, { quiet = false } = {}) {
 export async function getFamily(id) {
   const c = (await loadFx()).find((x) => x.id === id);
   if (!c) return 0;
-  const n = await downloadFamily(c, root());
-  await refreshFx();
-  return n;
+  return downloadThenRefresh([c], (x) => downloadFamily(x, root()), refreshFx);
 }
 /** Every family the patron level allows and that is not complete yet. Returns the number of files fetched. */
 export async function getAllFx(patron) {
-  let n = 0;
-  for (const c of await loadFx()) if (free(c, patron) && stateOf(c, have.get(c.id)) !== "all") n += await downloadFamily(c, root());
-  await refreshFx();
-  return n;
+  const need = (await loadFx()).filter((c) => free(c, patron) && stateOf(c, have.get(c.id)) !== "all");
+  return downloadThenRefresh(need, (c) => downloadFamily(c, root()), refreshFx);
 }
 
 export function registerFx() {
   const early = () => { try { registerReady(); } catch (e) { console.warn(`${ID} | effects not registered`, e); } };
+  for (const h of ["createItem", "updateItem", "deleteItem", "createActor", "deleteActor"]) Hooks.on(h, resetFxKeys);
   Hooks.on("sequencerReady", early);
   // A client with no active scene may never get sequencerReady, but Sequencer's database exists by "ready".
   Hooks.on("ready", () => { if (globalThis.Sequencer?.Database) early(); });

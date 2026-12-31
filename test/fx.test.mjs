@@ -187,13 +187,13 @@ test("aaConflict: our flag plus Automated Animations still matching the item (on
 test("downloadFamily: skips files already in the folder, fetches the rest (free from the host, premium with the pass), uploads each", async () => {
   const f = fam("bolt-ember");
   const sent = [];
-  const ops = { have: async () => new Set([base(f.files[0])]), folder: async () => {}, free: async (url) => new Blob([url]), premium: async () => assert.fail("free family"), upload: async (name, blob, dir) => { sent.push([name, dir, blob.size > 0]); } };
+  const ops = { have: async () => new Set([base(f.files[0])]), folder: async () => {}, free: async (url) => new Blob(["x".repeat(f.files.find((x) => url.endsWith(x.key)).bytes)]), premium: async () => assert.fail("free family"), upload: async (name, blob, dir) => { sent.push([name, dir, blob.size > 0]); } };
   const n = await fx.downloadFamily(f, "ddt-vault/fx", ops);
   assert.equal(n, 2);
   assert.deepEqual(sent.map((s) => s[0]), [base(f.files[1]), base(f.files[2])]);
   assert.equal(sent[0][1], "ddt-vault/fx/bolt-ember");
   const p = fam("burst-silver"), keys = [];
-  const n2 = await fx.downloadFamily(p, "x", { have: async () => new Set(), folder: async () => {}, free: async () => assert.fail("premium"), premium: async (c, kind) => { keys.push(c.files[kind]); return new Blob(["a"]); }, upload: async () => {} });
+  const n2 = await fx.downloadFamily(p, "x", { have: async () => new Set(), folder: async () => {}, free: async () => assert.fail("premium"), premium: async (c, kind) => { keys.push(c.files[kind]); return new Blob(["x".repeat(p.files[0].bytes)]); }, upload: async () => {} });
   assert.equal(n2, 1);
   assert.deepEqual(keys, [p.files[0].key]);
 });
@@ -443,4 +443,76 @@ test("soundKey: distance variants win over a plain key Sequencer also reports (i
   assert.equal(soundKey("sound.bolt-ember", known, 11), "sound.bolt-ember-60ft");
   assert.equal(soundKey("sound.burst-azure", new Set(["sound.burst-azure"]), 3), "sound.burst-azure");
   assert.equal(soundKey("sound.none", new Set(), 3), null);
+});
+
+/* ---- pre-release review findings ---- */
+
+test("ensureFx: a family that fails still leaves the earlier ones registered (refresh runs, then the error is rethrown)", async () => {
+  const items = [{ flags: { "ddt-vault": { fx: { "*": { impact: "burst.ember", sound: "sound.whoosh-1" } } } } }];
+  const got = [];
+  const deps = { families: fam2, have: new Map(), patron: {}, sequencer: true, download: async (c) => { got.push(c.id); if (c.id === "sound-whoosh-1") throw new Error("boom"); return 1; }, refresh: async () => { got.push("refresh"); } };
+  await assert.rejects(fx.ensureFx(items, deps), /boom/);
+  assert.deepEqual(got, ["burst-ember", "sound-whoosh-1", "refresh"]);
+});
+
+test("loadFx: a failed fetch is not remembered; the next call asks again, and a read manifest is kept", async () => {
+  const oldFetch = globalThis.fetch;
+  let calls = 0, ok = false;
+  globalThis.fetch = async () => { calls++; if (!ok) throw new Error("offline"); return { ok: true, json: async () => fixture }; };
+  try {
+    fx.resetFx();
+    assert.deepEqual(await fx.loadFx(), []);
+    const first = calls;
+    ok = true;
+    assert.equal((await fx.loadFx()).length, 5, "retried after the failure");
+    const n = calls;
+    await fx.loadFx();
+    assert.equal(calls, n, "a read manifest is cached");
+    assert.ok(first >= 1);
+  } finally { globalThis.fetch = oldFetch; fx.resetFx(); }
+});
+
+test("playFx: a cast from the sheet (no token) still plays the sound, and drops only the caster visuals", async () => {
+  const item = { flags: { "ddt-vault": { fx: { a1: { cast: "disk.azure", sound: "sound.whoosh-1" } } } } };
+  const s = fakeSequencer(new Set(["disk.azure", "sound.whoosh-1"]));
+  assert.equal(await fx.playFx({ id: "a1", item, actor: { getActiveTokens: () => [] } }, { templates: [] }, s.Sequencer), true);
+  assert.deepEqual(s.log, ["sound"]);
+});
+
+test("downloadFamily: an empty file, an error page or a wrong size is rejected and never uploaded", async () => {
+  const f = fam("bolt-ember");
+  const run = (blob) => fx.downloadFamily(f, "x", { have: async () => new Set(), folder: async () => {}, free: async () => blob, upload: async () => assert.fail("no upload") });
+  await assert.rejects(run(new Blob([])), /Bolt|bolt/i);
+  await assert.rejects(run(new Blob(["<html>"], { type: "text/html" })), /not a media file/);
+  await assert.rejects(run(new Blob(["short"])), /does not match/);
+  assert.equal(fx.badBlob(new Blob(["x".repeat(f.files[0].bytes)]), f.files[0]), null);
+});
+
+test("isFxWriter: the active GM stores the ready tree; isGM when Foundry reports no active GM", () => {
+  const u = game.user;
+  try {
+    game.users = { activeGM: { isSelf: false } };
+    assert.equal(fx.isFxWriter(), false);
+    game.users = { activeGM: { isSelf: true } };
+    assert.equal(fx.isFxWriter(), true);
+    game.users = {};
+    assert.equal(fx.isFxWriter(), true);
+    game.user = { ...u, isGM: false };
+    assert.equal(fx.isFxWriter(), false);
+  } finally { game.user = u; delete game.users; }
+});
+
+test("worldFxKeys: scanned once until an item or actor changes", () => {
+  let scans = 0;
+  const item = { flags: { "ddt-vault": { fx: { "*": { impact: "burst.ember" } } } } };
+  game.items = { get contents() { scans++; return [item]; } };
+  game.actors = { contents: [] };
+  fx.registerFx();
+  fx.resetFxKeys();
+  assert.ok(fx.worldFxKeys().has("burst.ember"));
+  fx.worldFxKeys(); fx.worldFxKeys();
+  assert.equal(scans, 1);
+  hooks.updateItem();
+  fx.worldFxKeys();
+  assert.equal(scans, 2);
 });

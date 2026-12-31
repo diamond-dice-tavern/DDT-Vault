@@ -176,7 +176,7 @@
     "Settings": {
       "Fx": {
         "Name": "Spell effects",
-        "Hint": "Play Diamond Dice Tavern effects (rune disks, bolts, bursts, sounds) for the powers you use, on items that have them. Needs the Sequencer module. Without sound still shows the effects; other players hear the sound when you play it.",
+        "Hint": "Play Diamond Dice Tavern effects (rune disks, bolts, bursts, sounds) for the powers you use, on items that have them. Needs the Sequencer module. 'Without sound' still shows the effects; other players hear the sound when you play it.",
         "On": "On",
         "Silent": "Without sound",
         "Off": "Off"
