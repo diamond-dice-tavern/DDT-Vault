@@ -10,7 +10,7 @@ const fmt = (k, d = {}) => Object.entries(d).reduce((t, [a, b]) => t.replace(`{$
 // A small in-memory world: documents with flags, embedded collections, a file picker and one SRD compendium.
 let seq = 0;
 const setAt = (o, path, v) => { const ks = path.split("."), last = ks.pop(); ks.reduce((x, k) => (x[k] ??= {}), o)[last] = v; };
-const EMBED = { Item: "items", Wall: "walls", AmbientLight: "lights", Region: "regions", Token: "tokens", Level: "levels", JournalEntryPage: "pages", Note: "notes", Tile: "tiles" };
+const EMBED = { Item: "items", Wall: "walls", AmbientLight: "lights", Region: "regions", Token: "tokens", Level: "levels", JournalEntryPage: "pages", Note: "notes", Tile: "tiles", Drawing: "drawings" };
 function collection(world, name, extra = {}) {
   const docs = world[name] = [];
   return class Doc {
@@ -801,4 +801,155 @@ test("tiles: unknownFields knows the tile fields and flags a stray one", () => {
   assert.deepEqual(pi.unknownFields(tileBundle()), []);
   const b = tileBundle(); b.scenes[0].tiles[0].colour = "red"; b.scenes[0].tiles[0].occlusion = { modes: [1], radius: 3 };
   assert.deepEqual(pi.unknownFields(b), ["scenes[0].tiles[0].colour", "scenes[0].tiles[0].occlusion.radius"]);
+});
+
+// ---- Scene regions and drawings ----
+const rect = (o = {}) => ({ type: "rectangle", x: 100, y: 200, width: 300, height: 400, anchorX: 0, anchorY: 0, rotation: 0, ...o });
+const regionBundle = () => {
+  const b = bundle();
+  b.scenes[0].regions = [
+    { name: "Thicket", color: "#2f6a2a", visibility: 0, shapes: [{ type: "polygon", points: [0, 0, 100, 0, 100, 100] }, rect({ hole: true })],
+      behaviors: [{ name: "Difficult terrain", type: "modifyMovementCost", system: { difficulties: { walk: 2, fly: 1, swim: 1, burrow: 1 } } }] },
+    { name: "Cave", shapes: [{ type: "circle", x: 10, y: 20, radius: 30 }, { type: "ellipse", x: 1, y: 2, radiusX: 3, radiusY: 4 }], behaviors: [{ type: "adjustDarknessLevel", system: { mode: 0, modifier: 0.9 } }] },
+    { name: "Marker", shapes: [rect()], behaviors: [] },
+  ];
+  return b;
+};
+const regionOf = (name) => world.scenes[0].regions.find((r) => r.name === name);
+
+test("regions: shapes are shifted by the scene padding, behaviors and fields carried, the pack flag set", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(regionBundle()) });
+  const th = regionOf("Thicket"), cave = regionOf("Cave"), mark = regionOf("Marker");
+  assert.deepEqual(th.shapes[0].points, [50, 25, 150, 25, 150, 125]);
+  assert.equal(th.shapes[1].x, 150); assert.equal(th.shapes[1].y, 225); assert.equal(th.shapes[1].hole, true);
+  assert.deepEqual([cave.shapes[0].x, cave.shapes[0].y, cave.shapes[1].x, cave.shapes[1].y], [60, 45, 51, 27]);
+  assert.equal(th.color, "#2f6a2a");
+  assert.deepEqual(th.behaviors.map((x) => [x.type, x.system.difficulties.walk]), [["modifyMovementCost", 2]]);
+  assert.deepEqual(cave.behaviors[0].system, { mode: 0, modifier: 0.9 });
+  assert.equal(mark.behaviors.length, 0);
+  assert.equal(th.flags["ddt-vault"].pack, "demo");
+});
+
+test("regions: importing again replaces the pack's regions (none doubled, wake regions kept once), the GM's own region stays", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(regionBundle()) });
+  const scene = world.scenes[0], wake = scene.regions.filter((r) => r.name.startsWith("Wake:")).length;
+  await scene.createEmbeddedDocuments("Region", [{ name: "GM's own", shapes: [], flags: {} }]);
+  await pi.importPack(pack, { fetcher: fetcherFor(regionBundle()) });
+  assert.equal(scene.regions.length, 3 + wake + 1);
+  const b = regionBundle(); delete b.scenes[0].regions;
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  assert.equal(scene.regions.length, wake + 1, "dropped from the bundle: deleted; the GM's own stays");
+});
+
+test("regions: the safe behaviors validate, anything that runs code or points elsewhere is refused", () => {
+  const withB = (behaviors) => { const b = regionBundle(); b.scenes[0].regions[2].behaviors = behaviors; return pi.validBundle(b, pack); };
+  assert.ok(pi.validBundle(regionBundle(), pack));
+  assert.ok(withB([{ type: "suppressWeather", system: {} }, { type: "pauseGame", system: { once: true } }, { type: "changeLevel", system: {} }]));
+  assert.ok(!withB([{ type: "executeScript", system: { source: "game.user.delete()" } }]));
+  assert.ok(!withB([{ type: "executeMacro", system: { uuid: "Macro.x" } }]));
+  assert.ok(!withB([{ type: "teleportToken", system: { destination: "Scene.a.Region.b" } }]));
+  assert.ok(!withB([{ type: "toggleBehavior" }]));
+  assert.ok(!withB([{ type: "modifyMovementCost", system: { difficulties: { walk: 99 } } }]));
+  assert.ok(!withB([{ type: "modifyMovementCost", system: { difficulties: { walk: "2" } } }]));
+  assert.ok(!withB([{ type: "adjustDarknessLevel", system: { mode: 7, modifier: 0.5 } }]));
+  assert.ok(!withB([{ type: "adjustDarknessLevel", system: { mode: 0, modifier: 3 } }]));
+  assert.ok(!withB([{ type: "pauseGame", system: { once: "yes" } }]));
+  assert.ok(!withB("x")); assert.ok(!withB([null])); assert.ok(!withB([{ type: 5 }]));
+});
+
+test("regions: validBundle refuses bad names, colors, visibility, levels and shapes", () => {
+  const bad = (edit) => { const b = regionBundle(); edit(b.scenes[0].regions[0], b); return pi.validBundle(b, pack); };
+  assert.ok(!bad((r) => { r.name = ""; })); assert.ok(!bad((r) => { r.name = 5; }));
+  assert.ok(!bad((r) => { r.color = "red"; })); assert.ok(!bad((r) => { r.visibility = 9; }));
+  assert.ok(!bad((r) => { r.levels = "x"; })); assert.ok(!bad((r) => { r.levels = ["a b"]; }));
+  assert.ok(!bad((r) => { r.shapes = []; })); assert.ok(!bad((r) => { r.shapes = [{ type: "cone" }]; }));
+  assert.ok(!bad((r) => { r.shapes = [{ type: "polygon", points: [0, 0, 1, 1] }]; }), "needs three points");
+  assert.ok(!bad((r) => { r.shapes = [{ type: "polygon", points: [0, 0, 1, 1, 2] }]; }));
+  assert.ok(!bad((r) => { r.shapes = [{ type: "polygon", points: [0, 0, 1, 1, "2", 3] }]; }));
+  assert.ok(!bad((r) => { r.shapes = [rect({ width: -1 })]; })); assert.ok(!bad((r) => { r.shapes = [rect({ x: 1e9 })]; }));
+  assert.ok(!bad((r) => { r.shapes = [{ type: "circle", x: 0, y: 0, radius: -3 }]; })); assert.ok(!bad((r) => { r.shapes = [rect({ hole: "y" })]; }));
+  assert.ok(!bad((_r, b) => { b.scenes[0].regions = "x"; })); assert.ok(!bad((_r, b) => { b.scenes[0].regions = [null]; }));
+});
+
+test("regions: a level the scene does not have is dropped, and a changeLevel with fewer than two real levels is not made", async () => {
+  reset();
+  const b = regionBundle();
+  b.scenes[0].regions[2].levels = ["defaultLevel0000", "ddtBridge0000000"];
+  b.scenes[0].regions[2].behaviors = [{ type: "changeLevel", system: {} }, { type: "suppressWeather", system: {} }];
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  const m = regionOf("Marker");
+  assert.deepEqual(m.levels, ["defaultLevel0000"]);
+  assert.deepEqual(m.behaviors.map((x) => x.type), ["suppressWeather"]);
+});
+
+test("regions: unknownFields knows region fields and flags a stray one", () => {
+  assert.deepEqual(pi.unknownFields(regionBundle()), []);
+  const b = regionBundle(); b.scenes[0].regions[0].script = "x"; b.scenes[0].regions[0].shapes[0].bevel = 1; b.scenes[0].regions[0].behaviors[0].cost = 2;
+  assert.deepEqual(pi.unknownFields(b), ["scenes[0].regions[0].script", "scenes[0].regions[0].shapes[0].bevel", "scenes[0].regions[0].behaviors[0].cost"]);
+});
+
+const drawingBundle = () => {
+  const b = bundle();
+  b.scenes[0].drawings = [
+    { text: "Phandalin", shape: { type: "r", width: 400, height: 100 }, x: 200, y: 300, rotation: 0, fontSize: 80, textColor: "#f4ecd8", textAlpha: 1, strokeWidth: 0, strokeAlpha: 0, fillType: 0, fillAlpha: 0, locked: true, hidden: false, flags: { other: { x: 1 } } },
+    { text: "Secret door?", shape: { type: "e", width: 100, height: 60 }, x: 10, y: 20, hidden: true, strokeWidth: 4, strokeColor: "#ff0000" },
+    { shape: { type: "p", width: 100, height: 100, points: [0, 0, 100, 0, 100, 100] }, x: 0, y: 0, fillType: 1, fillColor: "#112233", fillAlpha: 0.4 },
+  ];
+  return b;
+};
+
+test("drawings: labels are created shifted by the scene padding, hidden ones GM-only, the pack flag set and foreign flags not copied", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(drawingBundle()) });
+  const d = world.scenes[0].drawings;
+  assert.equal(d.length, 3);
+  assert.deepEqual([d[0].text, d[0].x, d[0].y, d[0].fontSize, d[0].textColor, d[0].locked, d[0].hidden, d[0].shape.type], ["Phandalin", 250, 325, 80, "#f4ecd8", true, false, "r"]);
+  assert.equal(d[1].hidden, true); assert.equal(d[1].strokeColor, "#ff0000");
+  assert.deepEqual(d[2].shape.points, [0, 0, 100, 0, 100, 100]); assert.equal(d[2].fillColor, "#112233");
+  assert.equal(d[0].flags["ddt-vault"].pack, "demo"); assert.equal(d[0].flags.other, undefined);
+});
+
+test("drawings: a gmOnly drawing is created hidden", async () => {
+  reset();
+  const b = drawingBundle(); delete b.scenes[0].drawings[1].hidden; b.scenes[0].drawings[1].gmOnly = true;
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  assert.equal(world.scenes[0].drawings[1].hidden, true);
+});
+
+test("drawings: importing again replaces the pack's drawings, the GM's own stay", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(drawingBundle()) });
+  const scene = world.scenes[0];
+  scene.drawings[0].x = 9999;
+  await scene.createEmbeddedDocuments("Drawing", [{ x: 1, y: 1, text: "mine", flags: {} }]);
+  await pi.importPack(pack, { fetcher: fetcherFor(drawingBundle()) });
+  assert.equal(scene.drawings.length, 4);
+  assert.ok(!scene.drawings.some((d) => d.x === 9999));
+  const b = drawingBundle(); delete b.scenes[0].drawings;
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  assert.equal(scene.drawings.length, 1);
+});
+
+test("drawings: validBundle refuses bad shapes, numbers, colors and text", () => {
+  const bad = (edit) => { const b = drawingBundle(); edit(b.scenes[0].drawings[0], b); return pi.validBundle(b, pack); };
+  assert.ok(pi.validBundle(drawingBundle(), pack));
+  assert.ok(!bad((d) => { d.shape = { type: "x" }; })); assert.ok(!bad((d) => { d.shape = null; }));
+  assert.ok(!bad((d) => { d.shape = { type: "r", width: -1, height: 5 }; })); assert.ok(!bad((d) => { d.shape = { type: "c", radius: 0 }; }));
+  assert.ok(!bad((d) => { d.shape = { type: "p", points: [0, 0, 1, 1, 2] }; }));
+  assert.ok(!bad((d) => { d.x = "1"; })); assert.ok(!bad((d) => { d.y = 1e9; }));
+  assert.ok(!bad((d) => { d.fontSize = 4; })); assert.ok(!bad((d) => { d.fontSize = 12.5; }));
+  assert.ok(!bad((d) => { d.textColor = "white"; })); assert.ok(!bad((d) => { d.textAlpha = 2; }));
+  assert.ok(!bad((d) => { d.fillType = 9; })); assert.ok(!bad((d) => { d.strokeWidth = -1; }));
+  assert.ok(!bad((d) => { d.text = 5; })); assert.ok(!bad((d) => { d.text = "x".repeat(2000); }));
+  assert.ok(!bad((d) => { d.hidden = "no"; })); assert.ok(!bad((d) => { d.locked = 1; }));
+  assert.ok(!bad((d) => { d.textAlpha = 0; d.strokeWidth = 0; d.fillType = 0; }), "nothing visible: Foundry would refuse it");
+  assert.ok(!bad((_d, b) => { b.scenes[0].drawings = "x"; })); assert.ok(!bad((_d, b) => { b.scenes[0].drawings = [null]; }));
+});
+
+test("drawings: unknownFields flags a stray field but not the foreign flags", () => {
+  assert.deepEqual(pi.unknownFields(drawingBundle()), []);
+  const b = drawingBundle(); b.scenes[0].drawings[0].texture = "x"; b.scenes[0].drawings[0].shape.bevel = 1;
+  assert.deepEqual(pi.unknownFields(b), ["scenes[0].drawings[0].texture", "scenes[0].drawings[0].shape.bevel"]);
 });
