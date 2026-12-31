@@ -331,7 +331,15 @@ export function applyItemEdits(data, edits, slug) {
 }
 
 /** The flags of an item after an edit's flags: the module's own flag keeps its other keys, fx and the AA opt-out are replaced (a copy). */
-const itemFlagUpdate = (have, f, slug) => structuredClone(Object.fromEntries(Object.entries(f).map(([m, v]) => [m, m === ID ? { ...(have?.[m] ?? {}), ...v, ...(v.fx !== undefined && slug ? { fxFromPack: slug } : {}) } : v])));
+const itemFlagUpdate = (have, f, slug) => structuredClone(Object.fromEntries(Object.entries(f).map(([m, v]) => [m, m === ID ? { ...(have?.[m] ?? {}), ...v, ...(v.fx !== undefined && slug ? { fxFromPack: slug, fxPackHash: fxHash(v.fx) } : {}) } : v])));
+
+/** A stable hash of an fx object (keys sorted, so key order never matters): tells a pack-written flag from one the GM edited since. */
+export function fxHash(fx) {
+  const canon = (v) => Array.isArray(v) ? `[${v.map(canon)}]` : v && typeof v === "object" ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canon(v[k])}`)}}` : JSON.stringify(v) ?? "null";
+  let h = 0x811c9dc5;
+  for (const c of canon(fx)) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0;
+  return h.toString(16);
+}
 
 /** Whole embedded items removed by name from actor data (a copy, never a compendium document). Names it does not have are skipped. Returns the data. */
 export function applyDropItems(data, names) {
@@ -485,19 +493,31 @@ async function dressTheirs(actor, r, ctx, packSlug, key) {
 /**
  * Only the flags of an item edit (our fx flag, the AA opt-out) go onto the GM's own actor's matching items; nothing else of
  * the item changes. An item whose fx flag the GM set themselves (no flags["ddt-vault"].fxFromPack) is left alone; one with
- * none, or whose fx a pack wrote (fxFromPack names the pack), gets the recipe's. The fx object is replaced wholesale ("=="
- * key), so steps the recipe dropped do not linger.
+ * none, or whose fx a pack wrote and the GM has not changed since (fxFromPack names the pack, fxPackHash is the hash of what it
+ * wrote; a flag with no hash predates it and counts as unchanged), gets the recipe's. A hand-edited pack fx flag is left
+ * alone and logged once. The fx object is replaced wholesale (a ForcedReplacement operator; the legacy "==" key only where
+ * the core has no operator), so steps the recipe dropped do not linger.
+ *
+ * Note: an AA-opt-out-only edit (flags.autoanimations with no ddt-vault fx) overwrites flags.autoanimations on every item
+ * of that name whose fx the GM did not set, so a GM's own Automated Animations setup on such an item is replaced.
  */
 async function dressItemFlags(actor, edits, slug) {
-  const ups = [];
+  const ups = [], warned = new Set();
+  const FR = globalThis.foundry?.data?.operators?.ForcedReplacement;
   for (const e of edits.filter((x) => x.flags != null && validItemFlags(x.flags)))
     for (const it of actor.items.filter((x) => x.name === e.name)) {
       const cur = it.flags?.[ID];
-      if (cur?.fx !== undefined && !cur.fxFromPack) continue;
+      if (cur?.fx !== undefined && (!cur.fxFromPack || (cur.fxPackHash !== undefined && cur.fxPackHash !== fxHash(cur.fx)))) {
+        if (!warned.has(it.name)) { warned.add(it.name); console.info(`${ID} | ${it.name}: fx flag was edited by hand, left as it is`); }
+        continue;
+      }
       const u = { _id: it.id };
       for (const [m, v] of Object.entries(structuredClone(e.flags))) {
         if (m !== ID) { u[`flags.${m}`] = v; continue; }
-        if (v.fx !== undefined) { u[`flags.${ID}.==fx`] = v.fx; if (slug) u[`flags.${ID}.fxFromPack`] = slug; }
+        if (v.fx !== undefined) {
+          if (FR?.create) u[`flags.${ID}.fx`] = FR.create(v.fx); else u[`flags.${ID}.==fx`] = v.fx;
+          if (slug) { u[`flags.${ID}.fxFromPack`] = slug; u[`flags.${ID}.fxPackHash`] = fxHash(v.fx); }
+        }
       }
       ups.push(u);
     }

@@ -59,5 +59,6 @@ export function registerChannelSetting({ version = globalThis.game?.modules?.get
     scope: "world", config: channelVisible({ version, search }), restricted: true, type: String, default: "release",
     choices: { release: "DDTVAULT.Settings.Channel.Release", alpha: "DDTVAULT.Settings.Channel.Alpha" },
     requiresReload: true,
+    onChange: () => resetLiveKeys(),
   });
 }

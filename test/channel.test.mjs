@@ -46,6 +46,15 @@ test("the setting is listed only on an alpha build or with ?ddt-alpha", () => {
   assert.equal(registered.contentChannel.config, true);
 });
 
+test("changing the content channel forgets the live keys", () => {
+  c.registerChannelSetting({ version: "0.14.0-alpha.2", search: "" });
+  c.resetLiveKeys(); c.noteLiveKeys({ liveKeys: ["fx.abc.json"] });
+  channel = "alpha";
+  assert.equal(c.prefixFor("alpha", "fx.abc.json"), "");
+  registered.contentChannel.onChange("release");
+  assert.equal(c.prefixFor("alpha", "fx.abc.json"), "alpha/");
+});
+
 test("patron lists and files follow the channel; release URLs are unchanged", async () => {
   const urls = [];
   const fetcher = async (u) => { urls.push(u); return res(200, { packs: [], creatures: [], tiers: [] }); };

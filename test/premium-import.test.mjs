@@ -10,9 +10,10 @@ const fmt = (k, d = {}) => Object.entries(d).reduce((t, [a, b]) => t.replace(`{$
 // A small in-memory world: documents with flags, embedded collections, a file picker and one SRD compendium.
 let seq = 0;
 const isO = (v) => v && typeof v === "object" && !Array.isArray(v);
-// Like Foundry's update: objects merge into what is there; a "==key" replaces that key wholesale.
+// Like Foundry's update: objects merge into what is there; a ForcedReplacement operator replaces that key wholesale (the legacy "==key" is not modelled).
+const FR = { create: (value) => ({ __forced: value }) };
 const setAt = (o, path, v) => { const ks = path.split("."), last = ks.pop(), host = ks.reduce((x, k) => (x[k] ??= {}), o);
-  if (last.startsWith("==")) host[last.slice(2)] = v; else if (isO(v) && isO(host[last]) && ks[0] !== undefined) host[last] = { ...host[last], ...v }; else host[last] = v; };
+  if (isO(v) && "__forced" in v) host[last] = v.__forced; else if (isO(v) && isO(host[last]) && ks[0] !== undefined) host[last] = { ...host[last], ...v }; else host[last] = v; };
 const EMBED = { Item: "items", Wall: "walls", AmbientLight: "lights", Region: "regions", Token: "tokens", Level: "levels", JournalEntryPage: "pages", Note: "notes", Tile: "tiles", Drawing: "drawings" };
 function collection(world, name, extra = {}) {
   const docs = world[name] = [];
@@ -51,7 +52,7 @@ globalThis.Item = collection(world, "items");
 globalThis.Scene = collection(world, "scenes", { dimensions: { sceneX: 50, sceneY: 25 } });
 globalThis.JournalEntry = collection(world, "journal");
 globalThis.Folder = collection(world, "folders");
-globalThis.foundry = { utils: { getRoute: (p) => `/${p}` }, data: { operators: {} }, applications: { instances: new Map(), api: { ApplicationV2: class {} }, apps: { FilePicker: { implementation: {
+globalThis.foundry = { utils: { getRoute: (p) => `/${p}` }, data: { operators: { ForcedReplacement: FR } }, applications: { instances: new Map(), api: { ApplicationV2: class {} }, apps: { FilePicker: { implementation: {
   browse: async (_s, dir) => ({ files: uploads.filter((u) => u.dir === dir).map((u) => `${dir}/${u.name}`) }),
   upload: async (_s, dir, file) => { uploads.push({ dir, name: file.name }); return { path: `${dir}/${file.name}` }; },
   createDirectory: async (_s, d) => { if (dirs.has(d)) throw new Error("EEXIST"); dirs.add(d); },
@@ -1800,6 +1801,29 @@ test("itemEdits flags: a pack-written fx flag is marked with the pack and replac
     b.actors.at(-1).overrides.itemEdits = [{ ...BREATH_EDIT, flags: { ...BREATH_EDIT.flags, "ddt-vault": { fx: { a1: { cast: "cone.poison" } } } } }];
     await pi.applyPackArt(gPack, "wyrm", { fetcher: fetcherFor(b) });
     assert.deepEqual(mine.items[0].flags["ddt-vault"].fx, { a1: { cast: "cone.poison" } }, "no stale '*' step left");
+  } finally { SRD.pop(); }
+});
+
+test("itemEdits flags: a GM's hand edit of a pack-written fx flag survives a later Apply Art; an untouched one is still replaced", async () => {
+  reset(); SRD.push(DRAGON);
+  try {
+    const b = gBundle();
+    b.actors.push({ key: "wyrm", srd: "Young Green Dragon", overrides: { name: "Venomfang", img: "@file:gatekeeper-token", itemEdits: [BREATH_EDIT] } });
+    const f = fetcherFor(b);
+    await pi.importPack(gPack, { fetcher: f });
+    const mine = await Actor.create({ ...own("Venomfang", 189), items: [{ name: "Poison Breath", type: "feat" }] });
+    dropOthers(mine);
+    await pi.applyPackArt(gPack, "wyrm", { fetcher: f });
+    assert.equal(typeof mine.items[0].flags["ddt-vault"].fxPackHash, "string");
+    const NEW = [{ ...BREATH_EDIT, flags: { ...BREATH_EDIT.flags, "ddt-vault": { fx: { a1: { cast: "cone.poison" } } } } }];
+    b.actors.at(-1).overrides.itemEdits = NEW;
+    await pi.applyPackArt(gPack, "wyrm", { fetcher: fetcherFor(b) });
+    assert.deepEqual(mine.items[0].flags["ddt-vault"].fx, { a1: { cast: "cone.poison" } }, "unedited: replaced");
+    const EDITED = { a1: { cast: "cone.gm-tweak" } };
+    mine.items[0].flags["ddt-vault"].fx = EDITED;
+    b.actors.at(-1).overrides.itemEdits = [BREATH_EDIT];
+    await pi.applyPackArt(gPack, "wyrm", { fetcher: fetcherFor(b) });
+    assert.deepEqual(mine.items[0].flags["ddt-vault"].fx, EDITED, "edited: left alone");
   } finally { SRD.pop(); }
 });
 
