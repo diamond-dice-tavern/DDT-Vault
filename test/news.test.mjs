@@ -75,3 +75,8 @@ test("loadNews: silent on every failure, and sends nothing identifying", async (
 test("every news string exists in en.json", () => {
   for (const k of ["Title", "Seen", "OptNews", "OptNewsHint", "OptPatreon", "OptPatreonHint"]) assert.ok(get(lang, `DDTVAULT.News.${k}`) ?? get(lang, `DDTVAULT.Settings.News.${k}`), k);
 });
+
+test("the news file is read from the bucket host, which sends the CORS header (the site's copy does not)", () => {
+  assert.equal(news.NEWS_URL, "https://vault.woodlandwilds.com/news.json");
+  assert.ok(news.safeUrl(news.NEWS_URL));
+});

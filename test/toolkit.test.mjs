@@ -198,3 +198,89 @@ test("SRD monster art card: GM only, shown when given, buttons go to the art ord
   assert.deepEqual(tk.target("tk-art-undo"), { artUndo: true });
   assert.deepEqual(tk.target("tk-art-config"), { artConfig: true });
 });
+
+const LIST = () => [
+  P("dawnkeeper", { name: "Dawnkeeper", category: "starter", description: "A priory at night.", sizeMB: 21.7, order: 1, released: "2026-12-20" }),
+  P("lmop", { name: "Lost Mine of Phandelver", category: "official", description: "The classic.", sizeMB: 300, order: 2, released: "2026-12-01", notice: "Unofficial Fan Content permitted under the Fan Content Policy." }),
+  P("zed", { name: "Zed Crypt", category: "premium", description: "Paid pack.", sizeMB: 50, order: 3, released: "2026-12-28" }),
+];
+
+test("adventure view: search matches title, description and category, instantly and case-blind", () => {
+  const ids = (v) => tk.advView(LIST(), [], v).map((p) => p.slug);
+  assert.deepEqual(ids({ text: "LOST" }), ["lmop"]);
+  assert.deepEqual(ids({ text: "priory" }), ["dawnkeeper"]);
+  assert.deepEqual(ids({ text: "official" }), ["lmop"]);
+  assert.deepEqual(ids({ text: "  " }).length, 3);
+  assert.deepEqual(ids({ text: "nothing like this" }), []);
+});
+
+test("adventure view: chips All, Starter, Official, Premium, Imported", () => {
+  const ids = (v, folders = []) => tk.advView(LIST(), folders, v).map((p) => p.slug);
+  assert.equal(ids({ chip: "all" }).length, 3);
+  assert.deepEqual(ids({ chip: "starter" }), ["dawnkeeper"]);
+  assert.deepEqual(ids({ chip: "official" }), ["lmop"]);
+  assert.deepEqual(ids({ chip: "premium" }), ["zed"]);
+  assert.deepEqual(ids({ chip: "imported" }), [], "nothing imported yet");
+  assert.deepEqual(ids({ chip: "imported" }, F("lmop", "r2")), ["lmop"]);
+  assert.equal(ids({ chip: "bogus" }).length, 3, "an unknown chip falls back to All");
+});
+
+test("adventure view: sort Recommended (order), Name, Newest, Size; never mutates the list", () => {
+  const list = LIST();
+  const ids = (sort) => tk.advView(list, [], { sort }).map((p) => p.slug);
+  assert.deepEqual(ids("recommended"), ["dawnkeeper", "lmop", "zed"]);
+  assert.deepEqual(ids("name"), ["dawnkeeper", "lmop", "zed"]);
+  assert.deepEqual(ids("newest"), ["dawnkeeper", "zed", "lmop"].sort((a, b) => list.find((p) => p.slug === b).released.localeCompare(list.find((p) => p.slug === a).released)));
+  assert.deepEqual(ids("size"), ["lmop", "zed", "dawnkeeper"], "largest first");
+  assert.deepEqual(ids("nonsense"), ["dawnkeeper", "lmop", "zed"]);
+  assert.deepEqual(list.map((p) => p.slug), ["dawnkeeper", "lmop", "zed"]);
+});
+
+test("adventuresSection: toolbar, count, chips with pressed state, sort select", () => {
+  const html = tk.adventuresSection({ packs: LIST(), folders: [], view: { text: "lost", chip: "official", sort: "name" } });
+  assert.match(html, /<input type="search"[^>]*data-adv="text"[^>]*value="lost"/);
+  assert.match(html, /data-adv-chip="official" aria-pressed="true"/);
+  assert.match(html, /data-adv-chip="all" aria-pressed="false"/);
+  assert.match(html, /<select[^>]*data-adv="sort"/);
+  assert.match(html, /<option value="name" selected>/);
+  assert.match(html, /1 of 3/);
+  assert.doesNotMatch(html, /Dawnkeeper/);
+  const all = tk.adventuresSection({ packs: LIST(), folders: [] });
+  assert.match(all, /3 of 3/);
+  assert.equal([...all.matchAll(/class="ddt-vault-tk-adv"/g)].length, 3);
+});
+
+test("adventuresSection: empty state with no match, with a way to clear; the search value is escaped", () => {
+  const html = tk.adventuresSection({ packs: LIST(), folders: [], view: { text: "<b>zzz" } });
+  assert.match(html, /0 of 3/);
+  assert.match(html, /No adventures match/);
+  assert.match(html, /data-action="tk-adv-clear"/);
+  assert.doesNotMatch(html, /<b>zzz/);
+  assert.match(html, /&lt;b&gt;zzz/);
+  assert.doesNotMatch(html, /ddt-vault-tk-adv"/);
+});
+
+test("adventuresSection: the Fan Content notice is its own small muted line, not part of the description", () => {
+  const html = tk.adventuresSection({ packs: LIST(), folders: [] });
+  assert.match(html, /<p class="ddt-vault-tk-desc">The classic\.<\/p>\s*<p class="ddt-vault-tk-notice">Unofficial Fan Content permitted under the Fan Content Policy\.<\/p>/);
+  assert.match(tk.TOOLKIT_STYLE, /\.ddt-vault-tk-notice\s*\{[^}]*font-size:\s*11px/);
+});
+
+test("old module warning is phrased around the retired module and the duplicate scenes", () => {
+  assert.equal(lang.DDTVAULT.Toolkit.Adventures.LmopNote, "The separate Lost Mine of Phandelver module (DDT-LMoP, retired) is active in this world: importing the Vault pack too would duplicate its scenes.");
+  assert.doesNotMatch(JSON.stringify(lang), /Diamond Dice Tavern Stage/);
+});
+
+test("adventure view: the saved choice is read safely", () => {
+  assert.deepEqual(tk.cleanView({ text: 5, chip: "x", sort: "y" }), { text: "", chip: "all", sort: "recommended" });
+  assert.deepEqual(tk.cleanView({ text: "a", chip: "premium", sort: "size" }), { text: "a", chip: "premium", sort: "size" });
+  assert.deepEqual(tk.cleanView(null), { text: "", chip: "all", sort: "recommended" });
+});
+
+test("window footer: one small line, sized to its text, never stretched", () => {
+  const src = fs.readFileSync(new URL("../module/scripts/vault.mjs", import.meta.url), "utf8");
+  const rule = src.match(/\.ddt-vault-notice\s*\{([^}]*)\}/)[1];
+  assert.match(rule, /flex:\s*none/);
+  assert.match(rule, /font-size:\s*10px/);
+  assert.doesNotMatch(rule, /min-height|(?<!line-)height:\s*\d/);
+});

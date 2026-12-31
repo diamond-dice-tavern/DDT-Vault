@@ -1,11 +1,11 @@
 /**
- * What's new: a GM-only "New since your last visit" strip at the top of the Toolkit, read from our site's news.json.
+ * What's new: a GM-only "New since your last visit" strip at the top of the Toolkit, read from news.json on the Vault host (the bucket copy sends the CORS header the site's copy lacks).
  * One GET with no cookies, no identifiers and no referrer; silent on any failure. The last-seen date is a client setting
  * that never leaves this browser. Every field is checked and escaped: the file comes from the network.
  */
 import { ID, L, esc } from "./catalog.mjs";
 
-export const NEWS_URL = "https://tavern.woodlandwilds.com/news.json";
+export const NEWS_URL = "https://vault.woodlandwilds.com/news.json";
 export const MAX_ITEMS = 12;
 const KINDS = ["release", "tokens", "patreon", "theme", "adventure"];
 const HOSTS = new Set(["tavern.woodlandwilds.com", "vault.woodlandwilds.com", "patreon.com", "www.patreon.com"]);

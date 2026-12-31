@@ -22,7 +22,7 @@ import { registerCalm } from "./calm.mjs";
 import { registerNews, startNews, currentNews, markNewsSeen } from "./news.mjs";
 import { STEPS, stepsState, tick as tickStep, dismiss as dismissSteps } from "./first-steps.mjs";
 import { registerFirstSteps } from "./first-steps.mjs";
-import { toolkitTab, TOOLKIT_STYLE, target as toolkitTarget, wardActor, packPregenIds } from "./toolkit.mjs";
+import { toolkitTab, TOOLKIT_STYLE, target as toolkitTarget, wardActor, packPregenIds, cleanView } from "./toolkit.mjs";
 import { listActorPacks, compScanHtml, compScanAction, sourceSwitch } from "./compendium-scan.mjs";
 import { status as patronStatus, unlocked, link as patronLink, check as patronCheck, unlink as patronUnlink, autoCheck, loadPremium, resetPremium, loadFree } from "./patron.mjs";
 
@@ -30,7 +30,7 @@ const SIZE_KEYS = { tiny: "Tiny", sm: "Small", med: "Medium", lg: "Large", huge:
 const cr = (v) => (v == null ? "" : v === 0.125 ? "1/8" : v === 0.25 ? "1/4" : v === 0.5 ? "1/2" : String(v));
 const sizeLabel = (s) => (SIZE_KEYS[s] ? L(`Size.${SIZE_KEYS[s]}`) : s ?? "");
 const REDUCED = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-const FOCUS_KEYS = ["data-focus", "data-filter", "data-pick", "data-tab", "data-action", "data-apply", "data-restore", "data-scan-tick", "data-forge", "data-forge-act", "data-forge-pick", "data-deck", "data-deck-act", "data-deck-kind", "data-source", "data-comp-pack", "data-delivery"];
+const FOCUS_KEYS = ["data-adv", "data-adv-chip", "data-focus", "data-filter", "data-pick", "data-tab", "data-action", "data-apply", "data-restore", "data-scan-tick", "data-forge", "data-forge-act", "data-forge-pick", "data-deck", "data-deck-act", "data-deck-kind", "data-source", "data-comp-pack", "data-delivery"];
 const thumb = (c) => thumbOf(c);
 
 /**
@@ -106,6 +106,10 @@ export async function applyRows(rows, scenes, { onProgress, ...deps } = {}) {
   return out;
 }
 
+/** The Adventures search, chip and sort, kept per client (a client setting; never leaves this browser). */
+const readAdvView = () => cleanView(game.settings.get(ID, "advView"));
+const saveAdvView = (v) => game.settings.set(ID, "advView", cleanView(v));
+
 export class VaultApp extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
     id: `${ID}-vault`,
@@ -132,7 +136,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     root.innerHTML = `<style>${STYLE}${FORGE_STYLE}${DECKS_STYLE}${TOOLKIT_STYLE}</style>
       <header class="ddt-vault-head">${catalogLine(this.state.busy)}</header>
       <nav class="ddt-vault-tabs" role="tablist">${tabs.map(([t, icon, label]) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${this.state.tab === t}"><i class="fa-solid ${icon}" inert></i> ${esc(L(label))}</button>`).join("")}</nav>
-      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy, suggest: suggestions }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), known, updates, srdArt, newsHtml: currentNews(), firstSteps: game.user.isGM ? stepsState(getRecords()) : null, adventures: { packs: free?.packs ?? [], folders: game.folders.contents, busy: this.state.progress, busySlug: this.state.packBusy, lmop: !!game.modules.get("ddt-lmop")?.active, records: getRecords() } }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
+      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy, suggest: suggestions }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), known, updates, srdArt, newsHtml: currentNews(), firstSteps: game.user.isGM ? stepsState(getRecords()) : null, adventures: { packs: free?.packs ?? [], folders: game.folders.contents, busy: this.state.progress, busySlug: this.state.packBusy, lmop: !!game.modules.get("ddt-lmop")?.active, records: getRecords(), view: readAdvView() } }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
       <p class="ddt-vault-notice">${esc(L("Notice"))}</p>`;
     return root;
   }
@@ -391,6 +395,11 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const t = e.target;
     if (t.dataset.deck != null || t.dataset.deckArt != null || t.dataset.deckSrc != null) { const r = decksInput(this.state.decks, t, e.type); if (r === "soon") this.#soon(250); else if (r) this.render(); return; }
     if (t.dataset.forge != null) { if (forgeInput(this.state.forge, t, e.type)) this.render(); return; }
+    if (t.dataset.adv) {
+      if (t.dataset.adv === "text" && e.type === "change") return; // typing already re-rendered
+      saveAdvView({ ...readAdvView(), [t.dataset.adv]: t.value });
+      return t.dataset.adv === "text" ? this.#soon() : this.render();
+    }
     if (t.dataset.filter === "text" && e.type === "input") { this.state.sugOpen = true; this.state.sugIndex = 0; }
     if (t.dataset.filter) {
       if (t.type === "search" && e.type === "change") return; // typing already re-rendered
@@ -437,6 +446,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       return this.#busy(async () => decksClick(this.state.decks, b, { list: await loadCatalog(), app: this, suggest: suggestions }))
         .then(() => { if (this.state.decks.pick) this.element?.querySelector('input[data-deck="pickText"]')?.focus(); });
     }
+    if (b.dataset.advChip) { saveAdvView({ ...readAdvView(), chip: b.dataset.advChip }); return this.render(); }
     if (b.dataset.premkind) { this.state.premKind = b.dataset.premkind; return this.render(); }
     if (b.dataset.action === "goto-actors") {
       const box = this.element.querySelector("input[data-actor-search]");
@@ -455,6 +465,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       return this.#openTool(toolkitTarget(step.action));
     }
     const tk = b.dataset.action?.startsWith("tk-") ? toolkitTarget(b.dataset.action) : null;
+    if (tk?.advClear) { saveAdvView({}); return this.render(); }
     if (tk?.adventure) return this.#importPack(b.dataset.pack, true);
     if (tk?.reset) return this.#resetPack(b.dataset.pack);
     if (tk?.guide) return PackGuideWindow.show(b.dataset.pack);
@@ -769,7 +780,7 @@ tr.ddt-vault-row-missing i { color:#e07a6a; }
 .ddt-vault-packs li { display:flex; flex-direction:column; align-items:center; gap:4px; }
 .ddt-vault-locked img { filter:grayscale(1) brightness(0.5); }
 .ddt-vault-premium { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) rotate(-10deg); white-space:nowrap; background:#6e2418; color:#f6e7c6; font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; padding:2px 9px; border:1px solid #d9b46a; }
-.ddt-vault-notice { padding:5px 14px; border-top:1px solid var(--line); font-size:10px; line-height:1.3; color:#8f8676; }
+.ddt-vault-notice { flex:none; padding:4px 14px; border-top:1px solid var(--line); font-size:10px; line-height:1.3; color:#8f8676; }
 @media (prefers-reduced-motion: reduce) { .ddt-vault-root * { transition:none !important; } }
 `;
 
@@ -803,6 +814,7 @@ Hooks.once("init", () => {
     onChange: () => { resetCatalog(); foundry.applications.instances?.get(`${ID}-vault`)?.render(); },
   });
   // The Patreon pass is this browser's own (a client setting): it is never sent to players or saved in the world.
+  game.settings.register(ID, "advView", { scope: "client", config: false, type: Object, default: {} });
   game.settings.register(ID, "patron", { scope: "client", config: false, type: Object, default: {} });
   // Per world, one record per imported pack: art delivery mode (download or stream), revision and ticked steps; the guide
   // itself is in the pack's GM-only guide journal so this setting stays small. GM writes only.
