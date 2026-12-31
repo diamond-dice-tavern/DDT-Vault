@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { fakeSequencer as sharedSequencer, fakeSequencerDatabase } from "./helpers/foundry-fake.mjs";
 
 const lang = JSON.parse(fs.readFileSync(new URL("../module/lang/en.json", import.meta.url), "utf8"));
 const get = (o, k) => k.split(".").reduce((v, p) => v?.[p], o);
@@ -128,14 +129,12 @@ test("plan: effects that are not registered are skipped; 'silent' drops sound; '
   assert.deepEqual(fx.plan(flag, { targets: ["t1"], templates: [], known, durations: dur, mode: "off" }), []);
 });
 
-// A fake Sequencer. The real Sequence class is a global (not Sequencer.Sequence); every call on a section returns the
-// section; the sections made are logged, and so is each call on an effect (name, args).
+// Sequencer from the shared fakes (test/helpers/foundry-fake.mjs): the Sequence class is a global, entryExists matches
+// a key prefix as the real Database does. log: section kinds made; calls[i]: [method, ...args] on section i.
 function fakeSequencer(keys) {
-  const log = [], calls = [];
-  const section = (kind) => { log.push(kind); const row = []; calls.push(row); const p = new Proxy({}, { get: (_, n) => (n === "then" ? undefined : (...a) => { row.push([n, ...a]); return p; }) }); return p; };
-  const seqObj = { effect: () => section("effect"), sound: () => section("sound"), play: async () => { seqObj.played = true; } };
-  globalThis.Sequence = function Sequence() { return seqObj; };
-  return { log, calls, seqObj, Sequencer: { Database: { entryExists: (k) => keys.has(k.replace("ddt-vault.", "")) } } };
+  const f = sharedSequencer([...keys].map((k) => `ddt-vault.${k}`));
+  globalThis.Sequence = f.Sequence;
+  return { log: f.record.log, calls: f.record.calls, seqObj: { get played() { return f.record.played > 0; } }, Sequencer: f.Sequencer };
 }
 
 test("playFx: nothing happens with no Sequencer, no flag, or the setting off; one sequence plays otherwise", async () => {
@@ -395,15 +394,16 @@ test("missingFamilies: a plain sound key stands for its distance-variant familie
 test("ready hook: the ready tree is registered on the ready hook too, for a client with no active scene", () => {
   fx.registerFx();
   assert.equal(typeof hooks.ready, "function");
-  const done = [];
   const old = globalThis.Sequencer;
-  globalThis.Sequencer = { Database: { registerEntries: (...a) => { done.push(a[0]); return true; }, entries: {}, flattenedEntries: [] } };
+  const db = fakeSequencerDatabase();
+  globalThis.Sequencer = { Database: db };
   readySetting = { tree: { bolt: { ember: { file: "x.webm" } } } };
   hooks.ready();
-  assert.deepEqual(done, ["ddt-vault"]);
+  assert.deepEqual(db.registered.map((r) => r[0]), ["ddt-vault"]);
+  assert.equal(db.entryExists("ddt-vault.bolt.ember"), true);
   globalThis.Sequencer = undefined;
   hooks.ready();
-  assert.deepEqual(done, ["ddt-vault"], "no Sequencer yet: nothing, and no error");
+  assert.equal(db.registered.length, 1, "no Sequencer yet: nothing, and no error");
   globalThis.Sequencer = old;
   readySetting = null;
 });
