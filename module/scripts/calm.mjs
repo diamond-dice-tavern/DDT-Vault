@@ -1,0 +1,81 @@
+/**
+ * Calm tokens: a per-client setting that shows the PNG still we ship next to each catalog WebM, and plays the video
+ * only on hover, on that token's turn, or while it is controlled. It never writes a document: only this client's
+ * token mesh texture is swapped (and the video paused), so the scene, other players and the GM are untouched.
+ * Everything above the "Foundry side" line is pure and tested without Foundry.
+ */
+import { ID, L, ART_HOST, folder } from "./catalog.mjs";
+
+export const MODES = ["animated", "hover", "still"];
+const FILE = /^[a-z0-9-]+-[0-9a-f]{10}\.webm$/;
+
+/** The mode a client starts with: still when the browser asks for reduced motion. */
+export const defaultMode = (reduced) => (reduced ? "still" : "animated");
+
+/** The matching PNG for one of our catalog WebMs, or null for anything else (other art, other paths, a non-catalog name). */
+export function stillOf(src, roots) {
+  if (typeof src !== "string") return null;
+  const path = src.split(/[?#]/)[0];
+  if (!roots.some((r) => path.startsWith(r))) return null;
+  return FILE.test(path.split("/").pop()) ? path.replace(/\.webm$/, ".png") : null;
+}
+
+/** Should the video play right now? An unknown mode never hides art. */
+export function shouldPlay(mode, { hovered = false, controlled = false, turn = false } = {}) {
+  if (mode === "still") return false;
+  if (mode === "hover") return !!(hovered || controlled || turn);
+  return true;
+}
+
+/** Is this token the current combatant of a started combat? */
+export const isTurn = (combat, tokenId) => !!combat?.started && !!tokenId && combat.combatant?.tokenId === tokenId;
+
+/* ---------- Foundry side ---------- */
+
+const state = new WeakMap(); // token -> { still, tex }
+const roots = () => [ART_HOST, `${folder()}/`, `modules/${ID}/`, "ddt-vault/packs/"];
+const mode = () => { try { return game.settings.get(ID, "calm"); } catch { return "animated"; } };
+const stillFor = (token) => stillOf(token.document?.texture?.src, roots());
+
+/** Bring one token in line with the mode. Returns at once for tokens that are not ours or when nothing needs to change. */
+async function apply(token) {
+  const m = mode();
+  let s = state.get(token);
+  if (!s && m === "animated") return; // nothing was ever swapped on this token
+  if (!token.mesh || !token.texture) return;
+  const still = s?.still ?? stillFor(token);
+  if (!still) return;
+  s ??= { still, tex: null };
+  state.set(token, s);
+  const play = shouldPlay(m, { hovered: token.hover, controlled: token.controlled, turn: isTurn(game.combat, token.id) });
+  const video = game.video.getVideoSource(token.texture);
+  if (play) {
+    if (token.mesh.texture !== token.texture) token.mesh.texture = token.texture;
+    if (video?.paused) game.video.play(video, { volume: 0 });
+    return;
+  }
+  video?.pause();
+  s.tex ??= foundry.canvas.getTexture(still) ?? await foundry.canvas.loadTexture(still, { fallback: undefined }).catch(() => null);
+  // The token may have changed while the still loaded: apply only if it still should be still.
+  if (s.tex && token.mesh && !shouldPlay(mode(), { hovered: token.hover, controlled: token.controlled, turn: isTurn(game.combat, token.id) })) token.mesh.texture = s.tex;
+}
+
+const all = () => { for (const t of canvas.tokens?.placeables ?? []) apply(t).catch(() => {}); };
+
+export function registerCalm() {
+  Hooks.once("init", () => {
+    const reduced = !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    game.settings.register(ID, "calm", {
+      name: "DDTVAULT.Settings.Calm.Name", hint: "DDTVAULT.Settings.Calm.Hint", scope: "client", config: true, type: String, default: defaultMode(reduced),
+      choices: { animated: L("Settings.Calm.Animated"), hover: L("Settings.Calm.Hover"), still: L("Settings.Calm.Still") },
+      onChange: () => all(),
+    });
+  });
+  // Cheap on purpose: every handler returns before doing anything unless the mode is not Animated or the token is already swapped.
+  Hooks.on("drawToken", (t) => { if (mode() !== "animated") apply(t).catch(() => {}); });
+  Hooks.on("refreshToken", (t, flags) => { if (flags?.refreshMesh && (state.has(t) || mode() !== "animated")) apply(t).catch(() => {}); });
+  Hooks.on("hoverToken", (t) => { if (state.has(t)) apply(t).catch(() => {}); });
+  Hooks.on("controlToken", (t) => { if (state.has(t)) apply(t).catch(() => {}); });
+  Hooks.on("updateCombat", () => { if (mode() !== "animated") all(); });
+  Hooks.on("deleteCombat", () => { if (mode() !== "animated") all(); });
+}

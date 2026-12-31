@@ -8,6 +8,8 @@ import { FREE_BASE } from "./patron.mjs";
 import { knownIssuesCard } from "./report.mjs";
 import { updateCheckHtml, UPDATE_STYLE } from "./update-check.mjs";
 import { srdArtCard } from "./art-order.mjs";
+import { firstStepsCard, STEPS_STYLE } from "./first-steps.mjs";
+import { NEWS_STYLE } from "./news.mjs";
 
 const SITE = "https://tavern.woodlandwilds.com";
 export const GUIDE_LINKS = [
@@ -131,8 +133,8 @@ export function adventuresSection({ packs = [], folders = [], busy = "", busySlu
   </article>`;
 }
 
-/** updates: the Update check result (GM only; left out when not given). known: Known issues matching this world. srdArt: the SRD monster art card state ({ status, canUndo }; GM only, left out when not given). */
-export function toolkitTab({ gm, patron, adventures, known = [], updates, srdArt }) {
+/** firstSteps: the checklist state (GM only; left out when not given). newsHtml: the What's new strip (GM only). updates: the Update check result (GM only; left out when not given). known: Known issues matching this world. srdArt: the SRD monster art card state ({ status, canUndo }; GM only, left out when not given). */
+export function toolkitTab({ gm, patron, adventures, known = [], updates, srdArt, firstSteps, newsHtml = "" }) {
   const cards = CARDS.filter((c) => gm || !c.gm).map((c) => {
     const gate = c.gate ? importGate(patron) : null;
     const label = L(c.button);
@@ -144,8 +146,9 @@ export function toolkitTab({ gm, patron, adventures, known = [], updates, srdArt
     </article>`;
   }).join("");
   return `<section class="ddt-vault-tk">
+    ${gm ? newsHtml : ""}
     <p>${esc(L("Toolkit.Intro"))}</p>
-    <div class="ddt-vault-tk-cards">${gm ? adventuresSection(adventures) : ""}${gm ? knownIssuesCard(known) : ""}${gm && updates ? updateCheckHtml(updates) : ""}${gm && srdArt ? srdArtCard(srdArt) : ""}${cards}</div>
+    <div class="ddt-vault-tk-cards">${gm && firstSteps ? firstStepsCard(firstSteps) : ""}${gm ? adventuresSection(adventures) : ""}${gm ? knownIssuesCard(known) : ""}${gm && updates ? updateCheckHtml(updates) : ""}${gm && srdArt ? srdArtCard(srdArt) : ""}${cards}</div>
     <aside class="ddt-vault-tk-guide" aria-labelledby="ddt-tk-guide">
       <h3 id="ddt-tk-guide"><i class="fa-solid fa-compass" inert></i> ${esc(L("Toolkit.Guide.Title"))}</h3>
       <p>${esc(L("Toolkit.Guide.Intro"))}</p>
@@ -155,7 +158,7 @@ export function toolkitTab({ gm, patron, adventures, known = [], updates, srdArt
   </section>`;
 }
 
-export const TOOLKIT_STYLE = `${UPDATE_STYLE}
+export const TOOLKIT_STYLE = `${UPDATE_STYLE}${STEPS_STYLE}${NEWS_STYLE}
 .ddt-vault-tk { display:flex; flex-direction:column; gap:14px; padding:14px; overflow:auto; min-height:0; }
 .ddt-vault-tk-cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; }
 .ddt-vault-tk-card, .ddt-vault-tk-guide { border:1px solid var(--line); border-radius:4px; padding:10px 14px 14px; background:#1a171d; }

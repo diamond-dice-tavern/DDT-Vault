@@ -18,6 +18,10 @@ import { AutomationWindow, BACKUP_KEY } from "./automation.mjs";
 import { ReportWindow, installCapture, loadKnownIssues, knownIssuesFor } from "./report.mjs";
 import { assess, collect, loadTested, maybeNotice } from "./update-check.mjs";
 import { registerArtOrderSetting, currentStatus as artStatusNow, canUndo as artCanUndo, useOursFirst, undoArtOrder, openArtConfig } from "./art-order.mjs";
+import { registerCalm } from "./calm.mjs";
+import { registerNews, startNews, currentNews, markNewsSeen } from "./news.mjs";
+import { STEPS, stepsState, tick as tickStep, dismiss as dismissSteps } from "./first-steps.mjs";
+import { registerFirstSteps } from "./first-steps.mjs";
 import { toolkitTab, TOOLKIT_STYLE, target as toolkitTarget, wardActor, packPregenIds } from "./toolkit.mjs";
 import { listActorPacks, compScanHtml, compScanAction, sourceSwitch } from "./compendium-scan.mjs";
 import { status as patronStatus, unlocked, link as patronLink, check as patronCheck, unlink as patronUnlink, autoCheck, loadPremium, resetPremium, loadFree } from "./patron.mjs";
@@ -128,7 +132,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     root.innerHTML = `<style>${STYLE}${FORGE_STYLE}${DECKS_STYLE}${TOOLKIT_STYLE}</style>
       <header class="ddt-vault-head">${catalogLine(this.state.busy)}</header>
       <nav class="ddt-vault-tabs" role="tablist">${tabs.map(([t, icon, label]) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${this.state.tab === t}"><i class="fa-solid ${icon}" inert></i> ${esc(L(label))}</button>`).join("")}</nav>
-      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy, suggest: suggestions }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), known, updates, srdArt, adventures: { packs: free?.packs ?? [], folders: game.folders.contents, busy: this.state.progress, busySlug: this.state.packBusy, lmop: !!game.modules.get("ddt-lmop")?.active, records: getRecords() } }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
+      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy, suggest: suggestions }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), known, updates, srdArt, newsHtml: currentNews(), firstSteps: game.user.isGM ? stepsState(getRecords()) : null, adventures: { packs: free?.packs ?? [], folders: game.folders.contents, busy: this.state.progress, busySlug: this.state.packBusy, lmop: !!game.modules.get("ddt-lmop")?.active, records: getRecords() } }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
       <p class="ddt-vault-notice">${esc(L("Notice"))}</p>`;
     return root;
   }
@@ -438,6 +442,17 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       const box = this.element.querySelector("input[data-actor-search]");
       box?.scrollIntoView({ block: "center", behavior: REDUCED() ? "auto" : "smooth" }); box?.focus();
       return;
+    }
+    if (b.dataset.action === "tk-news-seen") { await markNewsSeen(); return this.render(); }
+    if (b.dataset.action === "tk-steps-dismiss") { await dismissSteps(); return this.render(); }
+    if (b.dataset.action === "tk-step-tick") { await tickStep(b.dataset.step, b.getAttribute("aria-checked") !== "true"); return this.render(); }
+    if (b.dataset.action === "tk-step-go") {
+      const step = STEPS.find((x) => x.id === b.dataset.step);
+      if (!step) return;
+      await tickStep(step.id);
+      if (step.url) { window.open(step.url, "_blank", "noopener"); return this.render(); }
+      if (step.pack) return this.#importPack(step.pack, true);
+      return this.#openTool(toolkitTarget(step.action));
     }
     const tk = b.dataset.action?.startsWith("tk-") ? toolkitTarget(b.dataset.action) : null;
     if (tk?.adventure) return this.#importPack(b.dataset.pack, true);
@@ -773,6 +788,9 @@ export function openVault(tab) {
 registerWards();
 registerLights();
 registerWelcome();
+registerCalm();
+registerNews();
+registerFirstSteps();
 
 Hooks.once("init", () => {
   game.settings.register(ID, "folder", {
@@ -828,5 +846,6 @@ Hooks.once("ready", () => {
   if (!game.user.isGM) return;
   try { installCapture(); } catch { /* the report still works without captured errors */ }
   maybeNotice().catch(() => {});
+  startNews(() => foundry.applications.instances?.get(`${ID}-vault`)?.render());
   autoCheck().then((r) => { if (r === "relink") ui.notifications.warn(L("Patron.Relink")); }).catch(() => {});
 });
