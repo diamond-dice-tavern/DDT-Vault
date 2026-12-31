@@ -20,6 +20,7 @@ import { ReportWindow, installCapture, loadKnownIssues, knownIssuesFor } from ".
 import { assess, collect, loadTested, maybeNotice } from "./update-check.mjs";
 import { registerArtOrderSetting, currentStatus as artStatusNow, canUndo as artCanUndo, useOursFirst, undoArtOrder, openArtConfig } from "./art-order.mjs";
 import { registerCalm } from "./calm.mjs";
+import { registerIcons } from "./icons.mjs";
 import { registerNews, startNews, currentNews, markNewsSeen } from "./news.mjs";
 import { STEPS, stepsState, tick as tickStep, dismiss as dismissSteps } from "./first-steps.mjs";
 import { registerFirstSteps } from "./first-steps.mjs";
@@ -816,6 +817,7 @@ registerLights();
 registerFx();
 registerWelcome();
 registerCalm();
+registerIcons();
 registerNews();
 registerFirstSteps();
 

@@ -194,6 +194,12 @@
         "Hover": "Animate on hover or turn",
         "Still": "Still images"
       },
+      "Icons": {
+        "Name": "Item icons",
+        "Hint": "Only on this computer. Animated plays the moving icons on our items. Still images show a single frame instead, which is kinder to weaker computers and tablets. Nothing changes for anyone else.",
+        "Animated": "Animated",
+        "Still": "Still images"
+      },
       "News": {
         "OptNews": "Show what's new in the Toolkit",
         "OptNewsHint": "GM only. Reads one small public news file from the Diamond Dice Tavern site when the world loads. It sends no ID and no cookies, and it stays silent if the site cannot be reached.",

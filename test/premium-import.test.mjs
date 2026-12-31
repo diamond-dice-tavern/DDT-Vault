@@ -1629,3 +1629,25 @@ test("regions: a behaviour may ship turned off (disabled: true), and only a bool
   await pi.importPack(pack, { fetcher: fetcherFor(on) });
   assert.equal(regionOf("Marker").behaviors[0].disabled ?? false, false);
 });
+
+// ---- Animated item icons: flags["ddt-vault"].icon = { animated, still } ----
+const iconBundle = () => { const b = bundle(); b.files["gem-anim"] = key("gem-anim"); b.files["gem-still"] = key("gem-still");
+  b.items[1].data.img = "@file:gem-anim"; b.items[1].data.flags = { "ddt-vault": { icon: { animated: "@file:gem-anim", still: "@file:gem-still" } } }; return b; };
+
+test("validBundle: an item icon must name two files of the pack", () => {
+  assert.ok(pi.validBundle(iconBundle(), pack));
+  const bad = (icon) => { const b = iconBundle(); b.items[1].data.flags["ddt-vault"].icon = icon; return pi.validBundle(b, pack); };
+  assert.ok(!bad({ animated: "https://evil.example/a.webp", still: "@file:gem-still" }), "outside the pack");
+  assert.ok(!bad({ animated: "@file:gem-anim", still: "@file:nope" }), "a file the bundle does not have");
+  assert.ok(!bad({ animated: "@file:gem-anim" }), "both are needed");
+  assert.ok(!bad("x"));
+});
+
+test("importPack keeps the icon flag, resolved to the pack's own files, beside the pack stamp", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(iconBundle()) });
+  const s = world.items.find((i) => i.name === "Staff");
+  assert.equal(s.img, "ddt-vault/packs/demo/gem-anim-0123456789.webp");
+  assert.deepEqual(s.flags["ddt-vault"].icon, { animated: "ddt-vault/packs/demo/gem-anim-0123456789.webp", still: "ddt-vault/packs/demo/gem-still-0123456789.webp" });
+  assert.equal(s.flags["ddt-vault"].pack, "demo");
+});
