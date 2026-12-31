@@ -9,10 +9,12 @@
  * read from a card's flags. A card counts only when a GM is its author AND the GM's client wrote its entry in the
  * GM-only world setting `claims` ({ [messageId]: { ids, claims: { [actorId]: { userId, userName, change } } } }). The
  * heroes on offer, who claimed what and the Undo data all come from that entry, and each hero must still be a pack's
- * pregen or a player character when it is given. The claimer is the user the server says sent the socket message.
+ * pregen (one the GM's import recorded, never just an actor flag) or a player character when it is given. The claimer
+ * is the user the server says sent the socket message.
  */
 import { ID, L, esc } from "./catalog.mjs";
 import { buildPlan, applyPlan, undoPlan } from "./assign.mjs";
+import { isRecordedPregen } from "./guide-data.mjs";
 
 const CHANNEL = `module.${ID}`;
 const OWNER = 3;
@@ -20,8 +22,12 @@ const gmIds = () => game.users.contents.filter((u) => u.isGM).map((u) => u.id);
 const plainText = (html) => String(html ?? "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 const getFlag = (doc) => doc?.flags?.[ID];
 const CLAIMS_KEY = "claims", KEEP_CARDS = 20;
-/** Only these can be handed out from a claim card: a pack's pregen, or a player-character actor. Never a plain NPC. */
-export const claimable = (actor) => !!actor && (actor.flags?.[ID]?.pregen === true || actor.type === "character");
+/**
+ * Only these can be handed out from a claim card: a pack's pregen, or a player-character actor. Never a plain NPC. A pregen
+ * is one whose id the GM's import recorded in the GM-only packs setting; the actor's own pregen flag is not trusted (an
+ * owner can set it).
+ */
+export const claimable = (actor) => !!actor && (actor.type === "character" || isRecordedPregen(actor));
 /** True when a GM posted this message (only then can it be a claim card). */
 const byGM = (message) => message?.author?.isGM === true;
 const readClaims = () => { try { const v = game.settings.get(ID, CLAIMS_KEY); return v && typeof v === "object" ? v : {}; } catch { return {}; } };
@@ -31,13 +37,22 @@ export function claimEntry(message) {
   const e = readClaims()[message.id];
   return e && Array.isArray(e.ids) ? { ids: e.ids.filter((x) => typeof x === "string"), claims: e.claims && typeof e.claims === "object" ? e.claims : {} } : null;
 }
-/** GM: write one card's entry, re-reading the setting first; the oldest cards are dropped so the setting stays small. */
+/**
+ * GM: write one card's entry, re-reading the setting first; the oldest cards are dropped so the setting stays small. entry
+ * may be a function of the card's entry as it is at write time (read right before the write, nothing awaited between), so
+ * a change another write made meanwhile is kept. Returns the entry written.
+ */
 async function saveEntry(messageId, entry) {
   const all = { ...readClaims() };
+  if (typeof entry === "function") {
+    const cur = all[messageId], claims = cur?.claims && typeof cur.claims === "object" ? cur.claims : {};
+    entry = cur && Array.isArray(cur.ids) ? entry({ ids: cur.ids, claims }) : null;
+  }
   if (entry) { delete all[messageId]; all[messageId] = entry; } else delete all[messageId];
   const keys = Object.keys(all);
   for (const k of keys.slice(0, Math.max(0, keys.length - KEEP_CARDS))) delete all[k];
   await game.settings.set(ID, CLAIMS_KEY, all);
+  return entry;
 }
 /** Register the GM-only setting (world scope: only a GM can write it). */
 export function registerClaimSetting() {
@@ -98,7 +113,11 @@ let queue = Promise.resolve();
  * not ("gm", "unknown", "taken", "hasHero"). Requests run one after another, so the first to arrive wins.
  */
 export function handleClaim(req, sender, { message } = {}) {
-  const run = queue.then(() => claimNow(req, sender, message ?? game.messages?.get(req?.messageId)));
+  return inTurn(() => claimNow(req, sender, message ?? game.messages?.get(req?.messageId)));
+}
+/** Claims and releases run one after another on the GM's client, so neither works from an entry the other is changing. */
+function inTurn(fn) {
+  const run = queue.then(fn);
   queue = run.catch(() => {});
   return run;
 }
@@ -112,9 +131,9 @@ async function claimNow(req, sender, message) {
   const plan = buildPlan(game.users.contents, [actor], { [sender.id]: actor.id }, { link: false });
   const done = await applyPlan(plan, get);
   if (!done.length) return "unknown";
-  const next = { ids: entry.ids, claims: { ...entry.claims, [actor.id]: { userId: sender.id, userName: sender.name, change: done[0] } } };
-  await saveEntry(message.id, next);
-  await redraw(message, next);
+  const claim = { userId: sender.id, userName: sender.name, change: done[0] };
+  const next = await saveEntry(message.id, (cur) => ({ ids: cur.ids, claims: { ...cur.claims, [actor.id]: claim } }));
+  if (next) await redraw(message, next);
   await postWelcome(sender, actor);
   return "ok";
 }
@@ -123,15 +142,16 @@ async function claimNow(req, sender, message) {
  * GM: take a claim back (Undo for a claim): the old ownership and character return, and the hero is free again. The Undo
  * data is the GM-only setting's, recorded by the GM's client at claim time; the card's flags are never read.
  */
-export async function releaseClaim(message, actorId) {
-  if (!game.user?.isGM) return false;
+export function releaseClaim(message, actorId) {
+  if (!game.user?.isGM) return Promise.resolve(false);
+  return inTurn(() => releaseNow(message, actorId));
+}
+async function releaseNow(message, actorId) {
   const entry = claimEntry(message), c = entry?.claims?.[actorId];
   if (!c?.change || c.change.actorId !== actorId || c.change.userId !== c.userId) return false;
   await undoPlan([c.change], get);
-  const claims = { ...entry.claims }; delete claims[actorId];
-  const next = { ids: entry.ids, claims };
-  await saveEntry(message.id, next);
-  await redraw(message, next);
+  const next = await saveEntry(message.id, (cur) => { const claims = { ...cur.claims }; delete claims[actorId]; return { ids: cur.ids, claims }; });
+  if (next) await redraw(message, next);
   return true;
 }
 

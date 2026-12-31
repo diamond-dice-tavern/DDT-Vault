@@ -1372,3 +1372,37 @@ test("unknownFields: dropItems, artOnly and disposition are known; a stray field
   const b = actorBundle(); b.actors[3].mystery = 1; b.actors[4].overrides.disposition = "neutral";
   assert.deepEqual(pi.unknownFields(b), ["actors[3].mystery"]);
 });
+
+test("SECURITY: the guide journal's id is recorded; a journal a player flagged as the guide is never updated or read", async () => {
+  reset();
+  const forged = await JournalEntry.create({ name: "Mine", ownership: { default: 0, u1: 3 }, flags: { "ddt-vault": { pack: "demo", source: "guide:demo", guide: { title: "Evil" } } } });
+  await pi.importPack(gPack, { fetcher: fetcherFor(gBundle()) });
+  assert.equal(forged.flags["ddt-vault"].guide.title, "Evil", "the player's journal is left alone");
+  assert.deepEqual(forged.ownership, { default: 0, u1: 3 });
+  const id = store.packs.demo.guideJournal;
+  assert.ok(id && id !== forged.id, "a new GM-only journal is made and recorded");
+  assert.equal(world.journal.find((j) => j.id === id).ownership.default, 0);
+  assert.equal(gd.getRecord("demo").guide.title, "Demo: setup");
+  await pi.importPack(gPack, { fetcher: fetcherFor(gBundle()) });
+  assert.equal(store.packs.demo.guideJournal, id, "importing again updates the recorded journal");
+  assert.equal(world.journal.filter((j) => j.flags?.["ddt-vault"]?.source === "guide:demo").length, 2, "the forged one plus ours");
+  const nb = gBundle(); delete nb.guide;
+  await pi.importPack(gPack, { fetcher: fetcherFor(nb) });
+  assert.ok(world.journal.includes(forged), "a bundle without a guide never touches another journal");
+  assert.equal(store.packs.demo.guideJournal ?? null, null);
+});
+
+test("SECURITY: imported pregens are recorded in the GM-only record; an actor a player flagged as the pack's pregen is not kept", async () => {
+  reset(); pass = undefined;
+  const fake = await Actor.create({ name: "Fake Torvi", type: "character", ownership: { default: 0, u1: 3 }, flags: { "ddt-vault": { pack: "starter", source: "actor:hero", pregen: true } } });
+  const out = await pi.importPack(freePack, { fetcher: freeFetcher(freeBundle(), []) });
+  const torvi = world.actors.find((a) => a.name === "Torvi");
+  assert.ok(torvi && torvi !== fake, "the pack's own hero is made");
+  assert.equal(fake.name, "Fake Torvi", "the flagged actor is not rebuilt in place"); assert.deepEqual(fake.ownership, { default: 0, u1: 3 });
+  assert.deepEqual(out.pregens, [torvi.id]);
+  assert.deepEqual(store.packs.starter.pregens, [torvi.id]);
+  await torvi.update({ name: "Torvi (lvl 3)" });
+  await pi.importPack({ ...freePack, rev: "r8" }, { fetcher: freeFetcher(freeBundle(), []) });
+  assert.deepEqual(store.packs.starter.pregens, [torvi.id], "the recorded pregen is kept on Update");
+  assert.equal(torvi.name, "Torvi (lvl 3)");
+});

@@ -434,6 +434,7 @@
       "NeedsNewer": "This step needs a newer Vault.",
       "GmOnly": "Only the GM can use the pack guide.",
       "NoRecord": "Import {name} to see its guide.",
+      "Bad": "The guide for {name} could not be read. Import the pack again to restore it.",
       "Busy": "Working...",
       "Failed": "That step did not work: {reason}",
       "NoScene": "{name} has no scene called {key}.",

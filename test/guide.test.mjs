@@ -96,10 +96,14 @@ test("runAction toggleDelivery refuses a mode the pack does not offer; an unknow
   await gw.runAction({ type: "levitate", target: "x" }, { slug: "demo", deps: t.deps });
   assert.match(t.notified[1][1], /newer Vault/);
   const given = [];
-  const a = mkDeps({ openAssign: async (o) => given.push(o) });
+  const a = mkDeps({ openAssign: async (o) => given.push(o), getRecord: () => record({ pregens: ["a1"] }) });
   a.deps.game.actors = [{ id: "a1", flags: { "ddt-vault": { pack: "demo", pregen: true } } }, { id: "a2", flags: { "ddt-vault": { pack: "demo" } } }, { id: "a3", flags: { "ddt-vault": { pack: "other", pregen: true } } }];
   await gw.runAction({ type: "assignPlayers", target: "*" }, { slug: "demo", deps: a.deps });
   assert.deepEqual(given, [{ actorIds: ["a1"] }]);
+  const forged = mkDeps({ openAssign: async (o) => given.push(o), getRecord: () => record({ pregens: [] }) });
+  forged.deps.game.actors = [{ id: "a9", flags: { "ddt-vault": { pack: "demo", pregen: true } } }];
+  await gw.runAction({ type: "assignPlayers", target: "*" }, { slug: "demo", deps: forged.deps });
+  assert.equal(given.length, 1, "SECURITY: a player-flagged actor the import did not record is not offered");
   const none = mkDeps({ openAssign: async () => given.push("no") });
   await gw.runAction({ type: "assignPlayers", target: "*" }, { slug: "demo", deps: none.deps });
   assert.equal(given.length, 1); assert.match(none.notified[0][1], /no ready-made characters/);
@@ -168,4 +172,53 @@ test("every Guide and Delivery string the scripts use exists in en.json", () => 
   assert.ok(keys.size >= 15, `found ${keys.size}`);
   for (const k of keys) assert.ok(get(lang.DDTVAULT, k) != null, `missing DDTVAULT.${k}`);
   assert.ok(get(lang.DDTVAULT, "Toolkit.Adventures.OpenGuide"));
+});
+
+// ---- Trust: the guide comes only from the journal the import recorded, kept GM-only ----
+const gUsers = [{ id: "gm", isGM: true }, { id: "u1", isGM: false }];
+const usersOf = () => Object.assign([...gUsers], { get: (id) => gUsers.find((u) => u.id === id) });
+const gj = (id, guide, extra = {}) => ({ id, flags: { "ddt-vault": { pack: "demo", source: "guide:demo", guide } }, ownership: { default: 0, gm: 3 }, _stats: { lastModifiedBy: "gm" }, ...extra });
+const journalOf = (list) => Object.assign([...list], { get: (id) => list.find((j) => j.id === id) });
+
+test("SECURITY: a journal a player made with the guide flags is ignored; only the recorded GM-only journal is read", () => {
+  for (const k of Object.keys(store)) delete store[k];
+  const evil = { title: "Evil", stages: [{ id: "x", title: "X", steps: [{ id: "y", html: "<p>pwn</p>" }] }] };
+  const real = record().guide;
+  game.users = usersOf();
+  // no record of a guide journal (and no legacy guide): a flagged journal is never picked up
+  game.journal = journalOf([gj("jP", evil, { ownership: { default: 0, u1: 3 }, _stats: { lastModifiedBy: "u1" } })]);
+  store.packs = { demo: { mode: "download" } };
+  assert.equal(gd.getRecord("demo").guide, undefined, "found by flags only: ignored");
+  // the record names the GM's journal: the player's one listed first is still ignored
+  game.journal = journalOf([gj("jP", evil, { ownership: { default: 0, u1: 3 } }), gj("jGM", real)]);
+  store.packs = { demo: { mode: "download", guideJournal: "jGM" } };
+  assert.equal(gd.getRecord("demo").guide.title, "Demo: setup");
+  // the recorded journal is no longer GM-only: refused
+  for (const edit of [(j) => { j.ownership.u1 = 1; }, (j) => { j.ownership.default = 2; }, (j) => { j._stats.lastModifiedBy = "u1"; }, (j) => { j.flags["ddt-vault"].pack = "other"; }]) {
+    const j = gj("jGM", real); edit(j); game.journal = journalOf([j]);
+    assert.equal(gd.getRecord("demo").guide, undefined, JSON.stringify(j));
+  }
+  // a legacy record (no journal id) still uses its own guide, and never a flagged journal
+  game.journal = journalOf([gj("jP", evil, { ownership: { default: 0, u1: 3 } })]);
+  store.packs = { demo: { guide: real } };
+  assert.equal(gd.getRecord("demo").guide.title, "Demo: setup");
+  delete game.journal; delete game.users;
+});
+
+test("a malformed guide in the recorded journal shows a friendly message, never throws", () => {
+  for (const k of Object.keys(store)) delete store[k]; notes.length = 0;
+  game.users = usersOf();
+  for (const bad of [{ title: "Broken", stages: "nope" }, { title: "Broken", stages: [{ id: "s", title: "S", steps: [{ id: "a", html: 5 }] }] }, "junk", { stages: [] }]) {
+    game.journal = journalOf([gj("jGM", bad)]);
+    store.packs = { demo: { mode: "download", guideJournal: "jGM" } };
+    const rec = gd.getRecord("demo");
+    assert.equal(rec.guide, undefined); assert.equal(rec.guideBad, true);
+    let html;
+    assert.doesNotThrow(() => { html = gw.guideHtml(rec); });
+    assert.match(html, /could not be read/);
+    assert.ok(gw.PackGuideWindow.has("demo"), "the card still offers the guide, which explains");
+    gw.PackGuideWindow.show("demo");
+    assert.match(notes.at(-1)[1], /could not be read/);
+  }
+  delete game.journal; delete game.users;
 });

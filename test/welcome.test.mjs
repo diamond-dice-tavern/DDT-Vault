@@ -155,3 +155,46 @@ test("a11y: each Claim button names its hero", () => {
   const html = w.claimCardHtml([actors[0]], {});
   assert.match(html, /data-ddt-claim="a1" aria-label="Claim Torvi"/);
 });
+
+test("SECURITY: the pregen flag alone makes nothing claimable: only a character, or a pregen the import recorded", async () => {
+  reset();
+  actors[2].flags = { "ddt-vault": { pregen: true } }; // a player set the flag on an NPC they can edit
+  assert.equal(w.claimable(actors[2]), false);
+  const c = card(["a1", "a3"]);
+  assert.equal(await w.handleClaim({ actorId: "a3", messageId: "card" }, users[0], { message: c }), "unknown");
+  assert.equal(actors[2].ownership.u1, undefined);
+  store.packs = { starter: { pregens: ["a3"] } }; // recorded by the GM's import
+  assert.equal(w.claimable(actors[2]), true);
+  actors[2].flags = {}; delete store.packs;
+});
+
+test("a release while a claim is running is not undone: both run in turn and each rebuilds the entry from the setting", async () => {
+  reset(); users[1].character = null; const c = card();
+  await w.handleClaim({ actorId: "a1", messageId: "card" }, users[0], { message: c });
+  let open; const gate = new Promise((r) => { open = r; });
+  const realUpdate = actors[1].update;
+  actors[1].update = async function (u) { await gate; return realUpdate.call(this, u); };
+  const claim = w.handleClaim({ actorId: "a2", messageId: "card" }, users[1], { message: c });
+  const release = w.releaseClaim(c, "a1");
+  await new Promise((r) => setTimeout(r, 5));
+  open();
+  assert.equal(await claim, "ok"); assert.equal(await release, true);
+  actors[1].update = realUpdate;
+  assert.deepEqual(Object.keys(store.claims.card.claims), ["a2"], JSON.stringify(store.claims.card));
+  assert.equal(actors[0].ownership.u1, undefined); assert.equal(users[0].character, null);
+  assert.match(c.content, /data-ddt-claim="a1"/, "the card shows Torvi free again");
+});
+
+test("a claim saved while another write landed keeps that write: the entry is rebuilt from a fresh read", async () => {
+  reset(); users[1].character = null; const c = card();
+  let open; const gate = new Promise((r) => { open = r; });
+  const realUpdate = actors[1].update;
+  actors[1].update = async function (u) { await gate; return realUpdate.call(this, u); };
+  const claim = w.handleClaim({ actorId: "a2", messageId: "card" }, users[1], { message: c });
+  await new Promise((r) => setTimeout(r, 5));
+  store.claims = { card: { ids: ["a1", "a2"], claims: { a1: { userId: "u1", userName: "Ann", change: null } } } }; // another GM's client wrote meanwhile
+  open();
+  assert.equal(await claim, "ok");
+  actors[1].update = realUpdate;
+  assert.deepEqual(Object.keys(store.claims.card.claims).sort(), ["a1", "a2"]);
+});
