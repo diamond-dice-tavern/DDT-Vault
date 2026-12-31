@@ -45,3 +45,14 @@ jobs:
         run: |
           case "$GITHUB_REF_NAME" in *-*) PRE=--prerelease ;; *) PRE= ;; esac
           gh release create "$GITHUB_REF_NAME" module.json module.zip --verify-tag --generate-notes $PRE
+      - name: Alpha channel manifest
+        # An alpha tag (v0.14.0-alpha.1) also replaces module.json on the fixed pre-release "alpha", the manifest alpha
+        # installs follow (tools/stamp.mjs points them there). Pre-releases never become releases/latest.
+        if: contains(github.ref_name, '-alpha')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view alpha --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create alpha --repo "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" --title "Alpha channel" --notes "Test builds only. Install manifest: https://github.com/$GITHUB_REPOSITORY/releases/download/alpha/module.json"
+          fi
+          gh release upload alpha module.json --repo "$GITHUB_REPOSITORY" --clobber

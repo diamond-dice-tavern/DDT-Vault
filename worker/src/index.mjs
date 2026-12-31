@@ -6,7 +6,7 @@
  * nonce, and the module collects it from /pass with the short code the "Linked" page shows (so a sign-in link someone
  * else crafted cannot hand them the pass: they never see that page). The pass names a level (0 free member, 1 and up for paid tiers) and an
  * expiry; /art serves files from the private premium bucket to a valid pass whose level reaches the file's level
- * (keys start "t<level>/"). /check renews a pass from the refresh token kept here, so the module can re-check
+ * (keys start "t<level>/"); /alpha/art serves the staged copies under alpha/ the same way. /check renews a pass from the refresh token kept here, so the module can re-check
  * membership every couple of weeks without a new sign-in.
  *
  * Bindings: KV (short-lived states and nonces, refresh tokens), PREMIUM (R2 bucket).
@@ -170,15 +170,19 @@ async function check(req, env) {
   }
 }
 
-async function art(req, env, url) {
+/**
+ * /art/<key> serves the live object <key>; /alpha/art/<key> serves the staged copy alpha/<key> (the test server's alpha
+ * channel), with exactly the same pass and level checks: the level still comes from the key's own t<level>/ start.
+ */
+async function art(req, env, url, prefix = "") {
   let key;
-  try { key = decodeURIComponent(url.pathname.slice("/art/".length)); } catch { return json({ error: "not found" }, 404); }
+  try { key = decodeURIComponent(url.pathname.slice(`/${prefix}art/`.length)); } catch { return json({ error: "not found" }, 404); }
   const m = /^t(\d)\/[a-z0-9-]+(\/[a-z0-9-]+)*\.(webm|png|webp|json)$/.exec(key);
   if (!m) return json({ error: "not found" }, 404);
   const claims = await readPass(env, bearer(req));
   if (!claims || claims.exp < Date.now()) return json({ error: "relink" }, 401);
   if (claims.level < Number(m[1])) return json({ error: "tier" }, 403);
-  const obj = await env.PREMIUM.get(key);
+  const obj = await env.PREMIUM.get(`${prefix}${key}`);
   if (!obj) return json({ error: "not found" }, 404);
   const headers = new Headers(CORS);
   obj.writeHttpMetadata(headers);
@@ -195,6 +199,7 @@ export default {
     if (req.method === "GET" && url.pathname === "/pass") return collect(req, env, url);
     if (req.method === "POST" && url.pathname === "/check") return check(req, env);
     if (req.method === "GET" && url.pathname.startsWith("/art/")) return art(req, env, url);
+    if (req.method === "GET" && url.pathname.startsWith("/alpha/art/")) return art(req, env, url, "alpha/");
     if (url.pathname === "/") return page("Diamond Dice Tavern Vault", "This address links Patreon members to the Vault module in Foundry VTT. There is nothing to see here.");
     return json({ error: "not found" }, 404);
   },

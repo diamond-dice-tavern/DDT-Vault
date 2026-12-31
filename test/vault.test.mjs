@@ -132,7 +132,8 @@ test("registers the settings and the menu on init, and adds the Vault and Toolki
   const reg = [], menus = [];
   game.settings.register = (...a) => reg.push(a); game.settings.registerMenu = (...a) => menus.push(a);
   once.init();
-  assert.deepEqual(reg.map((r) => r[1]), ["folder", "live", "advView", "patron", "packs", "automationBackup", "updateNotice", "updateNoticeSeen", "claims", "artOrderBackup", "fx", "fxReady"]);
+  assert.deepEqual(reg.map((r) => r[1]), ["folder", "live", "advView", "patron", "packs", "automationBackup", "updateNotice", "updateNoticeSeen", "claims", "artOrderBackup", "fx", "fxReady", "contentChannel"]);
+  assert.deepEqual([reg[12][2].scope, reg[12][2].restricted, reg[12][2].default, reg[12][2].config], ["world", true, "release", false], "the content channel is GM-only, release, and hidden on a release build");
   assert.equal(reg[2][2].scope, "client"); assert.equal(reg[2][2].config, false, "the Adventures search choice stays in this browser");
   assert.equal(reg[9][2].scope, "world"); assert.equal(reg[9][2].restricted, true, "the saved art order for Undo is GM-written only");
   assert.equal(reg[10][2].scope, "client", "the effects mode is each player's own"); assert.equal(reg[11][2].scope, "world"); assert.equal(reg[11][2].restricted, true, "the ready effects tree is GM-written only");

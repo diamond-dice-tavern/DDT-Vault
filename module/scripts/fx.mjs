@@ -13,8 +13,12 @@
  *   files: [ { key, type: "video"|"audio", distance?: ft, duration: ms, size?: px, bytes } ] } ] }
  * Keys are "fx/<id>/<name>-<10 hex>.webm|ogg" for free families and "t<tier>/fx/..." for premium ones.
  */
-import { ID, L, esc, ART_HOST, artBase, makeFolder } from "./catalog.mjs";
+import { ID, L, esc, artBase, makeFolder } from "./catalog.mjs";
 import { fetchPremium, unlocked } from "./patron.mjs";
+import { hostBase } from "./channel.mjs";
+
+/** Where free effect files are read from: the module's own copy on a local-art test install, else the channel's host. */
+const fxBase = () => (game.modules?.get(ID)?.flags?.localArt ? artBase() : hostBase());
 
 /** The Sequencer namespace (no periods allowed). It need not match a module id. */
 export const NAMESPACE = ID;
@@ -310,7 +314,7 @@ export async function downloadFamily(c, root, ops = {}) {
     for (const f of c.files) {
       const name = baseName(f.key);
       if (here.has(name)) continue;
-      const blob = c.tier > 0 ? await o.premium({ files: { file: f.key } }, "file") : await o.free(`${artBase()}${f.key}`);
+      const blob = c.tier > 0 ? await o.premium({ files: { file: f.key } }, "file") : await o.free(`${fxBase()}${f.key}`);
       const bad = badBlob(blob, f);
       if (bad) throw new Error(bad);
       await o.upload(name, blob, dir);
@@ -422,7 +426,7 @@ export const FX_STYLE = `
 
 let families, have = new Map();
 const warned = new Set();
-const manifestUrl = () => `${ART_HOST}fx.json`;
+const manifestUrl = () => `${hostBase()}fx.json`;
 const root = () => fxFolderOf(game.settings.get(ID, "folder") || "ddt-vault/tokens");
 
 export function registerFxSettings() {

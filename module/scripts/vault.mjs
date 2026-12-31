@@ -25,6 +25,7 @@ import { registerIcons } from "./icons.mjs";
 import { registerNews, startNews, currentNews, markNewsSeen } from "./news.mjs";
 import { STEPS, stepsState, tick as tickStep, dismiss as dismissSteps } from "./first-steps.mjs";
 import { registerFirstSteps } from "./first-steps.mjs";
+import { registerChannelSetting } from "./channel.mjs";
 import { toolkitTab, TOOLKIT_STYLE, target as toolkitTarget, wardActor, packPregenIds, cleanView } from "./toolkit.mjs";
 import { listActorPacks, compScanHtml, compScanAction, sourceSwitch } from "./compendium-scan.mjs";
 import { status as patronStatus, unlocked, link as patronLink, check as patronCheck, unlink as patronUnlink, autoCheck, loadPremium, resetPremium, loadFree } from "./patron.mjs";
@@ -869,6 +870,8 @@ Hooks.once("init", () => {
   registerClaimSetting();
   registerArtOrderSetting();
   registerFxSettings();
+  // Release or alpha content (hosted lists and files): hidden at release except on an alpha build or with ?ddt-alpha.
+  registerChannelSetting();
   game.settings.registerMenu(ID, "vault", {
     name: "DDTVAULT.Title", label: "DDTVAULT.Open", hint: "DDTVAULT.Hint",
     icon: "fa-solid fa-vault", type: VaultApp, restricted: true,

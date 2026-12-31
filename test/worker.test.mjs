@@ -133,6 +133,23 @@ test("art: serves a pack's bundle and maps and a creation's actor recipe at thei
   assert.equal((await call(e, "/art/t1/packs/lost-ancients/bundle-0123456789.jpg", auth)).status, 404, "only the served kinds");
 });
 
+test("alpha art: /alpha/art/<key> serves alpha/<key> with the same pass and level checks, never the live object", async () => {
+  const asked = [];
+  const e = env({ PREMIUM: { get: async (k) => { asked.push(k); return k === "alpha/t1/art/gate-guardian-0123456789.webm" ? { body: "ALPHA", writeHttpMetadata: () => {} } : null; } } });
+  const key = "/alpha/art/t1/art/gate-guardian-0123456789.webm";
+  const low = await makePass(e, "u", 0), ok = await makePass(e, "u", 1), old = await makePass(e, "u", 2, Date.now() - 30 * 864e5);
+  assert.equal((await call(e, key)).status, 401);
+  assert.equal((await call(e, key, { headers: { Authorization: `Bearer ${low}` } })).status, 403);
+  assert.equal((await call(e, key, { headers: { Authorization: `Bearer ${old}` } })).status, 401);
+  const r = await call(e, key, { headers: { Authorization: `Bearer ${ok}` } });
+  assert.equal(r.status, 200);
+  assert.equal(await r.text(), "ALPHA");
+  assert.deepEqual(asked, ["alpha/t1/art/gate-guardian-0123456789.webm"], "only the alpha copy is read");
+  assert.equal((await call(e, "/art/t1/art/gate-guardian-0123456789.webm", { headers: { Authorization: `Bearer ${ok}` } })).status, 404, "the live path never reads an alpha object");
+  for (const bad of ["/alpha/art/alpha/t1/art/x-0123456789.webm", "/alpha/art/t1/../x.json", "/alpha/art/%E0", "/alpha/t1/art/gate-guardian-0123456789.webm"])
+    assert.equal((await call(e, bad, { headers: { Authorization: `Bearer ${ok}` } })).status, 404, bad);
+});
+
 test("check: renews from the stored refresh token; unknown or very old passes must relink", async () => {
   const e = env();
   e.KV.m.set("user:u1", JSON.stringify({ refresh: "rt1" }));
