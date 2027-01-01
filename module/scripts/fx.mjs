@@ -367,7 +367,9 @@ export async function preloadSteps(steps, S = globalThis.Sequencer, { ms = 2500 
   keys.forEach((k) => preloaded.add(k));
   let timer;
   try {
-    const job = game.user?.isGM && P.preloadForClients ? P.preloadForClients(keys) : P.preload(keys);
+    // A GM's client also tells the others to cache the files, but never waits for them: one slow client must not delay the first play.
+    if (game.user?.isGM && P.preloadForClients) Promise.resolve(P.preloadForClients(keys)).catch(() => {});
+    const job = P.preload(keys);
     await Promise.race([Promise.resolve(job), new Promise((r) => { timer = setTimeout(r, ms); timer.unref?.(); })]);
   } catch (e) { keys.forEach((k) => preloaded.delete(k)); console.warn(`${ID} | effects not preloaded`, e); } finally { clearTimeout(timer); }
   return true;

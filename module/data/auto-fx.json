@@ -850,6 +850,10 @@
     ],
     "greater-invisibility": [
       "invisible.mist"
+    ],
+    "bane": [
+      "bane.grave",
+      "aura.grave"
     ]
   },
   "conditions": {
@@ -934,5 +938,11 @@
       "mirror.silver",
       "aura.silver"
     ]
+  },
+  "effectNames": {
+    "blessed": "bless",
+    "hasted": "haste",
+    "bravery": "heroism",
+    "outlined": "faerie-fire"
   }
 }
