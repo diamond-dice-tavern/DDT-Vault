@@ -331,3 +331,27 @@ test("held (7): the lazy persisted fallback after a reload ends only the deleted
   fx.onDeleteEffect(withParent(conc("Actor.a.ActiveEffect.o", "Actor.a.Item.lz"), [conc("Actor.a.ActiveEffect.n", "Actor.a.Item.lz")]), S());
   assert.deepEqual(S().EffectManager.persisted.map((e) => e.data.name).sort(), ["ddt-held-e:Actor.a.ActiveEffect.n", "ddt-held-i:Actor.a.Item.lz|tok1#9"]);
 });
+
+test("plan (cone kind): a cone is stretched from the apex by the manifest kind, not by a key prefix (a premium key too)", () => {
+  const cone = { x: 100, y: 100, rotation: 0, radius: 300, angle: 90, type: "cone" };
+  const kinds = fx.kindsOf([{ family: "cone", colour: "ember", kind: "cone" }, { family: "deluxe", colour: "breath-pyre", kind: "cone" }, { family: "burst", colour: "ember", kind: "burst" }]);
+  assert.deepEqual(kinds, { "cone.ember": "cone", "deluxe.breath-pyre": "cone", "burst.ember": "burst" });
+  const steps = fx.plan({ impact: "deluxe.breath-pyre" }, { targets: [], templates: [cone], known: keys("deluxe.breath-pyre"), durations: {}, mode: "on", kinds });
+  assert.deepEqual(steps, [{ role: "impact", db: "deluxe.breath-pyre", at: { x: 100, y: 100 }, to: { x: 400, y: 100 }, scale: 1, wait: null }]);
+  // a burst key on the same cone still lands in its middle
+  const b = fx.plan({ impact: "burst.ember" }, { targets: [], templates: [cone], known: keys("burst.ember"), durations: {}, mode: "on", kinds });
+  assert.deepEqual(b[0].at, { x: 250, y: 100 });
+  assert.equal(b[0].to, undefined);
+  // without kinds (an older stored tree) the "cone." prefix still works
+  const old = fx.plan({ impact: "cone.ember" }, { targets: [], templates: [cone], known: keys("cone.ember"), durations: {}, mode: "on" });
+  assert.deepEqual(old[0].to, { x: 400, y: 100 });
+});
+
+test("plan (wall and projectile kinds): a wall-kind or projectile-kind impact on a line is stretched whatever its name", () => {
+  const line = { x: 100, y: 100, rotation: 90, length: 600, width: 100, type: "line" };
+  const kinds = fx.kindsOf([{ family: "deluxe", colour: "wall-storm", kind: "wall" }, { family: "deluxe", colour: "ray", kind: "projectile" }]);
+  for (const k of ["deluxe.wall-storm", "deluxe.ray"]) {
+    const steps = fx.plan({ impact: k }, { targets: [], templates: [line], known: keys(k), durations: {}, mode: "on", kinds });
+    assert.deepEqual(steps, [{ role: "impact", db: k, at: { x: 100, y: 100 }, to: { x: 100, y: 700 }, wait: null }]);
+  }
+});

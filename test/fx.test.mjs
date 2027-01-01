@@ -384,7 +384,7 @@ test("playFx: the sound variant follows the distance to the first target (grid s
   const s = fakeSequencer(keys);
   game.user.targets = new Set([{ id: "t", center: { x: 1100, y: 100 } }]);
   await fx.playFx({ id: "a", item, actor: { getActiveTokens: () => [{ id: "k", center: { x: 100, y: 100 } }] } }, { templates: [] }, s.Sequencer);
-  assert.deepEqual(s.calls[0].find((c) => c[0] === "file"), ["file", "ddt-vault.sound.bolt-ember-60ft"], "10 squares");
+  assert.deepEqual(s.calls.flatMap((r) => r.filter((c) => c[0] === "file")).find((c) => /sound\./.test(c[1])), ["file", "ddt-vault.sound.bolt-ember-60ft"], "10 squares");
   game.user.targets = new Set();
 });
 

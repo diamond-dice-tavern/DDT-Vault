@@ -12,6 +12,7 @@ import { getRecords, getRecord } from "./guide-data.mjs";
 import { openAssign } from "./assign.mjs";
 import { registerWards, WardWindow, isPackScene } from "./wards.mjs";
 import { registerLights } from "./lights.mjs";
+import { registerAutoFx } from "./auto-fx.mjs";
 import { registerFx, registerFxSettings, fxView, getFamily, getAllFx, autoFx, copyText, bindPreviews, loadFx } from "./fx.mjs";
 import { registerWelcome, registerClaimSetting } from "./welcome.mjs";
 import { fxbTab, fxbContext, fxbMedia, bindTilePreviews, releaseMedia, fxbInput, carryTyping, fxbKey, fxbClick, fxbPick, newFxb, FXB_STYLE } from "./fx-browser.mjs";
@@ -839,6 +840,7 @@ export function openVault(tab) {
 registerWards();
 registerLights();
 registerFx();
+registerAutoFx();
 registerWelcome();
 registerCalm();
 registerIcons();

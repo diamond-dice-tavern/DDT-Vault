@@ -187,6 +187,13 @@
         "Silent": "Without sound",
         "Off": "Off"
       },
+      "AutoFx": {
+        "Name": "Auto effects",
+        "Hint": "Play our effects for weapons, spells, natural attacks, buffs and conditions that have no effect attached, matched by name and type when they are used. Nothing is written to any item, so D&D Beyond imports stay as they are. Fill gaps skips whatever Automated Animations would animate; Ours first stops Automated Animations for anything we can play. Attack effects play on the hit or the miss; buff and condition effects follow the active effect, and only the GM's client manages them. Hit and miss follow the attack roll, so an effect that changes the result afterwards (a Shield cast after the hit) does not change what was played.",
+        "Off": "Off",
+        "Fill": "Fill gaps (skip what Automated Animations handles)",
+        "Ours": "Ours first (stop Automated Animations for these)"
+      },
       "Folder": "Download folder",
       "FolderHint": "Where downloaded tokens go in your data folder. They stay there if you update or uninstall the Vault.",
       "Live": "Use the live catalog",
@@ -574,7 +581,8 @@
       "SearchHint": "Effect, colour, fire, lightning...",
       "KindLabel": "Kind",
       "ColourLabel": "Colour",
-      "Kind": { "projectile": "Projectile", "disk": "Disk", "burst": "Burst", "aura": "Aura", "cone": "Cone", "wall": "Wall", "impact": "Impact", "sound": "Sound" },
+      "Kind": { "projectile": "Projectile", "disk": "Disk", "burst": "Burst", "aura": "Aura", "cone": "Cone", "wall": "Wall", "impact": "Impact", "sound": "Sound", "melee": "Melee swing", "zone": "Zone", "mark": "Status mark" },
+      "AutoNote": "Auto effects ({mode}): effects can also play for items, spells, natural attacks, buffs and conditions that have no effect attached, without changing any item. Change it in Game Settings under this module.",
       "Sugg": { "effect": "Effects", "kind": "Kinds", "colour": "Colours", "damage": "Damage types" },
       "SuggOne": { "effect": "Effect", "kind": "Kind", "colour": "Colour", "damage": "Damage" },
       "Clear": "Clear filters",
@@ -627,6 +635,8 @@
       "Fx": {
         "Title": "Spell effects",
         "Text": "Rune disks, bolts and bursts for our own spells and items, played with Sequencer. Download the families you want into your data folder; items that name one in their flags play it when the power is used.",
+        "AutoTitle": "Auto effects.",
+        "AutoText": "Currently: {mode}. Items, spells, natural attacks, buffs and conditions without an effect attached still play one when we have a match, and nothing is written to any item. Change it in Game Settings, under this module.",
         "Empty": "No effects are published yet.",
         "NeedsSequencer": "Sequencer is not installed or not active, so effects will not play. You can still download them now.",
         "GetAll": "Download all you can",

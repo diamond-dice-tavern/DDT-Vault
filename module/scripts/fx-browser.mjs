@@ -253,6 +253,7 @@ export function fxbTab(s, x) {
       ${sel("kind", L("FxB.KindLabel"), fc.kinds, kindLabel)}${sel("colour", L("FxB.ColourLabel"), fc.colours)}
       ${s.text || s.kind || s.colour ? btn("clear", "clear", L("FxB.Clear"), { icon: "fa-eraser" }) : ""}
       <p class="hint">${esc(L("FxB.Intro"))}</p>
+      <p class="hint" data-autofx="${esc(x.auto ?? "fill")}">${esc(L("FxB.AutoNote", { mode: L(`Settings.AutoFx.${{ off: "Off", ours: "Ours" }[x.auto] ?? "Fill"}`) }))}</p>
     </aside>
     <div class="ddt-fxb-main">
       <p class="ddt-fxb-msg" role="status" aria-live="polite">${esc(s.msg)}</p>
@@ -343,7 +344,7 @@ const itemOf = async (uuid) => (uuid ? await fromUuid(uuid) : null);
 export async function fxbContext(s, patron) {
   const v = await fxView(patron);
   const gm = !!game.user.isGM;
-  const x = { list: v.families, have: v.have, root: v.root, sequencer: v.sequencer, patron, mode: game.settings.get(ID, "fx"), gm, reduced: reduced(), choices: [], items: new Map() };
+  const x = { auto: v.auto, list: v.families, have: v.have, root: v.root, sequencer: v.sequencer, patron, mode: game.settings.get(ID, "fx"), gm, reduced: reduced(), choices: [], items: new Map() };
   s.n = flatSugg(browsable(x.list), s).length;
   if (gm && s.attach) {
     const world = game.items.contents, selected = (canvas.tokens?.controlled ?? []).flatMap((t) => t.actor?.items.contents ?? []);
