@@ -491,10 +491,10 @@
    }
   },
   "QtJairF0h18BRhEM": {
-   "img": "https://vault.woodlandwilds.com/art/bugbear-warrior-1bd4fa3192.png",
+   "img": "https://vault.woodlandwilds.com/art/bugbear-warrior-a37a8bb554.png",
    "token": {
     "texture": {
-     "src": "https://vault.woodlandwilds.com/art/bugbear-warrior-cc7f7768e7.webm",
+     "src": "https://vault.woodlandwilds.com/art/bugbear-warrior-a3ba1aa2a1.webm",
      "scaleX": 1.35,
      "scaleY": 1.35
     },
@@ -743,10 +743,10 @@
    }
   },
   "qkLNA1lKMMJpxuWg": {
-   "img": "https://vault.woodlandwilds.com/art/cultist-7b0e489483.png",
+   "img": "https://vault.woodlandwilds.com/art/cultist-0703be98bc.png",
    "token": {
     "texture": {
-     "src": "https://vault.woodlandwilds.com/art/cultist-6919656eed.webm",
+     "src": "https://vault.woodlandwilds.com/art/cultist-623e7063d9.webm",
      "scaleX": 1.3,
      "scaleY": 1.3
     },
@@ -1205,10 +1205,10 @@
    }
   },
   "OBujQLLPSmlJiZnL": {
-   "img": "https://vault.woodlandwilds.com/art/ghoul-7ff27ee373.png",
+   "img": "https://vault.woodlandwilds.com/art/ghoul-88afd1e1ac.png",
    "token": {
     "texture": {
-     "src": "https://vault.woodlandwilds.com/art/ghoul-b481c0bbdc.webm",
+     "src": "https://vault.woodlandwilds.com/art/ghoul-4a96813383.webm",
      "scaleX": 1.3,
      "scaleY": 1.3
     },
@@ -2171,10 +2171,10 @@
    }
   },
   "pOPQU4UnR27zA0jf": {
-   "img": "https://vault.woodlandwilds.com/art/minotaur-de8244e065.png",
+   "img": "https://vault.woodlandwilds.com/art/minotaur-50034bfd77.png",
    "token": {
     "texture": {
-     "src": "https://vault.woodlandwilds.com/art/minotaur-aa4fbb3697.webm",
+     "src": "https://vault.woodlandwilds.com/art/minotaur-876ce19e20.webm",
      "scaleX": 1.3,
      "scaleY": 1.3
     },
@@ -4067,10 +4067,10 @@
    }
   },
   "mmBugbearWarrior": {
-   "img": "https://vault.woodlandwilds.com/art/bugbear-warrior-1bd4fa3192.png",
+   "img": "https://vault.woodlandwilds.com/art/bugbear-warrior-a37a8bb554.png",
    "token": {
     "texture": {
-     "src": "https://vault.woodlandwilds.com/art/bugbear-warrior-cc7f7768e7.webm",
+     "src": "https://vault.woodlandwilds.com/art/bugbear-warrior-a3ba1aa2a1.webm",
      "scaleX": 1.35,
      "scaleY": 1.35
     },
@@ -4319,10 +4319,10 @@
    }
   },
   "mmCultist0000000": {
-   "img": "https://vault.woodlandwilds.com/art/cultist-7b0e489483.png",
+   "img": "https://vault.woodlandwilds.com/art/cultist-0703be98bc.png",
    "token": {
     "texture": {
-     "src": "https://vault.woodlandwilds.com/art/cultist-6919656eed.webm",
+     "src": "https://vault.woodlandwilds.com/art/cultist-623e7063d9.webm",
      "scaleX": 1.3,
      "scaleY": 1.3
     },
@@ -4741,10 +4741,10 @@
    }
   },
   "mmGhoul000000000": {
-   "img": "https://vault.woodlandwilds.com/art/ghoul-7ff27ee373.png",
+   "img": "https://vault.woodlandwilds.com/art/ghoul-88afd1e1ac.png",
    "token": {
     "texture": {
-     "src": "https://vault.woodlandwilds.com/art/ghoul-b481c0bbdc.webm",
+     "src": "https://vault.woodlandwilds.com/art/ghoul-4a96813383.webm",
      "scaleX": 1.3,
      "scaleY": 1.3
     },
