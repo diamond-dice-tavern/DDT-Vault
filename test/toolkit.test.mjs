@@ -31,16 +31,17 @@ test("every toolkit string exists in en.json", () => {
   for (const t of tk.TIPS) assert.ok(get(lang, `DDTVAULT.${t}`), t);
 });
 
-test("toolkitTab: nine cards with a button each, links open in a new tab safely, GM-only cards hidden for players", () => {
+test("toolkitTab: ten cards with a button each, links open in a new tab safely, GM-only cards hidden for players", () => {
   const html = tk.toolkitTab({ gm: true, patron: { linked: true, level: 1, expired: false } });
-  for (const a of ["tk-forge", "tk-decks", "tk-import", "tk-assign", "tk-wards", "tk-automation", "tk-report", "tk-scan"]) assert.match(html, new RegExp(`data-action="${a}"`));
-  assert.equal([...html.matchAll(/<article/g)].length, 9, "eight tool cards and the adventures library");
+  for (const a of ["tk-forge", "tk-decks", "tk-import", "tk-assign", "tk-wards", "tk-automation", "tk-report", "tk-scan", "tk-coverage"]) assert.match(html, new RegExp(`data-action="${a}"`));
+  assert.equal([...html.matchAll(/<article/g)].length, 10, "nine tool cards and the adventures library");
   assert.match(html, /target="_blank" rel="noopener"/);
   assert.match(html, /aria-labelledby/);
   const player = tk.toolkitTab({ gm: false, patron: { linked: false, level: -1 } });
   assert.doesNotMatch(player, /data-action="tk-forge"/);
   assert.doesNotMatch(player, /data-action="tk-decks"/);
   assert.doesNotMatch(player, /data-action="tk-automation"/, "the automation check is GM only");
+  assert.doesNotMatch(player, /data-action="tk-coverage"/, "the coverage list is GM only");
   assert.doesNotMatch(player, /tk-adv-import|tk-assign/, "importing and assigning are the GM's");
 });
 

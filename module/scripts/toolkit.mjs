@@ -28,6 +28,7 @@ export const CARDS = [
   { id: "assign", action: "tk-assign", icon: "fa-user-group", title: "Toolkit.Assign.Title", text: "Toolkit.Assign.Text", button: "Toolkit.Assign.Button", gm: true },
   { id: "wards", action: "tk-wards", icon: "fa-book-sparkles", title: "Toolkit.Wards.Title", text: "Toolkit.Wards.Text", button: "Toolkit.Wards.Button" },
   { id: "automation", action: "tk-automation", icon: "fa-gears", title: "Toolkit.Automation.Title", text: "Toolkit.Automation.Text", button: "Toolkit.Automation.Button", gm: true },
+  { id: "coverage", action: "tk-coverage", icon: "fa-table-list", title: "Toolkit.Coverage.Title", text: "Toolkit.Coverage.Text", button: "Toolkit.Coverage.Button", gm: true },
   { id: "report", action: "tk-report", icon: "fa-bug", title: "Toolkit.Report.Title", text: "Toolkit.Report.Text", button: "Toolkit.Report.Button", gm: true },
   { id: "scan", action: "tk-scan", icon: "fa-magnifying-glass", title: "Toolkit.Scan.Title", text: "Toolkit.Scan.Text", button: "Toolkit.Scan.Button", gm: true },
 ];
@@ -43,6 +44,7 @@ export function target(action) {
     case "tk-automation": return { automation: true };
     case "tk-assign": return { assign: true };
     case "tk-report": return { report: true };
+    case "tk-coverage": return { coverage: true };
     case "tk-art-first": return { artFirst: true };
     case "tk-art-undo": return { artUndo: true };
     case "tk-art-config": return { artConfig: true };

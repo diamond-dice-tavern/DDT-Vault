@@ -444,7 +444,7 @@ export async function fxbClick(s, b, x) {
       s.play = { id: c.id, distance: s.play?.id === c.id ? s.play.distance : undefined }; s.attach = null; s.fresh = true;
     });
     case "canvas": return void await guard(s, () => playOnCanvas(c, x, s.play?.distance));
-    case "attach": s.attach = { id: c.id, uuid: "", activity: "*", step: defaultStep(c.kind), scale: "", withSound: !!soundKeyFor(c, x.list), text: "" }; return;
+    case "attach": s.attach = { id: c.id, uuid: s.attachFor ?? "", activity: "*", step: defaultStep(c.kind), scale: "", withSound: !!soundKeyFor(c, x.list), text: "" }; return;
     case "attach-cancel": s.attach = null; return;
     case "attach-save": return void await guard(s, async () => {
       const a = s.attach, item = await itemOf(a.uuid);
