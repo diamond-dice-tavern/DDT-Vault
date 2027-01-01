@@ -2,31 +2,92 @@
 
 [![Downloads](https://img.shields.io/github/downloads/diamond-dice-tavern/DDT-Vault/total?label=downloads)](https://github.com/diamond-dice-tavern/DDT-Vault/releases) [![Latest version downloads](https://img.shields.io/github/downloads/diamond-dice-tavern/DDT-Vault/latest/total?label=latest%20version)](https://github.com/diamond-dice-tavern/DDT-Vault/releases/latest)
 
-Free animated token art for official D&D monsters and SRD vehicles, for Foundry VTT v14 and dnd5e.
+**Free animated tokens for Foundry VTT** (v14, dnd5e): a Foundry token browser with 413 animated tokens for the official D&D monsters and SRD vehicles, 533 spell and item effects, and five free adventure packs you import in one click. Find a creature, watch it move, put it on your actors or drop the whole adventure into your world. Everything for official books and adventures is free.
 
 <p align="center">
-  <img src="docs/readme/vault-browse.webp" alt="The Vault's Browse tab: search suggestions for creatures and books, the token grid and a Storm Giant's details" width="100%">
+  <img src="docs/readme/vault-demo.gif" alt="Opening the Vault from the Actors tab, browsing the animated tokens, filtering to dragons and importing a free adventure from the Toolkit" width="100%">
 </p>
+
+<p align="center">
+  <a href="https://tavern.woodlandwilds.com/workshop/vault/"><img src="docs/readme/vault-demo-poster.webp" alt="Watch the longer demo of the Vault" width="70%"></a><br>
+  <a href="https://tavern.woodlandwilds.com/workshop/vault/">Watch the longer demo</a>
+</p>
+
+## Install
+
+In Foundry: **Add-on Modules › Install Module**, paste this into **Manifest URL** and press Install:
+
+```
+https://github.com/diamond-dice-tavern/DDT-Vault/releases/latest/download/module.json
+```
+
+Enable **Diamond Dice Tavern Vault** in your world, then press the **Vault** or **Toolkit** button at the top of the Actors tab. Needs Foundry VTT v14 and the dnd5e system.
+
+## Free, for everyone
+
+- **413 animated tokens** for the monsters of the official books and adventures, and the SRD vehicles as long top-down tokens (oars rowing, sails stirring).
+- **Five free adventure packs**, imported from the Toolkit with maps, scenes (walls, doors, lights), tokens and a setup guide: **Lost Mine of Phandelver** and **Dragon of Icespire Peak** (bring your own copy of the book), and our three starter one-shots for new GMs, **Dawnkeeper: The Sword Under Greywater**, **The Lamp Galleries of Copperhollow** and **The Horn of Brindlemoor Fair**, each with four ready heroes.
+- **Spell and item effects** for Sequencer and Automated Animations, with the **Effects coverage** window that shows what each attack, save, damage and heal in your world would play.
+- **DM Toolkit:** the Forge (describe an NPC, get an actor with a token), encounter and NPC decks, Scan for actors that match our art, the Automation check, the Update check, Compendium scan and Report a problem.
+- No account needed, and no statistics or book text: creatures and vehicles take their statistics from your own dnd5e compendiums.
+
+## Patreon (optional)
+
+Members of [Diamond Dice Tavern on Patreon](https://www.patreon.com/cw/DiamondDiceTavern) link their membership in the **Patron** tab to unlock our own creations: creatures and characters we designed, premium effects made for them, and premium packs (scenes, actors, items and journal in one go). What you download stays in your world if your membership ends, and your link is kept in your own browser only. None of this is needed for the free content above, which stays free.
+
+## In pictures
+
+<p align="center">
+  <img src="docs/readme/vault-browse.webp" alt="The Browse tab: searching for dragons, the animated token grid and an Adult Red Dragon's details" width="100%"><br>
+  <em>Browse: search by name, book, adventure, type and size, and watch each token move.</em>
+</p>
+
+<p align="center">
+  <img src="docs/readme/vault-token-on-scene.webp" alt="The Adult Red Dragon token put on an actor and its placed token on a town map, with the Vault beside it" width="100%"><br>
+  <em>Put it on your actors: the placed tokens change too, and the old art can be put back.</em>
+</p>
+
+<p align="center">
+  <img src="docs/readme/vault-toolkit.webp" alt="The Toolkit tab: cards for the Forge, Decks, Premium pack import, Assign players, Wards, Automation check, Effects coverage, Report a problem and Compendium scan" width="100%"><br>
+  <em>The Toolkit: every GM tool in one place, with a starter guide for new GMs.</em>
+</p>
+
+<p align="center">
+  <img src="docs/readme/vault-adventures-import.webp" alt="The Adventures list filtered to starter one-shots, with The Horn of Brindlemoor Fair importing" width="100%"><br>
+  <em>Adventures: free packs import straight into your world.</em>
+</p>
+
+<p align="center">
+  <img src="docs/readme/vault-effect-dragon-breath.webp" alt="A fire cone effect from the Adult Red Dragon token on a town map" width="100%"><br>
+  <em>Effects: a fire cone from the Vault, played through Sequencer.</em>
+</p>
+
+<p align="center">
+  <img src="docs/readme/vault-effects-coverage.webp" alt="The Effects coverage window listing items, activities and the effect each would play" width="100%"><br>
+  <em>Effects coverage: what each item in your world would play, so gaps show.</em>
+</p>
+
+<p align="center">
+  <img src="docs/readme/vault-patron.webp" alt="The Patron tab: a linked membership, premium creatures and the premium packs" width="100%"><br>
+  <em>Patron: premium creatures, characters and packs for members.</em>
+</p>
+
+## Features in detail
 
 - **Browse** the tokens by book, adventure, creature type and size, and watch each one move. Start typing and the search suggests creatures, books and adventures (arrow keys and Enter work too).
 - **Copy link** downloads the token into your data folder, then copies its path to paste into any token's or actor's image field.
 - **Download** a token into your own data folder, where it stays even if you update or remove the Vault.
 - **Put it on your actors:** actors with the creature's name come first, or search your Actors tab for any other. The old art is kept, so you can put it back.
-- **Vehicles:** the SRD ships and the Apparatus of the Crab as long, animated top-down tokens (oars rowing, sails stirring). **Import with our art** copies the vehicle from your own dnd5e compendium into your world wearing our token, ready for riders when Rideable is installed.
+- **Vehicles:** **Import with our art** copies the vehicle from your own dnd5e compendium into your world wearing our token, ready for riders when Rideable is installed.
 - **Always current:** the token list is read live from the Vault's server, so new tokens show up without a module update (offline, the list inside the module is used). When a token is repainted, actors wearing the old version get an **Update art** button; nothing changes until you press it.
 - **Scan:** one button finds every actor in your world that matches one of our creatures (also with a "(Warrior)" suffix or a trailing number), lists them with their current and our art and how many tokens are placed, and puts our art on all the ticked ones. Everything not already ours starts ticked; the old art can be put back.
-- **Adventures** (Toolkit tab, GM only): import a whole adventure into your world in one go, scenes, tokens, journal and ready-made heroes included. Out now: **Dawnkeeper**, our free starter one-shot for a first-time GM. Coming next: **Lost Mine of Phandelver** (maps, scenes and tokens; bring your own copy of the book), which replaces our old separate Lost Mine module.
+- **Compendium scan** (Toolkit tab, GM only): looks through an Actor compendium for our creatures and puts our art on them, in place or on imported copies.
+- **Adventures** (Toolkit tab, GM only): import a whole adventure into your world in one go, scenes, tokens, journal and ready-made heroes included, then follow its setup guide.
 - **Update check** (Toolkit tab, GM only): your Foundry, dnd5e and key module versions against the setups we have tested (`compat/tested.json`, bundled), with known problems, links and a before-you-update checklist. It only reads, and makes no network request. An optional setting (off by default) shows one notice per problem when the world loads.
 - **Your modules:** a checklist of what the Vault can use in your world.
 - **Patron:** link your Patreon to unlock our own creatures and characters, for members of Diamond Dice Tavern. What you download stays yours if your membership ends. Everything for official books and adventures stays free in Browse.
 
-<p align="center">
-  <img src="docs/readme/vault-patron.webp" alt="The Vault's Patron tab: the membership card, a creatures and characters switch, and our premium tokens" width="100%">
-</p>
-
 Actors imported from D&D Beyond get their art back from it on the next import: apply ours again afterwards.
-
-Scanning compendiums comes in a later version.
 
 ## Decks (GM only)
 
@@ -46,21 +107,17 @@ In the Toolkit tab, the GM can open an Automation check. It compares your Midi Q
 
 In the Toolkit tab, the GM can press Report a problem. It gathers the Foundry, system and module versions, the active module ids and versions, and the last 10 errors from our modules (kept in memory only, never saved). Web addresses, hostnames, IP addresses, file paths and keys are removed, and you see and can edit everything before pressing a button. Open GitHub issue opens a prefilled issue form (a long report is copied to the clipboard instead, with a note); Copy for Discord copies the text for our support forum. Nothing is sent by the module itself. The Toolkit also shows a Known issues card from a public list at vault.woodlandwilds.com/known-issues.json, limited to the modules and versions you have; if the list is missing, nothing is shown. The manifest sets `bugs` and `flags.allowBugReporter`, so the League Bug Reporter module can file issues too.
 
-## Install
-
-In Foundry: **Add-on Modules › Install Module**, paste the manifest link from the latest release into **Manifest URL**, and press Install. Enable it in your world, then open the **Vault** button at the top of the Actors tab.
-
 ## What ships here
 
 Our own token art, and each creature's name, book and adventure, used only to find your own actors. No statistics or book text: imported vehicles take their statistics from your own dnd5e system.
 
-## Support
+## Community and support
 
-Everything for official adventures is free, and stays free. If you'd like to keep it coming, you can support us on [Patreon](https://www.patreon.com/cw/DiamondDiceTavern).
+Questions, bug reports and table stories: join our public [Discord](https://discord.gg/UVyg8mTKn), or open an issue here. Everything for official adventures is free, and stays free. If you'd like to keep it coming, you can support us on [Patreon](https://www.patreon.com/cw/DiamondDiceTavern).
 
 ## License
 
-Code: MIT (`LICENSE`). Token art: free to use in your games, not for resale or redistribution (`LICENSE-CONTENT.md`).
+Code: MIT (`LICENSE`). Token art: free to use in your games, not for resale or redistribution (`LICENSE-CONTENT.md`). Effects: see `LICENSE-EFFECTS.md`.
 
 Diamond Dice Tavern Vault is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
 
