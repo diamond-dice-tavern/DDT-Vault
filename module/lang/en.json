@@ -444,6 +444,21 @@
         "deadly": "Deadly"
       }
     },
+    "Coverage": {
+      "Title": "Effects coverage",
+      "Loading": "Reading the world's items...",
+      "Lead": "What each attack, save, damage or heal activity would play, and which statuses on your actors have an effect. Computed when you open it; use Refresh after changes.",
+      "Mode": { "off": "Automatic effects are off, so only your own effects and Automated Animations are counted.", "fill": "Automatic effects fill in where Automated Animations would not animate.", "ours": "Our automatic effects come first; Automated Animations is stopped for them." },
+      "State": { "own": "Own effect", "auto": "Automatic", "aa": "Automated Animations", "nothing": "Nothing" },
+      "Source": { "spell": "spell table", "weapon": "weapon family", "natural": "natural attack", "shape": "area shape", "mirror": "mirror copies" },
+      "Thrown": "thrown", "PickLabel": "{item} - {activity}", "Error": "The list could not be read: {error}",
+      "Ready": { "ready": "installed", "get": "published, not downloaded", "none": "not published" },
+      "Filters": "Filters", "NothingOnly": "Nothing only", "Actor": "Actor", "AllActors": "All actors", "WorldItems": "World items", "Type": "Type", "AllTypes": "All types", "Refresh": "Refresh",
+      "Showing": "Showing {shown} of {total}", "More": "Show more", "Empty": "Nothing matches.", "Effect": "status",
+      "Col": { "Item": "Item", "Type": "Type", "Activity": "Activity", "Plays": "Plays", "Set": "Set effect" },
+      "Pick": "Choose effect", "Ddb": "D&D Beyond: never edited", "NoEdit": "Not editable",
+      "PickHint": "Pick an effect, press Attach, and the item you chose is already selected."
+    },
     "Automation": {
       "Title": "Automation check",
       "Lead": "Compares your automation modules and a few key settings with a setup we have tested, and explains each difference. Nothing changes until you press Apply and confirm.",
@@ -812,6 +827,11 @@
         "Title": "Compendium scan",
         "Text": "Look through an Actor compendium for our creatures and put our art on them, in place or on imported copies.",
         "Button": "Scan compendiums"
+      },
+      "Coverage": {
+        "Title": "Effects coverage",
+        "Text": "List your items, spells and statuses with what each would play (its own effect, an automatic one, Automated Animations, or nothing), so you can spot gaps.",
+        "Button": "Open effects coverage"
       },
       "Automation": {
         "Title": "Automation check",

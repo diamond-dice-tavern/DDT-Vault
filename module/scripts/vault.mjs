@@ -18,6 +18,7 @@ import { registerWelcome, registerClaimSetting } from "./welcome.mjs";
 import { fxbTab, fxbContext, fxbMedia, bindTilePreviews, releaseMedia, fxbInput, carryTyping, fxbKey, fxbClick, fxbPick, newFxb, FXB_STYLE } from "./fx-browser.mjs";
 import { decksTab, decksInput, decksClick, newDecks, DECKS_STYLE } from "./decks.mjs";
 import { AutomationWindow, BACKUP_KEY } from "./automation.mjs";
+import { CoverageWindow } from "./coverage.mjs";
 import { ReportWindow, installCapture, loadKnownIssues, knownIssuesFor } from "./report.mjs";
 import { assess, collect, loadTested, maybeNotice } from "./update-check.mjs";
 import { registerArtOrderSetting, currentStatus as artStatusNow, canUndo as artCanUndo, useOursFirst, undoArtOrder, openArtConfig } from "./art-order.mjs";
@@ -168,6 +169,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
   /** A Toolkit card was pressed: go to the tab where the tool already lives, or open the Ward window. */
   #openTool(tk) {
     if (tk.automation) return AutomationWindow.show();
+    if (tk.coverage) return CoverageWindow.show((uuid) => openVault("fx", { attachFor: uuid }));
     if (tk.report) return ReportWindow.show(patronStatus);
     if (tk.artFirst) return useOursFirst().then(() => this.render());
     if (tk.artUndo) return undoArtOrder().then(() => this.render());
@@ -515,7 +517,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     if (tk) return this.#openTool(tk);
     const list = await loadCatalog();
     const c = this.state.tab === "patron" ? (await loadPremium()).creatures.find((x) => x.slug === this.state.slug) : list.find((x) => x.slug === this.state.slug);
-    if (b.dataset.tab) { this.state.tab = b.dataset.tab; this.state.slug = null; return this.render(); }
+    if (b.dataset.tab) { this.state.tab = b.dataset.tab; this.state.slug = null; this.state.fxb.attachFor = null; return this.render(); }
     if (b.dataset.action === "patron-link") {
       return this.#busy(async () => {
         try { await patronLink({ askCode }); }
@@ -826,14 +828,14 @@ tr.ddt-vault-row-missing i { color:#e07a6a; }
 `;
 
 /** One Vault window at a time. */
-export function openVault(tab) {
+export function openVault(tab, { attachFor } = {}) {
   forgetDownloads(); // files may have been removed by hand since the last look
   retryLive(); // the live catalog may be reachable again
   const open = foundry.applications.instances?.get(`${ID}-vault`);
-  if (tab && open) open.state.tab = tab;
-  if (open) return open.render({ force: true });
+  const pre = (a) => { if (tab) a.state.tab = tab; if (attachFor) { a.state.fxb.attachFor = attachFor; a.state.fxb.msg = L("Coverage.PickHint"); } };
+  if (open) { pre(open); return open.render({ force: true }); }
   const app = new VaultApp();
-  if (tab) app.state.tab = tab;
+  pre(app);
   return app.render(true);
 }
 
