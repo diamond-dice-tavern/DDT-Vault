@@ -129,7 +129,7 @@ export const registerEntries = (families, have, root, S = globalThis.Sequencer) 
 /* ---- the per-activity flag ---- */
 
 const KEY = /^[a-z0-9-]+\.[a-z0-9-]+$/;
-const STEP_KEYS = ["cast", "travel", "impact", "after", "sound", "transfer", "transferImpact"];
+const STEP_KEYS = ["cast", "travel", "impact", "after", "sound", "travelSound", "transfer", "transferImpact"];
 const asList = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 /** The cleaned fx entry (each step a key, or an ordered list of keys: the first one registered plays) for an activity (its own id, else "*"), or null. Pure. */
 export function fxOf(item, activity) {
@@ -250,7 +250,7 @@ export function plan(flag, { targets = [], templates = [], known, durations = {}
   if (mode === "off" || !flag) return [];
   // A step is a key or an ordered list; the first one Sequencer has is the one that plays (the free core can back up a deluxe set).
   const pick = (v) => asList(v).find((k) => known.has(k)) ?? null;
-  const f = { ...flag, sound: asList(flag.sound).map((k) => soundKey(k, known, squares)).find(Boolean) ?? null, cast: pick(flag.cast), travel: pick(flag.travel), impact: pick(flag.impact), after: pick(flag.after), transfer: pick(flag.transfer), transferImpact: pick(flag.transferImpact) };
+  const f = { ...flag, sound: asList(flag.sound).map((k) => soundKey(k, known, squares)).find(Boolean) ?? null, cast: pick(flag.cast), travel: pick(flag.travel), impact: pick(flag.impact), after: pick(flag.after), travelSound: asList(flag.travelSound).map((k) => soundKey(k, known, squares)).find(Boolean) ?? null, transfer: pick(flag.transfer), transferImpact: pick(flag.transferImpact) };
   flag = f;
   const ok = (k) => !!k;
   const cones = (t) => t.type === "cone" && t.radius > 0;
@@ -260,7 +260,7 @@ export function plan(flag, { targets = [], templates = [], known, durations = {}
   const scale = flag.scale ?? 1;
   const steps = [];
   // What a key is comes from its manifest kind (kinds), so a premium key such as "deluxe.breath-pyre" behaves like its kind. Without kinds (an older stored tree) the name decides.
-  const isZone = (k) => kinds[k] === "zone" || k.startsWith("zone-");
+  const isZone = (k) => kinds[k] === "zone" || k.startsWith("zone-") || kinds[k] === "wall" || k.startsWith("wall.");
   const kindOf = (k) => kinds[k] ?? (k.startsWith("cone.") ? "cone" : LINEISH.test(k) ? "wall" : null);
   const isRanged = (k) => ranged.has(k) || ["wall", "projectile", "melee"].includes(kindOf(k)) || LINEISH.test(k);
   const lines = (t) => t.type === "line" && t.length > 0;
@@ -269,6 +269,8 @@ export function plan(flag, { targets = [], templates = [], known, durations = {}
   if (ok(flag.cast)) steps.push({ role: "cast", db: flag.cast, at: "caster", scale, wait: later ? -Math.round((durations[flag.cast] ?? 1000) * 0.5) : null });
   const point = (a) => (targets.length ? a : { x: a.x, y: a.y });
   if (ok(flag.travel)) aim.forEach((to, i) => steps.push({ role: "travel", db: flag.travel, at: "caster", to: point(to), ...(missed?.has(to) ? { missed: true } : {}), wait: i === aim.length - 1 && ok(flag.impact) ? -Math.round((durations[flag.travel] ?? 800) * 0.25) : null }));
+  // The bolts' or darts' own sound, when they start a while after the cast: it follows the travel step (see alignSound).
+  if (ok(flag.travelSound) && mode !== "silent" && flag.travelSound !== flag.sound && steps.some((s) => s.role === "travel")) steps.push({ role: "sound", db: flag.travelSound, at: "caster", wait: null, ms: durations[flag.travelSound] > 0 ? durations[flag.travelSound] : null, chain: "travel" });
   // Where an impact key lands on a placed point or area: stretched on a line or cone, sized to a circle, else scaled.
   const place = (db, h) => {
     if (lines(h) && isRanged(db)) return { role: "impact", db, at: { x: h.x, y: h.y }, to: farEnd(h), wait: null };
@@ -324,15 +326,29 @@ const UNTIL_READY = -1e7;
  * releases), when there is no sound or effect, or when a needed length is unknown. Pure.
  */
 export function alignSound(steps, durations = {}) {
-  const snd = steps.find((s) => s.role === "sound");
-  const first = steps.find((s) => s.role !== "sound");
-  if (!snd || !first || first.hold || first.zone) return steps;
-  const dE = durations[first.db];
-  if (first.wait != null && !(dE > 0 && snd.ms > 0)) return steps;
+  let out = steps;
+  const main = out.find((s) => s.role === "sound" && !s.chain), first = out.find((s) => s.role !== "sound");
+  if (main && first) out = chainSound(out, main, first, durations) ?? out;
+  // A sound that belongs to a later step (the darts after the cast) is released by that step; when that cannot be, it starts when the step is due.
+  for (const snd of out.filter((s) => s.role === "sound" && s.chain)) {
+    const next = chainSound(out, snd, out.find((s) => s.role === snd.chain), durations);
+    if (next) { out = next; continue; }
+    const cast = out.find((s) => s.role === "cast"), wait = cast?.origWait ?? cast?.wait, dC = durations[cast?.db];
+    const delay = wait != null && dC > 0 ? Math.max(0, dC + wait) : 0;
+    out = out.map((s) => (s === snd ? { ...s, ...(delay ? { delay } : {}) } : s));
+  }
+  return out;
+}
+/** The steps with `snd` moved right after `eff`, which waits for its own start; null when that cannot be done. */
+function chainSound(steps, snd, eff, durations) {
+  if (!snd || !eff || eff.hold || eff.zone || eff.sync) return null;
+  const dE = durations[eff.db];
+  if (eff.wait != null && !(dE > 0 && snd.ms > 0)) return null;
   const out = [];
   for (const st of steps) {
     if (st === snd) continue;
-    if (st === first) { out.push({ ...first, sync: true, wait: null }, { ...snd, wait: first.wait == null ? null : Math.round(dE + first.wait - snd.ms) }); } else out.push(st);
+    if (st === eff) out.push({ ...eff, sync: true, origWait: eff.wait, wait: null }, { ...snd, wait: eff.wait == null ? null : Math.round(dE + eff.wait - snd.ms) });
+    else out.push(st);
   }
   return out;
 }
@@ -363,7 +379,7 @@ export function run(steps, Seq, src, opts = {}) {
   for (const st of steps) {
     const db = `${NAMESPACE}.${st.db}`;
     // A sound plays once: no markers, and it ends at its known length (a looped bed would otherwise never stop).
-    if (st.role === "sound") { const s = seq.sound().file(db).volume(0.8); if (st.ms > 0) s.duration(st.ms); if (st.wait != null) s.waitUntilFinished(st.wait); continue; }
+    if (st.role === "sound") { const s = seq.sound().file(db).volume(0.8); if (st.ms > 0) s.duration(st.ms); if (st.delay) s.delay(st.delay); if (st.wait != null) s.waitUntilFinished(st.wait); continue; }
     const e = seq.effect().file(db);
     if (st.delay) e.delay(st.delay);
     if (st.hold && opts.name) { e.persist().name(opts.name); if (src && (st.role === "cast" || st.role === "travel")) e.attachTo(src, st.role === "travel" ? { followRotation: false } : undefined); }

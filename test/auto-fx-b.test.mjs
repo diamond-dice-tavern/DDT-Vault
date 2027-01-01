@@ -5,7 +5,7 @@ import { installFoundry } from "./helpers/foundry-fake.mjs";
 
 const KNOWN = ["impact.steel", "impact.bile", "tentacle.steel", "sting.verdant", "pseudopod.bile", "punch.steel", "slash.steel", "slash.azure", "slash.storm", "hammer.steel", "dart.steel", "needle.steel", "smash.steel",
   "line.ember", "wall.ember", "disk.ember", "disk.violet", "blink-out.violet", "blink-in.violet", "sound.blink-out-violet", "sound.blink-in-violet", "dissolve.stone", "dissolve.grave", "dissolve.ember", "sound.dissolve-stone",
-  "mirror.silver", "aura.silver", "flame-strike.x", "pillar.ember", "burst.ember", "scorch.ember", "sound.pillar-ember"].map((k) => `ddt-vault.${k}`);
+  "mirror.silver", "aura.silver", "flame-strike.x", "pillar.ember", "burst.ember", "scorch.ember", "sound.pillar-ember", "wall.stone", "sound.wall-stone", "darts.violet", "bolt.violet", "sound.disk-violet", "sound.darts-violet-30ft", "sound.darts-violet-60ft", "sound.bolt-violet-30ft"].map((k) => `ddt-vault.${k}`);
 const f = installFoundry({ isGM: true, sequencer: KNOWN, settings: { "ddt-vault.fx": "on", "ddt-vault.autoFx": "fill", "ddt-vault.autoDeath": true, "ddt-vault.folder": "t", "autoanimations.disableAutoRec": false,
   "ddt-vault.fxReady": { tree: {}, durations: { "blink-in.violet": 1200, "sound.blink-in-violet": 900 }, kinds: {} } } });
 const A = await import("../module/scripts/auto-fx.mjs");
@@ -15,7 +15,7 @@ const set = (k, v) => f.game.settings.store.set(`ddt-vault.${k}`, v);
 const calls = () => f.sequencer.record.calls;
 const names = (row) => row.map((c) => c[0]);
 const flat = (row, n) => row.filter((c) => c[0] === n).map((c) => c[1]);
-const reset = () => { calls().length = 0; f.sequencer.record.log.length = 0; f.game.user.targets = new Set(); set("autoFx", "fill"); set("fx", "on"); };
+const reset = () => { A.resetEnding(); calls().length = 0; f.sequencer.record.log.length = 0; f.game.user.targets = new Set(); set("autoFx", "fill"); set("fx", "on"); };
 const tick = () => new Promise((r) => setImmediate(r));
 const token = (id, x, y, ac = 12) => ({ id, center: { x, y }, x, y, actor: { system: { attributes: { ac: { value: ac } } } }, document: { id } });
 const src = token("src", 0, 0);
@@ -183,7 +183,8 @@ test("the killing damage type is remembered from the damage calculation", async 
 
 /* ---- mirror image ---- */
 
-const mirror = () => ({ uuid: "Actor.a.ActiveEffect.mi", name: "Mirror Image", statuses: new Set(), origin: "Item.mi", disabled: false, parent: { getActiveTokens: () => [{ id: "ta", document: { id: "ta", texture: { src: "t.webp" } } }] } });
+const readyToken = (id, over = {}) => ({ id, document: { id, texture: { src: "t.webp" }, ...over.document }, mesh: { destroyed: false, texture: { valid: true } }, ...over.token });
+const mirror = () => ({ uuid: "Actor.a.ActiveEffect.mi", name: "Mirror Image", statuses: new Set(), origin: "Item.mi", disabled: false, parent: { getActiveTokens: () => [readyToken("ta")] } });
 
 test("mirror image: three persisted, attached, faint copies of the token orbit it, named for the effect, ended with it", async () => {
   reset();
@@ -208,7 +209,7 @@ test("mirror image: three persisted, attached, faint copies of the token orbit i
 test("mirror image falls back to the shimmer when Sequencer cannot copy the sprite", async () => {
   reset();
   globalThis.fromUuidSync = () => ({ identifier: "mirror-image" });
-  const e = { ...mirror(), parent: { getActiveTokens: () => [{ id: "tb", document: { id: "tb" } }] } };
+  const e = { ...mirror(), parent: { getActiveTokens: () => [readyToken("tb")] } };
   const Real = globalThis.Sequence;
   globalThis.Sequence = class extends Real { effect() { const p = super.effect(); return new Proxy(p, { get: (t, n) => (n === "copySprite" ? () => { throw new Error("no image"); } : t[n]) }); } };
   assert.equal(await A.onCreateEffect(e), true);
@@ -252,4 +253,108 @@ test("a client without the phase B assets still plays something: thrown dart and
   assert.deepEqual(thrown(weapon("Blowgun", "blowgun")), ["needle.steel", "knife.steel"]);
   const nat = (name) => A.resolveRecipe({ type: "feat", name, flags: {}, system: {} }, act({}, { name }), DATA).flag.travel;
   for (const n of ["Tentacle", "Sting", "Pseudopod"]) assert.equal(nat(n).at(-1), "punch.steel", n);
+});
+
+/* ---- live test fixes: walls held, darts' own sound, mirror guards, unlinked tokens ---- */
+
+test("a wall on a placed template is held like a zone: persisted, named for the template, ended when it is deleted", async () => {
+  reset();
+  const s = { type: "spell", name: "Wall of Stone", uuid: "Item.ws", flags: {}, identifier: "wall-of-stone", system: { identifier: "wall-of-stone" } };
+  const a = act(s, { type: "save", target: { template: { type: "wall" } } });
+  await A.playAuto(a, "use", { results: { templates: [{ uuid: "Scene.s.Region.w1", shapes: [{ type: "line", x: 100, y: 100, rotation: 0, length: 600, width: 100 }] }] } });
+  const wall = calls().find((r) => flat(r, "file").includes("ddt-vault.wall.stone"));
+  assert.ok(wall && names(wall).includes("persist") && names(wall).includes("stretchTo"));
+  assert.deepEqual(flat(wall, "name"), ["ddt-zone-Scene.s.Region.w1"]);
+  const fx = await import("../module/scripts/fx.mjs");
+  f.sequencer.Sequencer.EffectManager.persisted = [{ data: { name: "ddt-zone-Scene.s.Region.w1" } }];
+  f.sequencer.Sequencer.EffectManager.ended = [];
+  assert.equal(await fx.endZone("Scene.s.Region.w1"), true);
+  const steps = fx.plan({ impact: "deluxe.rampart" }, { targets: [], templates: [{ x: 1, y: 1, rotation: 0, length: 300, width: 100, type: "line", uuid: "r" }], known: new Set(["deluxe.rampart"]), durations: {}, mode: "on", kinds: { "deluxe.rampart": "wall" } });
+  assert.equal(steps[0].zone, "r", "by manifest kind, whatever the name");
+});
+
+test("alignSound: a sound that belongs to the travel step is released by it and takes the wait the travel had", () => {
+  const fx = { alignSound: null };
+  return import("../module/scripts/fx.mjs").then((m) => {
+    const steps = [{ role: "sound", db: "sound.a", wait: null, ms: 700 }, { role: "cast", db: "disk.v", at: "caster", scale: 1, wait: -1000 }, { role: "travel", db: "darts.v", at: "caster", to: {}, wait: -300 }, { role: "sound", db: "sound.darts", wait: null, ms: 1500, chain: "travel" }, { role: "impact", db: "i", at: {}, wait: null }];
+    const out = m.alignSound(steps, { "disk.v": 2000, "darts.v": 2400 });
+    assert.deepEqual(out.map((s) => `${s.role}:${s.db}`), ["cast:disk.v", "sound:sound.a", "travel:darts.v", "sound:sound.darts", "impact:i"]);
+    assert.equal(out[2].sync, true);
+    assert.equal(out[3].wait, 2400 - 300 - 1500);
+    // a held travel cannot release it: the sound starts when the travel is due (the cast's length less its wait)
+    const held = m.alignSound([{ role: "cast", db: "disk.v", wait: -1000 }, { role: "travel", db: "darts.v", hold: true, wait: null }, { role: "sound", db: "sound.darts", wait: null, ms: 1500, chain: "travel" }], { "disk.v": 2000 });
+    assert.equal(held.find((s) => s.db === "sound.darts").delay, 1000);
+    void fx;
+  });
+});
+
+test("magic missile: the cast plays the disk's sound and the darts their own, chained to the darts", async () => {
+  reset();
+  const s = { type: "spell", name: "Magic Missile", uuid: "Item.mm", flags: {}, identifier: "magic-missile", system: { identifier: "magic-missile" } };
+  const a = act(s, { type: "save", damage: { parts: [{ types: new Set(["force"]) }] } });
+  f.game.user.targets = new Set([token("far", 1000, 0)]);
+  set("fxReady", { tree: {}, durations: { "disk.violet": 2000, "darts.violet": 2400, "sound.disk-violet": 2200, "sound.darts-violet-30ft": 1500, "sound.darts-violet-60ft": 1500 }, kinds: {} });
+  await A.playAuto(a, "use", { results: {} });
+  const order = calls().flatMap((r) => flat(r, "file"));
+  const i = order.indexOf("ddt-vault.disk.violet"), j = order.indexOf("ddt-vault.darts.violet");
+  assert.ok(i >= 0 && j > i);
+  assert.ok(order.indexOf("ddt-vault.sound.disk-violet") === i + 1, "the cast sound follows the cast");
+  assert.ok(order.includes("ddt-vault.sound.darts-violet-60ft"), "the darts' own sound, by distance");
+  assert.equal(order.indexOf("ddt-vault.sound.darts-violet-60ft"), j + 1, "chained right after the darts");
+});
+
+test("mirror image: a token with no ready mesh, or a ring token, is not copied (shimmer only); ending twice ends once", async () => {
+  reset();
+  globalThis.fromUuidSync = () => ({ identifier: "mirror-image" });
+  const mk = (tok) => ({ ...mirror(), parent: { getActiveTokens: () => [tok] } });
+  await A.onCreateEffect(mk({ id: "x", document: { id: "x", texture: { src: "t" } } }));
+  assert.ok(!calls().some((r) => names(r).includes("copySprite")), "no mesh");
+  calls().length = 0;
+  await A.onCreateEffect(mk(readyToken("y", { document: { ring: { enabled: true } } })));
+  assert.ok(!calls().some((r) => names(r).includes("copySprite")), "ring tokens are rendered into a texture by Sequencer: skipped");
+  assert.ok(calls().some((r) => flat(r, "file").includes("ddt-vault.mirror.silver")));
+  const em = f.sequencer.Sequencer.EffectManager; let n = 0;
+  const e = { ...mirror(), uuid: "Actor.a.ActiveEffect.twice" };
+  em.persisted = [{ data: { name: `ddt-auto-e:${e.uuid}` } }];
+  const real = em.endEffects; em.endEffects = async () => { n++; await new Promise((r) => setTimeout(r, 20)); };
+  await Promise.all([A.endMark(e.uuid, undefined, e), A.endMark(e.uuid, undefined, e), A.onDeleteEffect(e)]);
+  em.endEffects = real;
+  assert.equal(n, 1, "already ending: not ended again");
+  delete globalThis.fromUuidSync;
+});
+
+test("a token deleted ends the overlays of its actor's effects first", async () => {
+  reset();
+  const em = f.sequencer.Sequencer.EffectManager;
+  em.persisted = [{ data: { name: "ddt-auto-e:Scene.s.Token.t1.Actor.z.ActiveEffect.e1" } }, { data: { name: "ddt-auto-e:Actor.other.ActiveEffect.e2" } }];
+  em.ended = [];
+  await A.onDeleteToken({ actor: { uuid: "Scene.s.Token.t1.Actor.z" }, parent: { id: "s" } });
+  assert.deepEqual(em.ended.map((x) => x.name), ["ddt-auto-e:Scene.s.Token.t1.Actor.z.ActiveEffect.e1"]);
+});
+
+test("an unlinked token's copy of an effect from the world actor is the same overlay: one name, no duplicate after a reload, ended with the world actor's effect", async () => {
+  reset();
+  const em = f.sequencer.Sequencer.EffectManager; em.persisted = []; em.ended = [];
+  const tokA = readyToken("ua"), tokB = readyToken("ub");
+  const base = { uuid: "Actor.z.ActiveEffect.foc", id: "foc", name: "Concentrating", statuses: new Set(["concentrating"]), disabled: false };
+  const baseActor = { effects: new Map([["foc", base]]), getActiveTokens: () => [tokA, tokB] };
+  base.parent = baseActor;
+  A.setAutoData({ ...DATA, conditions: { ...DATA.conditions, concentrating: ["aura.silver"] } });
+  assert.equal(await A.onCreateEffect(base), true);
+  assert.equal(calls().filter((r) => names(r).includes("persist")).length, 2, "both tokens");
+  em.persisted = [{ data: { name: "ddt-auto-e:Actor.z.ActiveEffect.foc" } }];
+  globalThis.fromUuidSync = (u) => (u === base.uuid ? base : null);
+  // the same effect seen through the synthetic actor after a reload
+  const synth = { uuid: "Scene.s.Token.ua.Actor.z.ActiveEffect.foc", id: "foc", name: "Concentrating", statuses: new Set(["concentrating"]), disabled: false, parent: { isToken: true, baseActor, effects: [], getActiveTokens: () => [tokA] } };
+  synth.parent.effects = [synth];
+  globalThis.canvas.tokens.placeables = [{ actor: synth.parent }];
+  calls().length = 0;
+  const r = await A.sweepMarks(undefined, { start: true });
+  assert.deepEqual(r, { ended: 0, started: 0 }, "no second overlay, and the live one is kept");
+  assert.equal(calls().length, 0);
+  globalThis.fromUuidSync = (u) => (u === base.uuid ? base : null);
+  assert.equal(await A.onDeleteEffect(base), true);
+  assert.deepEqual(em.ended.map((x) => x.name), ["ddt-auto-e:Actor.z.ActiveEffect.foc"]);
+  delete globalThis.fromUuidSync; globalThis.canvas.tokens.placeables = [];
+  A.setAutoData(DATA);
 });

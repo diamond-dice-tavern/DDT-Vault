@@ -218,7 +218,7 @@ test("premium cone keys stretch through auto too (kind from the manifest)", asyn
 const tokA = { id: "ta", document: { id: "ta" } }, tokB = { id: "tb", document: { id: "tb" } };
 const eff = (o = {}) => ({ uuid: "Actor.a.ActiveEffect.e1", name: "Something", statuses: new Set(), origin: null, disabled: false, isSuppressed: false, parent: { getActiveTokens: () => [tokA, tokB] }, ...o });
 const em = () => f.sequencer.Sequencer.EffectManager;
-const resetMarks = () => { reset(); em().persisted = []; em().ended = []; set("autoFx", "fill"); set("fx", "on"); };
+const resetMarks = () => { A.resetEnding(); reset(); em().persisted = []; em().ended = []; set("autoFx", "fill"); set("fx", "on"); };
 
 test("markFor: a status first, then the origin item's identifier, then the effect's name; nothing for an unknown effect", () => {
   assert.deepEqual(A.markFor(eff({ statuses: new Set(["poisoned"]) }), DATA), ["poisoned.verdant", "aura.verdant"]);
@@ -279,7 +279,7 @@ test("deleteActiveEffect ends its overlay; a disabled effect ends it and enablin
   em().persisted = [{ data: { name: `ddt-auto-e:${e.uuid}` } }];
   assert.equal(await A.onDeleteEffect(e), true);
   assert.deepEqual(em().ended, [{ name: `ddt-auto-e:${e.uuid}` }]);
-  em().ended = []; em().persisted = [{ data: { name: `ddt-auto-e:${e.uuid}` } }];
+  A.resetEnding(); em().ended = []; em().persisted = [{ data: { name: `ddt-auto-e:${e.uuid}` } }];
   assert.equal(await A.onUpdateEffect(eff({ statuses: new Set(["poisoned"]), disabled: true }), { disabled: true }), true);
   assert.equal(em().ended.length, 1);
   assert.equal(await A.onUpdateEffect(eff({ statuses: new Set(["poisoned"]) }), { name: "renamed" }), false, "an unrelated update is ignored at once");
@@ -417,7 +417,7 @@ test("an effect deleted while its overlay is still being created ends it once it
   const p2 = A.onCreateEffect(e);
   await tick(); await tick();
   assert.equal(await A.onDeleteEffect(e), true, "a start is under way");
-  em().ended = []; em().persisted = [{ data: { name: `ddt-auto-e:${e.uuid}` } }];
+  A.resetEnding(); em().ended = []; em().persisted = [{ data: { name: `ddt-auto-e:${e.uuid}` } }];
   release(); await p2;
   globalThis.Sequence = RealSeq;
   assert.deepEqual(em().ended, [{ name: `ddt-auto-e:${e.uuid}` }], "ended as soon as it was created");

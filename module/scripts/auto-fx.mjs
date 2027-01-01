@@ -17,15 +17,20 @@ import { NAMESPACE, playFlag, preloadSteps, alignSound, run, soundKey } from "./
 
 const asList = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 const PHYSICAL = ["slashing", "piercing", "bludgeoning"];
-const STEPS = ["cast", "travel", "impact", "after", "sound", "transfer", "transferImpact"];
+const STEPS = ["cast", "travel", "impact", "after", "sound", "travelSound", "transfer", "transferImpact"];
 /** The sound family of a key: "arrow.steel" -> "sound.arrow-steel" (its distance variants are found by the plan). */
 const soundOf = (k) => `sound.${k.replace(".", "-")}`;
 /** A recipe with a sound derived from its own keys (travel, then impact, cast, after; what is not published is skipped at play time), after any sound it already names. */
 export function withSounds(flag) {
-  const own = asList(flag.sound);
-  const derived = ["travel", "impact", "cast", "after"].flatMap((st) => asList(flag[st])).filter((k) => !k.startsWith("sound.")).map(soundOf);
-  const all = [...new Set([...own, ...derived])];
-  return all.length ? { ...flag, sound: all } : flag;
+  const sounds = (st) => asList(flag[st]).filter((k) => !k.startsWith("sound.")).map(soundOf);
+  const travelSnd = sounds("travel");
+  // A cast that the travel starts after: the cast plays the cast's sound, and the travel its own, chained to it (travelSound).
+  const split = asList(flag.cast).length > 0 && travelSnd.length > 0;
+  const own = split ? asList(flag.sound).filter((k) => !travelSnd.includes(k)) : asList(flag.sound);
+  const all = [...new Set([...own, ...(split ? ["cast", "impact", "after"] : ["travel", "impact", "cast", "after"]).flatMap(sounds)])];
+  const out = all.length ? { ...flag, sound: all } : { ...flag };
+  if (split && !own.length) out.travelSound = travelSnd;
+  return out;
 }
 /** "Hunter's Mark" -> "hunters-mark". */
 export const slug = (s) => String(s ?? "").toLowerCase().normalize("NFKD").replace(/['\u2019]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -172,6 +177,11 @@ function aaEnv() {
 /* ---- buffs and conditions ---- */
 
 export const AUTO = "ddt-auto-";
+/** An unlinked token's copy of an effect that lives on its world actor is the same overlay: the world actor's effect stands for both (one name, every token of the actor). */
+export function canon(effect) {
+  try { const p = effect?.parent; if (p?.isToken && p.baseActor?.effects?.has?.(effect.id)) return p.baseActor.effects.get(effect.id); } catch { /* keep the effect itself */ }
+  return effect;
+}
 /** The Sequencer name of the overlays for one effect. */
 export const markName = (uuid) => `${AUTO}e:${uuid}`;
 /** The keys (first downloaded plays) of the overlay for an ActiveEffect: by status, else by its origin item's identifier, else by its name. Null for none, a disabled or a suppressed effect. Pure. */
@@ -340,13 +350,13 @@ function sceneIdsOf(effect) {
 /** Start the persisted overlay for an effect on its actor's tokens that have none yet (active GM only). False when nothing started. */
 export async function startMark(effect, S = globalThis.Sequencer) {
   if (!game.user?.isActiveGM || !effect?.uuid) return false;
-  const name = markName(effect.uuid);
+  const ce = canon(effect), name = markName(ce.uuid);
   if (pending.has(name)) return false;
   const p = { cancel: false };
   pending.set(name, p);
-  try { return await beginMark(effect, name, p, S); } catch (e) { warn("mark")(e); return false; } finally { pending.delete(name); }
+  try { return await beginMark(effect, ce, name, p, S); } catch (e) { warn("mark")(e); return false; } finally { pending.delete(name); }
 }
-async function beginMark(effect, name, p, S) {
+async function beginMark(effect, ce, name, p, S) {
   const mode = autoMode();
   if (mode === "off") return false;
   const table = await loadAutoData();
@@ -360,7 +370,7 @@ async function beginMark(effect, name, p, S) {
   if (aaCustomized(effect) && aaEnv().active) return false;
   if (mode === "fill" && aaHandles({ effect })) return false;
   const em = S.EffectManager;
-  const tokens = (effect.parent?.getActiveTokens?.() ?? []).filter((t) => !em?.getEffects?.({ name, object: t })?.length);
+  const tokens = (ce.parent?.getActiveTokens?.() ?? []).filter((t) => !em?.getEffects?.({ name, object: t })?.length);
   if (!tokens.length || p.cancel) return false;
   const snd = key ? soundOf(key) : null;
   // Both files in the cache first, so the sound and the overlay start together (a persisted overlay cannot be chained like a swing).
@@ -372,7 +382,7 @@ async function beginMark(effect, name, p, S) {
     const sec = seq.sound().file(`${NAMESPACE}.${snd}`).volume(0.8);
     if (ms > 0) sec.duration(ms);
   }
-  if (mir) await playCopies(Seq, tokens, name, table.mirror);
+  if (mir) await playCopies(Seq, tokens.filter(copyable), name, table.mirror);
   for (const t of key ? tokens : []) {
     const e = seq.effect().file(`${NAMESPACE}.${key}`).attachTo(t).scaleToObject(1.4).persist().name(name).opacity(key.startsWith("aura.") ? 0.55 : 0.8).fadeIn(400).fadeOut(400);
     if (key.startsWith("aura.")) e.belowTokens();
@@ -390,7 +400,13 @@ function isMirror(effect, table) {
   return asList(m.identifiers).includes(slug(id)) || asList(m.identifiers).includes(slug(effect.name));
 }
 /** The copies of a token orbiting it (Sequencer copySprite, persisted and attached, ended by the effect's name). Built in its own sequence, so a token Sequencer cannot copy leaves only the shimmer. */
+/** Sequencer copies a token by its texture, or for a ring token by cloning it and rendering the clone (then destroying it, which other renders can trip on): only a token that is drawn with a plain, valid texture is copied. */
+export function copyable(t) {
+  const m = t?.mesh;
+  return !!m && !m.destroyed && m.texture?.valid !== false && !t.document?.ring?.enabled && !t.destroyed;
+}
 async function playCopies(Seq, tokens, name, m) {
+  if (!tokens.length) return;
   try {
     const seq = new Seq();
     for (const t of tokens) for (let k = 0; k < m.copies; k++) {
@@ -401,6 +417,18 @@ async function playCopies(Seq, tokens, name, m) {
     await seq.play();
   } catch (e) { warn("copies")(e); }
 }
+/** Queries being ended now (and for a moment after): ending an effect twice, while it fades out, trips Sequencer's renderer. */
+const ending = new Set();
+/** Forget what is being ended (tests). */
+export const resetEnding = () => ending.clear();
+async function endOnce(em, q) {
+  const key = JSON.stringify(q);
+  if (ending.has(key)) return;
+  ending.add(key);
+  const t = setTimeout(() => ending.delete(key), 1500);
+  t.unref?.();
+  await em.endEffects(q);
+}
 /** End the overlays of a name on every scene the effect's tokens are on. True when something was there to end. */
 async function endNamed(name, effect, S) {
   const em = S?.EffectManager;
@@ -410,7 +438,7 @@ async function endNamed(name, effect, S) {
   for (const sceneId of scenes.length ? scenes : [undefined]) {
     const q = sceneId ? { name, sceneId } : { name };
     if (!em.getEffects(q).length) continue;
-    await em.endEffects(q);
+    await endOnce(em, q);
     did = true;
   }
   return did;
@@ -441,11 +469,11 @@ function offCue(effect, S) {
   } catch (e) { warn("cue")(e); }
 }
 export const onCreateEffect = (effect, S) => (game.user?.isActiveGM ? startMark(effect, S) : Promise.resolve(false));
-export const onDeleteEffect = async (effect, S) => (game.user?.isActiveGM && effect?.uuid ? endMark(effect.uuid, S, effect) : false);
+export const onDeleteEffect = async (effect, S) => (game.user?.isActiveGM && effect?.uuid ? endMark(canon(effect).uuid, S, canon(effect)) : false);
 /** An effect switched off ends its overlay, switched on starts it. Any other update is ignored at once. */
 export async function onUpdateEffect(effect, changes, S) {
   if (!changes || !("disabled" in changes) || !game.user?.isActiveGM) return false;
-  return changes.disabled ? endMark(effect?.uuid, S, effect) : startMark(effect, S);
+  return changes.disabled ? endMark(canon(effect)?.uuid, S, canon(effect)) : startMark(effect, S);
 }
 /** The names of the auto overlays Sequencer holds on the viewed scene. */
 function autoNames(em) {
@@ -453,12 +481,23 @@ function autoNames(em) {
   try { list = em.effects ?? em.getEffects?.({}) ?? []; } catch { return null; }
   return new Set([...list].map((e) => e?.data?.name).filter((n) => typeof n === "string" && n.startsWith(AUTO)));
 }
+/** A token about to be deleted: the overlays of its own (unlinked) actor's effects end first, so nothing is left attached to a destroyed mesh. */
+export async function onDeleteToken(doc, S = globalThis.Sequencer) {
+  const em = S?.EffectManager, uuid = doc?.actor?.uuid;
+  if (!game.user?.isActiveGM || !em || !uuid) return 0;
+  let n = 0;
+  for (const name of autoNames(em) ?? []) {
+    if (!name.slice(AUTO.length + 2).startsWith(`${uuid}.`)) continue;
+    try { await endOnce(em, doc.parent?.id ? { name, sceneId: doc.parent.id } : { name }); n++; } catch (e) { warn("end")(e); }
+  }
+  return n;
+}
 /** The setting went to Off: the active GM ends every auto overlay. Returns how many. */
 export async function endAllMarks(S = globalThis.Sequencer) {
   const em = S?.EffectManager;
   if (!game.user?.isActiveGM || !em) return 0;
   let n = 0;
-  for (const name of autoNames(em) ?? []) { try { await em.endEffects({ name }); n++; } catch (e) { warn("end")(e); } }
+  for (const name of autoNames(em) ?? []) { try { await endOnce(em, { name }); n++; } catch (e) { warn("end")(e); } }
   return n;
 }
 
@@ -480,14 +519,15 @@ export async function sweepMarks(S = globalThis.Sequencer, { start = true } = {}
     let eff;
     try { eff = globalThis.fromUuidSync?.(name.slice(AUTO.length + 2)); } catch { /* unresolved: treated as gone */ }
     if (eff && table && markFor(eff, table)) continue;
-    try { await em.endEffects({ name }); out.ended++; } catch (e) { warn("sweep")(e); }
+    try { await endOnce(em, { name }); out.ended++; } catch (e) { warn("sweep")(e); }
   }
   if (start && table) {
     const seen = new Set();
     for (const t of globalThis.canvas?.tokens?.placeables ?? []) for (const effect of t?.actor?.effects ?? []) {
-      if (!effect?.uuid || seen.has(effect.uuid)) continue;
-      seen.add(effect.uuid);
-      if (present.has(markName(effect.uuid))) continue;
+      const ce = canon(effect);
+      if (!ce?.uuid || seen.has(ce.uuid)) continue;
+      seen.add(ce.uuid);
+      if (present.has(markName(ce.uuid))) continue;
       if (await startMark(effect, S)) out.started++;
     }
   }
@@ -529,6 +569,7 @@ export function registerAutoFx() {
     if (effects.length) setTimeout(() => { for (const e of effects) startMark(e).catch(warn("mark")); }, 300);
   });
   Hooks.on("updateToken", (doc, changes, _o, userId) => { onTokenMoved(doc, changes, userId).catch(warn("arrive")); });
+  Hooks.on("preDeleteToken", (doc) => { onDeleteToken(doc).catch(warn("end")); });
   Hooks.on("updateActor", (actor, changes) => { onActorUpdate(actor, changes).catch(warn("death")); });
   Hooks.on("dnd5e.preCalculateDamage", (actor, damages) => { onPreCalculateDamage(actor, damages); });
   Hooks.on("dnd5e.preApplyDamage", (actor) => { onPreApplyDamage(actor); });
