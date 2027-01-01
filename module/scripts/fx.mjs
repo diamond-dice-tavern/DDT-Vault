@@ -339,7 +339,13 @@ export function knownKeys(flag, has) {
 
 /** Play an activity's effects for everyone (Sequencer broadcasts). False when nothing was played. */
 export async function playFx(activity, results, S = globalThis.Sequencer) {
-  const flag = fxOf(activity?.item, activity);
+  return playFlag(fxOf(activity?.item, activity), activity, results, S);
+}
+/**
+ * Play one fx entry (a cleaned flag, or an automatic recipe) for an activity. opts.hold: keep a concentration spell's cast and beams
+ * until it ends (default yes); opts.missed: a Set of target tokens the attack missed (their impacts are dropped, their bolts fly wide).
+ */
+export async function playFlag(flag, activity, results, S = globalThis.Sequencer, opts = {}) {
   // Sequence is a global of Sequencer (there is no Sequencer.Sequence).
   const Seq = globalThis.Sequence ?? S?.Sequence;
   if (!flag || !Seq || !S?.Database?.entryExists) return false;
@@ -355,9 +361,10 @@ export async function playFx(activity, results, S = globalThis.Sequencer) {
   const from = src?.center, to = first?.center ?? first, gs = globalThis.canvas?.grid?.size;
   const squares = from && to && Number.isFinite(to.x) && gs ? Math.hypot(to.x - from.x, to.y - from.y) / gs : undefined;
   const ready = game.settings.get(ID, "fxReady");
-  const holdKey = heldUuid(activity);
-  const notes = [];
-  let steps = plan(flag, { targets, templates, known, durations: ready?.durations ?? {}, mode, squares, ranged: rangedKeys(ready?.tree), held: !!holdKey && !!src, notes, kinds: ready?.kinds ?? {} });
+  const holdKey = opts.hold === false ? null : heldUuid(activity);
+  const notes = [], missed = opts.missed?.size ? opts.missed : null;
+  let steps = plan(flag, { targets, templates, known, durations: ready?.durations ?? {}, mode, squares, ranged: rangedKeys(ready?.tree), held: !!holdKey && !!src, notes, kinds: ready?.kinds ?? {}, missed });
+  if (missed) steps = steps.filter((st) => !(st.role === "impact" && missed.has(st.at)));
   if (notes.length) console.info(`${ID} | ${notes.join("; ")}`);
   if (!src) steps = steps.filter((s) => s.role === "sound" || s.at !== "caster");
   if (!steps.length) return false;
@@ -567,7 +574,7 @@ export const filePaths = (c, root) => c.files.map((f) => localPath(c, f, root));
 const copyBtn = (text, label, aria) => `<button type="button" class="ddt-vault-tk-fxcopy" data-action="tk-fx-copy" data-copy="${esc(text)}" aria-label="${esc(aria)}"><i class="fa-regular fa-copy" inert></i> ${esc(label)}</button>`;
 
 /** families: valid manifest families; have: Map id -> Set of names; patron: the patron status; sequencer: is Sequencer installed; root: the effects folder. */
-export function fxCard({ families = [], have = new Map(), patron = {}, sequencer = true, missing = 0, root = "ddt-vault/fx" } = {}) {
+export function fxCard({ families = [], have = new Map(), patron = {}, sequencer = true, missing = 0, root = "ddt-vault/fx", auto = "fill" } = {}) {
   const rows = families.map((c) => {
     const st = stateOf(c, have.get(c.id)), can = free(c, patron);
     const label = st === "all" ? L("Toolkit.Fx.Ready") : st === "part" ? L("Toolkit.Fx.Part") : !can ? L("Toolkit.Fx.Locked") : L("Toolkit.Fx.None");
@@ -584,6 +591,7 @@ export function fxCard({ families = [], have = new Map(), patron = {}, sequencer
   return `<article class="ddt-vault-tk-card ddt-vault-tk-fxcard" aria-labelledby="ddt-tk-fx">
     <h3 id="ddt-tk-fx"><i class="fa-solid fa-wand-sparkles" inert></i> ${esc(L("Toolkit.Fx.Title"))}</h3>
     <p>${esc(L("Toolkit.Fx.Text"))}</p>
+    <p class="ddt-vault-tk-gate" data-autofx="${esc(auto)}"><strong>${esc(L("Toolkit.Fx.AutoTitle"))}</strong> ${esc(L("Toolkit.Fx.AutoText", { mode: L(`Settings.AutoFx.${{ off: "Off", ours: "Ours" }[auto] ?? "Fill"}`) }))}</p>
     ${sequencer ? "" : `<p class="ddt-vault-tk-gate" data-nosequencer><i class="fa-solid fa-circle-exclamation" inert></i> ${esc(L("Toolkit.Fx.NeedsSequencer"))}</p>`}
     ${rows ? `<ul class="ddt-vault-tk-fxlist">${rows}</ul>` : `<p class="ddt-vault-tk-gate" data-empty>${esc(L("Toolkit.Fx.Empty"))}</p>`}
     ${missing ? `<button type="button" class="ddt-vault-primary" data-action="tk-fx-missing">${esc(L("Toolkit.Fx.Missing", { count: missing }))}</button>` : ""}
@@ -647,6 +655,9 @@ export function registerFxSettings() {
   game.settings.register(ID, "fx", { name: "DDTVAULT.Settings.Fx.Name", hint: "DDTVAULT.Settings.Fx.Hint", scope: "client", config: true, type: String, default: "on",
     choices: { on: "DDTVAULT.Settings.Fx.On", silent: "DDTVAULT.Settings.Fx.Silent", off: "DDTVAULT.Settings.Fx.Off" } });
   // What the GM has downloaded, as a ready Sequencer tree (every client registers it; players cannot browse the GM's folders).
+  // World: what plays for items and effects that carry no flag of ours (see auto-fx.mjs). Nothing is written to any item.
+  game.settings.register(ID, "autoFx", { name: "DDTVAULT.Settings.AutoFx.Name", hint: "DDTVAULT.Settings.AutoFx.Hint", scope: "world", config: true, restricted: true, type: String, default: "fill",
+    choices: { off: "DDTVAULT.Settings.AutoFx.Off", fill: "DDTVAULT.Settings.AutoFx.Fill", ours: "DDTVAULT.Settings.AutoFx.Ours" } });
   game.settings.register(ID, "fxReady", { scope: "world", config: false, type: Object, default: {}, restricted: true, onChange: () => registerReady() });
 }
 
@@ -690,7 +701,7 @@ export const worldFxItems = () => [...game.items.contents, ...game.actors.conten
 export async function fxView(patron) {
   const list = await loadFx();
   if (!have.size && list.length) await refreshFx();
-  return { families: list, have, sequencer: !!globalThis.Sequencer?.Database, root: root(), missing: missingFamilies(worldFxKeys(), list, have, patron).length };
+  return { families: list, have, sequencer: !!globalThis.Sequencer?.Database, root: root(), auto: game.settings.get(ID, "autoFx"), missing: missingFamilies(worldFxKeys(), list, have, patron).length };
 }
 /** The keys the world's items name, scanned once and kept until an item or actor changes (the Toolkit re-renders often during an import). */
 let keyCache = null;
