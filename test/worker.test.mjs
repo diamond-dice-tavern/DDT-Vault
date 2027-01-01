@@ -174,3 +174,113 @@ test("check: renews from the stored refresh token; unknown or very old passes mu
   patreon(identity("u1"), { tokenStatus: 400 });
   assert.equal((await call(e, "/check", { method: "POST", headers: { Authorization: `Bearer ${expired}` } })).status, 401, "a revoked link relinks");
 });
+
+// ---- scheduled releases ----
+const bucket = (init = {}) => {
+  const m = new Map(Object.entries(init)), puts = [];
+  return {
+    m, puts,
+    get: async (k) => (m.has(k) ? { text: async () => m.get(k) } : null),
+    put: async (k, v, o) => { m.set(k, v); puts.push({ k, o }); },
+    list: async ({ prefix }) => ({ objects: [...m.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })) }),
+  };
+};
+async function sha(text) { return Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))).toString("hex"); }
+const AT = "2027-01-14T10:00:00+00:00", AT_MS = Date.parse(AT);
+async function sched(over = {}, liveText = '{"live":1}\n') {
+  const body = '{"live":1,"new":2}\n';
+  const doc = { schema: 1, id: "fair", at: AT, patreonPost: "Fair post", approved: true, pushed: "p1", news: { id: "fair", kind: "adventure", title: "Fair", text: "T", url: "https://www.patreon.com/x" },
+    lists: [{ to: "premium.json", body, liveHash: await sha('{"live":1}\n') }], ...over };
+  const premium = bucket({ "schedule/fair.json": JSON.stringify(doc) }), vault = bucket({ "premium.json": liveText, "news.json": JSON.stringify({ schema: 1, items: [{ id: "old", date: "2026-12-01" }] }) });
+  const posts = [];
+  globalThis.fetch = async (u, init) => { posts.push({ u: String(u), body: JSON.parse(init.body).content }); return new Response("", { status: 204 }); };
+  return { env: env({ PREMIUM: premium, VAULT: vault, NOTIFY_WEBHOOK: "https://discord.example/hook" }), premium, vault, posts, body };
+}
+const state = (s) => JSON.parse(s.premium.m.get("schedule/status.json")).items.fair;
+
+test("scheduled: nothing happens before the time; a T-24h reminder names the post, once", async () => {
+  const { runSchedule } = await import("../worker/src/index.mjs");
+  const s = await sched();
+  await runSchedule(s.env, AT_MS - 3 * 864e5);
+  assert.equal(s.vault.puts.length, 0);
+  assert.equal(s.posts.length, 0, "too early for a reminder");
+  await runSchedule(s.env, AT_MS - 3600_000);
+  await runSchedule(s.env, AT_MS - 1800_000);
+  assert.equal(s.posts.length, 1);
+  assert.match(s.posts[0].body, /Reminder.*fair.*Fair post/);
+  assert.equal(s.vault.puts.length, 0);
+});
+
+test("scheduled: at the time it writes the list with the same cache header, prepends the news dated by the entry, posts, and is idempotent", async () => {
+  const { runSchedule } = await import("../worker/src/index.mjs");
+  const s = await sched();
+  await runSchedule(s.env, AT_MS + 60_000);
+  assert.equal(s.vault.m.get("premium.json"), s.body);
+  assert.equal(s.vault.puts.find((p) => p.k === "premium.json").o.httpMetadata.cacheControl, "public, max-age=300");
+  const news = JSON.parse(s.vault.m.get("news.json"));
+  assert.deepEqual(news.items.map((i) => i.id), ["fair", "old"]);
+  assert.equal(news.items[0].date, "2027-01-14");
+  assert.equal(state(s).state, "released");
+  assert.match(s.posts.at(-1).body, /^released: fair/);
+  const puts = s.vault.puts.length, posts = s.posts.length;
+  await runSchedule(s.env, AT_MS + 10 * 60_000);
+  assert.equal(s.vault.puts.length, puts, "a released entry is never written again");
+  assert.equal(s.posts.length, posts);
+});
+
+test("scheduled: a live list that changed since the push is refused with an alert, nothing written", async () => {
+  const { runSchedule } = await import("../worker/src/index.mjs");
+  const s = await sched({}, '{"someone":"edited"}\n');
+  await runSchedule(s.env, AT_MS + 60_000);
+  assert.equal(s.vault.puts.length, 0);
+  assert.equal(state(s).state, "refused");
+  assert.match(s.posts[0].body, /^failed: fair: premium.json changed since/);
+  await runSchedule(s.env, AT_MS + 600_000);
+  assert.equal(s.posts.length, 1, "one alert, not one every tick");
+});
+
+test("scheduled: an entry no longer approved is not released", async () => {
+  const { runSchedule } = await import("../worker/src/index.mjs");
+  const s = await sched({ approved: false });
+  await runSchedule(s.env, AT_MS + 60_000);
+  assert.equal(s.vault.puts.length, 0);
+  assert.match(state(s).reason, /no longer approved/);
+});
+
+test("scheduled: a passing failure is retried for two hours, then expires; a half-done release resumes", async () => {
+  const { runSchedule } = await import("../worker/src/index.mjs");
+  const s = await sched();
+  let fail = true;
+  const put = s.vault.put;
+  s.vault.put = async (...a) => { if (fail) throw new Error("r2 down"); return put(...a); };
+  await runSchedule(s.env, AT_MS + 60_000);
+  assert.equal(state(s).state, "retrying");
+  assert.match(s.posts[0].body, /failed: fair: r2 down \(retrying\)/);
+  await runSchedule(s.env, AT_MS + 360_000);
+  assert.equal(s.posts.length, 1, "the same reason is not announced again");
+  fail = false;
+  await runSchedule(s.env, AT_MS + 660_000);
+  assert.equal(state(s).state, "released");
+  const e = await sched();
+  e.vault.put = async () => { throw new Error("r2 down"); };
+  await runSchedule(e.env, AT_MS + 60_000);
+  await runSchedule(e.env, AT_MS + 3 * 3600_000);
+  assert.equal(state(e).state, "expired");
+  assert.match(e.posts.at(-1).body, /not released within 2 hours/);
+});
+
+test("scheduled: no webhook is fine; pushing the entry again starts it fresh; the cron handler runs it", async () => {
+  const { runSchedule } = await import("../worker/src/index.mjs");
+  const past = new Date(Date.now() - 120_000).toISOString();
+  const s = await sched({ at: past }, '{"x":1}\n');
+  delete s.env.NOTIFY_WEBHOOK;
+  await runSchedule(s.env, Date.parse(past) + 60_000);
+  assert.equal(state(s).state, "refused");
+  assert.equal(s.posts.length, 0);
+  s.vault.m.set("premium.json", '{"live":1}\n');
+  s.premium.m.set("schedule/fair.json", JSON.stringify({ ...JSON.parse(s.premium.m.get("schedule/fair.json")), pushed: "p2" }));
+  const waits = [];
+  await worker.scheduled({}, s.env, { waitUntil: (p) => waits.push(p) });
+  await Promise.all(waits);
+  assert.equal(state(s).state, "released", "re-pushed doc released (the entry is due by the real clock)");
+});

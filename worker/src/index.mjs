@@ -9,8 +9,8 @@
  * (keys start "t<level>/"); /alpha/art serves the staged copies under alpha/ the same way. /check renews a pass from the refresh token kept here, so the module can re-check
  * membership every couple of weeks without a new sign-in.
  *
- * Bindings: KV (short-lived states and nonces, refresh tokens), PREMIUM (R2 bucket).
- * Secrets: PATREON_CLIENT_ID, PATREON_CLIENT_SECRET, PASS_KEY (HMAC key). Vars: CAMPAIGN_ID, CREATOR_ID, STAFF (optional comma list of Patreon user ids who may read /alpha/art), TIERS
+ * Bindings: KV (short-lived states and nonces, refresh tokens), PREMIUM (private R2 bucket; also holds schedule/), VAULT (the public R2 bucket, written by the scheduled releases below).
+ * Secrets: PATREON_CLIENT_ID, PATREON_CLIENT_SECRET, PASS_KEY (HMAC key). Secret NOTIFY_WEBHOOK (optional, Discord). Vars: CAMPAIGN_ID, CREATOR_ID, STAFF (optional comma list of Patreon user ids who may read /alpha/art), TIERS
  * (JSON { "<Patreon tier id>": level }), REDIRECT_URI, PATREON_PAGE.
  */
 const PATREON = "https://www.patreon.com";
@@ -194,6 +194,93 @@ async function art(req, env, url, prefix = "") {
   return new Response(obj.body, { headers });
 }
 
+// ---- Scheduled releases (cron every 5 minutes) -------------------------------------------------------------------------
+// tools/release/schedule.mjs push --go leaves schedule/<id>.json in the PRIVATE bucket: the merged lists (each with the sha256 of
+// the live list it was built from), the news item and the GM's approval. Here, when "at" has come: re-check the approval, refuse
+// if a live list changed since (and say so), write the lists then the news item to the PUBLIC bucket (binding VAULT), and post to
+// the Discord webhook NOTIFY_WEBHOOK (optional). A T-24h reminder names the Patreon post. Due entries that failed for a passing
+// reason are retried on every tick for two hours; every write is idempotent (a list already equal to its body is left alone).
+// schedule/status.json records what happened (states: pending, released, retrying, refused, expired).
+const SCHEDULE_LISTS = ["fx.json", "packs/free/index.json", "premium.json"];
+const RETRY_MS = 2 * 3600_000, REMIND_MS = 24 * 3600_000, LIST_CACHE = "public, max-age=300";
+class Refusal extends Error {}
+async function sha256(text) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(text)))].map((b) => b.toString(16).padStart(2, "0")).join(""); }
+
+async function notify(env, text) {
+  if (!env.NOTIFY_WEBHOOK) return;
+  try { await fetch(env.NOTIFY_WEBHOOK, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: text.slice(0, 1900) }) }); } catch { /* a missed notice must not stop a release */ }
+}
+
+/** Writes one due entry's lists and news. Throws Refusal for a reason that retrying will not cure. */
+async function release(env, doc) {
+  if (doc.approved !== true) throw new Refusal("no longer approved");
+  if (!Array.isArray(doc.lists) || !doc.lists.length) throw new Refusal("no lists");
+  const todo = [];
+  for (const l of doc.lists) {
+    if (!SCHEDULE_LISTS.includes(l?.to) || typeof l.body !== "string" || typeof l.liveHash !== "string") throw new Refusal(`bad list ${l?.to}`);
+    const cur = await env.VAULT.get(l.to), text = cur ? await cur.text() : null;
+    if (text === l.body) continue; // already written (a retry)
+    if ((text === null ? "none" : await sha256(text)) !== l.liveHash) throw new Refusal(`${l.to} changed since this was scheduled: push it again`);
+    todo.push(l);
+  }
+  for (const l of todo) await env.VAULT.put(l.to, l.body, { httpMetadata: { contentType: "application/json", cacheControl: LIST_CACHE } });
+  const n = doc.news;
+  if (n?.title) {
+    const cur = await env.VAULT.get("news.json"), src = cur ? JSON.parse(await cur.text()) : { schema: 1, items: [] };
+    const items = Array.isArray(src) ? src : src.items ?? [];
+    if (!items.some((i) => i.id === (n.id ?? doc.id))) {
+      const item = { id: n.id ?? doc.id, date: String(doc.at).slice(0, 10), kind: n.kind ?? "release", title: n.title, text: n.text, url: n.url };
+      const out = Array.isArray(src) ? [item, ...items] : { ...src, items: [item, ...items] };
+      await env.VAULT.put("news.json", JSON.stringify(out, null, 1) + "\n", { httpMetadata: { contentType: "application/json", cacheControl: LIST_CACHE } });
+    }
+  }
+}
+
+/** One cron tick. Exported for tests; now and the webhook are injectable through env and the argument. */
+export async function runSchedule(env, now = Date.now()) {
+  const listing = await env.PREMIUM.list({ prefix: "schedule/" });
+  const keys = (listing.objects ?? []).map((o) => o.key).filter((k) => k.endsWith(".json") && k !== "schedule/status.json");
+  const stObj = await env.PREMIUM.get("schedule/status.json");
+  const status = stObj ? JSON.parse(await stObj.text()) : { items: {} };
+  status.items ??= {};
+  let changed = false;
+  const set = (id, patch) => { status.items[id] = { ...status.items[id], ...patch }; changed = true; };
+  for (const key of keys) {
+    const obj = await env.PREMIUM.get(key);
+    if (!obj) continue;
+    let doc;
+    try { doc = JSON.parse(await obj.text()); } catch { continue; }
+    const id = doc.id, at = Date.parse(doc.at);
+    if (!id || Number.isNaN(at)) continue;
+    let st = status.items[id];
+    if (st && st.pushed !== doc.pushed) { delete status.items[id]; st = undefined; changed = true; } // pushed again: a fresh start
+    if (["released", "refused", "expired"].includes(st?.state)) continue;
+    if (!st) set(id, { state: "pending", at: doc.at, pushed: doc.pushed });
+    if (now < at) {
+      if (at - now <= REMIND_MS && !status.items[id].reminded) {
+        set(id, { reminded: true });
+        await notify(env, `Reminder: ${id} goes live at ${doc.at}. Post on Patreon: ${doc.patreonPost ?? "(no post named)"}.`);
+      }
+      continue;
+    }
+    if (now > at + RETRY_MS) { set(id, { state: "expired", reason: "not released within 2 hours" }); await notify(env, `failed: ${id} was not released within 2 hours of ${doc.at}`); continue; }
+    try {
+      await release(env, doc);
+      set(id, { state: "released", releasedAt: new Date(now).toISOString(), reason: undefined });
+      await notify(env, `released: ${id} is live (${doc.news?.title ?? id}). Patreon post: ${doc.patreonPost ?? "-"}`);
+    } catch (e) {
+      const reason = String(e.message ?? e).slice(0, 300), terminal = e instanceof Refusal, was = status.items[id].reason;
+      set(id, { state: terminal ? "refused" : "retrying", reason });
+      if (terminal || was !== reason) await notify(env, `failed: ${id}: ${reason}${terminal ? "" : " (retrying)"}`);
+    }
+  }
+  if (changed) {
+    status.checkedAt = new Date(now).toISOString();
+    await env.PREMIUM.put("schedule/status.json", JSON.stringify(status), { httpMetadata: { contentType: "application/json" } });
+  }
+  return status;
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -207,4 +294,5 @@ export default {
     if (url.pathname === "/") return page("Diamond Dice Tavern Vault", "This address links Patreon members to the Vault module in Foundry VTT. There is nothing to see here.");
     return json({ error: "not found" }, 404);
   },
+  async scheduled(event, env, ctx) { ctx.waitUntil(runSchedule(env)); },
 };
