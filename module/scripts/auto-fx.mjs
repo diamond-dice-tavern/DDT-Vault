@@ -388,7 +388,7 @@ export function onPreApplyDamage(actor) {
 /** How many actors' last damage is remembered (tests). */
 export const damageMemory = () => lastDamage.size;
 /** A deleted actor is no longer dying. */
-export const forgetActor = (uuid) => { dying.delete(uuid); lastDamage.delete(uuid); candidates.delete(uuid); };
+export const forgetActor = (uuid) => { dying.delete(uuid); lastDamage.delete(uuid); candidates.delete(uuid); lastHp.delete(uuid); };
 const HOSTILE = () => globalThis.CONST?.TOKEN_DISPOSITIONS?.HOSTILE ?? -1;
 
 /*
@@ -586,7 +586,8 @@ async function stillOf(doc, actor) {
 const deadId = () => globalThis.CONFIG?.specialStatusEffects?.DEFEATED ?? "dead";
 async function setDead(actor, on) {
   if (!!actor.statuses?.has?.(deadId()) === on) return;
-  try { await actor.toggleStatusEffect?.(deadId(), { active: on, overlay: true }); } catch (e) { warn("dead status")(e); }
+  // A small status icon, not the overlay: the big skull would hide the fallen token. The combat tracker still shows defeated (Combatant#isDefeated reads the status).
+  try { await actor.toggleStatusEffect?.(deadId(), { active: on, overlay: false }); } catch (e) { warn("dead status")(e); }
 }
 /** Tip the foe's tokens over (active GM). The token's own rotation and picture are kept in a flag for the way back. */
 async function fall(actor, docs) {
@@ -622,6 +623,19 @@ async function rise(actor) {
   await setDead(actor, false);
   return true;
 }
+/** Actors standing up now (one rise at a time), and each actor's last hit points seen (a foe knocked back to 0 while its heal lands stays down). */
+const rising = new Set(), lastHp = new Map();
+/** Healed (active GM): stand up once the healing effect has landed, as the fall waits for the damage (the latest claim in force, at most the cap); at once when no effect plays. */
+async function riseAfter(actor) {
+  if (rising.has(actor.uuid) || !tokenDocs(actor).some((d) => d.flags?.[ID]?.fallen)) return false;
+  rising.add(actor.uuid);
+  try {
+    const claim = landings.length ? claimFor(actor, Date.now()) : null;
+    if (claim) await untilLanded(claim);
+    if (dying.has(actor.uuid) || !(lastHp.get(actor.uuid) > 0)) return false; // back at 0 meanwhile
+    return await rise(actor);
+  } finally { rising.delete(actor.uuid); }
+}
 /** Each client: a fallen token's video (no still beside it) holds its frame; a risen one plays again. Cheap when not ours. */
 export function fallenVideo(token) {
   const v = token?.mesh?.texture?.baseTexture?.resource?.source;
@@ -635,7 +649,9 @@ export function fallenVideo(token) {
 export async function onActorUpdate(actor, changes, S = globalThis.Sequencer) {
   const hp = changes?.system?.attributes?.hp;
   if (!hp || !("value" in hp) || !actor?.uuid) return false;
-  if (hp.value > 0) { dying.delete(actor.uuid); if (actor.type === "npc" && game.user?.isActiveGM) await rise(actor); return false; }
+  if (lastHp.size > 500) lastHp.clear();
+  lastHp.set(actor.uuid, hp.value);
+  if (hp.value > 0) { dying.delete(actor.uuid); if (actor.type === "npc" && game.user?.isActiveGM) await riseAfter(actor); return false; }
   if (hp.value !== 0 || dying.has(actor.uuid) || actor.type !== "npc" || actor.hasPlayerOwner) return false;
   const mode = foeMode();
   if (mode === "none" || (mode === "fade" && autoMode() === "off")) return false;

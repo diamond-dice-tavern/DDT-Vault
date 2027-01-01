@@ -72,7 +72,7 @@ test("fall (the default): the token tips over 90 degrees in 0.4 s, swaps to its 
   assert.ok(!Object.keys(changes).some((k) => k.includes("tint")), "never dimmed or tinted");
   assert.equal(options.animation.duration, 400);
   assert.deepEqual(changes["flags.ddt-vault.fallen"], { rotation: 0, src: "tokens/wolf-token.webm" });
-  assert.deepEqual(a.toggles, [["dead", true, true]]);
+  assert.deepEqual(a.toggles, [["dead", true, false]]);
   assert.equal(dissolved(), false);
   assert.equal(await A.onActorUpdate(a, hp(0)), false, "once");
 });
@@ -119,7 +119,7 @@ test("healed above 0 HP: the rotation and the moving picture come back, the vide
   assert.ok(!Object.keys(changes).some((k) => k.includes("-=")));
   assert.equal(options.animation.duration, 400);
   assert.equal(d.flags["ddt-vault"].fallen, undefined);
-  assert.deepEqual(a.toggles.at(-1), ["dead", false, true]);
+  assert.deepEqual(a.toggles.at(-1), ["dead", false, false]);
   assert.equal(await A.onActorUpdate(a, hp(6)), false);
   assert.equal(d.updates.length, 2, "nothing more to undo");
   assert.equal(await A.onActorUpdate(a, hp(0)), true, "falls again");
@@ -246,14 +246,14 @@ test("two linked tokens, one deleted during the wait or the still lookup: the ot
   assert.equal(await A.onActorUpdate(a, hp(0)), true);
   assert.equal(gone.updates.length, 0);
   assert.equal(live.updates.length, 1);
-  assert.deepEqual(a.toggles, [["dead", true, true]]);
+  assert.deepEqual(a.toggles, [["dead", true, false]]);
   reset();
   const bad = tokenDoc("g3"), ok = tokenDoc("g4");
   bad.update = async () => { throw new Error("deleted"); };
   const b = npc("Actor.r2", [bad, ok]);
   assert.equal(await A.onActorUpdate(b, hp(0)), true);
   assert.equal(ok.updates.length, 1);
-  assert.deepEqual(b.toggles, [["dead", true, true]]);
+  assert.deepEqual(b.toggles, [["dead", true, false]]);
 });
 
 test("the GM views another scene: an area claim matches the token's own scene, so the fall still waits for the landing (and a token elsewhere does not)", async () => {
@@ -306,7 +306,7 @@ test("Auto effects off: a foe still falls at once (no effect plays)", async () =
   const a = npc("Actor.r7");
   assert.equal(await A.onActorUpdate(a, hp(0)), true);
   assert.equal(a.docs[0].updates.length, 1);
-  assert.deepEqual(a.toggles, [["dead", true, true]]);
+  assert.deepEqual(a.toggles, [["dead", true, false]]);
 });
 
 test("socket claims: a player's claim must be for creatures on that scene or a template of theirs; the GM's is taken as it is", () => {
@@ -408,4 +408,73 @@ test("v14: a player's area claim is accepted when a region on that scene comes f
     f.game.scenes = new Map([["s1", v14Scene("s1", [])]]);
     assert.equal(A.onDeathSocket(claim(5), "player2"), false, "no region at all");
   } finally { f.game.scenes = realScenes; users.delete("player2"); globalThis.fromUuidSync = (u) => registry.get(u) ?? null; }
+});
+
+/* ---- GM review of the v0.18.0 showcase: a small dead icon, and the rise waits for the heal ---- */
+
+test("the dead status is a small status icon, not the big overlay (the fallen token stays easy to see); healing removes it the same way", async () => {
+  reset();
+  const a = npc("Actor.ov1");
+  await A.onActorUpdate(a, hp(0));
+  assert.deepEqual(a.toggles, [["dead", true, false]], "overlay: false; the combat tracker shows defeated from the status itself (Combatant#isDefeated)");
+  await A.onActorUpdate(a, hp(5));
+  assert.deepEqual(a.toggles.at(-1), ["dead", false, false]);
+});
+
+test("the rise waits until the healing effect has landed: the GM's own effect, or a player's 'landed' message, at most the cap", async () => {
+  reset();
+  const a = npc("Actor.up1");
+  await A.onActorUpdate(a, hp(0));
+  assert.equal(a.docs[0].updates.length, 1, "fallen");
+  assert.equal(await cone(), true, "an effect plays over the fallen foe (lands at 160 ms)");
+  const t0 = Date.now();
+  await A.onActorUpdate(a, hp(4));
+  const ms = Date.now() - t0;
+  assert.ok(ms >= 130 && ms < 1000, `stood up after ${ms} ms`);
+  assert.equal(a.docs[0].updates.length, 2, "stood up");
+
+  reset();
+  const b = npc("Actor.up2");
+  await A.onActorUpdate(b, hp(0));
+  A.onDeathSocket({ action: "deathClaim", args: [{ id: "p3.1", actors: ["Actor.up2"], scene: "s1", ttl: 5000 }] }, "player3");
+  const p = A.onActorUpdate(b, hp(7));
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(b.docs[0].updates.length, 1, "still down before the heal lands");
+  A.onDeathSocket({ action: "deathLanded", args: [{ id: "p3.1" }] }, "player3");
+  await p;
+  assert.equal(b.docs[0].updates.length, 2);
+
+  reset();
+  const prev = A.setDeathCap(100);
+  try {
+    const c = npc("Actor.up3");
+    await A.onActorUpdate(c, hp(0));
+    A.onDeathSocket({ action: "deathClaim", args: [{ id: "p3.2", actors: ["Actor.up3"], scene: "s1", ttl: 5000 }] }, "player3");
+    const t1 = Date.now();
+    await A.onActorUpdate(c, hp(2));
+    assert.ok(Date.now() - t1 >= 90, "no landed message: the cap");
+    assert.equal(c.docs[0].updates.length, 2);
+  } finally { A.setDeathCap(prev); }
+});
+
+test("a heal with no effect playing stands the foe up at once; knocked back to 0 while the heal is landing, it stays down", async () => {
+  reset();
+  const a = npc("Actor.up4");
+  await A.onActorUpdate(a, hp(0));
+  const t0 = Date.now();
+  await A.onActorUpdate(a, hp(3));
+  assert.ok(Date.now() - t0 < 60, "immediate");
+  assert.equal(a.docs[0].updates.length, 2);
+
+  reset();
+  const b = npc("Actor.up5");
+  await A.onActorUpdate(b, hp(0));
+  A.onDeathSocket({ action: "deathClaim", args: [{ id: "p3.3", actors: ["Actor.up5"], scene: "s1", ttl: 5000 }] }, "player3");
+  const p = A.onActorUpdate(b, hp(3));
+  await new Promise((r) => setTimeout(r, 30));
+  await A.onActorUpdate(b, hp(0));
+  A.onDeathSocket({ action: "deathLanded", args: [{ id: "p3.3" }] }, "player3");
+  await p;
+  assert.ok(b.docs[0].flags["ddt-vault"]?.fallen, "still fallen");
+  assert.equal(b.statuses.has("dead"), true);
 });
