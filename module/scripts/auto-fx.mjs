@@ -217,7 +217,7 @@ export async function playAuto(activity, phase, { results, rolls } = {}, S = glo
   if (aaCustomized(item, activity) && aaEnv().active) return false;
   if (mode === "fill" && aaHandles({ item, activity, ammo })) return false;
   const missed = attack ? hitTargets(roll, [...(game.user.targets ?? [])]) : null;
-  if (r.flag.arrive) expectArrival(activity, r.flag.arrive);
+  if (r.flag.arrive) expectArrival(activity, r.flag.arrive, S);
   return playFlag(r.flag, activity, results, S, { hold: !attack, missed });
 }
 
@@ -225,11 +225,16 @@ export async function playAuto(activity, phase, { results, rolls } = {}, S = glo
 
 /** Token id -> { arrive, until }: a teleport spell used, waiting for its caster's token to move. */
 const arrivals = new Map();
-const ARRIVAL_MS = 2 * 60 * 1000;
-function expectArrival(activity, arrive) {
+const ARRIVAL_MS = 30 * 1000;
+function expectArrival(activity, arrive, S) {
   const t = activity?.actor?.getActiveTokens?.()?.[0];
   const id = t?.document?.id ?? t?.id;
-  if (id) arrivals.set(id, { arrive, until: Date.now() + ARRIVAL_MS });
+  if (!id) return;
+  arrivals.set(id, { arrive, until: Date.now() + ARRIVAL_MS });
+  // The arrival's files are cached now, so the first Misty Step lands on time.
+  const has = hasKey(S);
+  const fx = asList(arrive.fx).find(has), snd = soundStep(arrive.sound, S);
+  preloadSteps([...(fx ? [{ db: fx }] : []), ...snd], S).catch(() => {});
 }
 /** Play steps now: the sound follows its effect, the files are cached first. */
 async function playSteps(steps, src, S) {
@@ -248,9 +253,9 @@ function soundStep(key, S) {
   const db = soundKey(key, known);
   return db ? [{ role: "sound", db, at: "caster", wait: null, ms: game.settings.get(ID, "fxReady")?.durations?.[db] > 0 ? game.settings.get(ID, "fxReady").durations[db] : null }] : [];
 }
-/** updateToken: the token of a teleport spell moved (by this user): play the arrival effect and its own sound at the centre of where it landed. */
-export async function onTokenMoved(doc, changes, userId, S = globalThis.Sequencer) {
-  if (!arrivals.size || !changes || !("x" in changes || "y" in changes) || userId !== game.user?.id) return false;
+/** updateToken: the token of a teleport spell moved (by anyone: the GM may move it for the player): this client, which cast it, plays the arrival effect and its own sound at the centre of where it landed, once. */
+export async function onTokenMoved(doc, changes, _userId, S = globalThis.Sequencer) {
+  if (!arrivals.size || !changes || !("x" in changes || "y" in changes)) return false;
   const a = arrivals.get(doc?.id);
   if (!a) return false;
   arrivals.delete(doc.id);
@@ -271,28 +276,44 @@ export function deathKey(actor, table, types = []) {
   if (!d) return null;
   return d.byType?.[actor?.system?.details?.type?.value] ?? types.map((x) => d.byDamage?.[x]).find(Boolean) ?? d.default ?? null;
 }
-const lastDamage = new Map(), dying = new Set();
-/** dnd5e.preCalculateDamage: remember what hurt an actor most, so the dissolve can fit. Returns nothing (a false would cancel the damage). */
+const lastDamage = new Map(), candidates = new Map(), dying = new Set();
+/** A damage calculation: chat cards run it for their previews too, so it is only a candidate until the damage is really applied (onPreApplyDamage). Returns nothing (a false would cancel the damage). */
 export function onPreCalculateDamage(actor, damages) {
   if (!actor?.uuid) return;
   const types = [...(damages ?? [])].filter((d) => d?.type).sort((a, b) => (b.value ?? 0) - (a.value ?? 0)).map((d) => d.type);
-  if (types.length) lastDamage.set(actor.uuid, { types: [...new Set(types)], at: Date.now() });
+  if (types.length) candidates.set(actor.uuid, [...new Set(types)]); else candidates.delete(actor.uuid);
 }
+/** dnd5e.preApplyDamage runs right after the calculation of a real apply (never for a preview): remember what hurt the actor most, and drop what is old. */
+export function onPreApplyDamage(actor) {
+  const types = candidates.get(actor?.uuid);
+  candidates.delete(actor?.uuid);
+  const now = Date.now();
+  for (const [k, v] of lastDamage) if (now - v.at > 15000) lastDamage.delete(k);
+  candidates.clear();
+  if (types) lastDamage.set(actor.uuid, { types, at: now });
+}
+/** How many actors' last damage is remembered (tests). */
+export const damageMemory = () => lastDamage.size;
+/** A deleted actor is no longer dying. */
+export const forgetActor = (uuid) => { dying.delete(uuid); lastDamage.delete(uuid); candidates.delete(uuid); };
+const HOSTILE = () => globalThis.CONST?.TOKEN_DISPOSITIONS?.HOSTILE ?? -1;
 /** updateActor: the active GM sees an NPC reach 0 HP and plays the dissolve on its tokens, once until it is above 0 again. */
 export async function onActorUpdate(actor, changes, S = globalThis.Sequencer) {
   const hp = changes?.system?.attributes?.hp;
   if (!hp || !("value" in hp) || !actor?.uuid) return false;
   if (hp.value > 0) { dying.delete(actor.uuid); return false; }
-  if (hp.value !== 0 || dying.has(actor.uuid) || !game.user?.isActiveGM || actor.type !== "npc") return false;
+  if (hp.value !== 0 || dying.has(actor.uuid) || !game.user?.isActiveGM || actor.type !== "npc" || actor.hasPlayerOwner) return false;
   if (autoMode() === "off" || game.settings.get(ID, "fx") === "off" || !game.settings.get(ID, "autoDeath") || !data) return false;
+  const tokens = (actor.getActiveTokens?.() ?? []).filter((t) => (t.document?.disposition ?? t.disposition) === HOSTILE());
+  if (!tokens.length) return false;
+  if (dying.size > 500) dying.clear();
   dying.add(actor.uuid);
   const seen = lastDamage.get(actor.uuid);
   const key = deathKey(actor, data, seen && Date.now() - seen.at < 15000 ? seen.types : []);
   const has = hasKey(S);
   const use = [key, data.death.default].find((k) => k && has(k));
-  const tokens = actor.getActiveTokens?.() ?? [];
-  if (!use || !tokens.length) return false;
-  for (const t of tokens) await playSteps([...soundStep(soundOf(use), S), { role: "cast", db: use, at: "caster", scale: 0.7, above: true, wait: null }], t, S);
+  if (!use) return false;
+  await Promise.all(tokens.map((t) => playSteps([...soundStep(soundOf(use), S), { role: "cast", db: use, at: "caster", scale: 0.7, above: true, wait: null }], t, S)));
   return true;
 }
 
@@ -510,6 +531,8 @@ export function registerAutoFx() {
   Hooks.on("updateToken", (doc, changes, _o, userId) => { onTokenMoved(doc, changes, userId).catch(warn("arrive")); });
   Hooks.on("updateActor", (actor, changes) => { onActorUpdate(actor, changes).catch(warn("death")); });
   Hooks.on("dnd5e.preCalculateDamage", (actor, damages) => { onPreCalculateDamage(actor, damages); });
+  Hooks.on("dnd5e.preApplyDamage", (actor) => { onPreApplyDamage(actor); });
+  Hooks.on("deleteActor", (actor) => { forgetActor(actor?.uuid); });
   Hooks.on("AutomatedAnimations-WorkflowStart", (cd) => { onAAStart(cd); });
   // The setting (fx.mjs onChange): Off ends every overlay, anything else starts the missing ones.
   Hooks.on("ddt-vault.autoFxChanged", (value) => { if (game.user?.isActiveGM) (value === "off" ? endAllMarks() : sweepMarks()).catch(warn("sweep")); });

@@ -462,14 +462,6 @@
       ],
       "sound": "sound.summon-violet"
     },
-    "summon-dragon": {
-      "cast": "disk.violet",
-      "impact": [
-        "summon.violet",
-        "burst.violet"
-      ],
-      "sound": "sound.summon-violet"
-    },
     "animate-dead": {
       "cast": "disk.grave",
       "impact": [
@@ -635,12 +627,16 @@
     "tentacle": {
       "travel": [
         "tentacle.{c}",
-        "tentacle.steel"
+        "tentacle.steel",
+        "punch.steel"
       ],
       "impact": "impact.steel"
     },
     "sting": {
-      "travel": "sting.verdant",
+      "travel": [
+        "sting.verdant",
+        "punch.steel"
+      ],
       "impact": [
         "impact.verdant",
         "impact.steel"
@@ -649,7 +645,8 @@
     "pseudopod": {
       "travel": [
         "pseudopod.{c}",
-        "pseudopod.bile"
+        "pseudopod.bile",
+        "punch.steel"
       ],
       "impact": [
         "impact.bile",
@@ -657,18 +654,27 @@
       ]
     },
     "hammer": {
-      "travel": "hammer.steel",
+      "travel": [
+        "hammer.steel",
+        "hatchet.steel"
+      ],
       "impact": [
         "impact.stone",
         "impact.steel"
       ]
     },
     "dart": {
-      "travel": "dart.steel",
+      "travel": [
+        "dart.steel",
+        "knife.steel"
+      ],
       "impact": "impact.steel"
     },
     "needle": {
-      "travel": "needle.steel",
+      "travel": [
+        "needle.steel",
+        "knife.steel"
+      ],
       "impact": "impact.steel"
     }
   },
