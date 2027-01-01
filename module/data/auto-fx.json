@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "_note": "Auto effects: what plays for an item, spell, natural attack, buff or condition that carries no ddt-vault fx flag. Matching happens at play time and writes nothing to any item. A step value is a Sequencer key under our namespace (family.colour) or a list of keys: the first one the world has downloaded plays, so keys that are not published yet are skipped silently. {c} stands for each colour in turn (see damage, schools).",
+  "_note": "Auto effects: what plays for an item, spell, natural attack, buff or condition that carries no ddt-vault fx flag. Matching happens at play time and writes nothing to any item. A step value is a Sequencer key under our namespace (family.colour) or a list of keys: the first one the world has downloaded plays, so keys that are not published yet are skipped silently. {c} stands for each colour in turn (see damage, schools). Items that are not spells are looked up in items (by system.identifier, then the slugged name) and features (a pattern on the activity name and the item name, or only one of them with on), before the weapon, natural and shape rules; features never apply to spells. schoolShapes gives an unlisted spell of that school with a save, no damage and no area its own recipe. shapes.heal-item is the heal of anything that is not a spell.",
   "damage": {
     "fire": [
       "ember"
@@ -130,9 +130,22 @@
       ],
       "sound": "sound.rise-gold"
     },
+    "heal-item": {
+      "cast": [
+        "rise.gold",
+        "pulse.gold"
+      ],
+      "sound": "sound.rise-gold"
+    },
     "self": {
       "cast": "disk.{c}",
       "sound": "sound.disk-{c}"
+    }
+  },
+  "schoolShapes": {
+    "enc": {
+      "cast": "disk.{c}",
+      "impact": "spellbind.violet"
     }
   },
   "spells": {
@@ -543,8 +556,148 @@
     "faerie-fire": {
       "cast": "disk.violet",
       "sound": "sound.faerie-violet"
+    },
+    "scorching-ray": {
+      "cast": "disk.ember",
+      "travel": [
+        "darts.ember",
+        "bolt.ember"
+      ],
+      "impact": "impact.ember"
+    },
+    "charm-person": {
+      "cast": "disk.violet",
+      "impact": "spellbind.violet"
+    },
+    "charm-monster": {
+      "cast": "disk.violet",
+      "impact": "spellbind.violet"
+    },
+    "command": {
+      "impact": "spellbind.violet"
+    },
+    "suggestion": {
+      "cast": "disk.violet",
+      "impact": "spellbind.violet"
+    },
+    "mass-suggestion": {
+      "cast": "disk.violet",
+      "impact": "spellbind.violet"
+    },
+    "hold-person": {
+      "cast": "disk.violet",
+      "impact": "spellbind.violet"
+    },
+    "hold-monster": {
+      "cast": "disk.violet",
+      "impact": "spellbind.violet"
+    },
+    "sleep": {
+      "cast": "disk.violet",
+      "impact": "spellbind.violet"
+    },
+    "hideous-laughter": {
+      "cast": "disk.violet",
+      "impact": "spellbind.rose"
+    },
+    "dominate-beast": {
+      "cast": "disk.violet",
+      "impact": "spellbind.violet"
+    },
+    "dominate-person": {
+      "cast": "disk.violet",
+      "impact": "spellbind.violet"
+    },
+    "dominate-monster": {
+      "cast": "disk.violet",
+      "impact": "spellbind.violet"
+    },
+    "geas": {
+      "cast": "disk.violet",
+      "impact": "spellbind.violet"
+    },
+    "animal-friendship": {
+      "impact": "spellbind.violet"
+    },
+    "calm-emotions": {
+      "cast": "disk.violet",
+      "impact": "spellbind.rose"
+    },
+    "vicious-mockery": {
+      "impact": [
+        "spellbind.rose",
+        "impact.rose"
+      ]
+    },
+    "polymorph": {
+      "cast": "disk.verdant",
+      "impact": "shift.verdant"
+    },
+    "true-polymorph": {
+      "cast": "disk.verdant",
+      "impact": "shift.verdant"
+    },
+    "alter-self": {
+      "cast": "shift.verdant"
+    },
+    "vampiric-touch": {
+      "travel": "drain.grave"
     }
   },
+  "items": {
+    "oil": {
+      "travel": "flask.ember"
+    },
+    "alchemists-fire": {
+      "travel": "flask.ember"
+    },
+    "holy-water": {
+      "travel": "flask.gold"
+    },
+    "acid": {
+      "travel": "flask.bile"
+    },
+    "potion-of-healing": {
+      "cast": "quaff.crimson"
+    },
+    "potion-of-healing-greater": {
+      "cast": "quaff.crimson"
+    },
+    "potion-of-healing-superior": {
+      "cast": "quaff.crimson"
+    },
+    "potion-of-healing-supreme": {
+      "cast": "quaff.crimson"
+    }
+  },
+  "features": [
+    {
+      "match": "\\b(grapple|shove)\\b",
+      "on": "activity",
+      "recipe": {
+        "travel": "shove.steel"
+      }
+    },
+    {
+      "match": "\\b(life drain|drain life)\\b",
+      "recipe": {
+        "travel": "drain.grave"
+      }
+    },
+    {
+      "match": "\\bwild shape\\b",
+      "recipe": {
+        "cast": "shift.verdant"
+      }
+    },
+    {
+      "match": "^potion\\b",
+      "on": "item",
+      "recipe": {
+        "cast": "quaff.crimson"
+      }
+    }
+  ],
   "families": {
     "slash": {
       "travel": "slash.steel",

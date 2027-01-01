@@ -2,8 +2,10 @@
  * Auto effects. Our effects for items, spells, natural attacks, buffs and conditions that carry no ddt-vault fx flag, matched at
  * play time from a table (data/auto-fx.json). Nothing is ever written to an item, so D&D Beyond imports stay untouched.
  *   - An activity used (dnd5e.postUseActivity), or an attack rolled (dnd5e.rollAttackV2, with its hit or miss), resolves a recipe:
- *     a spell by system.identifier (else its name), a weapon by system.type.baseItem (else a weapon word in its name), a natural
- *     attack by name (bite, claw, ...), else the activity's shape (area, ranged attack, heal) coloured by its first damage type.
+ *     a spell by system.identifier (else its name); any other item by system.identifier or name (items: oil, a healing potion), then
+ *     by a feature pattern on the activity or item name (features: grapple, life drain, wild shape); a weapon by system.type.baseItem
+ *     (else a weapon word in its name), a natural attack by name (bite, claw, ...); an unlisted enchantment with a save and no damage
+ *     by its school (schoolShapes); else the activity's shape (area, ranged attack, heal) coloured by its first damage type.
  *     The recipe is an ordinary fx entry ({ cast, travel, impact, sound }, each a key or a list: the first one downloaded plays), so
  *     a key that is not published yet is skipped silently. Only the user who acted plays it; Sequencer broadcasts.
  *   - A buff or condition is an ActiveEffect: on create the active GM starts a persisted overlay on the actor's tokens, named for
@@ -69,12 +71,12 @@ export function coloursOf(item, activity, data) {
   return { colours, tint: magic ? data.damage[magic] : [] };
 }
 
-/** The generic shape of an activity (a key of data.shapes), or null. Spells get any; other items only an area. */
+/** The generic shape of an activity (a key of data.shapes), or null. Spells get any; other items an area or a heal (heal-item). */
 export function shapeOf(item, activity) {
   if (!activity) return null;
   const t = activity.target?.template?.type;
   if (t) return { cone: "cone", line: "line", wall: "wall" }[t] ?? "burst";
-  if (item?.type !== "spell") return null;
+  if (item?.type !== "spell") return activity.type === "heal" ? "heal-item" : null;
   if (activity.type === "heal") return "heal";
   if (activity.type === "attack") return activity.attack?.type?.value === "ranged" ? "attack-ranged" : "attack-melee";
   return activity.damage?.parts?.length ? "target" : "self";
@@ -85,14 +87,14 @@ const indexOf = (data) => {
   let x = indexes.get(data);
   if (!x) {
     const weapons = Object.entries(data.weapons ?? {}).map(([k, v]) => [letters(k), v]).sort((a, b) => b[0].length - a[0].length);
-    x = { weapons, natural: (data.natural ?? []).map((n) => [new RegExp(n.match, "i"), n.family]) };
+    x = { weapons, natural: (data.natural ?? []).map((n) => [new RegExp(n.match, "i"), n.family]), features: (data.features ?? []).map((n) => [new RegExp(n.match, "i"), n.on, n.recipe]) };
     indexes.set(data, x);
   }
   return x;
 };
 
 /**
- * What to play for an item and activity: { flag, source: "spell" | "weapon" | "natural" | "shape", shape? } (flag is an fx entry), or null. Pure.
+ * What to play for an item and activity: { flag, source: "spell" | "item" | "feature" | "weapon" | "natural" | "school" | "shape", shape? } (flag is an fx entry), or null. Pure.
  * The item's own ddt-vault fx flag is not looked at here: the caller leaves flagged items to their flag.
  */
 export function resolveRecipe(item, activity, data, opts = {}) {
@@ -106,7 +108,14 @@ function recipeOf(item, activity, data, { thrown = false } = {}) {
   if (item.type === "spell") {
     const r = data.spells?.[slug(item.identifier ?? item.system?.identifier)] ?? data.spells?.[slug(item.system?.identifier)] ?? data.spells?.[slug(item.name)];
     if (r) return { flag: expand(r, colours), source: "spell" };
-  } else if (activity.type === "attack") {
+  } else {
+    const byItem = data.items?.[slug(item.identifier ?? item.system?.identifier)] ?? data.items?.[slug(item.name)];
+    if (byItem) return { flag: expand(byItem, colours), source: "item" };
+    const on = { activity: [activity.name], item: [item.name] };
+    const feat = idx.features.find(([re, where]) => (on[where] ?? [activity.name, item.name]).some((n) => n && re.test(n)));
+    if (feat) return { flag: expand(feat[2], colours), source: "feature" };
+  }
+  if (item.type !== "spell" && activity.type === "attack") {
     const ranged = thrown || activity.attack?.type?.value === "ranged";
     const pick = (v) => (typeof v === "string" ? v : ranged ? v?.ranged : v?.melee);
     if (item.type === "weapon") {
@@ -120,8 +129,17 @@ function recipeOf(item, activity, data, { thrown = false } = {}) {
     const nat = idx.natural.find(([re]) => names.some((n) => re.test(n)));
     if (nat && data.families?.[nat[1]]) return { flag: tinted(expand(data.families[nat[1]], colours), tint), source: "natural" };
   }
+  const school = item.type === "spell" && schoolShape(item, activity, data);
+  if (school) return { flag: expand(data.schoolShapes[school], colours), source: "school", shape: school };
   const shape = shapeOf(item, activity);
   return shape && data.shapes?.[shape] ? { flag: expand(data.shapes[shape], colours), source: "shape", shape } : null;
+}
+
+/** The school whose recipe an unlisted spell takes (data.schoolShapes): a saving throw with no damage and no area (Charm, Hold, Command). */
+function schoolShape(item, activity, data) {
+  const school = item.system?.school;
+  if (!school || !data.schoolShapes?.[school] || activity.type !== "save" || activity.damage?.parts?.length || activity.target?.template?.type) return null;
+  return school;
 }
 
 /** The targets an attack roll missed: under their armour class, or a fumble (a critical hits all). A target with no armour class counts as hit. Pure. */
@@ -358,8 +376,10 @@ export async function onActorUpdate(actor, changes, S = globalThis.Sequencer) {
 /** Every check that a table key is used only where its manifest kind can play: a cast is placed on the caster, so a key that stretches between two points (projectile, wall, cone, melee) cannot be one. kinds: key -> kind. Pure. */
 export function keysProblems(table, kinds) {
   const bad = new Set(["projectile", "wall", "cone", "melee"]), out = [];
-  for (const group of ["spells", "families", "shapes"]) for (const [id, r] of Object.entries(table?.[group] ?? {})) {
-    for (const k of asList(r.cast)) if (bad.has(kinds?.[k])) out.push(`${group}.${id}.cast: ${k} is a ${kinds[k]} key`);
+  const groups = ["spells", "families", "shapes", "schoolShapes", "items"].map((g) => [g, Object.entries(table?.[g] ?? {})]);
+  groups.push(["features", (table?.features ?? []).map((x, i) => [i, x.recipe])]);
+  for (const [group, list] of groups) for (const [id, r] of list) {
+    for (const k of asList(r?.cast)) if (bad.has(kinds?.[k])) out.push(`${group}.${id}.cast: ${k} is a ${kinds[k]} key`);
   }
   return out;
 }
