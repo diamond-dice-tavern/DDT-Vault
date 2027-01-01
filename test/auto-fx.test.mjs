@@ -221,10 +221,10 @@ const em = () => f.sequencer.Sequencer.EffectManager;
 const resetMarks = () => { reset(); em().persisted = []; em().ended = []; set("autoFx", "fill"); set("fx", "on"); };
 
 test("markFor: a status first, then the origin item's identifier, then the effect's name; nothing for an unknown effect", () => {
-  assert.deepEqual(A.markFor(eff({ statuses: new Set(["poisoned"]) }), DATA), ["mark.poisoned", "aura.verdant"]);
+  assert.deepEqual(A.markFor(eff({ statuses: new Set(["poisoned"]) }), DATA), ["poisoned.verdant", "aura.verdant"]);
   globalThis.fromUuidSync = (u) => (u === "Item.mage-armor" ? { identifier: "mage-armor", name: "Mage Armor" } : null);
-  assert.deepEqual(A.markFor(eff({ origin: "Item.mage-armor" }), DATA), ["mark.mage-armor", "aura.violet"]);
-  assert.deepEqual(A.markFor(eff({ name: "Shield of Faith" }), DATA), ["mark.shield-of-faith", "aura.gold"]);
+  assert.deepEqual(A.markFor(eff({ origin: "Item.mage-armor" }), DATA), ["lattice.violet", "aura.violet"]);
+  assert.deepEqual(A.markFor(eff({ name: "Shield of Faith" }), DATA), ["halo.gold", "aura.gold"]);
   assert.equal(A.markFor(eff({ name: "Potion of Something" }), DATA), null);
   assert.equal(A.markFor(eff({ statuses: new Set(["poisoned"]), disabled: true }), DATA), null);
   assert.equal(A.markFor(eff({ statuses: new Set(["poisoned"]), isSuppressed: true }), DATA), null);
@@ -237,7 +237,7 @@ test("createActiveEffect: the active GM starts a persisted overlay on each of th
   assert.equal(await A.onCreateEffect(e), true);
   const rows = calls().filter((r) => names(r).includes("persist"));
   assert.equal(rows.length, 2);
-  assert.deepEqual(flat(rows[0], "file"), ["ddt-vault.aura.verdant"], "the first downloaded key plays (mark.poisoned is not published yet)");
+  assert.deepEqual(flat(rows[0], "file"), ["ddt-vault.aura.verdant"], "the first downloaded key plays (poisoned.verdant is not published yet)");
   assert.deepEqual(flat(rows[0], "name"), [`ddt-auto-e:${e.uuid}`]);
   assert.deepEqual(rows.map((r) => flat(r, "attachTo")[0]), [tokA, tokB]);
   // a second create for the same effect does not stack another copy
@@ -275,9 +275,9 @@ test("createActiveEffect: fill gaps leaves an effect Automated Animations' effec
 test("deleteActiveEffect ends its overlay; a disabled effect ends it and enabling it starts it again", async () => {
   resetMarks();
   const e = eff({ statuses: new Set(["poisoned"]) });
-  assert.equal(A.onDeleteEffect(e), false, "no overlay: nothing to end");
+  assert.equal(await A.onDeleteEffect(e), false, "no overlay: nothing to end");
   em().persisted = [{ data: { name: `ddt-auto-e:${e.uuid}` } }];
-  assert.equal(A.onDeleteEffect(e), true);
+  assert.equal(await A.onDeleteEffect(e), true);
   assert.deepEqual(em().ended, [{ name: `ddt-auto-e:${e.uuid}` }]);
   em().ended = []; em().persisted = [{ data: { name: `ddt-auto-e:${e.uuid}` } }];
   assert.equal(await A.onUpdateEffect(eff({ statuses: new Set(["poisoned"]), disabled: true }), { disabled: true }), true);
@@ -371,4 +371,133 @@ test("every key the table names that the live manifest publishes is a valid fami
   const keys = new Set((live.families ?? []).map((c) => `${c.family}.${c.colour}`));
   // A bundled manifest may be empty (the live one is fetched): then there is nothing to compare, and the test only guards a typo in a published key.
   for (const k of keys) assert.match(k, /^[a-z0-9-]+\.[a-z0-9-]+$/);
+});
+
+/* ---- review fixes ---- */
+
+const tick = () => new Promise((r) => setImmediate(r));
+
+test("the ready sweep never starts overlays (Sequencer has not restored its own yet); only ending stale ones", async () => {
+  resetMarks();
+  const live = eff({ uuid: "Actor.a.ActiveEffect.live2", statuses: new Set(["poisoned"]) });
+  live.parent = { getActiveTokens: () => [tokA], effects: [live] };
+  globalThis.canvas.tokens.placeables = [{ actor: live.parent }];
+  const reg = installFoundry({ isGM: true, sequencer: KNOWN, settings: { "ddt-vault.autoFx": "fill", "ddt-vault.fx": "on" } });
+  A.registerAutoFx();
+  reg.hooks.handlers("ready").at(-1)();
+  await tick(); await tick();
+  assert.equal(reg.sequencer.record.calls.length, 0, "nothing started on ready");
+  reg.hooks.handlers("sequencerEffectManagerReady").at(-1)();
+  await tick(); await tick();
+  assert.ok(reg.sequencer.record.calls.some((r) => names(r).includes("persist")), "started once Sequencer restored its effects");
+  reg.restore(); globalThis.canvas.tokens.placeables = [];
+});
+
+test("a thrown weapon attack plays the ranged family (knife, hatchet, javelin)", async () => {
+  reset();
+  const axe = { type: "weapon", name: "Handaxe", flags: {}, system: { type: { baseItem: "handaxe" } } };
+  const a = act(axe, { type: "attack", attack: { type: { value: "melee" } } });
+  f.game.user.targets = new Set([token("h", 100, 0, 10)]);
+  assert.equal(await A.playAuto(a, "attack", { rolls: [{ total: 18, options: { attackMode: "thrown-one-handed" } }] }), true);
+  assert.ok(calls().some((r) => flat(r, "file").includes("ddt-vault.hatchet.steel")));
+  reset(); f.game.user.targets = new Set([token("h", 100, 0, 10)]);
+  await A.playAuto(a, "attack", { rolls: [{ total: 18, options: { attackMode: "oneHanded" } }] });
+  assert.ok(calls().some((r) => flat(r, "file").includes("ddt-vault.slash.steel")), "a melee swing stays a swing");
+});
+
+test("an effect deleted while its overlay is still being created ends it once it exists; one deleted before it plays never plays", async () => {
+  resetMarks();
+  const e = eff({ statuses: new Set(["poisoned"]) });
+  const p = A.onCreateEffect(e);
+  A.onDeleteEffect(e);
+  await p;
+  assert.equal(calls().filter((r) => names(r).includes("persist")).length, 0, "ended before it played");
+  const RealSeq = globalThis.Sequence; let release;
+  globalThis.Sequence = class extends RealSeq { play() { return new Promise((r) => { release = () => r(this); }); } };
+  const p2 = A.onCreateEffect(e);
+  await tick(); await tick();
+  assert.equal(await A.onDeleteEffect(e), true, "a start is under way");
+  em().ended = []; em().persisted = [{ data: { name: `ddt-auto-e:${e.uuid}` } }];
+  release(); await p2;
+  globalThis.Sequence = RealSeq;
+  assert.deepEqual(em().ended, [{ name: `ddt-auto-e:${e.uuid}` }], "ended as soon as it was created");
+});
+
+test("overlays are found and ended by scene, not by whichever scene is viewed", async () => {
+  resetMarks();
+  const seen = [];
+  const real = em().endEffects, realGet = em().getEffects;
+  em().getEffects = (q) => { seen.push(q); return [{ data: { name: q.name } }]; };
+  em().endEffects = (q) => { seen.push(q); return Promise.resolve(); };
+  const e = eff({ statuses: new Set(["poisoned"]) });
+  e.parent.getDependentTokens = () => [{ parent: { id: "s1" } }, { parent: { id: "s2" } }, { parent: { id: "s1" } }];
+  globalThis.canvas.scene.id = "s3";
+  assert.equal(await A.endMark(e.uuid, undefined, e), true);
+  const ended = seen.filter((q) => "sceneId" in q && q.sceneId).map((q) => q.sceneId);
+  assert.deepEqual([...new Set(ended)].sort(), ["s1", "s2", "s3"]);
+  em().endEffects = real; em().getEffects = realGet;
+  delete globalThis.canvas.scene.id;
+});
+
+test("ours first does not stop an item with a custom Automated Animations animation", () => {
+  resetMarks(); set("autoFx", "ours");
+  const sword = { type: "weapon", name: "Longsword", flags: { autoanimations: { version: 5, isCustomized: true } }, system: { type: { baseItem: "longsword" } } };
+  const c = { item: sword, activity: act(sword, { type: "attack" }) };
+  A.onAAStart(c);
+  assert.ok(!c.stopWorkflow);
+});
+
+test("the table keeps to SRD spells and nothing from a non-SRD book", () => {
+  for (const k of ["silvery-barbs"]) assert.equal(k in DATA.spells || k in DATA.buffs, false, k);
+});
+
+test("aaHandles: the ammunition's name counts, heal and summon activity names do not, [noaa] switches AA off, a client with animations off is not handled", () => {
+  const entries = { version: 5, range: [{ label: "Fire Arrow" }, { label: "Summon" }, { label: "Heal" }], melee: [], ontoken: [], templatefx: [], aura: [], preset: [], aefx: [] };
+  const env = (o = {}) => ({ AA: { AutorecManager: { getAutorecEntries: () => structuredClone(entries) } }, active: true, disabled: false, off: false, ...o });
+  const bow = { name: "Longbow", flags: {} };
+  assert.equal(A.aaHandles({ item: bow, ammo: { name: "Fire Arrow" } }, env()), true);
+  assert.equal(A.aaHandles({ item: bow }, env()), false);
+  assert.equal(A.aaHandles({ item: { name: "Rod", flags: {} }, activity: { name: "Heal" } }, env()), false);
+  assert.equal(A.aaHandles({ item: { name: "Rod", flags: {} }, activity: { name: " summon " } }, env()), false);
+  assert.equal(A.aaHandles({ item: { name: "Fire Arrow", flags: {} }, activity: { description: { chatFlavor: "[noaa]" } } }, env()), false);
+  assert.equal(A.aaHandles({ item: { name: "Fire Arrow", flags: {} } }, env({ off: true })), false);
+});
+
+test("a token created with a status already on its actor gets the overlay; a second token of the same actor gets its own", async () => {
+  resetMarks();
+  const e = eff({ statuses: new Set(["poisoned"]) });
+  em().persisted = [{ data: { name: `ddt-auto-e:${e.uuid}`, source: tokA } }];
+  const real = em().getEffects;
+  em().getEffects = ({ name, object }) => real.call(em(), { name }).filter((x) => !object || x.data.source === object);
+  assert.equal(await A.startMark(e), true, "tokB has none yet");
+  const rows = calls().filter((r) => names(r).includes("persist"));
+  assert.deepEqual(rows.map((r) => flat(r, "attachTo")[0]), [tokB]);
+  em().getEffects = real;
+});
+
+test("switching the setting to Off ends every auto overlay; switching it on starts them for the scene", async () => {
+  resetMarks();
+  const reg = installFoundry({ isGM: true, sequencer: KNOWN, settings: { "ddt-vault.autoFx": "fill", "ddt-vault.fx": "on" } });
+  A.registerAutoFx();
+  reg.sequencer.Sequencer.EffectManager.persisted = [{ data: { name: "ddt-auto-e:x" } }, { data: { name: "ddt-auto-e:y" } }, { data: { name: "ddt-held-e:keep" } }];
+  await reg.settings.set("ddt-vault", "autoFx", "off");
+  reg.hooks.callAll("ddt-vault.autoFxChanged", "off");
+  await tick(); await tick();
+  assert.deepEqual(reg.sequencer.Sequencer.EffectManager.ended.map((x) => x.name).sort(), ["ddt-auto-e:x", "ddt-auto-e:y"]);
+  reg.restore();
+});
+
+test("a failing endEffects is awaited and never leaves an unhandled rejection", async () => {
+  resetMarks();
+  const real = em().endEffects, realGet = em().getEffects;
+  em().getEffects = () => [{}]; em().endEffects = () => Promise.reject(new Error("boom"));
+  assert.equal(await A.endMark("Actor.a.ActiveEffect.z"), false);
+  em().endEffects = real; em().getEffects = realGet;
+});
+
+test("keysProblems: a projectile, wall, cone or melee key used as a cast is reported (it has nothing to stretch to)", () => {
+  const kinds = { "disk.ember": "disk", "bolt.ember": "projectile", "cone.ember": "cone", "impact.ember": "impact", "beam.ember": "projectile" };
+  const data = { spells: { a: { cast: "bolt.ember", impact: "beam.ember" }, b: { cast: ["disk.ember", "cone.ember"] } }, shapes: {}, families: {} };
+  assert.deepEqual(A.keysProblems(data, kinds), ["spells.a.cast: bolt.ember is a projectile key", "spells.b.cast: cone.ember is a cone key"]);
+  assert.deepEqual(A.keysProblems(DATA, kinds), []);
 });

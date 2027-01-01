@@ -656,7 +656,7 @@ export function registerFxSettings() {
     choices: { on: "DDTVAULT.Settings.Fx.On", silent: "DDTVAULT.Settings.Fx.Silent", off: "DDTVAULT.Settings.Fx.Off" } });
   // What the GM has downloaded, as a ready Sequencer tree (every client registers it; players cannot browse the GM's folders).
   // World: what plays for items and effects that carry no flag of ours (see auto-fx.mjs). Nothing is written to any item.
-  game.settings.register(ID, "autoFx", { name: "DDTVAULT.Settings.AutoFx.Name", hint: "DDTVAULT.Settings.AutoFx.Hint", scope: "world", config: true, restricted: true, type: String, default: "fill",
+  game.settings.register(ID, "autoFx", { name: "DDTVAULT.Settings.AutoFx.Name", hint: "DDTVAULT.Settings.AutoFx.Hint", scope: "world", config: true, restricted: true, type: String, default: "fill", onChange: (v) => Hooks.callAll("ddt-vault.autoFxChanged", v),
     choices: { off: "DDTVAULT.Settings.AutoFx.Off", fill: "DDTVAULT.Settings.AutoFx.Fill", ours: "DDTVAULT.Settings.AutoFx.Ours" } });
   game.settings.register(ID, "fxReady", { scope: "world", config: false, type: Object, default: {}, restricted: true, onChange: () => registerReady() });
 }

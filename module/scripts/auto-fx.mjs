@@ -80,7 +80,7 @@ const indexOf = (data) => {
  * What to play for an item and activity: { flag, source: "spell" | "weapon" | "natural" | "shape", shape? } (flag is an fx entry), or null. Pure.
  * The item's own ddt-vault fx flag is not looked at here: the caller leaves flagged items to their flag.
  */
-export function resolveRecipe(item, activity, data) {
+export function resolveRecipe(item, activity, data, { thrown = false } = {}) {
   if (!item || !activity || !data) return null;
   const { colours, tint } = coloursOf(item, activity, data);
   const idx = indexOf(data);
@@ -88,7 +88,7 @@ export function resolveRecipe(item, activity, data) {
     const r = data.spells?.[slug(item.identifier ?? item.system?.identifier)] ?? data.spells?.[slug(item.system?.identifier)] ?? data.spells?.[slug(item.name)];
     if (r) return { flag: expand(r, colours), source: "spell" };
   } else if (activity.type === "attack") {
-    const ranged = activity.attack?.type?.value === "ranged";
+    const ranged = thrown || activity.attack?.type?.value === "ranged";
     const pick = (v) => (typeof v === "string" ? v : ranged ? v?.ranged : v?.melee);
     if (item.type === "weapon") {
       const base = letters(item.system?.type?.baseItem);
@@ -119,6 +119,8 @@ export function hitTargets(roll, targets) {
 /* ---- Automated Animations ---- */
 
 const rinse = (n) => n?.replace(/\s+/g, "").toLowerCase();
+/** An item or activity carrying its own custom AA animation: AA plays it whatever we do, so ours never stops it. */
+export const aaCustomized = (...docs) => docs.some((d) => aaFlags(d)?.isCustomized);
 /** AA only honours an item's own flags with this schema version (see AA_OPTOUT in fx.mjs). */
 const aaFlags = (doc) => { const f = doc?.flags?.autoanimations; return Number(f?.version) >= 5 ? f : null; };
 /**
@@ -126,8 +128,9 @@ const aaFlags = (doc) => { const f = doc?.flags?.autoanimations; return Number(f
  * activity switches it off; isCustomized always plays; else a name in AA's automatic recognition menus, by exact label or by a
  * label contained in the name unless an excluded term is there; effects use only the aefx menu). env: { AA, active, disabled }. Pure.
  */
-export function aaHandles({ item, activity, effect } = {}, env = aaEnv()) {
-  if (!env.active || !env.AA) return false;
+export function aaHandles({ item, activity, effect, ammo } = {}, env = aaEnv()) {
+  if (!env.active || !env.AA || env.off) return false;
+  if (!effect && activity?.description?.chatFlavor?.includes("[noaa]")) return false;
   const docs = effect ? [effect] : [activity, item];
   const flags = docs.map(aaFlags);
   if (flags.some((f) => f && (f.killAnim || f.isEnabled === false))) return false;
@@ -139,13 +142,17 @@ export function aaHandles({ item, activity, effect } = {}, env = aaEnv()) {
   const menus = effect ? asList(entries.aefx) : Object.entries(entries).filter(([k, v]) => k !== "version" && k !== "aefx" && Array.isArray(v)).flatMap(([, v]) => v);
   const list = menus.filter((e) => e?.label);
   const exact = list.filter((e) => e.advanced?.exactMatch), best = list.filter((e) => !e.advanced?.exactMatch).sort((a, b) => rinse(b.label).length - rinse(a.label).length);
-  const names = (effect ? [effect.name] : [activity?.name, item?.name]).filter(Boolean);
+  // AA ignores an activity named just "heal" or "summon", and also looks at the ammunition's name.
+  const own = activity?.name && !["heal", "summon"].includes(activity.name.trim().toLowerCase()) ? activity.name : null;
+  const names = (effect ? [effect.name] : [own, item?.name, ammo?.name]).filter(Boolean);
   return names.some((name) => { const r = rinse(name); return exact.some((e) => e.label === name) || best.some((e) => r.includes(rinse(e.label)) && !e.advanced?.excludedTerms?.some((t) => t && r.includes(rinse(t)))); });
 }
 function aaEnv() {
   let disabled = false;
   try { disabled = !!game.settings.get("autoanimations", "disableAutoRec"); } catch { /* AA absent */ }
-  return { AA: globalThis.AutomatedAnimations, active: !!game.modules?.get("autoanimations")?.active, disabled };
+  let off = false;
+  try { off = game.settings.get("autoanimations", "killAllAnim") === "off"; } catch { /* AA absent */ }
+  return { AA: globalThis.AutomatedAnimations, active: !!game.modules?.get("autoanimations")?.active, disabled, off };
 }
 
 /* ---- buffs and conditions ---- */
@@ -188,16 +195,46 @@ export async function playAuto(activity, phase, { results, rolls } = {}, S = glo
   const attack = activity.type === "attack";
   if (attack !== (phase === "attack")) return false;
   const table = await loadAutoData();
-  const r = resolveRecipe(item, activity, table);
+  const roll = rolls?.[0];
+  // A thrown weapon (dnd5e attack mode "thrown...") plays the ranged family, whatever the activity says.
+  const r = resolveRecipe(item, activity, table, { thrown: String(roll?.options?.attackMode ?? "").startsWith("thrown") });
   if (!r) return false;
-  if (mode === "fill" && aaHandles({ item, activity })) return false;
-  const missed = attack ? hitTargets(rolls?.[0], [...(game.user.targets ?? [])]) : null;
+  const ammo = attack && roll?.options?.ammunition ? activity.actor?.items?.get?.(roll.options.ammunition) : null;
+  if (mode === "fill" && aaHandles({ item, activity, ammo })) return false;
+  const missed = attack ? hitTargets(roll, [...(game.user.targets ?? [])]) : null;
   return playFlag(r.flag, activity, results, S, { hold: !attack, missed });
 }
 
-/** Start the persisted overlay for an effect on its actor's tokens (active GM only). False when nothing started. */
+/** Every check that a table key is used only where its manifest kind can play: a cast is placed on the caster, so a key that stretches between two points (projectile, wall, cone, melee) cannot be one. kinds: key -> kind. Pure. */
+export function keysProblems(table, kinds) {
+  const bad = new Set(["projectile", "wall", "cone", "melee"]), out = [];
+  for (const group of ["spells", "families", "shapes"]) for (const [id, r] of Object.entries(table?.[group] ?? {})) {
+    for (const k of asList(r.cast)) if (bad.has(kinds?.[k])) out.push(`${group}.${id}.cast: ${k} is a ${kinds[k]} key`);
+  }
+  return out;
+}
+
+/* Overlays being created: name -> { cancel }. An end that arrives meanwhile cancels the start, or ends the overlay the moment it exists. */
+const pending = new Map();
+const viewedScene = () => globalThis.canvas?.scene?.id;
+/** Every scene the effect's actor has a token on, plus the viewed one (Sequencer looks effects up per scene). */
+function sceneIdsOf(effect) {
+  const ids = new Set();
+  try { for (const t of effect?.parent?.getDependentTokens?.() ?? []) if (t?.parent?.id) ids.add(t.parent.id); } catch { /* none */ }
+  if (viewedScene()) ids.add(viewedScene());
+  return [...ids];
+}
+
+/** Start the persisted overlay for an effect on its actor's tokens that have none yet (active GM only). False when nothing started. */
 export async function startMark(effect, S = globalThis.Sequencer) {
-  if (!game.user?.isActiveGM) return false;
+  if (!game.user?.isActiveGM || !effect?.uuid) return false;
+  const name = markName(effect.uuid);
+  if (pending.has(name)) return false;
+  const p = { cancel: false };
+  pending.set(name, p);
+  try { return await beginMark(effect, name, p, S); } catch (e) { warn("mark")(e); return false; } finally { pending.delete(name); }
+}
+async function beginMark(effect, name, p, S) {
   const mode = autoMode();
   if (mode === "off") return false;
   const table = await loadAutoData();
@@ -206,52 +243,82 @@ export async function startMark(effect, S = globalThis.Sequencer) {
   const Seq = globalThis.Sequence ?? S?.Sequence;
   if (!Seq || !S?.Database?.entryExists) return false;
   const key = keys.find(hasKey(S));
-  if (!key || !effect.uuid) return false;
+  if (!key) return false;
   if (mode === "fill" && aaHandles({ effect })) return false;
-  const name = markName(effect.uuid);
-  if (S.EffectManager?.getEffects?.({ name })?.length) return false;
-  const tokens = effect.parent?.getActiveTokens?.() ?? [];
-  if (!tokens.length) return false;
+  const em = S.EffectManager;
+  const tokens = (effect.parent?.getActiveTokens?.() ?? []).filter((t) => !em?.getEffects?.({ name, object: t })?.length);
+  if (!tokens.length || p.cancel) return false;
   const seq = new Seq();
   for (const t of tokens) {
     const e = seq.effect().file(`${NAMESPACE}.${key}`).attachTo(t).scaleToObject(1.4).persist().name(name).opacity(key.startsWith("aura.") ? 0.55 : 0.8).fadeIn(400).fadeOut(400);
     if (key.startsWith("aura.")) e.belowTokens();
   }
   await seq.play();
+  if (p.cancel) await endNamed(name, effect, S);
   return true;
 }
-/** End an effect's overlays (every client sees it: Sequencer broadcasts). False when there was none. */
-export function endMark(uuid, S = globalThis.Sequencer) {
-  const em = S?.EffectManager, name = markName(uuid);
-  if (!uuid || !em?.getEffects) return false;
-  try { if (!em.getEffects({ name }).length) return false; em.endEffects({ name }); return true; } catch (e) { warn("end")(e); return false; }
+/** End the overlays of a name on every scene the effect's tokens are on. True when something was there to end. */
+async function endNamed(name, effect, S) {
+  const em = S?.EffectManager;
+  if (!em?.getEffects) return false;
+  let did = false;
+  const scenes = sceneIdsOf(effect);
+  for (const sceneId of scenes.length ? scenes : [undefined]) {
+    const q = sceneId ? { name, sceneId } : { name };
+    if (!em.getEffects(q).length) continue;
+    await em.endEffects(q);
+    did = true;
+  }
+  return did;
+}
+/** End an effect's overlays (every client sees it: Sequencer broadcasts), or cancel one still being created. False when there was none. */
+export async function endMark(uuid, S = globalThis.Sequencer, effect) {
+  if (!uuid) return false;
+  const p = pending.get(markName(uuid));
+  if (p) p.cancel = true;
+  try { return (await endNamed(markName(uuid), effect, S)) || !!p; } catch (e) { warn("end")(e); return false; }
 }
 export const onCreateEffect = (effect, S) => (game.user?.isActiveGM ? startMark(effect, S) : Promise.resolve(false));
-export const onDeleteEffect = (effect, S) => (game.user?.isActiveGM && effect?.uuid ? endMark(effect.uuid, S) : false);
+export const onDeleteEffect = async (effect, S) => (game.user?.isActiveGM && effect?.uuid ? endMark(effect.uuid, S, effect) : false);
 /** An effect switched off ends its overlay, switched on starts it. Any other update is ignored at once. */
 export async function onUpdateEffect(effect, changes, S) {
   if (!changes || !("disabled" in changes) || !game.user?.isActiveGM) return false;
-  return changes.disabled ? endMark(effect?.uuid, S) : startMark(effect, S);
+  return changes.disabled ? endMark(effect?.uuid, S, effect) : startMark(effect, S);
+}
+/** The names of the auto overlays Sequencer holds on the viewed scene. */
+function autoNames(em) {
+  let list;
+  try { list = em.effects ?? em.getEffects?.({}) ?? []; } catch { return null; }
+  return new Set([...list].map((e) => e?.data?.name).filter((n) => typeof n === "string" && n.startsWith(AUTO)));
+}
+/** The setting went to Off: the active GM ends every auto overlay. Returns how many. */
+export async function endAllMarks(S = globalThis.Sequencer) {
+  const em = S?.EffectManager;
+  if (!game.user?.isActiveGM || !em) return 0;
+  let n = 0;
+  for (const name of autoNames(em) ?? []) { try { await em.endEffects({ name }); n++; } catch (e) { warn("end")(e); } }
+  return n;
 }
 
 /**
  * After a reload, or on a scene: the active GM ends the overlays (Sequencer restored them) whose effect is gone, switched off or no
- * longer matched, and (opts.start) starts the ones that are missing for effects on the scene's tokens. Returns { ended, started }.
+ * longer matched, and (opts.start) starts the ones that are missing for effects on the scene's tokens. Starting must wait until
+ * Sequencer has restored its own persisted effects (sequencerEffectManagerReady), or each reload stacks another copy.
+ * Returns { ended, started }.
  */
 export async function sweepMarks(S = globalThis.Sequencer, { start = true } = {}) {
   const out = { ended: 0, started: 0 };
   const em = S?.EffectManager;
   if (!game.user?.isActiveGM || !em) return out;
-  let list;
-  try { list = em.effects ?? em.getEffects?.({}) ?? []; } catch { return out; }
-  const present = new Set([...list].map((e) => e?.data?.name).filter((n) => typeof n === "string" && n.startsWith(AUTO)));
+  const present = autoNames(em);
+  if (!present) return out;
   const mode = autoMode();
   const table = mode === "off" ? null : await loadAutoData();
   for (const name of present) {
     let eff;
     try { eff = globalThis.fromUuidSync?.(name.slice(AUTO.length + 2)); } catch { /* unresolved: treated as gone */ }
     if (eff && table && markFor(eff, table)) continue;
-    try { em.endEffects({ name }); out.ended++; } catch (e) { warn("sweep")(e); }
+    try { await em.endEffects({ name }); out.ended++; } catch (e) { warn("sweep")(e); }
   }
   if (start && table) {
     const seen = new Set();
@@ -265,10 +332,11 @@ export async function sweepMarks(S = globalThis.Sequencer, { start = true } = {}
   return out;
 }
 
-/** Automated Animations' workflow start: in "ours first" mode, stop its animation for an item or effect we have something to play for. */
+/** Automated Animations' workflow start: in "ours first" mode, stop its animation for an item or effect we have something to play for (never one with its own custom AA animation). */
 export function onAAStart(cd, S = globalThis.Sequencer) {
   if (!cd || !data || autoMode() !== "ours") return;
   const has = hasKey(S);
+  if (aaCustomized(cd.item, cd.activity)) return;
   if (cd.activeEffect) {
     if (cd.item?.statuses && markFor(cd.item, data)?.some(has)) cd.stopWorkflow = true;
     return;
@@ -292,9 +360,17 @@ export function registerAutoFx() {
   Hooks.on("createActiveEffect", (effect) => { if (game.user?.isActiveGM) onCreateEffect(effect).catch(warn("mark")); });
   Hooks.on("deleteActiveEffect", (effect) => { onDeleteEffect(effect); });
   Hooks.on("updateActiveEffect", (effect, changes) => { onUpdateEffect(effect, changes).catch(warn("mark")); });
+  // A token placed with a status already on its actor (its canvas object exists a moment later).
+  Hooks.on("createToken", (doc) => {
+    if (!game.user?.isActiveGM || autoMode() === "off") return;
+    const effects = [...(doc?.actor?.effects ?? [])];
+    if (effects.length) setTimeout(() => { for (const e of effects) startMark(e).catch(warn("mark")); }, 300);
+  });
   Hooks.on("AutomatedAnimations-WorkflowStart", (cd) => { onAAStart(cd); });
+  // The setting (fx.mjs onChange): Off ends every overlay, anything else starts the missing ones.
+  Hooks.on("ddt-vault.autoFxChanged", (value) => { if (game.user?.isActiveGM) (value === "off" ? endAllMarks() : sweepMarks()).catch(warn("sweep")); });
+  // Ending stale overlays is safe at any time; starting waits for Sequencer to restore its own (sequencerEffectManagerReady).
   Hooks.on("canvasReady", () => { sweepMarks(undefined, { start: false }).catch(warn("sweep")); });
-  // Sequencer restores its persisted effects after canvasReady: end the stale ones and start the missing ones once it has.
   Hooks.on("sequencerEffectManagerReady", () => { sweepMarks().catch(warn("sweep")); });
-  Hooks.on("ready", () => { loadAutoData().then(() => (globalThis.Sequencer?.EffectManager ? sweepMarks() : null)).catch(warn("sweep")); });
+  Hooks.on("ready", () => { loadAutoData().then(() => (globalThis.Sequencer?.EffectManager ? sweepMarks(undefined, { start: false }) : null)).catch(warn("sweep")); });
 }

@@ -189,7 +189,7 @@
       },
       "AutoFx": {
         "Name": "Auto effects",
-        "Hint": "Play our effects for weapons, spells, natural attacks, buffs and conditions that have no effect attached, matched by name and type when they are used. Nothing is written to any item, so D&D Beyond imports stay as they are. Fill gaps skips whatever Automated Animations would animate; Ours first stops Automated Animations for anything we can play. Attack effects play on the hit or the miss; buff and condition effects follow the active effect, and only the GM's client manages them.",
+        "Hint": "Play our effects for weapons, spells, natural attacks, buffs and conditions that have no effect attached, matched by name and type when they are used. Nothing is written to any item, so D&D Beyond imports stay as they are. Fill gaps skips whatever Automated Animations would animate; Ours first stops Automated Animations for anything we can play. Attack effects play on the hit or the miss; buff and condition effects follow the active effect, and only the GM's client manages them. Hit and miss follow the attack roll, so an effect that changes the result afterwards (a Shield cast after the hit) does not change what was played.",
         "Off": "Off",
         "Fill": "Fill gaps (skip what Automated Animations handles)",
         "Ours": "Ours first (stop Automated Animations for these)"
