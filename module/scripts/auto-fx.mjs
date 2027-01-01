@@ -208,7 +208,7 @@ export function markFor(effect, data, { any = false } = {}) {
  */
 export function originIdentifier(effect) {
   const get = (u) => { try { return u ? globalThis.fromUuidSync?.(u) ?? null : null; } catch { return null; } };
-  const idOf = (d) => d?.identifier ?? d?.system?.identifier ?? d?.item?.identifier ?? null; // an Item, or an Activity (its item)
+  const idOf = (d) => d?.item?.identifier ?? d?.identifier ?? d?.system?.identifier ?? null; // an Activity answers with its item (its own identifier is the activity's, e.g. "use"), an Item with its own
   const f = effect?.flags?.dnd5e;
   for (const u of [f?.item?.uuid, f?.activity?.uuid, effect?.origin]) {
     let d = get(u);

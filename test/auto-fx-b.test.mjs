@@ -383,6 +383,16 @@ test("Bless and the other concentration buffs match through the caster's concent
   });
 });
 
+test("originIdentifier: an Activity has an identifier of its own; the effect spell is the activity item (live finding, dnd5e 6.1.2)", () => {
+  const real = { ...world, "Actor.c.Item.mi.Activity.act1": { identifier: "use", item: { identifier: "mirror-image" } } };
+  globalThis.fromUuidSync = (u) => real[u] ?? null;
+  try {
+    assert.equal(A.originIdentifier(buff("Duplicate A", "Actor.c.Item.mi.Activity.act1")), "mirror-image");
+    assert.deepEqual(A.mirrorPlan(buff("Duplicate A", "Actor.c.Item.mi.Activity.act1"), DATA)?.phases?.length, 1);
+    assert.equal(A.originIdentifier(buff("Blessed", "Actor.c.Item.bless")), "bless", "an item still answers with its own identifier");
+  } finally { delete globalThis.fromUuidSync; }
+});
+
 test("Mirror Image under dnd5e 6: each Duplicate effect is one orbiting copy; a deleted one takes its copy, the last takes the last", async () => {
   reset();
   const dups = ["A", "B", "C"].map((l) => buff(`Duplicate ${l}`, "Actor.c.Item.mi.Activity.act1", { parent: { getActiveTokens: () => [readyToken("t")] } }));
