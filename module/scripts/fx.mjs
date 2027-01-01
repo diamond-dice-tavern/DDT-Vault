@@ -24,7 +24,7 @@ const fxUrl = (key) => `${game.modules?.get(ID)?.flags?.localArt ? artBase() : h
 export const NAMESPACE = ID;
 /** The newest manifest layout this version understands. */
 export const SCHEMA = 1;
-export const KINDS = ["projectile", "disk", "burst", "aura", "cone", "wall", "impact", "sound"];
+export const KINDS = ["projectile", "disk", "burst", "aura", "cone", "wall", "impact", "sound", "melee", "zone", "mark"];
 /** Art is drawn at 200 px per 5 ft grid square (the JB2A and Boss Loot convention). */
 const GRID_PX = 200;
 
@@ -92,6 +92,10 @@ export function entriesOf(families, have, root) {
     (tree[c.family] ??= {})[c.colour] = { file, ...(template ? { _template: template } : {}), ...(c.markers && c.kind !== "sound" ? { _markers: c.markers } : {}) };
   }
   return tree;
+}
+/** The manifest kind of each key: { "cone.ember": "cone", "deluxe.breath-pyre": "cone" }. Sound families are left out. */
+export function kindsOf(families) {
+  return Object.fromEntries(families.filter((c) => c.kind !== "sound").map((c) => [`${c.family}.${c.colour}`, c.kind]));
 }
 /** The longest take of each key, in ms: { "bolt.ember": 1300 }. */
 export function durationsOf(families) {
@@ -241,7 +245,7 @@ const LINEISH = /^(wall|beam)\./;
  * keys Sequencer has; durations: ms by key; mode: "on" | "silent" | "off". `wait` is for Sequencer's waitUntilFinished
  * (negative: start the next step that long before this one ends); null: do not wait.
  */
-export function plan(flag, { targets = [], templates = [], known, durations = {}, mode = "on", squares, ranged = new Set(), held = false, notes = [] }) {
+export function plan(flag, { targets = [], templates = [], known, durations = {}, mode = "on", squares, ranged = new Set(), held = false, notes = [], kinds = {}, missed = null }) {
   if (mode === "off" || !flag) return [];
   // A step is a key or an ordered list; the first one Sequencer has is the one that plays (the free core can back up a deluxe set).
   const pick = (v) => asList(v).find((k) => known.has(k)) ?? null;
@@ -254,15 +258,17 @@ export function plan(flag, { targets = [], templates = [], known, durations = {}
   const hits = templates.length ? templates : targets;
   const scale = flag.scale ?? 1;
   const steps = [];
-  const isRanged = (k) => ranged.has(k) || LINEISH.test(k);
+  // What a key is comes from its manifest kind (kinds), so a premium key such as "deluxe.breath-pyre" behaves like its kind. Without kinds (an older stored tree) the name decides.
+  const kindOf = (k) => kinds[k] ?? (k.startsWith("cone.") ? "cone" : LINEISH.test(k) ? "wall" : null);
+  const isRanged = (k) => ranged.has(k) || ["wall", "projectile", "melee"].includes(kindOf(k)) || LINEISH.test(k);
   const lines = (t) => t.type === "line" && t.length > 0;
   if (ok(flag.sound) && mode !== "silent") steps.push({ role: "sound", db: flag.sound, at: "caster", wait: null, ms: durations[flag.sound] > 0 ? durations[flag.sound] : null });
   const later = (ok(flag.travel) && aim.length) || (ok(flag.impact) && hits.length);
   if (ok(flag.cast)) steps.push({ role: "cast", db: flag.cast, at: "caster", scale, wait: later ? -Math.round((durations[flag.cast] ?? 1000) * 0.5) : null });
   const point = (a) => (targets.length ? a : { x: a.x, y: a.y });
-  if (ok(flag.travel)) aim.forEach((to, i) => steps.push({ role: "travel", db: flag.travel, at: "caster", to: point(to), wait: i === aim.length - 1 && ok(flag.impact) ? -Math.round((durations[flag.travel] ?? 800) * 0.25) : null }));
+  if (ok(flag.travel)) aim.forEach((to, i) => steps.push({ role: "travel", db: flag.travel, at: "caster", to: point(to), ...(missed?.has(to) ? { missed: true } : {}), wait: i === aim.length - 1 && ok(flag.impact) ? -Math.round((durations[flag.travel] ?? 800) * 0.25) : null }));
   if (ok(flag.impact)) {
-    const cone = flag.impact.startsWith("cone.");
+    const cone = kindOf(flag.impact) === "cone";
     for (const h of hits) {
       if (lines(h) && isRanged(flag.impact)) steps.push({ role: "impact", db: flag.impact, at: { x: h.x, y: h.y }, to: farEnd(h), wait: null });
       else if (!templates.length) steps.push({ role: "impact", db: flag.impact, at: h, scale: flag.scale ?? (BURSTISH.test(flag.impact) ? 0.5 : 1), wait: null });
@@ -310,7 +316,7 @@ export function run(steps, Seq, src, opts = {}) {
     if (st.delay) e.delay(st.delay);
     if (st.hold && opts.name) { e.persist().name(opts.name); if (src && (st.role === "cast" || st.role === "travel")) e.attachTo(src, st.role === "travel" ? { followRotation: false } : undefined); }
     if (st.role === "cast") e.atLocation(src).belowTokens().scaleToObject(2.5 * st.scale);
-    else if (st.role === "travel") e.atLocation(src).stretchTo(st.to);
+    else if (st.role === "travel") { e.atLocation(src).stretchTo(st.to); if (st.missed) e.missed(); }
     else if (st.role === "transfer") e.atLocation(st.from).stretchTo(st.to);
     else if (st.role === "transferImpact") e.atLocation(st.at).scale(st.scale);
     else if (st.to) e.atLocation(st.at).stretchTo(st.to);
@@ -351,7 +357,7 @@ export async function playFx(activity, results, S = globalThis.Sequencer) {
   const ready = game.settings.get(ID, "fxReady");
   const holdKey = heldUuid(activity);
   const notes = [];
-  let steps = plan(flag, { targets, templates, known, durations: ready?.durations ?? {}, mode, squares, ranged: rangedKeys(ready?.tree), held: !!holdKey && !!src, notes });
+  let steps = plan(flag, { targets, templates, known, durations: ready?.durations ?? {}, mode, squares, ranged: rangedKeys(ready?.tree), held: !!holdKey && !!src, notes, kinds: ready?.kinds ?? {} });
   if (notes.length) console.info(`${ID} | ${notes.join("; ")}`);
   if (!src) steps = steps.filter((s) => s.role === "sound" || s.at !== "caster");
   if (!steps.length) return false;
@@ -669,9 +675,9 @@ export async function refreshFx() {
   have = new Map();
   for (const c of list) have.set(c.id, await browseNames(`${root()}/${c.id}`));
   if (game.user?.isGM) { // any GM: every path here is a GM action (Toolkit, Effects tab, autoFx), never a ready-time sync on every client
-    const tree = entriesOf(list, have, root()), durations = durationsOf(list.filter((c) => tree[c.family]?.[c.colour]));
+    const tree = entriesOf(list, have, root()), ready = list.filter((c) => tree[c.family]?.[c.colour]), durations = durationsOf(ready), kinds = kindsOf(ready);
     const now = game.settings.get(ID, "fxReady");
-    if (JSON.stringify(now?.tree ?? null) !== JSON.stringify(tree) || JSON.stringify(now?.durations ?? null) !== JSON.stringify(durations)) await game.settings.set(ID, "fxReady", { tree, durations });
+    if (JSON.stringify(now?.tree ?? null) !== JSON.stringify(tree) || JSON.stringify(now?.durations ?? null) !== JSON.stringify(durations) || JSON.stringify(now?.kinds ?? null) !== JSON.stringify(kinds)) await game.settings.set(ID, "fxReady", { tree, durations, kinds });
   }
   try { registerEntries(list, have, root()); } catch (e) { console.warn(`${ID} | effects not registered`, e); }
   return have;
