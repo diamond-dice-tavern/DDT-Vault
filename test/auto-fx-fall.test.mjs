@@ -20,6 +20,8 @@ globalThis.canvas = { scene: { id: "s1", grid: { size: 100, distance: 5 } }, gri
 globalThis.CONFIG = { specialStatusEffects: { DEFEATED: "dead" } };
 const stills = new Set(["tokens/wolf-token.png"]);
 globalThis.foundry.utils.srcExists = async (p) => stills.has(p);
+class ForcedDeletion {}
+globalThis.foundry.data = { operators: { ForcedDeletion } };
 const registry = new Map();
 globalThis.fromUuidSync = (u) => registry.get(u) ?? null;
 
@@ -31,7 +33,8 @@ function tokenDoc(id, src = "tokens/wolf-token.webm", disposition = -1, scene = 
     for (const [k, v] of Object.entries(changes)) {
       const parts = k.split("."), last = parts.pop();
       let o = d; for (const p of parts) o = o[p] ??= {};
-      if (last.startsWith("-=")) delete o[last.slice(2)]; else o[last] = v;
+      if (last.startsWith("-=")) throw new Error("the deprecated -= syntax");
+      if (v instanceof ForcedDeletion) delete o[last]; else o[last] = v;
     }
     return d;
   };
@@ -112,7 +115,8 @@ test("healed above 0 HP: the rotation and the moving picture come back, the vide
   A.fallenVideo(tok);
   assert.equal(played, 1, "the video resumes");
   assert.equal(video.paused, false);
-  assert.ok("flags.ddt-vault.-=fallen" in changes);
+  assert.ok(changes["flags.ddt-vault.fallen"] instanceof ForcedDeletion, "v14 ForcedDeletion, not a -= key");
+  assert.ok(!Object.keys(changes).some((k) => k.includes("-=")));
   assert.equal(options.animation.duration, 400);
   assert.equal(d.flags["ddt-vault"].fallen, undefined);
   assert.deepEqual(a.toggles.at(-1), ["dead", false, true]);
@@ -362,4 +366,46 @@ test("Automated Animations handles the activity (fill): the fall waits a fixed 1
     const prev = A.setDeathCap(200);
     try { const c = await fall("Actor.aa3"); assert.ok(c.ms >= 180 && c.ms < 600, `capped at ${c.ms} ms`); } finally { A.setDeathCap(prev); }
   } finally { delete globalThis.AutomatedAnimations; f.game.modules.delete("autoanimations"); }
+});
+
+test("a token document with no id (synthetic, as in Midi's reverse-damage path) is skipped: no update, no warning, the others still fall", async () => {
+  reset();
+  const warns = [], w = console.warn; console.warn = (...a) => warns.push(a);
+  try {
+    const synth = tokenDoc("x"); synth.id = null;
+    const real = tokenDoc("g9");
+    const a = npc("Actor.r8", [synth, real]);
+    assert.equal(await A.onActorUpdate(a, hp(0)), true);
+    assert.equal(synth.updates.length, 0);
+    assert.equal(real.updates.length, 1);
+    assert.equal(warns.length, 0);
+  } finally { console.warn = w; }
+});
+
+/** A v14 scene: areas are Regions (Scene#templates is empty and deprecated). */
+function v14Scene(id, regions) {
+  return { id, templates: [], regions };
+}
+test("v14: a player's area claim is accepted when a region on that scene comes from their own token or item; not from someone else's", () => {
+  reset();
+  const mine = { id: "T1", documentName: "Token", actor: { testUserPermission: (u) => u.id === "player2" } };
+  const other = { id: "T2", documentName: "Token", actor: { testUserPermission: () => false } };
+  const item = { documentName: "Item", actor: { testUserPermission: (u) => u.id === "player2" } };
+  globalThis.fromUuidSync = (u) => ({ "Scene.s1.Token.T1": mine, "Scene.s1.Token.T2": other, "Actor.a.Item.i": item }[u] ?? registry.get(u) ?? null);
+  const realScenes = f.game.scenes;
+  const users = f.game.users;
+  users.set("player2", { id: "player2", isGM: false });
+  const claim = (i) => ({ action: "deathClaim", args: [{ id: `v${i}`, actors: null, scene: "s1", ttl: 5000 }] });
+  try {
+    f.game.scenes = new Map([["s1", v14Scene("s1", [{ flags: { "midi-qol": { sourceTokenUuid: "Scene.s1.Token.T1" } }, _stats: { createdTime: Date.now() } }])]]);
+    assert.equal(A.onDeathSocket(claim(1), "player2"), true, "midi-qol source token is theirs");
+    f.game.scenes = new Map([["s1", v14Scene("s1", [{ flags: { dnd5e: { origin: "Actor.a.Item.i.Activity.act9" } }, _stats: { createdTime: Date.now() } }])]]);
+    assert.equal(A.onDeathSocket(claim(2), "player2"), true, "dnd5e origin activity's item is theirs");
+    f.game.scenes = new Map([["s1", v14Scene("s1", [{ flags: { "midi-qol": { sourceTokenUuid: "Scene.s1.Token.T2" } } }])]]);
+    assert.equal(A.onDeathSocket(claim(3), "player2"), false, "someone else's");
+    f.game.scenes = new Map([["s1", v14Scene("s1", [{ flags: { "midi-qol": { sourceTokenUuid: "Scene.s1.Token.T1" } }, _stats: { createdTime: Date.now() - 60000 } }])]]);
+    assert.equal(A.onDeathSocket(claim(4), "player2"), false, "an old region");
+    f.game.scenes = new Map([["s1", v14Scene("s1", [])]]);
+    assert.equal(A.onDeathSocket(claim(5), "player2"), false, "no region at all");
+  } finally { f.game.scenes = realScenes; users.delete("player2"); globalThis.fromUuidSync = (u) => registry.get(u) ?? null; }
 });

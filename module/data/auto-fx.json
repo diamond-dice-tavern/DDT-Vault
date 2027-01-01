@@ -683,11 +683,11 @@
     },
     "potion-of-healing-supreme": {
       "cast": "quaff.crimson"
-    }
-  },
+    },
     "potion-of-supreme-healing": {
       "cast": "quaff.crimson"
-    },
+    }
+  },
   "features": [
     {
       "match": "\\b(grapple|shove)\\b",

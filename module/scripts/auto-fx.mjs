@@ -456,8 +456,25 @@ function mayClaim(senderId, actors, scene) {
     return actors.every((u) => { try { const a = byUuid(u); return !!a && tokenDocs(a).some((d) => d.parent?.id === scene); } catch { return false; } });
   }
   const sc = game.scenes?.get?.(scene);
-  return !!sc && [...(sc.templates ?? [])].some((t) => (t.author?.id ?? t.user?.id ?? t.author) === senderId);
+  if (!sc) return false;
+  // v14: an area is a Region on the scene, made by dnd5e (flags.dnd5e.origin: an activity or item uuid) or Midi (flags.midi-qol.sourceTokenUuid).
+  const now = Date.now();
+  const byUuid = globalThis.fromUuidSync;
+  const user = game.users?.get?.(senderId);
+  const owns = (uuid) => {
+    if (typeof uuid !== "string" || typeof byUuid !== "function" || !user) return false;
+    try {
+      const doc = byUuid(uuid.replace(/\.Activity\.[^.]+$/, ""));
+      const actor = doc?.documentName === "Actor" ? doc : doc?.actor ?? doc?.parent;
+      return !!(actor?.testUserPermission?.(user, "OWNER") ?? (doc?.ownership?.[senderId] >= 3));
+    } catch { return false; }
+  };
+  const fresh = (r) => { const t = r?._stats?.createdTime ?? r?.createdTime; return typeof t !== "number" || now - t < REGION_MS; };
+  if ([...(sc.regions ?? [])].some((r) => fresh(r) && (owns(r?.flags?.dnd5e?.origin) || owns(r?.flags?.["midi-qol"]?.sourceTokenUuid)))) return true;
+  // Older cores: a template of theirs.
+  return [...(sc.templates ?? [])].some((t) => (t.author?.id ?? t.user?.id ?? t.author) === senderId);
 }
+const REGION_MS = 12000;
 /** The latest claim in force that covers an actor, or null. */
 function claimFor(actor, now, fade = false) {
   let scenes = null; // the scenes the actor's own tokens are on, not the scene this client views
@@ -551,7 +568,7 @@ async function fall(actor, docs) {
     for (const d of docs) {
       // One token gone (deleted while we waited or looked up its still) must not stop the others or the dead mark.
       try {
-        if (!d.parent || d.flags?.[ID]?.fallen) continue;
+        if (!d.parent || !d.id || d.flags?.[ID]?.fallen) continue; // deleted, or synthetic (no id to update)
         const still = await stillOf(d, actor);
         if (!d.parent) continue;
         const was = { rotation: d.rotation ?? 0, src: still ? d.texture.src : null };
@@ -569,9 +586,9 @@ async function rise(actor) {
   if (!docs.length) return false;
   for (const d of docs) {
     try {
-      if (!d.parent) continue;
+      if (!d.parent || !d.id) continue;
       const was = d.flags[ID].fallen;
-      const ch = { rotation: was.rotation ?? 0, [`flags.${ID}.-=fallen`]: null };
+      const ch = { rotation: was.rotation ?? 0, [`flags.${ID}.fallen`]: new foundry.data.operators.ForcedDeletion() };
       if (was.src) ch["texture.src"] = was.src;
       await d.update(ch, { animation: { duration: FALL_MS } });
     } catch (e) { warn("rise")(e); }

@@ -148,3 +148,12 @@ test("items: the real dnd5e identifiers (oil-flask, acid-vial, alchemists-fire-f
     assert.deepEqual(R(p, act(p, { type: "heal" }))?.flag.cast, ["quaff.crimson"], id);
   }
 });
+
+test("every recipe key of auto-fx.json sits inside its own section (nothing stray at the top level)", () => {
+  const sections = ["colours", "damage", "schools", "fallbackColours", "weapons", "families", "shapes", "schoolShapes", "spells", "items", "features", "death", "version"];
+  const known = new Set(Object.keys(DATA));
+  const top = Object.entries(DATA).filter(([, v]) => v && typeof v === "object" && !Array.isArray(v) && ("cast" in v || "travel" in v || "impact" in v));
+  assert.deepEqual(top.map(([k]) => k), [], "a recipe at the top level is a key outside its section");
+  assert.ok(DATA.items["potion-of-supreme-healing"], "in items");
+  void sections; void known;
+});
