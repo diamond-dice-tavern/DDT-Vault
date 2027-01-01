@@ -1976,3 +1976,60 @@ test("lights: while a scene's lights are made the canvas has a darkness level ev
   if (saved) Object.defineProperty(globalThis, "canvas", saved); else delete globalThis.canvas;
   if (savedHooks) Object.defineProperty(globalThis, "Hooks", savedHooks); else delete globalThis.Hooks;
 });
+
+/* ---- shared documents: an item or journal the bundle says belongs to another pack (owner) ---- */
+
+const pack2 = { slug: "demo2", name: "Demo Two", tier: 1, rev: "r1", files: { bundle: "t1/packs/demo2/bundle-0123456789.json", thumb: "premium/pack-demo2-0123456789.webp" } };
+const bundle2 = (over = {}) => ({ schema: 1, slug: "demo2", name: "Demo Two", tier: 1, files: {}, folders: [], actors: [], scenes: [],
+  items: [{ key: "staff", owner: "demo", data: { name: "Staff", type: "feat", system: { description: { value: "<p>x</p>" } } } }],
+  journal: [{ key: "note", owner: "demo", name: "GM note", pages: [{ name: "Who he was", html: "<p>A clerk.</p>" }] }], ...over });
+
+test("owner: a bundle may name the pack a shared item or journal belongs to; a bad slug is refused and the field is known", () => {
+  assert.equal(pi.validBundle(bundle2(), pack2), true);
+  assert.equal(pi.validBundle(bundle2({ items: [{ key: "staff", owner: "Not A Slug!", data: { name: "S" } }] }), pack2), false);
+  assert.equal(pi.validBundle(bundle2({ journal: [{ key: "note", owner: 5, name: "n", pages: [] }] }), pack2), false);
+  assert.deepEqual(pi.unknownFields(bundle2()), []);
+  assert.equal(pi.validBundle(bundle(), pack), true, "a bundle with no owner is as before");
+});
+
+test("owner: two packs that share an item and a journal make one copy of each, in either order", async () => {
+  for (const order of [[[pack, bundle()], [pack2, bundle2()]], [[pack2, bundle2()], [pack, bundle()]]]) {
+    reset();
+    for (const [p, b] of order) await pi.importPack(p, { fetcher: fetcherFor(b) });
+    assert.equal(world.items.filter((i) => i.name === "Staff").length, 1, `one Staff (${order[0][0].slug} first)`);
+    assert.equal(world.journal.filter((j) => j.name === "GM note").length, 1, "one journal");
+    const staff = world.items.find((i) => i.name === "Staff");
+    assert.equal(staff.flags["ddt-vault"].pack, "demo", "stamped with the owning pack");
+    assert.equal(staff.flags["ddt-vault"].source, "item:staff");
+    // importing them all again changes nothing
+    for (const [p, b] of order) await pi.importPack(p, { fetcher: fetcherFor(b) });
+    assert.equal(world.items.filter((i) => i.name === "Staff").length, 1);
+    assert.equal(world.journal.filter((j) => j.name === "GM note").length, 1);
+    // an Update from either pack still finds and refreshes the same copy
+    const b = bundle(); b.items[1].data.img = "icons/x.svg";
+    await pi.importPack(pack, { fetcher: fetcherFor(b), reset: true });
+    assert.equal(world.items.filter((i) => i.name === "Staff").length, 1);
+  }
+});
+
+test("owner: a pack that merely borrows the shared item never moves it; the owning pack's own import puts it in its folder", async () => {
+  reset();
+  const staff = () => world.items.find((i) => i.name === "Staff");
+  await pi.importPack(pack2, { fetcher: fetcherFor(bundle2()) });
+  const first = staff().folder;
+  assert.ok(first, "made in Demo Two's Items folder");
+  await pi.importPack(pack2, { fetcher: fetcherFor(bundle2()), reset: true });
+  assert.equal(staff().folder, first, "the same pack again");
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  const home = staff().folder;
+  await pi.importPack(pack2, { fetcher: fetcherFor(bundle2()), reset: true });
+  assert.equal(staff().folder, home, "a borrowing pack's reset leaves it where the owner put it");
+  assert.equal(world.items.filter((i) => i.name === "Staff").length, 1);
+});
+
+test("owner: an item with no owner is still the importing pack's own, so two packs that happen to use one key keep separate copies", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  await pi.importPack(pack2, { fetcher: fetcherFor(bundle2({ items: [{ key: "staff", data: { name: "Staff", type: "feat" } }], journal: [] })) });
+  assert.equal(world.items.filter((i) => i.name === "Staff").length, 2);
+});
