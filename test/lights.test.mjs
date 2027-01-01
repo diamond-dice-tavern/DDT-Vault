@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 const hooks = {};
-globalThis.Hooks = { on: (n, f) => (hooks[n] = f, n), off: (n) => { delete hooks[n]; } };
+const live = new Map(); let hookSeq = 0;
+globalThis.Hooks = { on: (n, f) => { const id = ++hookSeq; live.set(id, { n, f }); hooks[n] = f; return id; }, off: (n, id) => { const h = live.get(id); live.delete(id); if (h && hooks[n] === h.f) delete hooks[n]; } };
+const liveOf = (n) => [...live.values()].filter((h) => h.n === n);
 const updates = [];
 const tok = (id, actorId, light = { bright: 0, dim: 0, color: null, alpha: 0.5, animation: { type: null } }, flags = {}, isOwner = true, actorLink = true) => ({ id, actorId, light, flags, isOwner, actorLink });
 let tokens = [];
@@ -133,4 +135,35 @@ test("Midi applies the activity's effect after dnd5e.postUseActivity: a while-li
   await hooks.createActiveEffect(late("plain", {}, "Actor.a1.Item.lamp.Activity.kin"));
   await hooks.createActiveEffect(late("elsewhere", { "ddt-vault": { whileLit: true } }, "Actor.a1.Item.lamp.Activity.kin")).then(() => {});
   assert.deepEqual(gone, ["again", "elsewhere"], "only while-lit effects of the lamp");
+});
+
+const LIT = { "ddt-vault": { lightBefore: { bright: 0, dim: 0, color: null, alpha: 0.5, animation: { type: null } } } };
+const reapply = (actor, id) => ({ id, parent: actor, flags: { "ddt-vault": { whileLit: true } }, origin: "Actor.a9.Item.lamp.Activity.kin", delete: async () => { actor.gone.push(id); } });
+
+test("off then on within the window: the cleanup hook is cancelled, so the effect Midi applies for the 'on' use stays", async () => {
+  live.clear();
+  const lamp = { uuid: "Actor.a9.Item.lamp", flags: { "ddt-vault": { light: LIGHT } } };
+  const actor = { id: "a9", gone: [], effects: [], deleteEmbeddedDocuments: async () => {} };
+  const act = { id: "kin", item: lamp, actor };
+  tokens = [tok("t9", "a9", undefined, LIT)];
+  await l.useLight(act);                                  // off
+  assert.equal(liveOf("createActiveEffect").length, 1);
+  tokens = [tok("t9", "a9")];
+  await l.useLight(act);                                  // on
+  assert.equal(liveOf("createActiveEffect").length, 0, "no hook left to delete the new effect");
+  assert.equal(hooks.createActiveEffect, undefined);
+  assert.deepEqual(actor.gone, []);
+});
+
+test("two offs in a row leave one cleanup hook, not two", async () => {
+  live.clear();
+  const lamp = { uuid: "Actor.a9.Item.lamp", flags: { "ddt-vault": { light: LIGHT } } };
+  const actor = { id: "a9", gone: [], effects: [], deleteEmbeddedDocuments: async () => {} };
+  const act = { id: "kin", item: lamp, actor };
+  tokens = [tok("t9", "a9", undefined, LIT)];
+  await l.useLight(act);
+  await l.useLight(act);
+  assert.equal(liveOf("createActiveEffect").length, 1);
+  await hooks.createActiveEffect(reapply(actor, "x"));
+  assert.deepEqual(actor.gone, ["x"]);
 });
