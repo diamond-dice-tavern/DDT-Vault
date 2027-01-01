@@ -139,7 +139,7 @@ export function hitTargets(roll, targets) {
 
 const rinse = (n) => n?.replace(/\s+/g, "").toLowerCase();
 /** An item or activity carrying its own custom AA animation: AA plays it whatever we do, so ours never stops it. */
-export const aaCustomized = (...docs) => docs.some((d) => aaFlags(d)?.isCustomized);
+export const aaCustomized = (...docs) => docs.some((d) => { const f = aaFlags(d); return f?.isCustomized && !f.killAnim && f.isEnabled !== false; });
 /** AA only honours an item's own flags with this schema version (see AA_OPTOUT in fx.mjs). */
 const aaFlags = (doc) => { const f = doc?.flags?.autoanimations; return Number(f?.version) >= 5 ? f : null; };
 /**
@@ -155,16 +155,26 @@ export function aaHandles({ item, activity, effect, ammo } = {}, env = aaEnv()) 
   if (flags.some((f) => f && (f.killAnim || f.isEnabled === false))) return false;
   if (flags.some((f) => f?.isCustomized)) return true;
   if (env.disabled) return false;
-  let entries;
-  try { entries = env.AA.AutorecManager?.getAutorecEntries?.(); } catch { return false; }
-  if (!entries) return false;
-  const menus = effect ? asList(entries.aefx) : Object.entries(entries).filter(([k, v]) => k !== "version" && k !== "aefx" && Array.isArray(v)).flatMap(([, v]) => v);
-  const list = menus.filter((e) => e?.label);
-  const exact = list.filter((e) => e.advanced?.exactMatch), best = list.filter((e) => !e.advanced?.exactMatch).sort((a, b) => rinse(b.label).length - rinse(a.label).length);
+  const lists = autorecLists(env, !!effect);
+  if (!lists) return false;
+  const { exact, best } = lists;
   // AA ignores an activity named just "heal" or "summon", and also looks at the ammunition's name.
   const own = activity?.name && !["heal", "summon"].includes(activity.name.trim().toLowerCase()) ? activity.name : null;
   const names = (effect ? [effect.name] : [own, item?.name, ammo?.name]).filter(Boolean);
   return names.some((name) => { const r = rinse(name); return exact.some((e) => e.label === name) || best.some((e) => r.includes(rinse(e.label)) && !e.advanced?.excludedTerms?.some((t) => t && r.includes(rinse(t)))); });
+}
+/** The exact and best-first label lists of one AA menu. env.memo (an object a caller keeps for one pass over many items) holds them, so they are read and sorted once; without it every call reads them afresh. */
+function autorecLists(env, effect) {
+  const mk = effect ? "effect" : "item";
+  if (env.memo?.[mk]) return env.memo[mk];
+  let entries;
+  try { entries = env.AA.AutorecManager?.getAutorecEntries?.(); } catch { return null; }
+  if (!entries) return null;
+  const menus = effect ? asList(entries.aefx) : Object.entries(entries).filter(([k, v]) => k !== "version" && k !== "aefx" && Array.isArray(v)).flatMap(([, v]) => v);
+  const list = menus.filter((e) => e?.label);
+  const lists = { exact: list.filter((e) => e.advanced?.exactMatch), best: list.filter((e) => !e.advanced?.exactMatch).sort((a, b) => rinse(b.label).length - rinse(a.label).length) };
+  if (env.memo) env.memo[mk] = lists;
+  return lists;
 }
 function aaEnv() {
   let disabled = false;
@@ -392,7 +402,7 @@ async function beginMark(effect, ce, name, p, S) {
   return true;
 }
 /** Mirror image: the matching effect is the spell's (origin identifier or name). */
-function isMirror(effect, table) {
+export function isMirror(effect, table) {
   const m = table?.mirror;
   if (!m || effect?.disabled || effect?.isSuppressed) return false;
   let id = null;

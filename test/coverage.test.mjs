@@ -5,6 +5,7 @@ import { installFoundry } from "./helpers/foundry-fake.mjs";
 
 installFoundry({ isGM: true });
 const C = await import("../module/scripts/coverage.mjs");
+const A = await import("../module/scripts/auto-fx.mjs");
 const DATA = JSON.parse(readFileSync(new URL("../module/data/auto-fx.json", import.meta.url), "utf8"));
 const lang = JSON.parse(readFileSync(new URL("../module/lang/en.json", import.meta.url), "utf8"));
 const get = (k) => k.split(".").reduce((v, p) => v?.[p], lang.DDTVAULT);
@@ -127,4 +128,77 @@ test("every coverage string exists", () => {
   for (const s of C.STATES) assert.ok(get(`Coverage.State.${s}`));
   for (const s of ["ready", "get", "none"]) assert.ok(get(`Coverage.Ready.${s}`));
   for (const s of ["spell", "weapon", "natural", "shape"]) assert.ok(get(`Coverage.Source.${s}`));
+});
+
+const sword = (name, base, props = []) => item(name, "weapon", [act("m1", "attack", { attack: { type: { value: "melee" } } })], { system: { type: { baseItem: base }, properties: new Set(props), activities: [act("m1", "attack", { attack: { type: { value: "melee" } } })] } });
+
+test("a thrown weapon lists its ranged recipe too, when it differs", () => {
+  const d = sword("Dagger", "dagger", ["thr"]);
+  const rows = C.itemRows(d, env());
+  assert.equal(rows.length, 2);
+  assert.match(rows[1].activityName, /thrown/);
+  assert.notDeepEqual(rows[0].keys, rows[1].keys);
+  assert.equal(C.itemRows(sword("Longsword", "longsword", []), env()).length, 1);
+});
+
+test("ammunition names count for Automated Animations", () => {
+  const bow = sword("Plain Bow", "", []);
+  const quiver = { type: "consumable", name: "Moonbeam Arrow", system: { type: { value: "ammo" } } };
+  const owner = { id: "t", name: "Torvi", items: { contents: [bow, quiver] } };
+  const aa = AA_ENV(["Moonbeam Arrow"]);
+  assert.equal(C.itemRows(bow, env({ aa }), owner)[0].state, "aa");
+  assert.equal(C.itemRows(bow, env({ aa }))[0].state, "nothing");
+});
+
+test("effects: Mirror Image is shown, fill mode and customised AA effects follow the runtime", () => {
+  const mirror = { name: "Mirror Image", statuses: new Set(), origin: null, disabled: false };
+  const r = C.classifyEffect(mirror, env());
+  assert.deepEqual([r.state, r.source], ["auto", "mirror"]);
+  const status = Object.keys(DATA.conditions)[0];
+  const e = { name: "Cond", statuses: new Set([status]), disabled: false };
+  const aaMenu = (label) => ({ active: true, AA: { AutorecManager: { getAutorecEntries: () => ({ version: 5, aefx: [{ label }] }) } } });
+  assert.equal(C.classifyEffect(e, env({ aa: aaMenu("Cond") })).state, "aa", "fill: AA animates it, so ours steps aside");
+  assert.equal(C.classifyEffect(e, env({ mode: "ours", aa: aaMenu("Cond") })).state, "auto");
+  const custom = { ...e, flags: { autoanimations: { version: 5, isCustomized: true } } };
+  assert.equal(C.classifyEffect(custom, env({ mode: "ours", aa: aaMenu("Nope") })).state, "aa");
+});
+
+test("a customised AA item that is switched off (killAnim) does not stop ours", async () => {
+  const { aaCustomized } = await import("../module/scripts/auto-fx.mjs");
+  assert.equal(aaCustomized({ flags: { autoanimations: { version: 5, isCustomized: true } } }), true);
+  assert.equal(aaCustomized({ flags: { autoanimations: { version: 5, isCustomized: true, killAnim: true } } }), false);
+  assert.equal(aaCustomized({ flags: { autoanimations: { version: 5, isCustomized: true, isEnabled: false } } }), false);
+});
+
+test("AA's menus are read once per pass with a memo, and the answers are the same as without", () => {
+  let reads = 0;
+  const AA = { AutorecManager: { getAutorecEntries: () => { reads++; return { version: 5, melee: [{ label: "Moonblade" }, { label: "Blade" }], aefx: [] }; } } };
+  const w = sword("Moonblade", "", []);
+  const a = w.system.activities[0];
+  const plain = { active: true, AA }, memo = { active: true, AA, memo: {} };
+  const before = [1, 2, 3].map(() => A.aaHandles({ item: w, activity: a }, plain));
+  assert.equal(reads, 3);
+  reads = 0;
+  const after = [1, 2, 3].map(() => A.aaHandles({ item: w, activity: a }, memo));
+  assert.equal(reads, 1);
+  assert.deepEqual(after, before);
+});
+
+test("Choose effect buttons carry the item and activity in their label; an error shows and can be retried", () => {
+  const rows = C.itemRows(item("Rod", "weapon", [act("a1", "attack")]), env());
+  assert.match(C.coverageHtml({ ...C.newCoverage(), rows }), /aria-label="Rod - a1"/);
+  const html = C.coverageHtml({ ...C.newCoverage(), rows: [], error: "boom" });
+  assert.match(html, /role="alert"[^<]*boom/);
+  assert.match(html, /data-cov-act="refresh"/);
+  const s = { ...C.newCoverage(), error: "boom" };
+  assert.equal(C.coverageInput(s, { dataset: { covAct: "refresh" } }), "reload");
+  assert.equal(s.error, "");
+});
+
+test("the control in use can be found again after a redraw", () => {
+  assert.equal(C.focusSelector({ dataset: { cov: "actor" } }), '[data-cov="actor"]');
+  assert.equal(C.focusSelector({ dataset: { covAct: "more" } }), '[data-cov-act="more"]');
+  assert.equal(C.focusSelector({ dataset: { covPick: "Item.x" } }), '[data-cov-pick="Item.x"]');
+  assert.equal(C.focusSelector(null), null);
+  assert.equal(C.focusSelector({ dataset: {} }), null);
 });

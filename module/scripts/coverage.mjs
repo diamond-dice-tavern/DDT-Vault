@@ -5,7 +5,7 @@
  * Everything above the "Foundry side" line is pure and tested without Foundry.
  */
 import { ID, L, esc } from "./catalog.mjs";
-import { resolveRecipe, aaHandles, aaCustomized, markFor, slug, loadAutoData } from "./auto-fx.mjs";
+import { resolveRecipe, aaHandles, aaCustomized, markFor, isMirror, slug, loadAutoData } from "./auto-fx.mjs";
 import { keyOf } from "./fx-browser.mjs";
 import { loadFx } from "./fx.mjs";
 import { AUTOMATION_STYLE } from "./automation.mjs";
@@ -37,9 +37,9 @@ export function keyState(entry, env) {
  * Own: the item's ddt-vault fx flag names the activity (or "*"). Else, by the autoFx mode (env.mode: off | fill | ours):
  * Automated Animations when it is customised or (fill) would animate it by name, else our table's recipe, else Automated Animations, else nothing. Pure.
  */
-export function classify(item, activity, env) {
+export function classify(item, activity, env, { thrown = false, ammo = [] } = {}) {
   const flag = item?.flags?.[ID]?.fx;
-  const aa = () => aaHandles({ item, activity }, env.aa);
+  const aa = () => [undefined, ...ammo].some((a) => aaHandles({ item, activity, ammo: a }, env.aa));
   if (flag && typeof flag === "object") {
     const own = flag[activity?.id] ?? flag["*"];
     if (own) return { state: "own", ...keyState(own, env) };
@@ -50,7 +50,7 @@ export function classify(item, activity, env) {
   if (aaOn && aaCustomized(item, activity)) return { state: "aa", keys: [], ready: "ready" };
   if (mode === "fill" && aa()) return { state: "aa", keys: [], ready: "ready" };
   if (mode !== "off") {
-    const r = resolveRecipe(item, activity, env.data);
+    const r = resolveRecipe(item, activity, env.data, { thrown });
     if (r) return { state: "auto", source: r.source, ...keyState(r.flag, env) };
   }
   return aa() ? { state: "aa", keys: [], ready: "ready" } : { state: "nothing", keys: [], ready: "none" };
@@ -60,7 +60,13 @@ export function classify(item, activity, env) {
 export function classifyEffect(effect, env) {
   const mode = env.mode ?? "off";
   const mark = mode !== "off" ? markFor(effect, env.data, { any: true }) : null;
-  if (mark) return { state: "auto", ...keyState({ cast: mark }, env) };
+  const mir = mode !== "off" && isMirror(effect, env.data);
+  if (mark || mir) {
+    // The same order as the runtime: a customised AA effect stops ours, and in fill mode so does one AA would animate.
+    if (env.aa?.active && env.aa?.AA && aaCustomized(effect)) return { state: "aa", keys: [], ready: "ready" };
+    if (mode === "fill" && aaHandles({ effect }, env.aa)) return { state: "aa", keys: [], ready: "ready" };
+    return mark ? { state: "auto", ...(mir ? { source: "mirror" } : {}), ...keyState({ cast: mark }, env) } : { state: "auto", source: "mirror", keys: [], ready: "ready" };
+  }
   return aaHandles({ effect }, env.aa) ? { state: "aa", keys: [], ready: "ready" } : { state: "nothing", keys: [], ready: "none" };
 }
 
@@ -69,11 +75,27 @@ export function itemRows(item, env, owner = null) {
   const acts = item?.system?.activities;
   const all = !acts ? [] : acts.contents ?? (acts instanceof Map ? [...acts.values()] : Array.isArray(acts) ? acts : Object.values(acts));
   const can = editable(item, env.user);
-  return all.filter((a) => SHOWN_ACTIVITIES.includes(a?.type)).map((a) => ({
+  const ammo = item?.type === "weapon" ? ammoOf(owner) : [];
+  const props = item?.system?.properties;
+  const canThrow = item?.type === "weapon" && (props?.has ? props.has("thr") : Array.isArray(props) && props.includes("thr"));
+  const row = (a, extra, note) => ({
     kind: "item", uuid: item.uuid, itemName: item.name, itemType: item.type, actorId: owner?.id ?? "", actorName: owner?.name ?? "",
-    activityId: a.id, activityName: a.name || a.type, editable: can, ddb: isDdb(item), ...classify(item, a, env),
-  }));
+    activityId: a.id, activityName: (a.name || a.type) + note, editable: can, ddb: isDdb(item), ...extra,
+  });
+  const out = [];
+  for (const a of all.filter((x) => SHOWN_ACTIVITIES.includes(x?.type))) {
+    const base = classify(item, a, env, { ammo });
+    out.push(row(a, base, ""));
+    // A thrown weapon plays the ranged family: list it when that differs from the melee one.
+    if (canThrow && a.type === "attack" && !item.flags?.[ID]?.fx) {
+      const t = classify(item, a, env, { thrown: true, ammo });
+      if (t.state === "auto" && JSON.stringify(t.keys) !== JSON.stringify(base.keys)) out.push(row(a, t, ` (${L("Coverage.Thrown")})`));
+    }
+  }
+  return out;
 }
+/** The ammunition on an actor: what Automated Animations also reads the name of. */
+const ammoOf = (actor) => (actor?.items?.contents ?? actor?.items ?? []).filter((i) => i.type === "consumable" && i.system?.type?.value === "ammo");
 export function effectRows(actor, env) {
   const seen = new Set(), out = [];
   for (const e of actor?.effects?.contents ?? actor?.effects ?? []) {
@@ -86,7 +108,7 @@ export function effectRows(actor, env) {
 }
 
 /** Every row of the world. Yields to the browser every `every` items, so a big world never freezes the window. */
-export async function buildRows({ items = [], actors = [] }, env, { every = 150, yielder = () => new Promise((r) => setTimeout(r, 0)) } = {}) {
+export async function buildRows({ items = [], actors = [] }, env, { every = 25, yielder = () => new Promise((r) => setTimeout(r, 0)) } = {}) {
   const rows = [];
   let n = 0;
   const tick = async () => { if (++n % every === 0) await yielder(); };
@@ -99,7 +121,17 @@ export async function buildRows({ items = [], actors = [] }, env, { every = 150,
   return rows;
 }
 
-export const newCoverage = () => ({ rows: null, nothing: false, actor: "*", type: "", limit: PAGE });
+export const newCoverage = () => ({ rows: null, nothing: false, actor: "*", type: "", limit: PAGE, error: "" });
+/** A selector for the control in use (by its data attributes), so a redraw can give it focus again. Null for none. */
+export function focusSelector(el) {
+  const d = el?.dataset;
+  if (!d) return null;
+  const q = (k, v) => `[data-${k}="${globalThis.CSS?.escape ? CSS.escape(v) : v}"]`;
+  if (d.covPick) return q("cov-pick", d.covPick);
+  if (d.covAct) return q("cov-act", d.covAct);
+  if (d.cov) return q("cov", d.cov);
+  return null;
+}
 export const counts = (rows) => Object.fromEntries(STATES.map((s) => [s, rows.filter((r) => r.state === s).length]));
 /** The rows to show: filtered by "nothing only", actor ("*" all, "" world items, an actor id) and type. */
 export function filterRows(rows, { nothing = false, actor = "*", type = "" } = {}) {
@@ -115,7 +147,7 @@ const opt = (v, t, sel) => `<option value="${esc(v)}"${sel ? " selected" : ""}>$
 function rowHtml(r) {
   const keys = r.keys?.length ? `<div class="why">${esc(r.keys.join(", "))}${r.state === "own" || r.state === "auto" ? ` \u00b7 ${esc(L(`Coverage.Ready.${r.ready}`))}` : ""}</div>` : "";
   const btn = r.kind !== "item" ? "" : r.editable
-    ? `<button type="button" data-cov-pick="${esc(r.uuid)}">${esc(L("Coverage.Pick"))}</button>`
+    ? `<button type="button" data-cov-pick="${esc(r.uuid)}" aria-label="${esc(L("Coverage.PickLabel", { item: r.itemName, activity: r.activityName }))}">${esc(L("Coverage.Pick"))}</button>`
     : `<span class="why">${esc(L(r.ddb ? "Coverage.Ddb" : "Coverage.NoEdit"))}</span>`;
   return `<tr><td>${esc(r.itemName)}${r.actorName ? `<div class="why">${esc(r.actorName)}</div>` : ""}</td>
     <td>${esc(r.kind === "effect" ? L("Coverage.Effect") : r.itemType)}</td><td>${esc(r.activityName)}</td>
@@ -124,6 +156,7 @@ function rowHtml(r) {
 }
 /** The window body. s: { rows, nothing, actor, type, limit }; mode: the autoFx setting. */
 export function coverageHtml(s, mode = "off") {
+  if (s.error) return `<div class="ddt-vault-root ddt-vault-auto"><p class="hint" role="alert">${esc(L("Coverage.Error", { error: s.error }))}</p><div class="ddt-vault-row"><button type="button" data-cov-act="refresh">${esc(L("Coverage.Refresh"))}</button></div></div>`;
   if (!s.rows) return `<div class="ddt-vault-root ddt-vault-auto"><p class="hint" role="status">${esc(L("Coverage.Loading"))}</p></div>`;
   const c = counts(s.rows), f = facets(s.rows), shown = filterRows(s.rows, s), page = shown.slice(0, s.limit);
   return `<div class="ddt-vault-root ddt-vault-auto">
@@ -148,7 +181,7 @@ export function coverageInput(s, el) {
   const d = el.dataset;
   if (d.covPick) return { pick: d.covPick };
   if (d.covAct === "more") { s.limit += PAGE; return "render"; }
-  if (d.covAct === "refresh") { s.rows = null; return "reload"; }
+  if (d.covAct === "refresh") { s.rows = null; s.error = ""; return "reload"; }
   if (d.cov === "nothing") s.nothing = !!el.checked;
   else if (d.cov === "actor") s.actor = el.value;
   else if (d.cov === "type") s.type = el.value;
@@ -170,7 +203,7 @@ export async function coverageEnv() {
   return {
     mode, data, user: game.user, known: new Set((list ?? []).map(keyOf)),
     has: (k) => !!S?.Database?.entryExists?.(`${ID}.${k}`),
-    aa: { AA: globalThis.AutomatedAnimations, active: !!game.modules?.get("autoanimations")?.active, disabled, off },
+    aa: { AA: globalThis.AutomatedAnimations, active: !!game.modules?.get("autoanimations")?.active, disabled, off, memo: {} },
   };
 }
 export const worldSources = () => ({ items: game.items.contents, actors: game.actors.contents });
@@ -190,16 +223,28 @@ export class CoverageWindow extends Base {
     return app.render({ force: true });
   }
   async #load() {
-    const env = await coverageEnv();
-    this.mode = env.mode;
-    this.s.rows = await buildRows(worldSources(), env);
-    return this.render();
+    try {
+      const env = await coverageEnv();
+      this.mode = env.mode;
+      this.s.rows = await buildRows(worldSources(), env);
+    } catch (e) {
+      console.warn(`${ID} | effects coverage failed`, e);
+      this.s.rows = [];
+      this.s.error = String(e?.message ?? e);
+    }
+    if (this.rendered) return this.render(); // closed while reading: nothing to draw
   }
   async _renderHTML() {
     if (!this.s.rows && !this.loading) { this.loading = this.#load().finally(() => { this.loading = null; }); }
     return `<style>${AUTOMATION_STYLE}</style>${coverageHtml(this.s, this.mode)}`;
   }
-  _replaceHTML(html, content) { content.innerHTML = html; }
+  _replaceHTML(html, content) {
+    // A filter or Show more redraws the list: keep the scroll position and the control that was in use.
+    const top = content.scrollTop, key = focusSelector(content.ownerDocument?.activeElement && content.contains(content.ownerDocument.activeElement) ? content.ownerDocument.activeElement : null);
+    content.innerHTML = html;
+    content.scrollTop = top;
+    if (key) content.querySelector(key)?.focus({ preventScroll: true });
+  }
   _onRender() {
     const root = this.element;
     const go = (e) => {

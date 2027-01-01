@@ -517,7 +517,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     if (tk) return this.#openTool(tk);
     const list = await loadCatalog();
     const c = this.state.tab === "patron" ? (await loadPremium()).creatures.find((x) => x.slug === this.state.slug) : list.find((x) => x.slug === this.state.slug);
-    if (b.dataset.tab) { this.state.tab = b.dataset.tab; this.state.slug = null; return this.render(); }
+    if (b.dataset.tab) { this.state.tab = b.dataset.tab; this.state.slug = null; this.state.fxb.attachFor = null; return this.render(); }
     if (b.dataset.action === "patron-link") {
       return this.#busy(async () => {
         try { await patronLink({ askCode }); }
