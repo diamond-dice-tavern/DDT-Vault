@@ -357,7 +357,7 @@ test("vault.mjs registers the auto effects hooks next to the others", () => {
 
 test("the mapping table is well formed: every key is family.colour, steps are known, weapon families and natural families exist", () => {
   const key = /^[a-z0-9-]+\.(?:[a-z0-9-]|\{c\})+$/;
-  const steps = new Set(["cast", "travel", "impact", "sound", "scale", "transfer", "transferImpact"]);
+  const steps = new Set(["cast", "travel", "impact", "after", "sound", "scale", "transfer", "transferImpact"]);
   const recipes = [...Object.values(DATA.spells), ...Object.values(DATA.families), ...Object.values(DATA.shapes)];
   for (const r of recipes) for (const [st, v] of Object.entries(r)) { assert.ok(steps.has(st), st); if (st !== "scale") for (const k of [].concat(v)) assert.match(k, key, k); }
   for (const v of Object.values(DATA.weapons)) for (const fam of typeof v === "string" ? [v] : Object.values(v)) assert.ok(DATA.families[fam], fam);
@@ -500,4 +500,121 @@ test("keysProblems: a projectile, wall, cone or melee key used as a cast is repo
   const data = { spells: { a: { cast: "bolt.ember", impact: "beam.ember" }, b: { cast: ["disk.ember", "cone.ember"] } }, shapes: {}, families: {} };
   assert.deepEqual(A.keysProblems(data, kinds), ["spells.a.cast: bolt.ember is a projectile key", "spells.b.cast: cone.ember is a cone key"]);
   assert.deepEqual(A.keysProblems(DATA, kinds), []);
+});
+
+/* ---- sounds, held zones, scorch, mark cues, AA custom ---- */
+
+const addKnown = (...k) => { f.sequencer.Sequencer.Database.flattenedEntries.push(...k.map((x) => `ddt-vault.${x}`)); return () => { f.sequencer.Sequencer.Database.flattenedEntries = f.sequencer.Sequencer.Database.flattenedEntries.filter((e) => !k.some((x) => e === `ddt-vault.${x}`)); }; };
+const soundFiles = () => calls().filter((r) => !names(r).includes("atLocation") && !names(r).includes("attachTo")).flatMap((r) => flat(r, "file"));
+
+test("sounds are derived from the travel, impact, cast and after keys for every recipe, distance variant first; unpublished ones are skipped", async () => {
+  resetMarks();
+  const undo = addKnown("arrow.steel", "sound.arrow-steel-15ft", "sound.arrow-steel-30ft", "sound.slash-steel");
+  const bow = { type: "weapon", name: "Longbow", flags: {}, system: { type: { baseItem: "longbow" } } };
+  const r = A.resolveRecipe(bow, act(bow, { type: "attack", attack: { type: { value: "ranged" } } }), DATA);
+  assert.deepEqual(r.flag.sound.slice(0, 2), ["sound.arrow-steel", "sound.impact-steel"]);
+  f.game.user.targets = new Set([token("far", 1000, 0, 10)]);
+  await A.playAuto(act(bow, { type: "attack", attack: { type: { value: "ranged" } } }), "attack", { rolls: [{ total: 20 }] });
+  assert.ok(soundFiles().includes("ddt-vault.sound.arrow-steel-30ft"), "the variant for the distance (10 squares)");
+  resetMarks();
+  const sword = { type: "weapon", name: "Longsword", flags: {}, system: { type: { baseItem: "longsword" } } };
+  f.game.user.targets = new Set([token("n", 100, 0, 10)]);
+  await A.playAuto(act(sword, { type: "attack", attack: { type: { value: "melee" } } }), "attack", { rolls: [{ total: 20 }] });
+  assert.ok(soundFiles().includes("ddt-vault.sound.slash-steel"));
+  undo();
+  resetMarks();
+  f.game.user.targets = new Set([token("n", 100, 0, 10)]);
+  await A.playAuto(act(sword, { type: "attack", attack: { type: { value: "melee" } } }), "attack", { rolls: [{ total: 20 }] });
+  assert.deepEqual(soundFiles(), [], "nothing published: silent, no error");
+});
+
+const webTemplate = { uuid: "Scene.s.Region.r1", shapes: [{ type: "circle", x: 500, y: 500, radius: 200 }] };
+const webItem = () => spell("web", { uuid: "Actor.a.Item.web" });
+const webAct = (over = {}) => act(webItem(), { target: { template: { type: "sphere" } }, duration: { concentration: true }, ...over });
+
+test("a zone key is persisted at the template under its own name, held; the template being deleted ends it", async () => {
+  resetMarks();
+  const undo = addKnown("zone-web.silk", "sound.zone-web-silk");
+  await A.playAuto(webAct(), "use", { results: { templates: [webTemplate], effects: [] } });
+  const zone = calls().find((r) => flat(r, "file").includes("ddt-vault.zone-web.silk"));
+  assert.ok(zone && names(zone).includes("persist"));
+  assert.deepEqual(flat(zone, "name"), ["ddt-zone-Scene.s.Region.r1"]);
+  assert.ok(soundFiles().includes("ddt-vault.sound.zone-web-silk"));
+  const fx = await import("../module/scripts/fx.mjs");
+  em().persisted = [{ data: { name: "ddt-zone-Scene.s.Region.r1" } }];
+  assert.equal(await fx.endZone("Scene.s.Region.r1"), true);
+  assert.deepEqual(em().ended, [{ name: "ddt-zone-Scene.s.Region.r1" }]);
+  assert.equal(await fx.endZone("Scene.s.Region.other"), false);
+  undo();
+});
+
+test("a held zone also ends with its concentration; after a reload a zone whose template is gone is swept", async () => {
+  resetMarks();
+  const undo = addKnown("zone-web.silk");
+  const fx = await import("../module/scripts/fx.mjs");
+  const conc = { uuid: "Actor.a.ActiveEffect.c1", statuses: new Set(["concentrating"]), flags: { dnd5e: { item: { uuid: "Actor.a.Item.web" } } } };
+  await A.playAuto(webAct(), "use", { results: { templates: [webTemplate], effects: [conc] } });
+  em().persisted = [{ data: { name: "ddt-zone-Scene.s.Region.r1" } }];
+  fx.onDeleteEffect(conc);
+  assert.ok(em().ended.some((x) => x.name === "ddt-zone-Scene.s.Region.r1"), "ended with the concentration");
+  em().ended = []; em().persisted = [{ data: { name: "ddt-zone-Scene.s.Region.gone" } }, { data: { name: "ddt-zone-Scene.s.Region.live" } }];
+  globalThis.fromUuidSync = (u) => (u.endsWith("live") ? {} : null);
+  fx.sweepHeld();
+  assert.deepEqual(em().ended, [{ name: "ddt-zone-Scene.s.Region.gone" }]);
+  delete globalThis.fromUuidSync; undo();
+});
+
+test("a zone needs no hold without a placed template: it plays once like any impact", async () => {
+  resetMarks();
+  const undo = addKnown("zone-web.silk");
+  f.game.user.targets = new Set([token("t", 100, 0)]);
+  const s = spell("web");
+  await A.playAuto(act(s, { target: { template: { type: "sphere" } } }), "use", { results: { templates: [] } });
+  assert.ok(!calls().some((r) => names(r).includes("persist") && flat(r, "file").includes("ddt-vault.zone-web.silk")));
+  undo();
+});
+
+test("fireball plays the scorch after the blast, on the ground, by delay", async () => {
+  resetMarks();
+  const undo = addKnown("scorch.ember", "blast.ember");
+  const s = spell("fireball");
+  await A.playAuto(act(s, { target: { template: { type: "sphere" } }, damage: { parts: [fire] } }), "use", { results: { templates: [{ shapes: [{ type: "circle", x: 500, y: 500, radius: 300 }] }] } });
+  const blast = calls().findIndex((r) => flat(r, "file").includes("ddt-vault.blast.ember"));
+  const scorch = calls().findIndex((r) => flat(r, "file").includes("ddt-vault.scorch.ember"));
+  assert.ok(blast >= 0 && scorch > blast);
+  assert.ok(names(calls()[scorch]).includes("delay") && names(calls()[scorch]).includes("belowTokens"));
+  undo();
+});
+
+test("a mark plays its sound on apply, the off-cue once on removal, and never loops the sound", async () => {
+  resetMarks();
+  const undo = addKnown("poisoned.verdant", "sound.poisoned-verdant", "sound.mark-off-verdant");
+  const e = eff({ statuses: new Set(["poisoned"]) });
+  await A.onCreateEffect(e);
+  const snd = calls().filter((r) => flat(r, "file").includes("ddt-vault.sound.poisoned-verdant"));
+  assert.equal(snd.length, 1);
+  assert.ok(!names(snd[0]).includes("persist") && !names(snd[0]).includes("loop"));
+  em().persisted = [{ data: { name: `ddt-auto-e:${e.uuid}` } }];
+  calls().length = 0;
+  assert.equal(await A.endMark(e.uuid, undefined, e), true);
+  assert.deepEqual(calls().flatMap((r) => flat(r, "file")), ["ddt-vault.sound.mark-off-verdant"]);
+  // switched off (disabled) still gets its cue
+  em().persisted = [{ data: { name: `ddt-auto-e:${e.uuid}` } }]; calls().length = 0;
+  await A.onUpdateEffect(eff({ statuses: new Set(["poisoned"]), disabled: true }), { disabled: true });
+  assert.deepEqual(calls().flatMap((r) => flat(r, "file")), ["ddt-vault.sound.mark-off-verdant"]);
+  undo();
+});
+
+test("an item or effect with a custom Automated Animations entry plays only AA, in both modes", async () => {
+  resetMarks();
+  f.game.modules.set("autoanimations", { id: "autoanimations", active: true });
+  globalThis.AutomatedAnimations = { AutorecManager: { getAutorecEntries: () => ({ version: 5, melee: [], range: [], ontoken: [], templatefx: [], aura: [], preset: [], aefx: [] }) } };
+  const sword = { type: "weapon", name: "Longsword", flags: { autoanimations: { version: 5, isCustomized: true } }, system: { type: { baseItem: "longsword" } } };
+  f.game.user.targets = new Set([token("n", 100, 0, 10)]);
+  for (const mode of ["fill", "ours"]) {
+    set("autoFx", mode);
+    assert.equal(await A.playAuto(act(sword, { type: "attack" }), "attack", { rolls: [{ total: 20 }] }), false, mode);
+    assert.equal(await A.onCreateEffect({ ...eff({ statuses: new Set(["poisoned"]) }), flags: { autoanimations: { version: 5, isCustomized: true } } }), false, `${mode} effect`);
+  }
+  delete globalThis.AutomatedAnimations; f.game.modules.delete("autoanimations");
 });

@@ -128,7 +128,7 @@ export const registerEntries = (families, have, root, S = globalThis.Sequencer) 
 /* ---- the per-activity flag ---- */
 
 const KEY = /^[a-z0-9-]+\.[a-z0-9-]+$/;
-const STEP_KEYS = ["cast", "travel", "impact", "sound", "transfer", "transferImpact"];
+const STEP_KEYS = ["cast", "travel", "impact", "after", "sound", "transfer", "transferImpact"];
 const asList = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 /** The cleaned fx entry (each step a key, or an ordered list of keys: the first one registered plays) for an activity (its own id, else "*"), or null. Pure. */
 export function fxOf(item, activity) {
@@ -218,7 +218,7 @@ export function templateOf(t, grid = {}) {
   return {
     x: s.x ?? t?.x, y: s.y ?? t?.y, rotation: s.rotation ?? t?.direction ?? 0,
     radius: s.radius ?? (t?.distance != null && px && t?.t !== "ray" ? t.distance * px : null), angle: s.angle ?? t?.angle ?? null,
-    type: s.type ?? (t?.t === "ray" ? "line" : t?.t) ?? null,
+    type: s.type ?? (t?.t === "ray" ? "line" : t?.t) ?? null, ...(t?.uuid ? { uuid: t.uuid } : {}),
     // A line or wall (dnd5e 6: shape { type: "line", length px, width }; an older "ray" template: distance and width in grid units).
     ...lineOf(s, t, px),
   };
@@ -249,7 +249,7 @@ export function plan(flag, { targets = [], templates = [], known, durations = {}
   if (mode === "off" || !flag) return [];
   // A step is a key or an ordered list; the first one Sequencer has is the one that plays (the free core can back up a deluxe set).
   const pick = (v) => asList(v).find((k) => known.has(k)) ?? null;
-  const f = { ...flag, sound: asList(flag.sound).map((k) => soundKey(k, known, squares)).find(Boolean) ?? null, cast: pick(flag.cast), travel: pick(flag.travel), impact: pick(flag.impact), transfer: pick(flag.transfer), transferImpact: pick(flag.transferImpact) };
+  const f = { ...flag, sound: asList(flag.sound).map((k) => soundKey(k, known, squares)).find(Boolean) ?? null, cast: pick(flag.cast), travel: pick(flag.travel), impact: pick(flag.impact), after: pick(flag.after), transfer: pick(flag.transfer), transferImpact: pick(flag.transferImpact) };
   flag = f;
   const ok = (k) => !!k;
   const cones = (t) => t.type === "cone" && t.radius > 0;
@@ -259,6 +259,7 @@ export function plan(flag, { targets = [], templates = [], known, durations = {}
   const scale = flag.scale ?? 1;
   const steps = [];
   // What a key is comes from its manifest kind (kinds), so a premium key such as "deluxe.breath-pyre" behaves like its kind. Without kinds (an older stored tree) the name decides.
+  const isZone = (k) => kinds[k] === "zone" || k.startsWith("zone-");
   const kindOf = (k) => kinds[k] ?? (k.startsWith("cone.") ? "cone" : LINEISH.test(k) ? "wall" : null);
   const isRanged = (k) => ranged.has(k) || ["wall", "projectile", "melee"].includes(kindOf(k)) || LINEISH.test(k);
   const lines = (t) => t.type === "line" && t.length > 0;
@@ -267,16 +268,24 @@ export function plan(flag, { targets = [], templates = [], known, durations = {}
   if (ok(flag.cast)) steps.push({ role: "cast", db: flag.cast, at: "caster", scale, wait: later ? -Math.round((durations[flag.cast] ?? 1000) * 0.5) : null });
   const point = (a) => (targets.length ? a : { x: a.x, y: a.y });
   if (ok(flag.travel)) aim.forEach((to, i) => steps.push({ role: "travel", db: flag.travel, at: "caster", to: point(to), ...(missed?.has(to) ? { missed: true } : {}), wait: i === aim.length - 1 && ok(flag.impact) ? -Math.round((durations[flag.travel] ?? 800) * 0.25) : null }));
+  // Where an impact key lands on a placed point or area: stretched on a line or cone, sized to a circle, else scaled.
+  const place = (db, h) => {
+    if (lines(h) && isRanged(db)) return { role: "impact", db, at: { x: h.x, y: h.y }, to: farEnd(h), wait: null };
+    if (!templates.length) return { role: "impact", db, at: h, scale: flag.scale ?? (BURSTISH.test(db) ? 0.5 : 1), wait: null };
+    if (cones(h)) return kindOf(db) === "cone" ? { role: "impact", db, at: { x: h.x, y: h.y }, to: farEnd(h), scale, wait: null } : { role: "impact", db, at: farEnd(h, 0.5), scale, wait: null };
+    if (h.type === "circle" && h.radius > 0) return { role: "impact", db, at: { x: h.x, y: h.y }, size: Math.round(2 * h.radius * scale), scale, wait: null };
+    return { role: "impact", db, at: { x: h.x, y: h.y }, scale, wait: null };
+  };
   if (ok(flag.impact)) {
-    const cone = kindOf(flag.impact) === "cone";
     for (const h of hits) {
-      if (lines(h) && isRanged(flag.impact)) steps.push({ role: "impact", db: flag.impact, at: { x: h.x, y: h.y }, to: farEnd(h), wait: null });
-      else if (!templates.length) steps.push({ role: "impact", db: flag.impact, at: h, scale: flag.scale ?? (BURSTISH.test(flag.impact) ? 0.5 : 1), wait: null });
-      else if (cones(h)) steps.push(cone ? { role: "impact", db: flag.impact, at: { x: h.x, y: h.y }, to: farEnd(h), scale, wait: null } : { role: "impact", db: flag.impact, at: farEnd(h, 0.5), scale, wait: null });
-      else if (h.type === "circle" && h.radius > 0) steps.push({ role: "impact", db: flag.impact, at: { x: h.x, y: h.y }, size: Math.round(2 * h.radius * scale), scale, wait: null });
-      else steps.push({ role: "impact", db: flag.impact, at: { x: h.x, y: h.y }, scale, wait: null });
+      const st = place(flag.impact, h);
+      // A zone (a looping ground effect) on a placed template stays until the template is deleted or the concentration ends.
+      if (templates.length && h.uuid && isZone(flag.impact)) st.zone = h.uuid;
+      steps.push(st);
     }
   }
+  // After the impact, on the ground, a little later (the scorch under a fireball).
+  if (ok(flag.after)) for (const h of hits) steps.push({ ...place(flag.after, h), below: true, delay: Math.round((durations[flag.impact] ?? 1500) * 0.4) });
   // Transfer (Life Exchange: drain one creature, heal another): a bolt from the first target to the second, then an optional burst on the second. Fewer than two targets: skipped.
   if (ok(flag.transfer) && targets.length >= 2) {
     const [from, to] = targets, burst = ok(flag.transferImpact);
@@ -322,6 +331,8 @@ export function run(steps, Seq, src, opts = {}) {
     else if (st.to) e.atLocation(st.at).stretchTo(st.to);
     else if (st.size) e.atLocation(st.at).size(st.size);
     else e.atLocation(st.at).scale(st.scale);
+    if (st.zone) e.persist().name(zoneName(st.zone)).belowTokens();
+    else if (st.below) e.belowTokens();
     if (st.wait != null) e.waitUntilFinished(st.wait);
   }
   return seq.play();
@@ -370,6 +381,8 @@ export async function playFlag(flag, activity, results, S = globalThis.Sequencer
   if (!steps.length) return false;
   let name;
   if (holdKey && steps.some((s) => s.hold)) { endHeld(holdKey, S); name = heldName(holdKey, src, results); held.set(holdKey, [...(held.get(holdKey) ?? []), name]); heldAt.set(name, ++heldCount); }
+  const zones = steps.filter((s) => s.zone).map((s) => zoneName(s.zone));
+  if (holdKey && zones.length) held.set(holdKey, [...new Set([...(held.get(holdKey) ?? []), ...zones])]);
   if (name) lateEnd.set(name, Math.max(0, ...steps.map((s) => s.delay ?? 0)) + 500);
   await run(steps, Seq, src, { name });
   return true;
@@ -403,6 +416,16 @@ export function heldUuid(activity) {
 }
 const isConcentration = (e) => !!(e?.statuses?.has?.("concentrating") || e?.system?.type === "concentrating");
 const HELD = "ddt-held-";
+/** Persisted zone effects are named for their template (region) uuid. */
+export const ZONE = "ddt-zone-";
+export const zoneName = (id) => `${ZONE}${id}`;
+/** End the zone of a deleted template (the active GM; Sequencer broadcasts). True when there was one. */
+export async function endZone(uuid, S = globalThis.Sequencer, sceneId) {
+  const em = S?.EffectManager;
+  if (!uuid || !em?.getEffects || !game.user?.isActiveGM) return false;
+  const q = sceneId ? { name: zoneName(uuid), sceneId } : { name: zoneName(uuid) };
+  try { if (!em.getEffects(q).length) return false; await em.endEffects(q); return true; } catch (e) { console.warn(`${ID} | zone not ended`, e); return false; }
+}
 /**
  * A deterministic name, so a held effect Sequencer keeps across a reload can be found again: by the concentration effect's uuid
  * when the results carry it, else by the item's uuid and the caster token's id (and a counter, so a recast never ends itself).
@@ -441,6 +464,11 @@ export function sweepHeld(S = globalThis.Sequencer) {
   try { list = em.effects ?? em.getEffects?.({}) ?? []; } catch { return 0; }
   const found = new Set([...list].map((e) => e?.data?.name).filter((n) => typeof n === "string" && n.startsWith(HELD)));
   let ended = 0;
+  for (const name of [...list].map((e) => e?.data?.name).filter((n) => typeof n === "string" && n.startsWith(ZONE))) {
+    let doc;
+    try { doc = globalThis.fromUuidSync?.(name.slice(ZONE.length)); } catch { /* unresolved: gone */ }
+    if (!doc) { try { em.endEffects({ name }); ended++; } catch (e) { console.warn(`${ID} | zone not ended`, e); } }
+  }
   for (const name of found) {
     const st = heldState(name);
     if (!st) continue;
@@ -501,7 +529,7 @@ export function onDeleteEffect(effect, S = globalThis.Sequencer) {
   if (uuid && held.has(uuid)) {
     const mine = effect.uuid ? `${HELD}e:${effect.uuid}` : null;
     const others = otherConcentration(effect, uuid);
-    return endHeld(uuid, S, (name) => name === mine || (name.startsWith(`${HELD}i:`) && (boundTo.get(name) ? boundTo.get(name) === effect.uuid : !others)) || (!mine && !name.startsWith(`${HELD}e:`) && !others));
+    return endHeld(uuid, S, (name) => name === mine || (name.startsWith(`${HELD}i:`) && (boundTo.get(name) ? boundTo.get(name) === effect.uuid : !others)) || (name.startsWith(ZONE) && !others) || (!mine && !name.startsWith(`${HELD}e:`) && !name.startsWith(ZONE) && !others));
   }
   return endPersisted(effect, uuid, S);
 }
@@ -738,6 +766,7 @@ export function registerFx() {
   Hooks.on("deleteActiveEffect", (effect) => { onDeleteEffect(effect); });
   Hooks.on("dnd5e.beginConcentrating", (actor, item, effect) => { onBeginConcentrating(actor, item, effect); });
   Hooks.on("deleteActor", (actor) => { endHeldFor(actor?.uuid); });
+  for (const h of ["deleteRegion", "deleteMeasuredTemplate"]) Hooks.on(h, (doc) => { endZone(doc?.uuid, undefined, doc?.parent?.id); });
   Hooks.on("deleteToken", (token) => { endHeldFor(token?.actor?.uuid); });
   Hooks.on("canvasReady", () => { sweepHeld(); });
   // Sequencer restores its persisted effects after canvasReady: sweep again once it has.

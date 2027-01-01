@@ -17,7 +17,16 @@ import { NAMESPACE, playFlag } from "./fx.mjs";
 
 const asList = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 const PHYSICAL = ["slashing", "piercing", "bludgeoning"];
-const STEPS = ["cast", "travel", "impact", "sound", "transfer", "transferImpact"];
+const STEPS = ["cast", "travel", "impact", "after", "sound", "transfer", "transferImpact"];
+/** The sound family of a key: "arrow.steel" -> "sound.arrow-steel" (its distance variants are found by the plan). */
+const soundOf = (k) => `sound.${k.replace(".", "-")}`;
+/** A recipe with a sound derived from its own keys (travel, then impact, cast, after; what is not published is skipped at play time), after any sound it already names. */
+export function withSounds(flag) {
+  const own = asList(flag.sound);
+  const derived = ["travel", "impact", "cast", "after"].flatMap((st) => asList(flag[st])).filter((k) => !k.startsWith("sound.")).map(soundOf);
+  const all = [...new Set([...own, ...derived])];
+  return all.length ? { ...flag, sound: all } : flag;
+}
 /** "Hunter's Mark" -> "hunters-mark". */
 export const slug = (s) => String(s ?? "").toLowerCase().normalize("NFKD").replace(/['\u2019]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 const letters = (s) => String(s ?? "").toLowerCase().replace(/[^a-z]/g, "");
@@ -80,7 +89,11 @@ const indexOf = (data) => {
  * What to play for an item and activity: { flag, source: "spell" | "weapon" | "natural" | "shape", shape? } (flag is an fx entry), or null. Pure.
  * The item's own ddt-vault fx flag is not looked at here: the caller leaves flagged items to their flag.
  */
-export function resolveRecipe(item, activity, data, { thrown = false } = {}) {
+export function resolveRecipe(item, activity, data, opts = {}) {
+  const r = recipeOf(item, activity, data, opts);
+  return r ? { ...r, flag: withSounds(r.flag) } : null;
+}
+function recipeOf(item, activity, data, { thrown = false } = {}) {
   if (!item || !activity || !data) return null;
   const { colours, tint } = coloursOf(item, activity, data);
   const idx = indexOf(data);
@@ -161,8 +174,8 @@ export const AUTO = "ddt-auto-";
 /** The Sequencer name of the overlays for one effect. */
 export const markName = (uuid) => `${AUTO}e:${uuid}`;
 /** The keys (first downloaded plays) of the overlay for an ActiveEffect: by status, else by its origin item's identifier, else by its name. Null for none, a disabled or a suppressed effect. Pure. */
-export function markFor(effect, data) {
-  if (!effect || effect.disabled || effect.isSuppressed || !data) return null;
+export function markFor(effect, data, { any = false } = {}) {
+  if (!effect || !data || (!any && (effect.disabled || effect.isSuppressed))) return null;
   for (const st of effect.statuses ?? []) if (data.conditions?.[st]) return data.conditions[st];
   let id = null;
   if (effect.origin) { try { const o = globalThis.fromUuidSync?.(effect.origin); id = o?.identifier ?? o?.system?.identifier ?? null; } catch { /* unresolved origin */ } }
@@ -200,6 +213,7 @@ export async function playAuto(activity, phase, { results, rolls } = {}, S = glo
   const r = resolveRecipe(item, activity, table, { thrown: String(roll?.options?.attackMode ?? "").startsWith("thrown") });
   if (!r) return false;
   const ammo = attack && roll?.options?.ammunition ? activity.actor?.items?.get?.(roll.options.ammunition) : null;
+  if (aaCustomized(item, activity) && aaEnv().active) return false;
   if (mode === "fill" && aaHandles({ item, activity, ammo })) return false;
   const missed = attack ? hitTargets(roll, [...(game.user.targets ?? [])]) : null;
   return playFlag(r.flag, activity, results, S, { hold: !attack, missed });
@@ -244,11 +258,18 @@ async function beginMark(effect, name, p, S) {
   if (!Seq || !S?.Database?.entryExists) return false;
   const key = keys.find(hasKey(S));
   if (!key) return false;
+  if (aaCustomized(effect) && aaEnv().active) return false;
   if (mode === "fill" && aaHandles({ effect })) return false;
   const em = S.EffectManager;
   const tokens = (effect.parent?.getActiveTokens?.() ?? []).filter((t) => !em?.getEffects?.({ name, object: t })?.length);
   if (!tokens.length || p.cancel) return false;
   const seq = new Seq();
+  const snd = soundOf(key);
+  if (hasKey(S)(snd) && game.settings.get(ID, "fx") === "on") {
+    const ms = game.settings.get(ID, "fxReady")?.durations?.[snd];
+    const sec = seq.sound().file(`${NAMESPACE}.${snd}`).volume(0.8);
+    if (ms > 0) sec.duration(ms);
+  }
   for (const t of tokens) {
     const e = seq.effect().file(`${NAMESPACE}.${key}`).attachTo(t).scaleToObject(1.4).persist().name(name).opacity(key.startsWith("aura.") ? 0.55 : 0.8).fadeIn(400).fadeOut(400);
     if (key.startsWith("aura.")) e.belowTokens();
@@ -276,7 +297,25 @@ export async function endMark(uuid, S = globalThis.Sequencer, effect) {
   if (!uuid) return false;
   const p = pending.get(markName(uuid));
   if (p) p.cancel = true;
-  try { return (await endNamed(markName(uuid), effect, S)) || !!p; } catch (e) { warn("end")(e); return false; }
+  try {
+    const did = await endNamed(markName(uuid), effect, S);
+    if (did) offCue(effect, S);
+    return did || !!p;
+  } catch (e) { warn("end")(e); return false; }
+}
+/** The overlay's off-cue (sound.mark-off-<colour>), played once when it ends. Never loops; skipped when not published. */
+function offCue(effect, S) {
+  try {
+    if (!effect || !data || game.settings.get(ID, "fx") !== "on") return;
+    const has = hasKey(S), Seq = globalThis.Sequence ?? S?.Sequence;
+    const key = markFor(effect, data, { any: true })?.find(has);
+    const cue = key && `sound.mark-off-${key.split(".")[1]}`;
+    if (!cue || !Seq || !has(cue)) return;
+    const ms = game.settings.get(ID, "fxReady")?.durations?.[cue];
+    const sec = new Seq().sound().file(`${NAMESPACE}.${cue}`).volume(0.8);
+    if (ms > 0) sec.duration(ms);
+    sec.play();
+  } catch (e) { warn("cue")(e); }
 }
 export const onCreateEffect = (effect, S) => (game.user?.isActiveGM ? startMark(effect, S) : Promise.resolve(false));
 export const onDeleteEffect = async (effect, S) => (game.user?.isActiveGM && effect?.uuid ? endMark(effect.uuid, S, effect) : false);

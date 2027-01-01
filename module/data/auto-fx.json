@@ -139,6 +139,7 @@
         "blast.ember",
         "burst.ember"
       ],
+      "after": "scorch.ember",
       "sound": [
         "sound.blast-ember",
         "sound.burst-ember"
