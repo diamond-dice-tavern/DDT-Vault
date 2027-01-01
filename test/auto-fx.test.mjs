@@ -76,14 +76,16 @@ test("resolveRecipe (c): weapons by baseItem, by name when a D&D Beyond item has
   assert.deepEqual(A.resolveRecipe(axe, act(axe, { type: "attack", attack: { type: { value: "melee" } } }), DATA).flag.travel, ["slash.steel"]);
 });
 
-test("resolveRecipe (d): natural attacks by name; a feature with no attack and no area gets nothing", () => {
+test("resolveRecipe (d): natural attacks by name; a feature heal gets the item heal (phase C); a feature with no attack, area or heal gets nothing", () => {
   const bite = { type: "weapon", name: "Bite", flags: {}, system: {} };
   assert.deepEqual(A.resolveRecipe(bite, act(bite, { type: "attack" }), DATA).flag.travel, ["bite.steel"]);
   const claws = { type: "feat", name: "Claws", flags: {}, system: {} };
   const c = A.resolveRecipe(claws, act(claws, { type: "attack", name: "Claw" }), DATA);
   assert.equal(c.source, "natural"); assert.deepEqual(c.flag.travel, ["rake.steel"]);
   const second = { type: "feat", name: "Second Wind", flags: {}, system: {} };
-  assert.equal(A.resolveRecipe(second, act(second, { type: "heal" }), DATA), null);
+  assert.equal(A.resolveRecipe(second, act(second, { type: "heal" }), DATA).shape, "heal-item");
+  const dash = { type: "feat", name: "Dash", flags: {}, system: {} };
+  assert.equal(A.resolveRecipe(dash, act(dash, { type: "utility" }), DATA), null);
   const breath = { type: "feat", name: "Fire Breath", flags: {}, system: {} };
   const b = A.resolveRecipe(breath, act(breath, { target: { template: { type: "cone" } }, damage: { parts: [fire] } }), DATA);
   assert.equal(b.shape, "cone");

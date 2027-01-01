@@ -127,7 +127,7 @@ test("every coverage string exists", () => {
   for (const k of ["Title", "Text", "Button"]) assert.ok(get(`Toolkit.Coverage.${k}`));
   for (const s of C.STATES) assert.ok(get(`Coverage.State.${s}`));
   for (const s of ["ready", "get", "none"]) assert.ok(get(`Coverage.Ready.${s}`));
-  for (const s of ["spell", "weapon", "natural", "shape"]) assert.ok(get(`Coverage.Source.${s}`));
+  for (const s of ["spell", "item", "feature", "weapon", "natural", "school", "shape"]) assert.ok(get(`Coverage.Source.${s}`));
 });
 
 const sword = (name, base, props = []) => item(name, "weapon", [act("m1", "attack", { attack: { type: { value: "melee" } } })], { system: { type: { baseItem: base }, properties: new Set(props), activities: [act("m1", "attack", { attack: { type: { value: "melee" } } })] } });
