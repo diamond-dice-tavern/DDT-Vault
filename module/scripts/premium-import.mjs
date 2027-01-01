@@ -669,16 +669,20 @@ async function placeSceneTokens(scene, def, { pack, actorOf, dispositionFor = ()
 }
 
 /**
- * Run fn (which creates a scene's lights) with a darkness level on the canvas when it has none. Foundry's canvas reads it from its
- * environment, which is undefined until a scene is drawn, and a light placeable made before that throws on `.between`. The stand-in
- * (0, the lights' own darkness range is what matters once a scene is shown) is an own property of the canvas that hands the real level
- * over the moment there is one, and is taken off on the next canvasReady. A canvas that has a level, or none at all, is left alone.
+ * Run fn (which makes a scene's walls, lights, tiles and tokens) once the canvas may draw them. A document made in the viewed scene
+ * gets its placeable at once, and a light's source reads the canvas environment (darkness level, ambient colours), which is empty
+ * until the canvas has finished drawing that scene: lights made then threw "reading 'between'" or "reading 'applyRGB'", one
+ * uncaught error per light. So while the canvas is still drawing the viewed scene (the first draw after a page load, or a redraw
+ * an update of the scene started) this waits for canvasReady, at most `wait` ms. A scene nobody views has no placeables and goes
+ * straight on, as does everything when the canvas is drawn or absent.
  */
-export async function withDarknessLevel(fn) {
+export async function whenSceneDrawn(scene, fn, { wait = 30000 } = {}) {
   const c = globalThis.canvas;
-  if (c && c.darknessLevel == null && !Object.getOwnPropertyDescriptor(c, "darknessLevel")) {
-    Object.defineProperty(c, "darknessLevel", { configurable: true, get: () => c.environment?.darknessLevel ?? 0 });
-    Hooks.once("canvasReady", () => { delete c.darknessLevel; });
+  if (c && scene?.isView && !c.ready) {
+    await new Promise((resolve) => {
+      const id = Hooks.once("canvasReady", () => { clearTimeout(timer); resolve(); });
+      const timer = setTimeout(() => { Hooks.off("canvasReady", id); resolve(); }, wait);
+    });
   }
   return fn();
 }
@@ -735,6 +739,8 @@ async function makeScene(def, ctx) {
       if (fresh.length) await scene.createEmbeddedDocuments("Level", fresh);
     }
   }
+  // The viewed scene's geometry is rebuilt only once the canvas has drawn it (see whenSceneDrawn).
+  await whenSceneDrawn(scene, () => {});
   // Walls, lights and wake regions are ours to replace; tokens the GM moved or deleted are left alone.
   const ours = (d) => d.flags?.[ID]?.pack === pack;
   // An Update rebuilds this geometry (that is how a fix reaches a world) but keeps the live play state: a door's open/closed/locked
@@ -757,11 +763,7 @@ async function makeScene(def, ctx) {
   await scene.createEmbeddedDocuments("Tile", (def.tiles ?? []).filter((t) => paths[t.file]).map((t) => ({ texture: { src: paths[t.file], anchorX: 0, anchorY: 0 }, x: t.x + dx, y: t.y + dy, width: t.w, height: t.h,
     elevation: t.elevation ?? 10, occlusion: { modes: t.occlusion?.modes ?? [1], alpha: t.occlusion?.alpha ?? 0 }, restrictions: { light: t.restrictions?.light ?? false, weather: t.restrictions?.weather ?? true },
     hidden: !!t.hidden, rotation: t.rotation ?? 0, ...(t.sort != null ? { sort: t.sort } : {}), ...(t.levels ? { levels: t.levels } : {}), alpha: 1, flags: tag })));
-  // A light placeable asks canvas.darknessLevel.between(...) whether it is switched off (Foundry's AmbientLight._isLightSourceDisabled),
-  // and the canvas has no darkness level until some scene has been drawn on this client. So that the lights of a scene nobody views
-  // (the first import after a fresh start logged 19 to 32 x "Cannot read properties of undefined (reading 'between')") can be
-  // made, the canvas gets a stand-in level for as long as it has none (withDarknessLevel).
-  await withDarknessLevel(() => scene.createEmbeddedDocuments("AmbientLight", (def.lights ?? []).map((l) => ({ ...l, x: l.x + dx, y: l.y + dy, flags: tag, ...(lightState.has(`${l.x + dx},${l.y + dy}`) ? { hidden: lightState.get(`${l.x + dx},${l.y + dy}`) } : {}) }))));
+  await scene.createEmbeddedDocuments("AmbientLight", (def.lights ?? []).map((l) => ({ ...l, x: l.x + dx, y: l.y + dy, flags: tag, ...(lightState.has(`${l.x + dx},${l.y + dy}`) ? { hidden: lightState.get(`${l.x + dx},${l.y + dy}`) } : {}) })));
   await placeSceneTokens(scene, def, { pack, actorOf, dispositionFor });
   const regions = (def.regions ?? []).map((r) => makeRegion(r, scene, tag, dx, dy));
   for (const g of def.groups ?? []) {

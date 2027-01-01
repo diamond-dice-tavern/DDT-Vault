@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { fakeHooks } from "./helpers/foundry-fake.mjs";
 
 const read = (p) => JSON.parse(fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8"));
 const lang = read("module/lang/en.json");
@@ -1957,35 +1958,69 @@ test("fx refresh: an actor with two same-named items refreshes them one to one, 
   assert.deepEqual(staffs().map((i) => i.flags["ddt-vault"].fx), [FXC, FXD]);
 });
 
-// Foundry's AmbientLight._isLightSourceDisabled reads canvas.darknessLevel.between(...). Until any scene has been drawn on a
-// client, the canvas environment has no darkness level (undefined), so lights created for a scene that is not the viewed one
-// logged "Cannot read properties of undefined (reading 'between')". While lights are made, the canvas gets a fallback level.
-test("lights: while a scene's lights are made the canvas has a darkness level even before any scene was drawn, and the real one is back after the next draw", async () => {
+// A light or token placeable is built as soon as its document is made in the viewed scene, and its light source reads the canvas
+// environment (darkness level, ambient colours). Until the canvas has finished its first draw of that scene the environment is
+// empty, so each light made then threw "reading 'between'" (v0.16.0) or, with the stand-in darkness level, "reading 'applyRGB'"
+// (uncaught, one per light). The import now waits for the canvas to finish drawing a viewed scene before it rebuilds its geometry.
+const canvasStub = (ready) => {
   const saved = Object.getOwnPropertyDescriptor(globalThis, "canvas"), savedHooks = Object.getOwnPropertyDescriptor(globalThis, "Hooks");
-  const once = [];
-  globalThis.Hooks = { once: (h, fn) => once.push([h, fn]) };
-  class Canvas { get darknessLevel() { return this.environment.darknessLevel; } environment = { darknessLevel: undefined }; }
-  globalThis.canvas = new Canvas();
-  const { withDarknessLevel } = await import("../module/scripts/premium-import.mjs");
-  let seen;
-  await withDarknessLevel(async () => { seen = canvas.darknessLevel; });
-  assert.equal(typeof seen, "number", "a number, so .between works");
-  assert.equal(Number.isFinite(seen), true);
-  assert.equal(typeof canvas.darknessLevel, "number", "it stays while the lights draw after the create call returned");
-  assert.equal(once.length, 1); assert.equal(once[0][0], "canvasReady");
-  canvas.environment.darknessLevel = 0.6;
-  once[0][1]();
-  assert.equal(canvas.darknessLevel, 0.6, "the canvas's own level again once a scene is drawn");
-  // a canvas that already has a level is left alone
-  once.length = 0;
-  await withDarknessLevel(async () => {});
-  assert.equal(once.length, 0);
-  assert.equal(Object.getOwnPropertyDescriptor(canvas, "darknessLevel"), undefined);
-  // and no canvas at all (a client that has none yet) is no problem
-  delete globalThis.canvas;
-  await withDarknessLevel(async () => {});
-  if (saved) Object.defineProperty(globalThis, "canvas", saved); else delete globalThis.canvas;
-  if (savedHooks) Object.defineProperty(globalThis, "Hooks", savedHooks); else delete globalThis.Hooks;
+  const hooks = fakeHooks();
+  globalThis.Hooks = hooks; globalThis.canvas = { ready };
+  const restore = () => {
+    if (saved) Object.defineProperty(globalThis, "canvas", saved); else delete globalThis.canvas;
+    if (savedHooks) Object.defineProperty(globalThis, "Hooks", savedHooks); else delete globalThis.Hooks;
+  };
+  return { hooks, restore };
+};
+const ticks = (n = 20) => new Promise((r) => { const go = (i) => (i ? setImmediate(() => go(i - 1)) : r()); go(n); });
+
+test("whenSceneDrawn: a viewed scene the canvas is still drawing waits for canvasReady; any other scene, or a drawn canvas, goes straight on", async () => {
+  const { hooks, restore } = canvasStub(false);
+  try {
+    const { whenSceneDrawn } = await import("../module/scripts/premium-import.mjs");
+    let ran = 0;
+    const p = whenSceneDrawn({ isView: true }, () => ++ran);
+    await ticks();
+    assert.equal(ran, 0, "not while the canvas is drawing the viewed scene");
+    canvas.ready = true; hooks.callAll("canvasReady", canvas);
+    assert.equal(await p, 1);
+    assert.equal(hooks.handlers("canvasReady").length, 0, "the hook is gone");
+    canvas.ready = false;
+    assert.equal(await whenSceneDrawn({ isView: false }, () => "other"), "other", "a scene nobody views has no placeables");
+    canvas.ready = true;
+    assert.equal(await whenSceneDrawn({ isView: true }, () => "drawn"), "drawn", "a canvas that is drawn");
+    delete globalThis.canvas;
+    assert.equal(await whenSceneDrawn({ isView: true }, () => "none"), "none", "no canvas at all");
+  } finally { restore(); }
+});
+
+test("whenSceneDrawn: a canvas that never finishes its draw does not hold the import for ever", async () => {
+  const { hooks, restore } = canvasStub(false);
+  try {
+    const { whenSceneDrawn } = await import("../module/scripts/premium-import.mjs");
+    assert.equal(await whenSceneDrawn({ isView: true }, () => "late", { wait: 20 }), "late");
+    assert.equal(hooks.handlers("canvasReady").length, 0, "the waiting hook is taken off");
+  } finally { restore(); }
+});
+
+test("importPack: the viewed scene's walls, lights and tokens are rebuilt only after the canvas has drawn it", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  const sc = world.scenes[0], made = [];
+  const create = sc.createEmbeddedDocuments.bind(sc);
+  sc.createEmbeddedDocuments = (type, arr) => { made.push(type); return create(type, arr); };
+  sc.isView = true;
+  const { hooks, restore } = canvasStub(false);
+  try {
+    let done = false;
+    const p = pi.importPack(pack, { fetcher: fetcherFor(bundle()), reset: true }).then(() => { done = true; });
+    await ticks(400);
+    assert.equal(done, false, "held while the canvas draws the scene");
+    assert.deepEqual(made.filter((t) => ["AmbientLight", "Token", "Wall", "Tile"].includes(t)), [], "no placeable made mid-draw");
+    canvas.ready = true; hooks.callAll("canvasReady", canvas);
+    await p;
+    assert.ok(made.includes("AmbientLight")); assert.equal(sc.lights.length, 1); assert.equal(sc.walls.length, 1);
+  } finally { restore(); delete sc.isView; }
 });
 
 /* ---- shared documents: an item or journal the bundle says belongs to another pack (owner) ---- */
