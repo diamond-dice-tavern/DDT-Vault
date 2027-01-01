@@ -1299,6 +1299,17 @@ test("dropItems: a built actor loses the named items; the SRD actor and a GM's o
   assert.equal(world.actors.find((x) => x.name === "Hedge Mage").items.length, 1, "the GM's own actor keeps its items");
 });
 
+test("dropItems: drops the SRD actor's item, never our own item of the same name (the Gloamwing keeps her own Spellcasting)", async () => {
+  reset();
+  const b = actorBundle();
+  b.items.push({ key: "own-bolt", data: { name: "Fire Bolt", type: "spell", system: { description: { value: "<p>ours</p>" } } } });
+  b.actors.find((x) => x.key === "mage-npc").overrides.itemRefs = ["own-bolt"];
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  const a = world.actors.find((x) => x.name === "Hedge Mage");
+  assert.deepEqual(a.items.map((i) => i.name), ["Fire Bolt"], "our own Fire Bolt stays");
+  assert.match(a.items[0].system.description.value, /ours/, "and it is ours, not the SRD copy");
+});
+
 test("dropItems: validBundle wants a list of names, on the actor or its overrides", () => {
   const bad = (v) => { const b = actorBundle(); b.actors[3].dropItems = v; return pi.validBundle(b, pack); };
   assert.ok(bad(["Fire Bolt"]));

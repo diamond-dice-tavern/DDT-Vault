@@ -969,9 +969,12 @@ export async function importPack(pack, { fetcher, onProgress, reset = false } = 
       actors[r.key] = await dressTheirs(theirs.actor, r, ctx, pack.slug, r.key);
       sources.push({ key: r.key, name: theirs.actor.name, from: theirs.from });
     } else {
-      const data = r.pc ? await buildPc(r, pcContext(name, ctx)) : r.artOnly ? artOnlyData(r, ctx) : applyRecipe(await srdData(r, name), r, ctx);
+      const drops = [...(r.dropItems ?? []), ...(r.overrides?.dropItems ?? [])];
+      // dropItems names the SRD actor's items: it is applied to the base before the recipe adds our own (itemRefs), so our own
+      // item of the same name (the Gloamwing's Spellcasting) is never dropped with it. A character or art-only actor has no base.
+      const data = r.pc ? await buildPc(r, pcContext(name, ctx)) : r.artOnly ? artOnlyData(r, ctx) : applyRecipe(applyDropItems(await srdData(r, name), drops), r, ctx);
       applyItemEdits(data, [...(r.itemEdits ?? []), ...(r.overrides?.itemEdits ?? [])], pack.slug);
-      applyDropItems(data, [...(r.dropItems ?? []), ...(r.overrides?.dropItems ?? [])]);
+      if (r.pc || r.artOnly) applyDropItems(data, drops);
       const disp = dispositionOf(r.disposition ?? r.overrides?.disposition);
       if (disp !== undefined) data.prototypeToken = { ...(data.prototypeToken ?? {}), disposition: disp };
       for (const e of [...(r.srdItems ?? []), ...(r.overrides?.srdItems ?? [])]) {
