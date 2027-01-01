@@ -108,10 +108,14 @@
     "line": {
       "cast": "disk.{c}",
       "impact": [
+        "line.{c}",
         "beam.{c}",
         "wall.{c}"
       ],
-      "sound": "sound.beam-{c}"
+      "sound": [
+        "sound.line-{c}",
+        "sound.beam-{c}"
+      ]
     },
     "wall": {
       "cast": "disk.{c}",
@@ -194,7 +198,10 @@
         "bolt.violet"
       ],
       "impact": "impact.violet",
-      "sound": "sound.bolt-violet"
+      "sound": [
+        "sound.darts-violet",
+        "sound.bolt-violet"
+      ]
     },
     "guiding-bolt": {
       "cast": "disk.gold",
@@ -292,6 +299,258 @@
       "travel": "bolt.ember",
       "impact": "impact.ember",
       "sound": "sound.bolt-ember"
+    },
+    "misty-step": {
+      "cast": "blink-out.violet",
+      "sound": "sound.blink-out-violet",
+      "arrive": {
+        "fx": [
+          "blink-in.violet"
+        ],
+        "sound": "sound.blink-in-violet"
+      }
+    },
+    "dimension-door": {
+      "cast": "blink-out.violet",
+      "sound": "sound.blink-out-violet",
+      "arrive": {
+        "fx": [
+          "blink-in.violet"
+        ],
+        "sound": "sound.blink-in-violet"
+      }
+    },
+    "gust-of-wind": {
+      "cast": "disk.verdant",
+      "impact": [
+        "line.wind",
+        "wall.wind"
+      ],
+      "sound": "sound.line-wind"
+    },
+    "wall-of-stone": {
+      "cast": "disk.violet",
+      "impact": "wall.stone",
+      "sound": "sound.wall-stone"
+    },
+    "blade-barrier": {
+      "cast": "disk.gold",
+      "impact": "wall.steel",
+      "sound": "sound.wall-steel"
+    },
+    "wind-wall": {
+      "cast": "disk.verdant",
+      "impact": "wall.wind",
+      "sound": "sound.wall-wind"
+    },
+    "moonbeam": {
+      "cast": [
+        "disk.silver",
+        "disk.frost"
+      ],
+      "impact": [
+        "zone-column.silver",
+        "burst.silver"
+      ],
+      "sound": "sound.zone-column-silver"
+    },
+    "flame-strike": {
+      "cast": "disk.gold",
+      "impact": [
+        "pillar.ember",
+        "burst.ember"
+      ],
+      "after": "scorch.ember",
+      "sound": "sound.pillar-ember"
+    },
+    "sleet-storm": {
+      "cast": "disk.frost",
+      "impact": [
+        "zone-sleet.frost",
+        "burst.frost"
+      ],
+      "sound": "sound.zone-sleet-frost"
+    },
+    "ice-storm": {
+      "cast": "disk.frost",
+      "impact": [
+        "zone-sleet.frost",
+        "burst.frost"
+      ],
+      "sound": "sound.zone-sleet-frost"
+    },
+    "black-tentacles": {
+      "cast": "disk.grave",
+      "impact": [
+        "zone-tentacles.shadow",
+        "burst.grave"
+      ],
+      "sound": "sound.zone-tentacles-shadow"
+    },
+    "insect-plague": {
+      "cast": "disk.verdant",
+      "impact": [
+        "zone-swarm.verdant",
+        "burst.verdant"
+      ],
+      "sound": "sound.zone-swarm-verdant"
+    },
+    "silence": {
+      "cast": [
+        "disk.silver",
+        "disk.gold"
+      ],
+      "impact": [
+        "zone-silence.silver",
+        "burst.silver"
+      ],
+      "sound": "sound.zone-silence-silver"
+    },
+    "conjure-animals": {
+      "cast": "disk.verdant",
+      "impact": [
+        "summon.verdant",
+        "burst.verdant"
+      ],
+      "sound": "sound.summon-verdant"
+    },
+    "conjure-fey": {
+      "cast": "disk.verdant",
+      "impact": [
+        "summon.verdant",
+        "burst.verdant"
+      ],
+      "sound": "sound.summon-verdant"
+    },
+    "conjure-woodland-beings": {
+      "cast": "disk.verdant",
+      "impact": [
+        "summon.verdant",
+        "burst.verdant"
+      ],
+      "sound": "sound.summon-verdant"
+    },
+    "giant-insect": {
+      "cast": "disk.verdant",
+      "impact": [
+        "summon.verdant",
+        "burst.verdant"
+      ],
+      "sound": "sound.summon-verdant"
+    },
+    "conjure-elemental": {
+      "cast": "disk.violet",
+      "impact": [
+        "summon.violet",
+        "burst.violet"
+      ],
+      "sound": "sound.summon-violet"
+    },
+    "conjure-minor-elementals": {
+      "cast": "disk.violet",
+      "impact": [
+        "summon.violet",
+        "burst.violet"
+      ],
+      "sound": "sound.summon-violet"
+    },
+    "find-familiar": {
+      "cast": "disk.violet",
+      "impact": [
+        "summon.violet",
+        "burst.violet"
+      ],
+      "sound": "sound.summon-violet"
+    },
+    "summon-dragon": {
+      "cast": "disk.violet",
+      "impact": [
+        "summon.violet",
+        "burst.violet"
+      ],
+      "sound": "sound.summon-violet"
+    },
+    "animate-dead": {
+      "cast": "disk.grave",
+      "impact": [
+        "summon.grave",
+        "burst.grave"
+      ],
+      "sound": "sound.summon-grave"
+    },
+    "create-undead": {
+      "cast": "disk.grave",
+      "impact": [
+        "summon.grave",
+        "burst.grave"
+      ],
+      "sound": "sound.summon-grave"
+    },
+    "conjure-celestial": {
+      "cast": "disk.gold",
+      "impact": [
+        "summon.gold",
+        "burst.gold"
+      ],
+      "sound": "sound.summon-gold"
+    },
+    "find-steed": {
+      "cast": "disk.gold",
+      "impact": [
+        "summon.gold",
+        "burst.gold"
+      ],
+      "sound": "sound.summon-gold"
+    },
+    "mass-cure-wounds": {
+      "cast": "disk.gold",
+      "impact": [
+        "mend.gold",
+        "burst.gold"
+      ],
+      "sound": "sound.mend-gold"
+    },
+    "prayer-of-healing": {
+      "cast": "disk.gold",
+      "impact": [
+        "mend.gold",
+        "rise.gold"
+      ],
+      "sound": "sound.mend-gold"
+    },
+    "mass-healing-word": {
+      "impact": [
+        "rise.gold"
+      ],
+      "sound": "sound.rise-gold"
+    },
+    "heal": {
+      "cast": "disk.gold",
+      "impact": [
+        "restore.gold",
+        "rise.gold"
+      ],
+      "sound": "sound.restore-gold"
+    },
+    "mass-heal": {
+      "cast": "disk.gold",
+      "impact": [
+        "restore.gold",
+        "rise.gold"
+      ],
+      "sound": "sound.restore-gold"
+    },
+    "enlarge-reduce": {
+      "cast": "disk.violet",
+      "impact": [
+        "resize.verdant",
+        "pulse.verdant"
+      ],
+      "sound": "sound.resize-verdant"
+    },
+    "faerie-fire": {
+      "cast": "disk.violet",
+      "sound": "sound.faerie-violet"
     }
   },
   "families": {
@@ -372,6 +631,45 @@
     "javelin": {
       "travel": "javelin.steel",
       "impact": "impact.steel"
+    },
+    "tentacle": {
+      "travel": [
+        "tentacle.{c}",
+        "tentacle.steel"
+      ],
+      "impact": "impact.steel"
+    },
+    "sting": {
+      "travel": "sting.verdant",
+      "impact": [
+        "impact.verdant",
+        "impact.steel"
+      ]
+    },
+    "pseudopod": {
+      "travel": [
+        "pseudopod.{c}",
+        "pseudopod.bile"
+      ],
+      "impact": [
+        "impact.bile",
+        "impact.verdant"
+      ]
+    },
+    "hammer": {
+      "travel": "hammer.steel",
+      "impact": [
+        "impact.stone",
+        "impact.steel"
+      ]
+    },
+    "dart": {
+      "travel": "dart.steel",
+      "impact": "impact.steel"
+    },
+    "needle": {
+      "travel": "needle.steel",
+      "impact": "impact.steel"
     }
   },
   "weapons": {
@@ -400,7 +698,7 @@
     "morningstar": "smash",
     "lighthammer": {
       "melee": "smash",
-      "ranged": "hatchet"
+      "ranged": "hammer"
     },
     "quarterstaff": "smash",
     "whip": "slash",
@@ -428,11 +726,23 @@
     "handcrossbow": "quarrel",
     "heavycrossbow": "quarrel",
     "sling": "stone",
-    "dart": "knife",
-    "blowgun": "knife",
+    "dart": "dart",
+    "blowgun": "needle",
     "unarmed": "punch"
   },
   "natural": [
+    {
+      "match": "\\b(tentacles?|tendrils?)\\b",
+      "family": "tentacle"
+    },
+    {
+      "match": "\\b(stings?|stinger|tail spike)\\b",
+      "family": "sting"
+    },
+    {
+      "match": "\\b(pseudopods?|pseudopodia)\\b",
+      "family": "pseudopod"
+    },
     {
       "match": "\\b(bite|beak|jaws?|maw|fangs?)\\b",
       "family": "bite"
@@ -446,7 +756,7 @@
       "family": "gore"
     },
     {
-      "match": "\\b(slam|fist|fists|punch|unarmed strike|tentacles?|pseudopod|sting|stinger|tendril)\\b",
+      "match": "\\b(slam|fist|fists|punch|unarmed strike)\\b",
       "family": "punch"
     }
   ],
@@ -488,34 +798,42 @@
       "aura.verdant"
     ],
     "blur": [
-      "mark.blur"
+      "blur.silver",
+      "aura.silver"
     ],
     "mirror-image": [
-      "mark.mirror-image"
+      "mirror.silver",
+      "aura.silver"
     ],
     "slow": [
-      "mark.slow"
+      "slow.mist",
+      "aura.silver"
     ],
     "fly": [
-      "mark.fly"
+      "fly.wind",
+      "aura.silver"
     ],
     "enlarge-reduce": [
-      "mark.enlarge-reduce"
+      "resize.verdant",
+      "pulse.verdant"
     ],
     "heroism": [
+      "valor.gold",
       "boon.gold",
       "aura.gold"
     ],
     "aid": [
+      "valor.gold",
       "boon.gold",
       "aura.gold"
     ],
     "faerie-fire": [
-      "mark.faerie-fire",
+      "faerie.violet",
       "aura.violet"
     ],
     "longstrider": [
-      "mark.longstrider"
+      "stride.verdant",
+      "aura.verdant"
     ],
     "bless": [
       "boon.gold",
@@ -553,25 +871,62 @@
       "invisible.mist"
     ],
     "paralyzed": [
-      "mark.paralyzed"
+      "paralyzed.frost",
+      "aura.frost"
     ],
     "blinded": [
-      "mark.blinded"
+      "blinded.shadow",
+      "aura.grave"
     ],
     "deafened": [
-      "mark.deafened"
+      "deafened.silver",
+      "aura.silver"
     ],
     "grappled": [
-      "mark.grappled"
+      "grappled.steel",
+      "restrained.steel"
     ],
     "incapacitated": [
-      "mark.incapacitated"
+      "incapacitated.stone",
+      "aura.silver"
     ],
     "unconscious": [
-      "mark.unconscious"
+      "unconscious.shadow",
+      "aura.grave"
     ],
     "concentrating": [
-      "mark.concentrating"
+      "focus.silver",
+      "aura.silver"
+    ],
+    "exhaustion": [
+      "exhaustion.stone"
+    ]
+  },
+  "death": {
+    "default": "dissolve.stone",
+    "byType": {
+      "undead": "dissolve.grave",
+      "fiend": "dissolve.ember",
+      "celestial": "dissolve.gold",
+      "elemental": "dissolve.stone"
+    },
+    "byDamage": {
+      "fire": "dissolve.ember",
+      "radiant": "dissolve.gold",
+      "necrotic": "dissolve.grave"
+    }
+  },
+  "mirror": {
+    "identifiers": [
+      "mirror-image"
+    ],
+    "copies": 3,
+    "opacity": 0.35,
+    "radius": 0.3,
+    "duration": 7000,
+    "keys": [
+      "mirror.silver",
+      "aura.silver"
     ]
   }
 }

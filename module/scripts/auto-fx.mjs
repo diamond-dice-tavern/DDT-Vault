@@ -13,7 +13,7 @@
  * Everything above the "Foundry side" line is pure and tested without Foundry.
  */
 import { ID } from "./catalog.mjs";
-import { NAMESPACE, playFlag, preloadSteps } from "./fx.mjs";
+import { NAMESPACE, playFlag, preloadSteps, alignSound, run, soundKey } from "./fx.mjs";
 
 const asList = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 const PHYSICAL = ["slashing", "piercing", "bludgeoning"];
@@ -36,6 +36,7 @@ export function expand(recipe, colours) {
   const out = {};
   for (const [step, v] of Object.entries(recipe ?? {})) {
     if (step === "scale") { out.scale = v; continue; }
+    if (step === "arrive") { out.arrive = v; continue; }
     const keys = asList(v).flatMap((k) => (k.includes("{c}") ? colours.map((c) => k.replaceAll("{c}", c)) : [k]));
     if (keys.length) out[step] = [...new Set(keys)];
   }
@@ -216,7 +217,83 @@ export async function playAuto(activity, phase, { results, rolls } = {}, S = glo
   if (aaCustomized(item, activity) && aaEnv().active) return false;
   if (mode === "fill" && aaHandles({ item, activity, ammo })) return false;
   const missed = attack ? hitTargets(roll, [...(game.user.targets ?? [])]) : null;
+  if (r.flag.arrive) expectArrival(activity, r.flag.arrive);
   return playFlag(r.flag, activity, results, S, { hold: !attack, missed });
+}
+
+/* ---- teleports: the arrival plays where the token lands ---- */
+
+/** Token id -> { arrive, until }: a teleport spell used, waiting for its caster's token to move. */
+const arrivals = new Map();
+const ARRIVAL_MS = 2 * 60 * 1000;
+function expectArrival(activity, arrive) {
+  const t = activity?.actor?.getActiveTokens?.()?.[0];
+  const id = t?.document?.id ?? t?.id;
+  if (id) arrivals.set(id, { arrive, until: Date.now() + ARRIVAL_MS });
+}
+/** Play steps now: the sound follows its effect, the files are cached first. */
+async function playSteps(steps, src, S) {
+  const Seq = globalThis.Sequence ?? S?.Sequence;
+  if (!Seq || !steps.length) return false;
+  const all = alignSound(steps, game.settings.get(ID, "fxReady")?.durations ?? {});
+  await preloadSteps(all, S);
+  await run(all, Seq, src);
+  return true;
+}
+/** The sound step for a key (its distance variant if it has them), or none when it is not published or the client is silent. */
+function soundStep(key, S) {
+  if (!key || game.settings.get(ID, "fx") !== "on") return [];
+  const has = hasKey(S);
+  const known = new Set([key, ...["05ft", "15ft", "30ft", "60ft", "90ft"].map((f) => `${key}-${f}`)].filter(has));
+  const db = soundKey(key, known);
+  return db ? [{ role: "sound", db, at: "caster", wait: null, ms: game.settings.get(ID, "fxReady")?.durations?.[db] > 0 ? game.settings.get(ID, "fxReady").durations[db] : null }] : [];
+}
+/** updateToken: the token of a teleport spell moved (by this user): play the arrival effect and its own sound at the centre of where it landed. */
+export async function onTokenMoved(doc, changes, userId, S = globalThis.Sequencer) {
+  if (!arrivals.size || !changes || !("x" in changes || "y" in changes) || userId !== game.user?.id) return false;
+  const a = arrivals.get(doc?.id);
+  if (!a) return false;
+  arrivals.delete(doc.id);
+  if (a.until < Date.now() || autoMode() === "off" || game.settings.get(ID, "fx") === "off") return false;
+  const has = hasKey(S);
+  const key = asList(a.arrive.fx).find(has);
+  if (!key) return false;
+  const gs = globalThis.canvas?.grid?.size ?? 100;
+  const at = { x: Math.round(doc.x + ((doc.width ?? 1) * gs) / 2), y: Math.round(doc.y + ((doc.height ?? 1) * gs) / 2) };
+  return playSteps([...soundStep(a.arrive.sound, S), { role: "impact", db: key, at, scale: 1, wait: null }], null, S);
+}
+
+/* ---- death: an NPC at 0 HP dissolves ---- */
+
+/** The dissolve key for a creature: its type first, then the damage type that killed it, then the default. Pure. */
+export function deathKey(actor, table, types = []) {
+  const d = table?.death;
+  if (!d) return null;
+  return d.byType?.[actor?.system?.details?.type?.value] ?? types.map((x) => d.byDamage?.[x]).find(Boolean) ?? d.default ?? null;
+}
+const lastDamage = new Map(), dying = new Set();
+/** dnd5e.preCalculateDamage: remember what hurt an actor most, so the dissolve can fit. Returns nothing (a false would cancel the damage). */
+export function onPreCalculateDamage(actor, damages) {
+  if (!actor?.uuid) return;
+  const types = [...(damages ?? [])].filter((d) => d?.type).sort((a, b) => (b.value ?? 0) - (a.value ?? 0)).map((d) => d.type);
+  if (types.length) lastDamage.set(actor.uuid, { types: [...new Set(types)], at: Date.now() });
+}
+/** updateActor: the active GM sees an NPC reach 0 HP and plays the dissolve on its tokens, once until it is above 0 again. */
+export async function onActorUpdate(actor, changes, S = globalThis.Sequencer) {
+  const hp = changes?.system?.attributes?.hp;
+  if (!hp || !("value" in hp) || !actor?.uuid) return false;
+  if (hp.value > 0) { dying.delete(actor.uuid); return false; }
+  if (hp.value !== 0 || dying.has(actor.uuid) || !game.user?.isActiveGM || actor.type !== "npc") return false;
+  if (autoMode() === "off" || game.settings.get(ID, "fx") === "off" || !game.settings.get(ID, "autoDeath") || !data) return false;
+  dying.add(actor.uuid);
+  const seen = lastDamage.get(actor.uuid);
+  const key = deathKey(actor, data, seen && Date.now() - seen.at < 15000 ? seen.types : []);
+  const has = hasKey(S);
+  const use = [key, data.death.default].find((k) => k && has(k));
+  const tokens = actor.getActiveTokens?.() ?? [];
+  if (!use || !tokens.length) return false;
+  for (const t of tokens) await playSteps([...soundStep(soundOf(use), S), { role: "cast", db: use, at: "caster", scale: 0.7, above: true, wait: null }], t, S);
+  return true;
 }
 
 /** Every check that a table key is used only where its manifest kind can play: a cast is placed on the caster, so a key that stretches between two points (projectile, wall, cone, melee) cannot be one. kinds: key -> kind. Pure. */
@@ -253,33 +330,55 @@ async function beginMark(effect, name, p, S) {
   if (mode === "off") return false;
   const table = await loadAutoData();
   const keys = markFor(effect, table);
-  if (!keys) return false;
+  const mir = isMirror(effect, table);
+  if (!keys && !mir) return false;
   const Seq = globalThis.Sequence ?? S?.Sequence;
   if (!Seq || !S?.Database?.entryExists) return false;
-  const key = keys.find(hasKey(S));
-  if (!key) return false;
+  const key = keys?.find(hasKey(S));
+  if (!key && !mir) return false;
   if (aaCustomized(effect) && aaEnv().active) return false;
   if (mode === "fill" && aaHandles({ effect })) return false;
   const em = S.EffectManager;
   const tokens = (effect.parent?.getActiveTokens?.() ?? []).filter((t) => !em?.getEffects?.({ name, object: t })?.length);
   if (!tokens.length || p.cancel) return false;
-  const snd = soundOf(key);
+  const snd = key ? soundOf(key) : null;
   // Both files in the cache first, so the sound and the overlay start together (a persisted overlay cannot be chained like a swing).
-  await preloadSteps([{ db: key }, ...(hasKey(S)(snd) ? [{ db: snd }] : [])], S);
+  await preloadSteps([...(key ? [{ db: key }] : []), ...(snd && hasKey(S)(snd) ? [{ db: snd }] : [])], S);
   if (p.cancel) return false;
   const seq = new Seq();
-  if (hasKey(S)(snd) && game.settings.get(ID, "fx") === "on") {
+  if (snd && hasKey(S)(snd) && game.settings.get(ID, "fx") === "on") {
     const ms = game.settings.get(ID, "fxReady")?.durations?.[snd];
     const sec = seq.sound().file(`${NAMESPACE}.${snd}`).volume(0.8);
     if (ms > 0) sec.duration(ms);
   }
-  for (const t of tokens) {
+  if (mir) await playCopies(Seq, tokens, name, table.mirror);
+  for (const t of key ? tokens : []) {
     const e = seq.effect().file(`${NAMESPACE}.${key}`).attachTo(t).scaleToObject(1.4).persist().name(name).opacity(key.startsWith("aura.") ? 0.55 : 0.8).fadeIn(400).fadeOut(400);
     if (key.startsWith("aura.")) e.belowTokens();
   }
   await seq.play();
   if (p.cancel) await endNamed(name, effect, S);
   return true;
+}
+/** Mirror image: the matching effect is the spell's (origin identifier or name). */
+function isMirror(effect, table) {
+  const m = table?.mirror;
+  if (!m || effect?.disabled || effect?.isSuppressed) return false;
+  let id = null;
+  if (effect.origin) { try { const o = globalThis.fromUuidSync?.(effect.origin); id = o?.identifier ?? o?.system?.identifier ?? null; } catch { /* unresolved */ } }
+  return asList(m.identifiers).includes(slug(id)) || asList(m.identifiers).includes(slug(effect.name));
+}
+/** The copies of a token orbiting it (Sequencer copySprite, persisted and attached, ended by the effect's name). Built in its own sequence, so a token Sequencer cannot copy leaves only the shimmer. */
+async function playCopies(Seq, tokens, name, m) {
+  try {
+    const seq = new Seq();
+    for (const t of tokens) for (let k = 0; k < m.copies; k++) {
+      const from = Math.round((k * 360) / m.copies);
+      seq.effect().copySprite(t).attachTo(t).persist().name(name).opacity(m.opacity).belowTokens()
+        .spriteOffset({ x: m.radius, y: 0 }, { gridUnits: true }).loopProperty("spriteContainer", "rotation", { from, to: from + 360, duration: m.duration, ease: "linear" });
+    }
+    await seq.play();
+  } catch (e) { warn("copies")(e); }
 }
 /** End the overlays of a name on every scene the effect's tokens are on. True when something was there to end. */
 async function endNamed(name, effect, S) {
@@ -408,6 +507,9 @@ export function registerAutoFx() {
     const effects = [...(doc?.actor?.effects ?? [])];
     if (effects.length) setTimeout(() => { for (const e of effects) startMark(e).catch(warn("mark")); }, 300);
   });
+  Hooks.on("updateToken", (doc, changes, _o, userId) => { onTokenMoved(doc, changes, userId).catch(warn("arrive")); });
+  Hooks.on("updateActor", (actor, changes) => { onActorUpdate(actor, changes).catch(warn("death")); });
+  Hooks.on("dnd5e.preCalculateDamage", (actor, damages) => { onPreCalculateDamage(actor, damages); });
   Hooks.on("AutomatedAnimations-WorkflowStart", (cd) => { onAAStart(cd); });
   // The setting (fx.mjs onChange): Off ends every overlay, anything else starts the missing ones.
   Hooks.on("ddt-vault.autoFxChanged", (value) => { if (game.user?.isActiveGM) (value === "off" ? endAllMarks() : sweepMarks()).catch(warn("sweep")); });

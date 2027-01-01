@@ -367,7 +367,7 @@ export function run(steps, Seq, src, opts = {}) {
     const e = seq.effect().file(db);
     if (st.delay) e.delay(st.delay);
     if (st.hold && opts.name) { e.persist().name(opts.name); if (src && (st.role === "cast" || st.role === "travel")) e.attachTo(src, st.role === "travel" ? { followRotation: false } : undefined); }
-    if (st.role === "cast") e.atLocation(src).belowTokens().scaleToObject(2.5 * st.scale);
+    if (st.role === "cast") { e.atLocation(src); if (!st.above) e.belowTokens(); e.scaleToObject(2.5 * st.scale); }
     else if (st.role === "travel") { e.atLocation(src).stretchTo(st.to); if (st.missed) e.missed(); }
     else if (st.role === "transfer") e.atLocation(st.from).stretchTo(st.to);
     else if (st.role === "transferImpact") e.atLocation(st.at).scale(st.scale);
@@ -732,6 +732,8 @@ export function registerFxSettings() {
   // World: what plays for items and effects that carry no flag of ours (see auto-fx.mjs). Nothing is written to any item.
   game.settings.register(ID, "autoFx", { name: "DDTVAULT.Settings.AutoFx.Name", hint: "DDTVAULT.Settings.AutoFx.Hint", scope: "world", config: true, restricted: true, type: String, default: "fill", onChange: (v) => Hooks.callAll("ddt-vault.autoFxChanged", v),
     choices: { off: "DDTVAULT.Settings.AutoFx.Off", fill: "DDTVAULT.Settings.AutoFx.Fill", ours: "DDTVAULT.Settings.AutoFx.Ours" } });
+  // Per client: the GM's client plays the dissolve when an NPC drops to 0 HP (Auto effects, Death); off here turns it off for this client.
+  game.settings.register(ID, "autoDeath", { name: "DDTVAULT.Settings.AutoDeath.Name", hint: "DDTVAULT.Settings.AutoDeath.Hint", scope: "client", config: true, type: Boolean, default: true });
   game.settings.register(ID, "fxReady", { scope: "world", config: false, type: Object, default: {}, restricted: true, onChange: () => registerReady() });
 }
 
