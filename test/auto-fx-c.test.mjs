@@ -131,13 +131,18 @@ test("the coverage window names the new sources", () => {
 });
 
 test("items: the real dnd5e identifiers (oil-flask, acid-vial, alchemists-fire-flask, holy-water-flask, the potion grades) play too", () => {
-  const flask = { "oil-flask": "flask.ember", "acid-vial": "flask.bile", "alchemists-fire-flask": "flask.ember", "holy-water-flask": "flask.gold" };
+  const flask = { "oil-flask": "flask.ember", "acid-vial": "flask.bile", "alchemists-fire": "flask.ember", "flask-of-holy-water": "flask.gold", "holy-water": "flask.gold" };
   for (const [id, key] of Object.entries(flask)) {
     const it = thing("consumable", id, id);
     assert.deepEqual(R(it, act(it, { type: "attack" }))?.flag.travel, [key], id);
   }
   const named = thing("consumable", "Oil Flask");
   assert.deepEqual(R(named, act(named, { type: "attack" }))?.flag.travel, ["flask.ember"], "by name");
+  // dnd5e leaves system.identifier empty on the potions: the name's slug stands in, in both packs' naming styles.
+  for (const n of ["Potion of Healing", "Potion of Greater Healing", "Potion of Superior Healing", "Potion of Supreme Healing", "Potion of Healing (Greater)", "Potion of Healing (Superior)", "Potion of Healing (Supreme)"]) {
+    const p = { type: "consumable", name: n, flags: {}, identifier: "", system: { identifier: "" } };
+    assert.deepEqual(R(p, act(p, { type: "heal" }))?.flag.cast, ["quaff.crimson"], n);
+  }
   for (const id of ["potion-of-healing", "potion-of-greater-healing", "potion-of-superior-healing", "potion-of-supreme-healing"]) {
     const p = thing("consumable", id, id);
     assert.deepEqual(R(p, act(p, { type: "heal" }))?.flag.cast, ["quaff.crimson"], id);

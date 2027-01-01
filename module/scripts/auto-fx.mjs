@@ -109,7 +109,7 @@ function recipeOf(item, activity, data, { thrown = false } = {}) {
     const r = data.spells?.[slug(item.identifier ?? item.system?.identifier)] ?? data.spells?.[slug(item.system?.identifier)] ?? data.spells?.[slug(item.name)];
     if (r) return { flag: expand(r, colours), source: "spell" };
   } else {
-    const byItem = data.items?.[slug(item.identifier ?? item.system?.identifier)] ?? data.items?.[slug(item.name)];
+    const byItem = data.items?.[slug(item.identifier || item.system?.identifier)] ?? data.items?.[slug(item.name)];
     if (byItem) return { flag: expand(byItem, colours), source: "item" };
     const on = { activity: [activity.name], item: [item.name] };
     const feat = idx.features.find(([re, where]) => (on[where] ?? [activity.name, item.name]).some((n) => n && re.test(n)));

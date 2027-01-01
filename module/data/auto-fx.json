@@ -654,13 +654,10 @@
     "alchemists-fire": {
       "travel": "flask.ember"
     },
-    "alchemists-fire-flask": {
-      "travel": "flask.ember"
-    },
     "holy-water": {
       "travel": "flask.gold"
     },
-    "holy-water-flask": {
+    "flask-of-holy-water": {
       "travel": "flask.gold"
     },
     "acid": {
