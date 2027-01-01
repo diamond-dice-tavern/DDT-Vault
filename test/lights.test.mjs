@@ -93,3 +93,29 @@ test("a failing use is caught and logged, not an unhandled rejection", async () 
   try { hooks["dnd5e.postUseActivity"](kindle); await new Promise((r) => setTimeout(r, 10)); } finally { console.warn = w; canvas.scene.updateEmbeddedDocuments = saved; }
   assert.equal(warns.length, 1);
 });
+
+test("shuttering the light ends the effects the item applied while lit, and only those", async () => {
+  updates.length = 0;
+  const deleted = [];
+  const eff = (id, flags, origin) => ({ id, flags, origin });
+  const lamp = { uuid: "Actor.a1.Item.lamp", flags: { "ddt-vault": { light: LIGHT } } };
+  const actor = { id: "a1", effects: [eff("lit", { "ddt-vault": { whileLit: true } }, "Actor.a1.Item.lamp"), eff("other-item", { "ddt-vault": { whileLit: true } }, "Actor.a1.Item.other"),
+    eff("plain", {}, "Actor.a1.Item.lamp")], deleteEmbeddedDocuments: async (_t, ids) => { deleted.push(...ids); } };
+  const act = { id: "kin", item: lamp, actor };
+  tokens = [tok("t1", "a1")];
+  assert.equal(await l.useLight(act), true);           // lit: nothing is removed
+  assert.deepEqual(deleted, []);
+  tokens = [tok("t1", "a1", undefined, { "ddt-vault": { lightBefore: { bright: 0, dim: 0, color: null, alpha: 0.5, animation: { type: null } } } })];
+  assert.equal(await l.useLight(act), true);           // shuttered
+  assert.deepEqual(deleted, ["lit"], "the lamp's while-lit effect, not another item's or an ordinary one");
+});
+
+test("whileLit also matches an effect whose origin is one of the item's activities or its concentration, and an effect with no origin is left alone", () => {
+  const lamp = { uuid: "Actor.a1.Item.lamp" };
+  const mk = (o) => ({ flags: { "ddt-vault": { whileLit: true } }, origin: o });
+  assert.equal(l.isWhileLit(mk("Actor.a1.Item.lamp"), lamp), true);
+  assert.equal(l.isWhileLit(mk("Actor.a1.Item.lamp.Activity.kin"), lamp), true);
+  assert.equal(l.isWhileLit(mk("Actor.a1.Item.lamp2"), lamp), false, "a different item whose id starts the same");
+  assert.equal(l.isWhileLit(mk(null), lamp), false);
+  assert.equal(l.isWhileLit({ flags: {}, origin: "Actor.a1.Item.lamp" }, lamp), false, "not flagged");
+});
