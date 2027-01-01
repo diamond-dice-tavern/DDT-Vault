@@ -284,3 +284,15 @@ test("scheduled: no webhook is fine; pushing the entry again starts it fresh; th
   await Promise.all(waits);
   assert.equal(state(s).state, "released", "re-pushed doc released (the entry is due by the real clock)");
 });
+
+test("scheduled: a news-only entry writes just the news; no lists and no news is refused", async () => {
+  const { runSchedule } = await import("../worker/src/index.mjs");
+  const s = await sched({ lists: [] });
+  await runSchedule(s.env, AT_MS + 60_000);
+  assert.deepEqual(s.vault.puts.map((p) => p.k), ["news.json"]);
+  assert.equal(state(s).state, "released");
+  const n = await sched({ lists: [], news: undefined });
+  await runSchedule(n.env, AT_MS + 60_000);
+  assert.equal(n.vault.puts.length, 0);
+  assert.match(state(n).reason, /nothing to write/);
+});

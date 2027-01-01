@@ -214,7 +214,8 @@ async function notify(env, text) {
 /** Writes one due entry's lists and news. Throws Refusal for a reason that retrying will not cure. */
 async function release(env, doc) {
   if (doc.approved !== true) throw new Refusal("no longer approved");
-  if (!Array.isArray(doc.lists) || !doc.lists.length) throw new Refusal("no lists");
+  if (!Array.isArray(doc.lists)) throw new Refusal("no lists");
+  if (!doc.lists.length && !doc.news?.title) throw new Refusal("nothing to write: no lists and no news");
   const todo = [];
   for (const l of doc.lists) {
     if (!SCHEDULE_LISTS.includes(l?.to) || typeof l.body !== "string" || typeof l.liveHash !== "string") throw new Refusal(`bad list ${l?.to}`);
