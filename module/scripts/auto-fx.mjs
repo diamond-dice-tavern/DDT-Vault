@@ -13,7 +13,7 @@
  * Everything above the "Foundry side" line is pure and tested without Foundry.
  */
 import { ID } from "./catalog.mjs";
-import { NAMESPACE, playFlag } from "./fx.mjs";
+import { NAMESPACE, playFlag, preloadSteps } from "./fx.mjs";
 
 const asList = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 const PHYSICAL = ["slashing", "piercing", "bludgeoning"];
@@ -263,8 +263,11 @@ async function beginMark(effect, name, p, S) {
   const em = S.EffectManager;
   const tokens = (effect.parent?.getActiveTokens?.() ?? []).filter((t) => !em?.getEffects?.({ name, object: t })?.length);
   if (!tokens.length || p.cancel) return false;
-  const seq = new Seq();
   const snd = soundOf(key);
+  // Both files in the cache first, so the sound and the overlay start together (a persisted overlay cannot be chained like a swing).
+  await preloadSteps([{ db: key }, ...(hasKey(S)(snd) ? [{ db: snd }] : [])], S);
+  if (p.cancel) return false;
+  const seq = new Seq();
   if (hasKey(S)(snd) && game.settings.get(ID, "fx") === "on") {
     const ms = game.settings.get(ID, "fxReady")?.durations?.[snd];
     const sec = seq.sound().file(`${NAMESPACE}.${snd}`).volume(0.8);

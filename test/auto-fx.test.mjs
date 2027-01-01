@@ -618,3 +618,73 @@ test("an item or effect with a custom Automated Animations entry plays only AA, 
   }
   delete globalThis.AutomatedAnimations; f.game.modules.delete("autoanimations");
 });
+
+/* ---- sound and picture start together ---- */
+
+const fxm = await import("../module/scripts/fx.mjs");
+
+test("alignSound: the sound follows the first effect, which releases it when it is ready; the wait the effect had moves to the sound", () => {
+  const steps = [{ role: "sound", db: "sound.a", at: "caster", wait: null, ms: 700 }, { role: "cast", db: "disk.x", at: "caster", scale: 1, wait: -500 }, { role: "travel", db: "bolt.x", at: "caster", to: {}, wait: null }];
+  const out = fxm.alignSound(steps, { "disk.x": 2000 });
+  assert.deepEqual(out.map((s) => s.role), ["cast", "sound", "travel"]);
+  assert.equal(out[0].sync, true); assert.equal(out[0].wait, null);
+  assert.equal(out[1].wait, 2000 - 500 - 700, "the next step still starts 500 ms before the cast ends");
+  const noWait = fxm.alignSound([{ role: "sound", db: "s", wait: null, ms: null }, { role: "impact", db: "i", at: {}, wait: null }], {});
+  assert.deepEqual(noWait.map((s) => s.role), ["impact", "sound"]);
+  assert.equal(noWait[1].wait, null);
+});
+
+test("alignSound: left alone when there is nothing to align to, or the first effect is held, or a wait cannot be worked out", () => {
+  const snd = { role: "sound", db: "s", wait: null, ms: 500 };
+  assert.deepEqual(fxm.alignSound([snd], {}), [snd]);
+  const held = [snd, { role: "cast", db: "disk.x", hold: true, wait: null }];
+  assert.deepEqual(fxm.alignSound(held, {}), held);
+  const zone = [snd, { role: "impact", db: "zone-web.silk", zone: "r", wait: null }];
+  assert.deepEqual(fxm.alignSound(zone, {}), zone);
+  const unknown = [snd, { role: "cast", db: "disk.x", wait: -100 }];
+  assert.deepEqual(fxm.alignSound(unknown, {}), unknown, "no known duration: the old order");
+});
+
+test("run with durations: the first effect waits for its start, the sound comes right after it", () => {
+  const steps = fxm.alignSound([{ role: "sound", db: "sound.a", wait: null, ms: 700 }, { role: "impact", db: "impact.ember", at: { x: 1, y: 1 }, scale: 1, wait: null }], {});
+  reset();
+  fxm.run(steps, f.sequencer.Sequence, null);
+  assert.deepEqual(f.sequencer.record.log.slice(-2), ["effect", "sound"]);
+  const eff = calls().at(-2);
+  assert.ok(flat(eff, "waitUntilFinished")[0] < -1e6);
+});
+
+test("preloadSteps: each file once per session, on every client for a GM, local for a player, and never longer than the cap", async () => {
+  const P = f.sequencer.Sequencer.Preloader;
+  P.calls.length = 0;
+  fxm.resetPreloaded();
+  const steps = [{ role: "cast", db: "disk.ember" }, { role: "sound", db: "sound.disk-ember" }, { role: "impact", db: "disk.ember" }];
+  assert.equal(await fxm.preloadSteps(steps, f.sequencer.Sequencer), true);
+  assert.deepEqual(P.calls, [["preloadForClients", ["ddt-vault.disk.ember", "ddt-vault.sound.disk-ember"]]]);
+  assert.equal(await fxm.preloadSteps(steps, f.sequencer.Sequencer), false, "already cached");
+  const real = f.game.user; f.game.user = { ...real, isGM: false }; fxm.resetPreloaded(); P.calls.length = 0;
+  await fxm.preloadSteps(steps, f.sequencer.Sequencer);
+  assert.equal(P.calls[0][0], "preload");
+  f.game.user = real; fxm.resetPreloaded();
+  const old = P.preloadForClients; P.preloadForClients = () => new Promise(() => {});
+  const t0 = Date.now();
+  await fxm.preloadSteps(steps, f.sequencer.Sequencer, { ms: 30 });
+  assert.ok(Date.now() - t0 < 1000, "a load that never answers does not hold the effect");
+  P.preloadForClients = old;
+});
+
+test("an auto swing preloads its files and plays the sound straight after the swing, not before it", async () => {
+  resetMarks();
+  fxm.resetPreloaded();
+  const undo = addKnown("sound.slash-steel");
+  f.sequencer.Sequencer.Preloader.calls.length = 0;
+  set("fxReady", { tree: {}, durations: { "slash.steel": 600, "sound.slash-steel": 700 }, kinds: {} });
+  const sword = { type: "weapon", name: "Longsword", flags: {}, system: { type: { baseItem: "longsword" } } };
+  f.game.user.targets = new Set([token("n", 100, 0, 10)]);
+  await A.playAuto(act(sword, { type: "attack", attack: { type: { value: "melee" } } }), "attack", { rolls: [{ total: 20 }] });
+  assert.ok(f.sequencer.Sequencer.Preloader.calls.flatMap((c) => c[1]).includes("ddt-vault.slash.steel"));
+  const i = calls().findIndex((r) => flat(r, "file").includes("ddt-vault.slash.steel"));
+  const j = calls().findIndex((r) => flat(r, "file").includes("ddt-vault.sound.slash-steel"));
+  assert.ok(i >= 0 && j === i + 1, "the sound is the section right after the swing");
+  undo();
+});

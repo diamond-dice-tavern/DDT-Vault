@@ -118,6 +118,7 @@ export function withoutSoundMarkers(tree) {
 }
 /** Register a ready tree with Sequencer (our old entries are removed first, so a re-register after a download replaces them). False when there is nothing to do or Sequencer refused; never throws. */
 export function registerTree(tree, S = globalThis.Sequencer) {
+  preloaded.clear();
   const db = S?.Database;
   if (!db?.registerEntries || !tree || !Object.keys(tree).length) return false;
   try { clearNamespace(db); return db.registerEntries(NAMESPACE, withoutSoundMarkers(tree), false, true) !== false; }
@@ -314,13 +315,55 @@ function hold(steps, durations) {
   }
 }
 
+/** A wait so long that the next section starts the moment the effect is ready: Sequencer waits for the effect's duration to be known (its file loaded), then this negative time has already passed. */
+const UNTIL_READY = -1e7;
+/**
+ * Sound and picture start together: the sound is not played in parallel with the first effect (which waits for its file, and can start
+ * 50-600 ms late) but as the section right after it, released when that effect is ready. The wait the effect had (so the next step
+ * still starts when it was designed to) moves to the sound. Left as it was when the first effect is held (a persisted effect never
+ * releases), when there is no sound or effect, or when a needed length is unknown. Pure.
+ */
+export function alignSound(steps, durations = {}) {
+  const snd = steps.find((s) => s.role === "sound");
+  const first = steps.find((s) => s.role !== "sound");
+  if (!snd || !first || first.hold || first.zone) return steps;
+  const dE = durations[first.db];
+  if (first.wait != null && !(dE > 0 && snd.ms > 0)) return steps;
+  const out = [];
+  for (const st of steps) {
+    if (st === snd) continue;
+    if (st === first) { out.push({ ...first, sync: true, wait: null }, { ...snd, wait: first.wait == null ? null : Math.round(dE + first.wait - snd.ms) }); } else out.push(st);
+  }
+  return out;
+}
+
+/** Files already asked for this session: a repeat play does not wait. */
+const preloaded = new Set();
+export const resetPreloaded = () => preloaded.clear();
+/**
+ * Have every file of the steps in the cache before they play, on every client for a GM (Sequencer broadcasts the effect, and a player's
+ * client would otherwise load it on arrival), on this one otherwise. Each file once per session; never waits longer than opts.ms. True when asked.
+ */
+export async function preloadSteps(steps, S = globalThis.Sequencer, { ms = 2500 } = {}) {
+  const P = S?.Preloader;
+  const keys = [...new Set(steps.map((st) => `${NAMESPACE}.${st.db}`))].filter((k) => !preloaded.has(k));
+  if (!keys.length || !P?.preload) return false;
+  keys.forEach((k) => preloaded.add(k));
+  let timer;
+  try {
+    const job = game.user?.isGM && P.preloadForClients ? P.preloadForClients(keys) : P.preload(keys);
+    await Promise.race([Promise.resolve(job), new Promise((r) => { timer = setTimeout(r, ms); timer.unref?.(); })]);
+  } catch (e) { keys.forEach((k) => preloaded.delete(k)); console.warn(`${ID} | effects not preloaded`, e); } finally { clearTimeout(timer); }
+  return true;
+}
+
 /** Play the steps. opts.name: held steps (cast, travel) persist under this name until Sequencer.EffectManager.endEffects({ name }). */
 export function run(steps, Seq, src, opts = {}) {
   const seq = new Seq();
   for (const st of steps) {
     const db = `${NAMESPACE}.${st.db}`;
     // A sound plays once: no markers, and it ends at its known length (a looped bed would otherwise never stop).
-    if (st.role === "sound") { const s = seq.sound().file(db).volume(0.8); if (st.ms > 0) s.duration(st.ms); continue; }
+    if (st.role === "sound") { const s = seq.sound().file(db).volume(0.8); if (st.ms > 0) s.duration(st.ms); if (st.wait != null) s.waitUntilFinished(st.wait); continue; }
     const e = seq.effect().file(db);
     if (st.delay) e.delay(st.delay);
     if (st.hold && opts.name) { e.persist().name(opts.name); if (src && (st.role === "cast" || st.role === "travel")) e.attachTo(src, st.role === "travel" ? { followRotation: false } : undefined); }
@@ -333,7 +376,8 @@ export function run(steps, Seq, src, opts = {}) {
     else e.atLocation(st.at).scale(st.scale);
     if (st.zone) e.persist().name(zoneName(st.zone)).belowTokens();
     else if (st.below) e.belowTokens();
-    if (st.wait != null) e.waitUntilFinished(st.wait);
+    if (st.sync) e.waitUntilFinished(UNTIL_READY);
+    else if (st.wait != null) e.waitUntilFinished(st.wait);
   }
   return seq.play();
 }
@@ -379,6 +423,8 @@ export async function playFlag(flag, activity, results, S = globalThis.Sequencer
   if (notes.length) console.info(`${ID} | ${notes.join("; ")}`);
   if (!src) steps = steps.filter((s) => s.role === "sound" || s.at !== "caster");
   if (!steps.length) return false;
+  steps = alignSound(steps, ready?.durations ?? {});
+  await preloadSteps(steps, S);
   let name;
   if (holdKey && steps.some((s) => s.hold)) { endHeld(holdKey, S); name = heldName(holdKey, src, results); held.set(holdKey, [...(held.get(holdKey) ?? []), name]); heldAt.set(name, ++heldCount); }
   const zones = steps.filter((s) => s.zone).map((s) => zoneName(s.zone));

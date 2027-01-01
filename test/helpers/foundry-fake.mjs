@@ -201,7 +201,9 @@ export function fakeEffectManager(persisted = []) {
 /** Sequencer (Database and EffectManager, which is what the module uses) and the global Sequence class. */
 export function fakeSequencer(known = []) {
   const seq = fakeSequence();
-  return { Sequencer: { Database: fakeSequencerDatabase(known), EffectManager: fakeEffectManager() }, Sequence: seq.Sequence, record: seq };
+  // Sequencer.Preloader (modules/sequencer/dist/sequencer.js SequencerPreloader): preload(srcs) loads here, preloadForClients(srcs) on every client; both resolve when done. `calls` logs [method, srcs].
+  const Preloader = { calls: [], preload(s) { Preloader.calls.push(["preload", s]); return Promise.resolve(0); }, preloadForClients(s) { Preloader.calls.push(["preloadForClients", s]); return Promise.resolve(); } };
+  return { Sequencer: { Database: fakeSequencerDatabase(known), EffectManager: fakeEffectManager(), Preloader }, Sequence: seq.Sequence, record: seq };
 }
 
 /**
