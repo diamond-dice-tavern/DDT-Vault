@@ -356,7 +356,7 @@ export async function playFx(activity, results, S = globalThis.Sequencer) {
   if (!src) steps = steps.filter((s) => s.role === "sound" || s.at !== "caster");
   if (!steps.length) return false;
   let name;
-  if (holdKey && steps.some((s) => s.hold)) { endHeld(holdKey, S); name = heldName(holdKey, src, results); held.set(holdKey, [...(held.get(holdKey) ?? []), name]); }
+  if (holdKey && steps.some((s) => s.hold)) { endHeld(holdKey, S); name = heldName(holdKey, src, results); held.set(holdKey, [...(held.get(holdKey) ?? []), name]); heldAt.set(name, ++heldCount); }
   if (name) lateEnd.set(name, Math.max(0, ...steps.map((s) => s.delay ?? 0)) + 500);
   await run(steps, Seq, src, { name });
   return true;
@@ -379,6 +379,9 @@ const held = new Map();
 /** Held name -> ms after which a delayed step (the beam) may have started, so ending ends it once more. */
 const lateEnd = new Map();
 let heldCount = 0;
+/** Held name -> the request number it was created under (a later end skips a name held again), and fallback name -> its concentration effect uuid once known. */
+const heldAt = new Map();
+const boundTo = new Map();
 /** The item uuid to hold effects under when the activity needs concentration (dnd5e makes a concentration effect only then; the held effects end with it), else null. */
 export function heldUuid(activity) {
   const item = activity?.item;
@@ -440,27 +443,53 @@ export function endHeldFor(actorUuid, S = globalThis.Sequencer) {
   for (const uuid of [...held.keys()]) if (uuid.startsWith(`${actorUuid}.Item.`)) n += endHeld(uuid, S);
   return n;
 }
-/** End what this client held for an item (broadcast by Sequencer). */
-export function endHeld(uuid, S = globalThis.Sequencer) {
-  const names = held.get(uuid);
-  if (!names) return 0;
-  held.delete(uuid);
+/**
+ * End what this client held for an item (broadcast by Sequencer). pick(name) limits it to some names; the rest stay held.
+ * The delayed second end only targets the names ended now, and skips one that was held again (created) after this request.
+ */
+export function endHeld(uuid, S = globalThis.Sequencer, pick = null) {
+  const all = held.get(uuid);
+  if (!all) return 0;
+  const names = pick ? all.filter(pick) : all;
+  if (!names.length) return 0;
+  const rest = all.filter((n) => !names.includes(n));
+  if (rest.length) held.set(uuid, rest); else held.delete(uuid);
   const end = (name) => { try { S?.EffectManager?.endEffects?.({ name }); } catch (e) { console.warn(`${ID} | held effect not ended`, e); } };
   for (const name of names) {
     end(name);
+    const stamp = heldAt.get(name);
     // A step with a delay may not have started yet: end the name again once it has (unless it was held again meanwhile).
     const ms = lateEnd.get(name) ?? 3000;
     lateEnd.delete(name);
-    const t = setTimeout(() => { if (![...held.values()].some((l) => l.includes(name))) end(name); }, ms);
+    heldAt.delete(name); boundTo.delete(name);
+    const t = setTimeout(() => { if (!heldAt.has(name) || heldAt.get(name) === stamp) { if (![...held.values()].some((l) => l.includes(name))) end(name); } }, ms);
     t?.unref?.();
   }
   return names.length;
 }
-/** A deleted concentration effect on a held item ends its effects. Returns what it ended. Cheap: nothing held, nothing to read. */
+/** Another concentration effect of the same item still on the actor (the recast's new one), other than the deleted one. */
+function otherConcentration(effect, itemUuid) {
+  try {
+    return [...(effect?.parent?.effects ?? [])].some((e) => e !== effect && e?.uuid !== effect?.uuid && isConcentration(e) && (!itemUuid || (e.flags?.dnd5e?.item?.uuid ?? itemUuid) === itemUuid));
+  } catch { return false; }
+}
+/** dnd5e.beginConcentrating: the item-named fallback effects of this cast belong to this concentration effect from now on. */
+export function onBeginConcentrating(_actor, item, effect) {
+  const uuid = item?.uuid, eff = effect?.uuid;
+  if (!uuid || !eff) return 0;
+  let n = 0;
+  for (const name of held.get(uuid) ?? []) if (name.startsWith(`${HELD}i:`) && !boundTo.has(name)) { boundTo.set(name, eff); n++; }
+  return n;
+}
+/** A deleted concentration effect on a held item ends only the effects of that concentration. Returns what it ended. Cheap: nothing held, nothing to read. */
 export function onDeleteEffect(effect, S = globalThis.Sequencer) {
   if (!isConcentration(effect)) return 0;
   const uuid = effect?.flags?.dnd5e?.item?.uuid ?? effect?.getFlag?.("dnd5e", "item")?.uuid;
-  if (uuid && held.has(uuid)) return endHeld(uuid, S);
+  if (uuid && held.has(uuid)) {
+    const mine = effect.uuid ? `${HELD}e:${effect.uuid}` : null;
+    const others = otherConcentration(effect, uuid);
+    return endHeld(uuid, S, (name) => name === mine || (name.startsWith(`${HELD}i:`) && (boundTo.get(name) ? boundTo.get(name) === effect.uuid : !others)) || (!mine && !name.startsWith(`${HELD}e:`) && !others));
+  }
   return endPersisted(effect, uuid, S);
 }
 /** After a reload nothing is held in memory: end the persisted effects Sequencer restored that are named for this concentration effect or its item. Active GM only. */
@@ -469,7 +498,7 @@ function endPersisted(effect, itemUuid, S) {
   const em = S?.EffectManager;
   if (!em?.getEffects) return 0;
   let n = 0;
-  for (const name of [effect?.uuid && `${HELD}e:${effect.uuid}`, itemUuid && `${HELD}i:${itemUuid}|*`].filter(Boolean)) {
+  for (const name of [effect?.uuid && `${HELD}e:${effect.uuid}`, itemUuid && !otherConcentration(effect, itemUuid) && `${HELD}i:${itemUuid}|*`].filter(Boolean)) {
     try { if (em.getEffects({ name }).length) { em.endEffects({ name }); n++; } } catch (e) { console.warn(`${ID} | held effect not ended`, e); }
   }
   return n;
@@ -690,6 +719,7 @@ export function registerFx() {
   for (const h of ["createItem", "updateItem", "deleteItem", "createActor", "deleteActor"]) Hooks.on(h, resetFxKeys);
   Hooks.on("sequencerReady", early);
   Hooks.on("deleteActiveEffect", (effect) => { onDeleteEffect(effect); });
+  Hooks.on("dnd5e.beginConcentrating", (actor, item, effect) => { onBeginConcentrating(actor, item, effect); });
   Hooks.on("deleteActor", (actor) => { endHeldFor(actor?.uuid); });
   Hooks.on("deleteToken", (token) => { endHeldFor(token?.actor?.uuid); });
   Hooks.on("canvasReady", () => { sweepHeld(); });

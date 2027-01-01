@@ -223,7 +223,7 @@ test("held (3): a deleted effect that is not a concentration effect ends nothing
   await fx.playFx(act2(), { templates: [], effects: [conc("Actor.a.ActiveEffect.c4")] }, S());
   const other = { uuid: "x", statuses: new Set(["blinded"]), flags: { dnd5e: { item: { uuid: "Actor.a.Item.i" } } } };
   assert.equal(fx.onDeleteEffect(other, S()), 0);
-  assert.equal(fx.onDeleteEffect({ uuid: "y", system: { type: "concentrating" }, flags: { dnd5e: { item: { uuid: "Actor.a.Item.i" } } } }, S()), 1, "system.type counts too");
+  assert.equal(fx.onDeleteEffect({ uuid: "Actor.a.ActiveEffect.c4", system: { type: "concentrating" }, flags: { dnd5e: { item: { uuid: "Actor.a.Item.i" } } } }, S()), 1, "system.type counts too");
 });
 
 test("playOnCanvas (4): the fallback line length uses the scene's grid distance", async () => {
@@ -271,4 +271,63 @@ test("held (6): ending concentration right after the cast ends the delayed beam 
   assert.equal(em.ended.length, 1, "not yet");
   t.mock.timers.tick(5000);
   assert.deepEqual(em.ended.map((e) => e.name), ["ddt-held-e:Actor.a.ActiveEffect.race", "ddt-held-e:Actor.a.ActiveEffect.race"], "a second end after the longest delay");
+});
+
+// ---- recast while concentrating: the old concentration's deletion must not end the new cast ----
+const withParent = (e, others) => Object.assign(e, { parent: { effects: others } });
+
+test("held (7): recast while concentrating keeps the new cast's disk and beam when the OLD concentration effect is deleted, even after the delayed second end", async (t) => {
+  fresh();
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const em = S().EffectManager;
+  await fx.playFx(act2(), { templates: [], effects: [conc("Actor.a.ActiveEffect.old")] }, S());
+  await fx.playFx(act2(), { templates: [], effects: [conc("Actor.a.ActiveEffect.new")] }, S());
+  t.mock.timers.tick(6000); // the recast's own delayed end of the old cast has run
+  em.ended.length = 0;
+  fx.onDeleteEffect(conc("Actor.a.ActiveEffect.old"), S()); // dnd5e drops the old concentration effect
+  t.mock.timers.tick(6000);
+  assert.ok(!em.ended.some((e) => e.name === "ddt-held-e:Actor.a.ActiveEffect.new"), "the new cast is never ended by the old effect");
+  assert.equal(fx.heldCountFor("Actor.a.Item.i"), 1, "the new cast (one name for its disk and beam) is still held");
+  assert.equal(fx.onDeleteEffect(conc("Actor.a.ActiveEffect.new"), S()), 1, "ending the new concentration ends them");
+  assert.ok(em.ended.some((e) => e.name === "ddt-held-e:Actor.a.ActiveEffect.new"));
+});
+
+test("held (7): fallback names bind to their concentration effect; the old effect's deletion ends only its own, and the new one's ends the new", async (t) => {
+  fresh();
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const em = S().EffectManager;
+  const item = { uuid: "Actor.a.Item.i" };
+  await fx.playFx(act2(), { templates: [] }, S());
+  fx.onBeginConcentrating(null, item, conc("Actor.a.ActiveEffect.o"));
+  const newConc = conc("Actor.a.ActiveEffect.n");
+  await fx.playFx(act2(), { templates: [] }, S());
+  fx.onBeginConcentrating(null, item, newConc);
+  t.mock.timers.tick(6000);
+  em.ended.length = 0;
+  fx.onDeleteEffect(withParent(conc("Actor.a.ActiveEffect.o"), [newConc]), S());
+  t.mock.timers.tick(6000);
+  assert.equal(fx.heldCountFor("Actor.a.Item.i"), 1, "the new cast's name stays held");
+  assert.deepEqual(em.ended.filter((e) => /#2$/.test(e.name)), [], "the new cast is not ended");
+  assert.equal(fx.onDeleteEffect(withParent(newConc, []), S()), 1);
+  assert.equal(em.ended.filter((e) => /#\d+$/.test(e.name)).length, 1);
+});
+
+test("held (7): an unbound fallback name is left alone while another concentration effect remains on the actor", async (t) => {
+  fresh();
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  await fx.playFx(act2(), { templates: [] }, S());
+  const em = S().EffectManager;
+  t.mock.timers.tick(6000);
+  em.ended.length = 0;
+  assert.equal(fx.onDeleteEffect(withParent(conc("Actor.a.ActiveEffect.o"), [conc("Actor.a.ActiveEffect.n")]), S()), 0);
+  t.mock.timers.tick(6000);
+  assert.deepEqual(em.ended, []);
+  fx.endHeld("Actor.a.Item.i", S());
+});
+
+test("held (7): the lazy persisted fallback after a reload ends only the deleted effect's own name, not the item's other casts, while another concentration remains", () => {
+  fresh();
+  persisted("ddt-held-e:Actor.a.ActiveEffect.o", "ddt-held-e:Actor.a.ActiveEffect.n", "ddt-held-i:Actor.a.Item.lz|tok1#9");
+  fx.onDeleteEffect(withParent(conc("Actor.a.ActiveEffect.o", "Actor.a.Item.lz"), [conc("Actor.a.ActiveEffect.n", "Actor.a.Item.lz")]), S());
+  assert.deepEqual(S().EffectManager.persisted.map((e) => e.data.name).sort(), ["ddt-held-e:Actor.a.ActiveEffect.n", "ddt-held-i:Actor.a.Item.lz|tok1#9"]);
 });
