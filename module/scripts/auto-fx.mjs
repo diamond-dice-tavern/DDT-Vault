@@ -268,10 +268,14 @@ export async function playAuto(activity, phase, { results, rolls } = {}, S = glo
   const roll = rolls?.[0];
   // A thrown weapon (dnd5e attack mode "thrown...") plays the ranged family, whatever the activity says.
   const r = resolveRecipe(item, activity, table, { thrown: String(roll?.options?.attackMode ?? "").startsWith("thrown") });
-  if (!r) return false;
   const ammo = attack && roll?.options?.ammunition ? activity.actor?.items?.get?.(roll.options.ammunition) : null;
-  if (aaCustomized(item, activity) && aaEnv().active) return false;
-  if (mode === "fill" && aaHandles({ item, activity, ammo })) return false;
+  const aaOwn = aaCustomized(item, activity) && aaEnv().active;
+  // Automated Animations plays it, and its timing is invisible to us: a fixed wait (missile or strike 1.2 s, area 1.6 s, within the cap) before the foe falls.
+  if (aaOwn || (mode === "fill" && aaHandles({ item, activity, ammo }))) {
+    claimDeaths(activity, results, [], {}, (results?.templates ?? []).length ? AA_AREA_MS : AA_MS);
+    return false;
+  }
+  if (!r) return false;
   const missed = attack ? hitTargets(roll, [...(game.user.targets ?? [])]) : null;
   if (r.flag.arrive) expectArrival(activity, r.flag.arrive, S);
   let claim = null;
@@ -372,6 +376,7 @@ const HOSTILE = () => globalThis.CONST?.TOKEN_DISPOSITIONS?.HOSTILE ?? -1;
  */
 export const DEATH_CAP_MS = 3000;
 const CLAIM_MS = 10000;
+const AA_MS = 1200, AA_AREA_MS = 1600;
 let deathCap = DEATH_CAP_MS;
 /** Tests: a shorter cap. Returns the one before. */
 export const setDeathCap = (ms) => { const p = deathCap; deathCap = ms; return p; };
@@ -385,23 +390,24 @@ const prune = (now) => { if (landings.length) landings = landings.filter((c) => 
 /** The activity's damage types, strongest first as listed (the dissolve's colour when this client did not see the damage applied). */
 const damageTypes = (activity) => [...new Set((activity?.damage?.parts ?? []).flatMap((p) => [...(p?.types ?? [])]))];
 /** onSteps of an auto effect about to play: claim the deaths it may cause, when this client would play a dissolve. Null otherwise. */
-function claimDeaths(activity, results, steps, durations) {
+function claimDeaths(activity, results, steps, durations, fixedMs = null) {
   const mode = foeMode();
   let on = mode === "fall";
   if (mode === "fade") try { on = !!game.settings.get(ID, "autoDeath"); } catch { /* not registered: no dissolve here */ }
-  if (!on || !data?.death || !steps.some((s) => s.role !== "sound")) return null;
+  if (!on || !data?.death || (fixedMs == null && !steps.some((s) => s.role !== "sound"))) return null;
   const now = Date.now();
   prune(now);
   const area = (results?.templates ?? []).length > 0;
   const actors = area ? null : [...(game.user?.targets ?? [])].map((t) => t?.actor?.uuid).filter(Boolean);
   if (actors && !actors.length) return null;
-  const ms = landingMs(steps, durations);
+  const ms = fixedMs ?? landingMs(steps, durations);
   const id = `${game.user?.id}.${++claimCount}`;
   const c = { id, user: game.user?.id, actors: actors ? new Set(actors) : null, scene: globalThis.canvas?.scene?.id ?? null, at: now, until: now + CLAIM_MS, types: damageTypes(activity), landAt: null, waiters: [] };
   landings.push(c);
   const emit = (action, arg) => { try { game.socket?.emit?.(CHANNEL, { action, args: [arg] }); } catch (e) { warn("claim")(e); } };
   emit("deathClaim", { id, actors, scene: c.scene, ttl: CLAIM_MS });
   const landed = () => emit("deathLanded", { id });
+  if (fixedMs != null) { c.landAt = now + ms; const t = setTimeout(landed, ms); t.unref?.(); return null; }
   return {
     run: () => { c.landAt = Date.now() + ms; c.waiters.splice(0).forEach((w) => w()); const t = setTimeout(landed, ms); t.unref?.(); },
     // Nothing played after all: the claim stays (the others were told), but lands at once.

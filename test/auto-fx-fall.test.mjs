@@ -332,3 +332,34 @@ test("Fade: a player's claim with no damage seen does not move the dissolve; wit
   assert.equal(await A.onActorUpdate(b, hp(0)), false, "damage matches the claim: that client plays it");
   assert.equal(dissolved(), false);
 });
+
+test("Automated Animations handles the activity (fill): the fall waits a fixed 1.2 s for an attack and 1.6 s for an area, never past the cap", async () => {
+  reset();
+  f.game.modules.set("autoanimations", { id: "autoanimations", active: true });
+  globalThis.AutomatedAnimations = { AutorecManager: { getAutorecEntries: () => ({ version: 5, melee: [{ label: "Longsword" }], range: [], ontoken: [], templatefx: [{ label: "Burning Hands" }], aura: [], preset: [], aefx: [] }) } };
+  const fall = async (uuid) => { const a = npc(uuid); const t0 = Date.now(); await A.onActorUpdate(a, hp(0)); return { ms: Date.now() - t0, a }; };
+  try {
+    const sword = { type: "weapon", name: "Longsword", flags: {}, system: { type: { baseItem: "longsword" } } };
+    const foe = npc("Actor.aa1");
+    f.game.user.targets = new Set([{ id: "tg", actor: foe, center: { x: 100, y: 0 }, document: { id: "tg" } }]);
+    const atk = { id: "a2", type: "attack", item: sword, actor: { getActiveTokens: () => [{ id: "src", center: { x: 0, y: 0 }, document: { id: "src" } }] }, damage: { parts: [] }, duration: {}, target: {}, attack: { type: { value: "melee" } } };
+    assert.equal(await A.playAuto(atk, "attack", { rolls: [{ total: 20 }] }), false, "AA has it");
+    const t0 = Date.now();
+    await A.onActorUpdate(foe, hp(0));
+    const ms = Date.now() - t0;
+    assert.ok(ms >= 1150 && ms < 1800, `attack fell after ${ms} ms`);
+    assert.equal(foe.docs[0].updates.length, 1);
+    // An area: 1.6 s, for any creature on that scene (the claim is area-wide).
+    reset();
+    const burn = { type: "spell", name: "Burning Hands", uuid: "Item.bh", flags: {}, identifier: "burning-hands", system: { identifier: "burning-hands", school: "evo" } };
+    const area = { id: "a3", type: "save", item: burn, actor: atk.actor, damage: { parts: [] }, duration: {}, target: { template: { type: "cone" } } };
+    assert.equal(await A.playAuto(area, "use", { results: { templates: [{ shapes: [{ type: "cone", x: 0, y: 0, rotation: 0, radius: 300, angle: 60 }] }] } }), false);
+    const r = await fall("Actor.aa2");
+    assert.ok(r.ms >= 1550 && r.ms < 2300, `area fell after ${r.ms} ms`);
+    // The cap still wins.
+    reset();
+    await A.playAuto(area, "use", { results: { templates: [{ shapes: [{ type: "cone", x: 0, y: 0, rotation: 0, radius: 300, angle: 60 }] }] } });
+    const prev = A.setDeathCap(200);
+    try { const c = await fall("Actor.aa3"); assert.ok(c.ms >= 180 && c.ms < 600, `capped at ${c.ms} ms`); } finally { A.setDeathCap(prev); }
+  } finally { delete globalThis.AutomatedAnimations; f.game.modules.delete("autoanimations"); }
+});

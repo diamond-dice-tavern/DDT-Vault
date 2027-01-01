@@ -648,13 +648,25 @@
     "oil": {
       "travel": "flask.ember"
     },
+    "oil-flask": {
+      "travel": "flask.ember"
+    },
     "alchemists-fire": {
+      "travel": "flask.ember"
+    },
+    "alchemists-fire-flask": {
       "travel": "flask.ember"
     },
     "holy-water": {
       "travel": "flask.gold"
     },
+    "holy-water-flask": {
+      "travel": "flask.gold"
+    },
     "acid": {
+      "travel": "flask.bile"
+    },
+    "acid-vial": {
       "travel": "flask.bile"
     },
     "potion-of-healing": {
@@ -663,13 +675,22 @@
     "potion-of-healing-greater": {
       "cast": "quaff.crimson"
     },
+    "potion-of-greater-healing": {
+      "cast": "quaff.crimson"
+    },
     "potion-of-healing-superior": {
+      "cast": "quaff.crimson"
+    },
+    "potion-of-superior-healing": {
       "cast": "quaff.crimson"
     },
     "potion-of-healing-supreme": {
       "cast": "quaff.crimson"
     }
   },
+    "potion-of-supreme-healing": {
+      "cast": "quaff.crimson"
+    },
   "features": [
     {
       "match": "\\b(grapple|shove)\\b",

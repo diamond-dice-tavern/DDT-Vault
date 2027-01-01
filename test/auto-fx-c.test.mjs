@@ -129,3 +129,17 @@ test("the coverage window names the new sources", () => {
   const src = JSON.stringify(en).match(/"Source":\{"spell"[^}]*\}/)?.[0] ?? "";
   for (const s of ["item", "feature", "school"]) assert.match(src, new RegExp(`"${s}":"`), s);
 });
+
+test("items: the real dnd5e identifiers (oil-flask, acid-vial, alchemists-fire-flask, holy-water-flask, the potion grades) play too", () => {
+  const flask = { "oil-flask": "flask.ember", "acid-vial": "flask.bile", "alchemists-fire-flask": "flask.ember", "holy-water-flask": "flask.gold" };
+  for (const [id, key] of Object.entries(flask)) {
+    const it = thing("consumable", id, id);
+    assert.deepEqual(R(it, act(it, { type: "attack" }))?.flag.travel, [key], id);
+  }
+  const named = thing("consumable", "Oil Flask");
+  assert.deepEqual(R(named, act(named, { type: "attack" }))?.flag.travel, ["flask.ember"], "by name");
+  for (const id of ["potion-of-healing", "potion-of-greater-healing", "potion-of-superior-healing", "potion-of-supreme-healing"]) {
+    const p = thing("consumable", id, id);
+    assert.deepEqual(R(p, act(p, { type: "heal" }))?.flag.cast, ["quaff.crimson"], id);
+  }
+});
