@@ -221,11 +221,12 @@ const validIcon = (i, files) => { const ic = i.data?.flags?.[ID]?.icon; return i
 
 /** A pack bundle, checked against its catalog entry before anything is fetched or created. */
 /**
- * An item or journal entry may name the pack it belongs to ("owner": a pack slug). A document two packs share (the full pack and the
+ * An item or journal entry may name the pack it belongs to ("owner": a pack slug). The pack's own catalog entry must declare that
+ * pack in its "owners" list (and patron.mjs keeps only real catalog slugs there), or the bundle is refused; its own slug is ignored. A document two packs share (the full pack and the
  * one-shot's own items pack) is stamped with its owner's slug whichever pack brings it, so importing both, in any order, updates
  * the one copy instead of making a second.
  */
-const validOwner = (d) => d.owner == null || (typeof d.owner === "string" && SLUG.test(d.owner));
+const validOwner = (d, pack) => d.owner == null || d.owner === pack.slug || (typeof d.owner === "string" && SLUG.test(d.owner) && Array.isArray(pack.owners) && pack.owners.includes(d.owner));
 export function validBundle(b, pack) {
   if (!isObj(b) || b.schema !== 1 || b.slug !== pack?.slug) return false;
   const fileKey = new RegExp(`^t${pack.tier}/packs/${pack.slug}/[a-z0-9-]+-[0-9a-f]{10}\\.(webp|png|webm)$`);
@@ -241,7 +242,7 @@ export function validBundle(b, pack) {
   if (b.delivery != null && !validDelivery(b.delivery)) return false;
   if (b.guide != null && !validGuide(b.guide, { scenes: new Set(b.scenes.map((s) => s?.key)), journals: new Set(b.journal.map((j) => j.key)), actors: new Set(b.actors.map((a) => a.key)) })) return false;
   return b.actors.every((a) => validRecipe(a) || validPcActor(a) || validArtOnly(a)) && b.scenes.every((s) => validScene(s, actorKeys, pageNames, b.files)) && b.scenes.every((s) => typeof s.name === "string" && typeof s.background === "string" && Object.hasOwn(b.files, s.background)
-    && Number.isFinite(s.width) && Number.isFinite(s.height)) && b.items.every((i) => isObj(i.data) && validIcon(i, b.files) && validOwner(i)) && b.journal.every((j) => Array.isArray(j.pages) && j.pages.every(validPage) && validOwner(j));
+    && Number.isFinite(s.width) && Number.isFinite(s.height)) && b.items.every((i) => isObj(i.data) && validIcon(i, b.files) && validOwner(i, pack)) && b.journal.every((j) => Array.isArray(j.pages) && j.pages.every(validPage) && validOwner(j, pack));
 }
 
 /**
@@ -893,6 +894,9 @@ export async function importPack(pack, { fetcher, onProgress, reset = false } = 
     : Array.isArray(v) ? v.map(resolve) : isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolve(x)])) : v);
   // A document another pack owns is stamped and found under that pack's slug, and keeps the folder it was first made in.
   const homeOf = (d) => d.owner ?? pack.slug;
+  // Only the owning pack writes a shared item's art; a borrower's writes leave it (and its folder) alone.
+  const borrows = (d) => !!d.owner && d.owner !== pack.slug;
+  const noArt = (data) => { delete data.img; if (data.flags?.[ID]) delete data.flags[ID].icon; return data; };
   const itemDoc = async (it) => {
     const data = { ...resolve(plain(it.data)), folder: await folderOf("Item", it.folder), flags: stamped(resolve(plain(it.data.flags ?? {})), homeOf(it), `item:${it.key}`) };
     delete data._id;
@@ -901,9 +905,22 @@ export async function importPack(pack, { fetcher, onProgress, reset = false } = 
   };
   for (const it of bundle.items) {
     const data = await itemDoc(it), old = game.items.find((d) => mine(d, homeOf(it), `item:${it.key}`)), wk = `item:${it.key}`;
-    if (old && it.owner) delete data.folder;
-    if (old && keep && it.owner && !wprev[wk]) { wset(wk)(pick(plain(old.toObject?.() ?? old), ART.item)); ids[it.key] = old.id; } // first time this pack meets the shared copy: its baseline is what is there
-    else if (old && keep) {
+    if (old && borrows(it)) {
+      // Another pack's document: this pack never writes its art, flags or folder (only its owner does); a Reset refreshes the rest of its data.
+      delete data.folder; noArt(data); delete data.flags;
+      if (!keep) await old.update(data);
+      else if (!wprev[wk]) wset(wk)(pick(plain(old.toObject?.() ?? old), ART.item)); // the baseline is what is there
+      ids[it.key] = old.id;
+    } else if (!old && borrows(it)) {
+      data.flags[ID].borrowed = true; // made with our art until the owning pack's import writes its own
+      ids[it.key] = (fresh.add(it.key), await Item.create(data)).id;
+      wnext[wk] = pick(data, ART.item);
+    } else if (old?.flags?.[ID]?.borrowed) {
+      // The owning pack meets a copy a borrower made first: its art goes on now, and the copy is no longer borrowed.
+      await old.update({ ...(keep ? pick(data, ["img"]) : data), ...(data.flags[ID].icon ? { [`flags.${ID}.icon`]: data.flags[ID].icon } : {}) });
+      await old.update({ [`flags.${ID}.-=borrowed`]: null });
+      wnext[wk] = pick(data, ART.item); ids[it.key] = old.id;
+    } else if (old && keep) {
       const { up, w } = refreshed(old, ART.item, data, wprev[wk]);
       if ("img" in up && data.flags[ID].icon) up[`flags.${ID}.icon`] = data.flags[ID].icon; // a refreshed animated img keeps its still beside it
       Object.assign(up, fxRefreshUp(old, data, homeOf(it), new Set()) ?? {});
@@ -916,7 +933,9 @@ export async function importPack(pack, { fetcher, onProgress, reset = false } = 
     count.items++; step();
   }
   for (const it of bundle.items.filter((x) => (!keep || fresh.has(x.key)) && JSON.stringify(x.data).includes("@item:"))) {
-    await game.items.find((d) => d.id === ids[it.key]).update(await itemDoc(it));
+    const d = await itemDoc(it);
+    if (borrows(it)) { delete d.folder; noArt(d); delete d.flags; }
+    await game.items.find((x) => x.id === ids[it.key]).update(d);
   }
   // SRD items the bundle names: the GM's own copy of each, in the pack's Items folder (one per name, updated in place).
   for (const e of bundle.srdItems ?? []) {

@@ -1979,13 +1979,16 @@ test("lights: while a scene's lights are made the canvas has a darkness level ev
 
 /* ---- shared documents: an item or journal the bundle says belongs to another pack (owner) ---- */
 
-const pack2 = { slug: "demo2", name: "Demo Two", tier: 1, rev: "r1", files: { bundle: "t1/packs/demo2/bundle-0123456789.json", thumb: "premium/pack-demo2-0123456789.webp" } };
+const pack2 = { slug: "demo2", name: "Demo Two", tier: 1, rev: "r1", owners: ["demo"], files: { bundle: "t1/packs/demo2/bundle-0123456789.json", thumb: "premium/pack-demo2-0123456789.webp" } };
 const bundle2 = (over = {}) => ({ schema: 1, slug: "demo2", name: "Demo Two", tier: 1, files: {}, folders: [], actors: [], scenes: [],
   items: [{ key: "staff", owner: "demo", data: { name: "Staff", type: "feat", system: { description: { value: "<p>x</p>" } } } }],
   journal: [{ key: "note", owner: "demo", name: "GM note", pages: [{ name: "Who he was", html: "<p>A clerk.</p>" }] }], ...over });
 
-test("owner: a bundle may name the pack a shared item or journal belongs to; a bad slug is refused and the field is known", () => {
+test("owner: a bundle may name a pack its catalog entry declares as an owner; a bad slug, an undeclared pack, or no declaration is refused; its own slug is ignored", () => {
   assert.equal(pi.validBundle(bundle2(), pack2), true);
+  assert.equal(pi.validBundle(bundle2(), { ...pack2, owners: undefined }), false, "the catalog does not declare it");
+  assert.equal(pi.validBundle(bundle2(), { ...pack2, owners: ["other"] }), false);
+  assert.equal(pi.validBundle(bundle2({ items: [{ key: "staff", owner: "demo2", data: { name: "S" } }], journal: [] }), { ...pack2, owners: undefined }), true, "owner = itself is nothing special");
   assert.equal(pi.validBundle(bundle2({ items: [{ key: "staff", owner: "Not A Slug!", data: { name: "S" } }] }), pack2), false);
   assert.equal(pi.validBundle(bundle2({ journal: [{ key: "note", owner: 5, name: "n", pages: [] }] }), pack2), false);
   assert.deepEqual(pi.unknownFields(bundle2()), []);
@@ -2032,4 +2035,35 @@ test("owner: an item with no owner is still the importing pack's own, so two pac
   await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
   await pi.importPack(pack2, { fetcher: fetcherFor(bundle2({ items: [{ key: "staff", data: { name: "Staff", type: "feat" } }], journal: [] })) });
   assert.equal(world.items.filter((i) => i.name === "Staff").length, 2);
+});
+
+const bundleArt = (owner) => ({ ...bundle(), items: [{ key: "book", data: { name: "Book", type: "feat", img: "@file:map-a", system: { activities: { a: { spell: { uuid: "@item:staff" } } } } } }, { key: "staff", data: { name: "Staff", type: "feat" } }], ...(owner ? {} : {}) });
+const borrower = () => ({ ...bundle2(), files: { "map-b": "t1/packs/demo2/map-b-0123456789.webp" }, journal: [],
+  items: [{ key: "book", owner: "demo", data: { name: "Book", type: "feat", img: "@file:map-b", system: { activities: { a: { spell: { uuid: "@item:staff" } } } } } }, { key: "staff", owner: "demo", data: { name: "Staff", type: "feat", img: "@file:map-b" } }] });
+
+test("owner: only the owning pack writes a shared item's art; a borrower's import, Update and Reset never change it, in either order", async () => {
+  const OWN = "ddt-vault/packs/demo/map-a-0123456789.webp";
+  const book = () => world.items.find((i) => i.name === "Book");
+  for (const order of [["demo", "demo2"], ["demo2", "demo"]]) {
+    reset();
+    const run = async (which, opts = {}) => (which === "demo" ? pi.importPack(pack, { fetcher: fetcherFor(bundleArt()), ...opts }) : pi.importPack(pack2, { fetcher: fetcherFor(borrower()), ...opts }));
+    for (const w of order) await run(w);
+    assert.equal(world.items.filter((i) => i.name === "Book").length, 1);
+    assert.equal(book().img, OWN, `the owner's art after ${order.join(" then ")}`);
+    const folder = book().folder;
+    for (const w of ["demo2", "demo", "demo2"]) { await run(w); await run(w, { reset: true }); assert.equal(book().img, OWN, `still the owner's after ${w}`); }
+    await run("demo2", { reset: true });
+    assert.equal(book().folder, order[0] === "demo" ? folder : book().folder);
+    assert.equal(world.items.filter((i) => i.name === "Book").length, 1);
+  }
+});
+
+test("owner: a borrowed item links to its shared sibling without moving it (the second pass of the import)", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(bundleArt()) });
+  const folder = world.items.find((i) => i.name === "Book").folder;
+  await pi.importPack(pack2, { fetcher: fetcherFor(borrower()), reset: true });
+  const book = world.items.find((i) => i.name === "Book");
+  assert.equal(book.folder, folder);
+  assert.equal(book.system.activities.a.spell.uuid, `Item.${world.items.find((i) => i.name === "Staff").id}`);
 });

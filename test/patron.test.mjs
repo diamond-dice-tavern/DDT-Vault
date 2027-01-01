@@ -128,3 +128,17 @@ test("fetchPack: tier 0 comes from the public bucket with no pass, paid tiers ke
   }
   await assert.rejects(p.fetchPack({ tier: 1, files: { bundle: "t1/packs/x/bundle-0123456789.json" } }, "bundle", { fetcher: async () => res(200) }), /relink/, "a paid pack with no pass is refused");
 });
+
+test("packs: an 'owners' list names the packs whose documents this pack may share; only real catalog slugs stay, never itself", async () => {
+  const res = (status, body) => ({ status, ok: status < 400, json: async () => body });
+  const mk = (slug, extra = {}) => ({ slug, name: slug, rev: "r", tier: 1, files: { bundle: `t1/packs/${slug}/bundle-0123456789.json`, thumb: `premium/pack-${slug}-0123456789.webp` }, ...extra });
+  p.resetPremium();
+  const out = await p.loadPremium({ fetcher: async () => res(200, { packs: [mk("lantern-fair-items"), mk("lantern-fair", { owners: ["lantern-fair-items", "not-in-catalog", "lantern-fair"] })] }) });
+  assert.deepEqual(out.packs.find((x) => x.slug === "lantern-fair").owners, ["lantern-fair-items"]);
+  assert.equal(out.packs.find((x) => x.slug === "lantern-fair-items").owners, undefined);
+  p.resetPremium();
+  assert.equal((await p.loadPremium({ fetcher: async () => res(200, { packs: [mk("a", { owners: "b" })] }) })).packs.length, 0, "owners must be a list of slugs");
+  p.resetPremium();
+  assert.equal((await p.loadPremium({ fetcher: async () => res(200, { packs: [mk("a", { owners: ["Bad Slug!"] })] }) })).packs.length, 0);
+  p.resetPremium();
+});
