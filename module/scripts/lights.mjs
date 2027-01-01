@@ -55,6 +55,12 @@ export async function useLight(activity) {
   if (mode === "off") {
     const ids = [...(actor.effects ?? [])].filter((e) => isWhileLit(e, activity.item)).map((e) => e.id);
     if (ids.length) await actor.deleteEmbeddedDocuments("ActiveEffect", ids);
+    // Midi applies the activity's effect a moment AFTER dnd5e.postUseActivity (seen live: gone, then made again 150 ms later), so for a few seconds
+    // a while-lit effect of this item that appears on the actor is removed as it is made.
+    const item = activity.item;
+    const hook = Hooks.on("createActiveEffect", async (e) => { if (e?.parent === actor && isWhileLit(e, item)) await e.delete?.().catch?.(() => {}); });
+    const timer = setTimeout(() => Hooks.off("createActiveEffect", hook), 6000);
+    timer.unref?.();
   }
   return true;
 }

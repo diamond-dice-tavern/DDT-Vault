@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 const hooks = {};
-globalThis.Hooks = { on: (n, f) => (hooks[n] = f) };
+globalThis.Hooks = { on: (n, f) => (hooks[n] = f, n), off: (n) => { delete hooks[n]; } };
 const updates = [];
 const tok = (id, actorId, light = { bright: 0, dim: 0, color: null, alpha: 0.5, animation: { type: null } }, flags = {}, isOwner = true, actorLink = true) => ({ id, actorId, light, flags, isOwner, actorLink });
 let tokens = [];
@@ -118,4 +118,19 @@ test("whileLit also matches an effect whose origin is one of the item's activiti
   assert.equal(l.isWhileLit(mk("Actor.a1.Item.lamp2"), lamp), false, "a different item whose id starts the same");
   assert.equal(l.isWhileLit(mk(null), lamp), false);
   assert.equal(l.isWhileLit({ flags: {}, origin: "Actor.a1.Item.lamp" }, lamp), false, "not flagged");
+});
+
+test("Midi applies the activity's effect after dnd5e.postUseActivity: a while-lit effect made just after the light is shuttered is removed too, and only for a moment", async () => {
+  const lamp = { uuid: "Actor.a1.Item.lamp", flags: { "ddt-vault": { light: LIGHT } } };
+  const actor = { id: "a1", effects: [], deleteEmbeddedDocuments: async () => {} };
+  const act = { id: "kin", item: lamp, actor };
+  tokens = [tok("t1", "a1", undefined, { "ddt-vault": { lightBefore: { bright: 0, dim: 0, color: null, alpha: 0.5, animation: { type: null } } } })];
+  assert.equal(await l.useLight(act), true);
+  assert.equal(typeof hooks.createActiveEffect, "function", "listening for the re-applied effect");
+  const gone = [];
+  const late = (id, flags, origin) => ({ id, parent: actor, flags, origin, delete: async () => { gone.push(id); } });
+  await hooks.createActiveEffect(late("again", { "ddt-vault": { whileLit: true } }, "Actor.a1.Item.lamp.Activity.kin"));
+  await hooks.createActiveEffect(late("plain", {}, "Actor.a1.Item.lamp.Activity.kin"));
+  await hooks.createActiveEffect(late("elsewhere", { "ddt-vault": { whileLit: true } }, "Actor.a1.Item.lamp.Activity.kin")).then(() => {});
+  assert.deepEqual(gone, ["again", "elsewhere"], "only while-lit effects of the lamp");
 });
