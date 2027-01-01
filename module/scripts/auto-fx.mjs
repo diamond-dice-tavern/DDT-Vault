@@ -420,18 +420,48 @@ export function onDeathSocket(msg, senderId) {
   if (msg.action !== "deathClaim") return false;
   const { id, actors, scene, ttl } = msg.args[0] ?? {};
   if (actors !== null && !(Array.isArray(actors) && actors.every((a) => typeof a === "string"))) return false;
+  const sc = typeof scene === "string" ? scene : null;
+  const list = actors ? actors.slice(0, 100) : null;
+  const gm = !!game.users?.get?.(senderId)?.isGM;
+  if (!gm && !mayClaim(senderId, list, sc)) return false;
   const now = Date.now();
   prune(now);
-  landings.push({ id: typeof id === "string" ? id : null, user: senderId, actors: actors ? new Set(actors.slice(0, 100)) : null, scene: typeof scene === "string" ? scene : null, at: now, until: now + Math.min(Math.max(Number(ttl) || 0, 0), CLAIM_MS), types: [], landAt: null, waiters: [] });
+  // Fade only: a non-GM claim moves the dissolve to that client, so it counts only once matching damage is seen (claimFor).
+  landings.push({ id: typeof id === "string" ? id : null, user: senderId, actors: list ? new Set(list) : null, scene: sc, at: now, until: now + Math.min(Math.max(Number(ttl) || 0, 0), CLAIM_MS), types: [], landAt: null, waiters: [], unverified: !gm });
   return true;
 }
+/** Every token document of an actor, on any scene, whatever its disposition. */
+function tokenDocs(actor) {
+  let docs;
+  try { docs = actor.isToken && actor.token ? [actor.token] : actor.getDependentTokens?.() ?? null; } catch { docs = null; }
+  docs ??= (actor.getActiveTokens?.() ?? []).map((t) => t.document ?? t);
+  return docs.filter(Boolean);
+}
+/**
+ * Could a non-GM sender plausibly affect these actors? A claim names a scene and either actors (each must have a token on that scene,
+ * as a target does) or the whole area (the sender must have a template on that scene). Residual risk, accepted: a player can still claim
+ * a creature that is on the scene, which only delays the GM's fall by the cap (3 s); it cannot claim other scenes or unknown actors.
+ */
+function mayClaim(senderId, actors, scene) {
+  if (!scene) return false;
+  if (actors) {
+    const byUuid = globalThis.fromUuidSync;
+    if (typeof byUuid !== "function") return false;
+    return actors.every((u) => { try { const a = byUuid(u); return !!a && tokenDocs(a).some((d) => d.parent?.id === scene); } catch { return false; } });
+  }
+  const sc = game.scenes?.get?.(scene);
+  return !!sc && [...(sc.templates ?? [])].some((t) => (t.author?.id ?? t.user?.id ?? t.author) === senderId);
+}
 /** The latest claim in force that covers an actor, or null. */
-function claimFor(actor, now) {
-  const scene = globalThis.canvas?.scene?.id ?? null;
+function claimFor(actor, now, fade = false) {
+  let scenes = null; // the scenes the actor's own tokens are on, not the scene this client views
   for (let i = landings.length - 1; i >= 0; i--) {
     const c = landings[i];
     if (c.until <= now) continue;
-    if (c.actors ? c.actors.has(actor.uuid) : c.scene === scene) return c;
+    if (fade && c.unverified) { const seen = lastDamage.get(actor.uuid); if (!seen || seen.at < c.at) continue; }
+    if (c.actors) { if (c.actors.has(actor.uuid)) return c; continue; }
+    scenes ??= new Set(tokenDocs(actor).map((d) => d.parent?.id).filter(Boolean));
+    if (c.scene && scenes.has(c.scene)) return c;
   }
   return null;
 }
@@ -454,10 +484,7 @@ const isVideo = (src) => /\.(webm|mp4|m4v|ogv)(\?.*)?$/i.test(String(src ?? ""))
 const SECRET = () => globalThis.CONST?.TOKEN_DISPOSITIONS?.SECRET ?? -2;
 /** The token documents of an actor whose tokens are foes: hostile, or secret (an undercover villain); never friendly or neutral. Every scene for a linked actor; its own token for an unlinked one. */
 function foeDocs(actor) {
-  let docs;
-  try { docs = actor.isToken && actor.token ? [actor.token] : actor.getDependentTokens?.() ?? null; } catch { docs = null; }
-  docs ??= (actor.getActiveTokens?.() ?? []).map((t) => t.document ?? t);
-  return docs.filter((d) => d && (d.disposition === HOSTILE() || d.disposition === SECRET()));
+  return tokenDocs(actor).filter((d) => d && (d.disposition === HOSTILE() || d.disposition === SECRET()));
 }
 const fileOf = (p) => String(p ?? "").split("?")[0].split("/").pop();
 /** The art a file shows: "token-guard-0c0d426302.webm", "portrait-guard-9a801e6ac8.png" and "guard-token.png" are all "guard". */
@@ -514,25 +541,34 @@ async function setDead(actor, on) {
 }
 /** Tip the foe's tokens over (active GM). The token's own rotation and picture are kept in a flag for the way back. */
 async function fall(actor, docs) {
-  for (const d of docs) {
-    if (d.flags?.[ID]?.fallen) continue;
-    const still = await stillOf(d, actor);
-    const was = { rotation: d.rotation ?? 0, src: still ? d.texture.src : null };
-    const ch = { rotation: (was.rotation + 90) % 360, [`flags.${ID}.fallen`]: was };
-    if (still) ch["texture.src"] = still;
-    await d.update(ch, { animation: { duration: FALL_MS } });
-  }
-  await setDead(actor, true);
+  try {
+    for (const d of docs) {
+      // One token gone (deleted while we waited or looked up its still) must not stop the others or the dead mark.
+      try {
+        if (!d.parent || d.flags?.[ID]?.fallen) continue;
+        const still = await stillOf(d, actor);
+        if (!d.parent) continue;
+        const was = { rotation: d.rotation ?? 0, src: still ? d.texture.src : null };
+        const ch = { rotation: (was.rotation + 90) % 360, [`flags.${ID}.fallen`]: was };
+        if (still) ch["texture.src"] = still;
+        await d.update(ch, { animation: { duration: FALL_MS } });
+      } catch (e) { warn("fall")(e); }
+    }
+  } finally { await setDead(actor, true); }
 }
 /** Healed: stand the fallen tokens back up (active GM). False when none had fallen. */
 async function rise(actor) {
-  const docs = foeDocs(actor).filter((d) => d.flags?.[ID]?.fallen);
+  // Any disposition: a fallen token later charmed (friendly) must stand up too.
+  const docs = tokenDocs(actor).filter((d) => d.flags?.[ID]?.fallen);
   if (!docs.length) return false;
   for (const d of docs) {
-    const was = d.flags[ID].fallen;
-    const ch = { rotation: was.rotation ?? 0, [`flags.${ID}.-=fallen`]: null };
-    if (was.src) ch["texture.src"] = was.src;
-    await d.update(ch, { animation: { duration: FALL_MS } });
+    try {
+      if (!d.parent) continue;
+      const was = d.flags[ID].fallen;
+      const ch = { rotation: was.rotation ?? 0, [`flags.${ID}.-=fallen`]: null };
+      if (was.src) ch["texture.src"] = was.src;
+      await d.update(ch, { animation: { duration: FALL_MS } });
+    } catch (e) { warn("rise")(e); }
   }
   await setDead(actor, false);
   return true;
@@ -550,12 +586,12 @@ export function fallenVideo(token) {
 export async function onActorUpdate(actor, changes, S = globalThis.Sequencer) {
   const hp = changes?.system?.attributes?.hp;
   if (!hp || !("value" in hp) || !actor?.uuid) return false;
-  if (hp.value > 0) { dying.delete(actor.uuid); if (game.user?.isActiveGM) await rise(actor); return false; }
+  if (hp.value > 0) { dying.delete(actor.uuid); if (actor.type === "npc" && game.user?.isActiveGM) await rise(actor); return false; }
   if (hp.value !== 0 || dying.has(actor.uuid) || actor.type !== "npc" || actor.hasPlayerOwner) return false;
   const mode = foeMode();
-  if (mode === "none" || autoMode() === "off") return false;
+  if (mode === "none" || (mode === "fade" && autoMode() === "off")) return false;
   const now = Date.now();
-  const claim = landings.length ? claimFor(actor, now) : null;
+  const claim = landings.length ? claimFor(actor, now, mode === "fade") : null;
   if (mode === "fall") return fallAfter(actor, claim);
   if (claim ? claim.user !== game.user?.id : !game.user?.isActiveGM) return false;
   if (autoMode() === "off" || game.settings.get(ID, "fx") === "off" || !game.settings.get(ID, "autoDeath") || !data) return false;

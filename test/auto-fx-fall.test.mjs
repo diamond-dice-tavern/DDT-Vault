@@ -20,10 +20,12 @@ globalThis.canvas = { scene: { id: "s1", grid: { size: 100, distance: 5 } }, gri
 globalThis.CONFIG = { specialStatusEffects: { DEFEATED: "dead" } };
 const stills = new Set(["tokens/wolf-token.png"]);
 globalThis.foundry.utils.srcExists = async (p) => stills.has(p);
+const registry = new Map();
+globalThis.fromUuidSync = (u) => registry.get(u) ?? null;
 
 /** A token document that applies dotted updates (and "-=key" deletions) and logs them. */
-function tokenDoc(id, src = "tokens/wolf-token.webm", disposition = -1) {
-  const d = { id, disposition, rotation: 0, alpha: 1, texture: { src, tint: "#ffffff" }, flags: {}, updates: [] };
+function tokenDoc(id, src = "tokens/wolf-token.webm", disposition = -1, scene = "s1") {
+  const d = { id, disposition, parent: scene ? { id: scene } : null, rotation: 0, alpha: 1, texture: { src, tint: "#ffffff" }, flags: {}, updates: [] };
   d.update = async (changes, options) => {
     d.updates.push({ changes, options });
     for (const [k, v] of Object.entries(changes)) {
@@ -35,15 +37,17 @@ function tokenDoc(id, src = "tokens/wolf-token.webm", disposition = -1) {
   };
   return d;
 }
-function npc(uuid, docs = [tokenDoc("nt")]) {
+function npc(uuid, docs = [tokenDoc("nt")], type = "npc") {
   const statuses = new Set(), toggles = [];
-  return {
-    uuid, type: "npc", hasPlayerOwner: false, statuses, toggles,
+  const a = {
+    uuid, type, hasPlayerOwner: false, statuses, toggles,
     system: { details: { type: { value: "beast" } }, attributes: { hp: { value: 0 } } },
     getActiveTokens: () => docs.map((document) => ({ id: document.id, center: { x: 300, y: 0 }, document })),
     toggleStatusEffect: async (id, { active, overlay } = {}) => { toggles.push([id, active, overlay]); if (active) statuses.add(id); else statuses.delete(id); },
     docs,
   };
+  registry.set(uuid, a);
+  return a;
 }
 const hp = (value) => ({ system: { attributes: { hp: { value } } } });
 const dissolved = () => calls().some((r) => flat(r, "file").some((k) => k.startsWith("ddt-vault.dissolve.")));
@@ -147,8 +151,8 @@ test("the fall waits until the GM's own cone has landed", async () => {
 
 test("a player's effect: the GM waits for that client's 'landed' message (or the cap), then writes the fall", async () => {
   reset();
-  A.onDeathSocket({ action: "deathClaim", args: [{ id: "p2.1", actors: ["Actor.f7"], scene: "s1", ttl: 5000 }] }, "player2");
   const a = npc("Actor.f7");
+  A.onDeathSocket({ action: "deathClaim", args: [{ id: "p2.1", actors: ["Actor.f7"], scene: "s1", ttl: 5000 }] }, "player2");
   const t0 = Date.now();
   const p = A.onActorUpdate(a, hp(0));
   await new Promise((r) => setTimeout(r, 80));
@@ -160,8 +164,8 @@ test("a player's effect: the GM waits for that client's 'landed' message (or the
   // No landed message: the cap.
   const prev = A.setDeathCap(100);
   try {
-    A.onDeathSocket({ action: "deathClaim", args: [{ id: "p2.2", actors: ["Actor.f8"], scene: "s1", ttl: 5000 }] }, "player2");
     const b = npc("Actor.f8");
+    A.onDeathSocket({ action: "deathClaim", args: [{ id: "p2.2", actors: ["Actor.f8"], scene: "s1", ttl: 5000 }] }, "player2");
     const t1 = Date.now();
     assert.equal(await A.onActorUpdate(b, hp(0)), true);
     assert.ok(Date.now() - t1 >= 90);
@@ -226,4 +230,105 @@ test("a pack token falls onto its portrait still, a catalog token onto the catal
   const c = npc("Actor.k3", [neutral]);
   assert.equal(await A.onActorUpdate(c, hp(0)), false);
   assert.equal(neutral.updates.length, 0);
+});
+
+/* ---- review fixes ---- */
+
+test("two linked tokens, one deleted during the wait or the still lookup: the other still tips and the dead mark is still set", async () => {
+  reset();
+  const gone = tokenDoc("g1"), live = tokenDoc("g2");
+  const a = npc("Actor.r1", [gone, live]);
+  gone.parent = null; // deleted after the fall was planned
+  assert.equal(await A.onActorUpdate(a, hp(0)), true);
+  assert.equal(gone.updates.length, 0);
+  assert.equal(live.updates.length, 1);
+  assert.deepEqual(a.toggles, [["dead", true, true]]);
+  reset();
+  const bad = tokenDoc("g3"), ok = tokenDoc("g4");
+  bad.update = async () => { throw new Error("deleted"); };
+  const b = npc("Actor.r2", [bad, ok]);
+  assert.equal(await A.onActorUpdate(b, hp(0)), true);
+  assert.equal(ok.updates.length, 1);
+  assert.deepEqual(b.toggles, [["dead", true, true]]);
+});
+
+test("the GM views another scene: an area claim matches the token's own scene, so the fall still waits for the landing (and a token elsewhere does not)", async () => {
+  reset();
+  assert.equal(await cone(), true); // claimed on s1
+  const real = globalThis.canvas.scene;
+  globalThis.canvas.scene = { ...real, id: "s2" };
+  try {
+    const here = npc("Actor.r3", [tokenDoc("w1", "tokens/wolf-token.webm", -1, "s1")]);
+    const t0 = Date.now();
+    assert.equal(await A.onActorUpdate(here, hp(0)), true);
+    assert.ok(Date.now() - t0 >= 130, "waited for the cone");
+    const elsewhere = npc("Actor.r4", [tokenDoc("w2", "tokens/wolf-token.webm", -1, "s3")]);
+    const t1 = Date.now();
+    await A.onActorUpdate(elsewhere, hp(0));
+    assert.ok(Date.now() - t1 < 100, "another scene is not held up");
+    globalThis.canvas.scene = real;
+    await cone();
+    globalThis.canvas.scene = undefined; // this client shows no scene at all
+    const blind = npc("Actor.r5", [tokenDoc("w3", "tokens/wolf-token.webm", -1, "s1")]);
+    const t2 = Date.now();
+    await A.onActorUpdate(blind, hp(0));
+    assert.ok(Date.now() - t2 >= 130, "no viewed scene: still waits");
+  } finally { globalThis.canvas.scene = real; }
+});
+
+test("a PC or any non-NPC going above 0 HP never reaches the rise lookup", async () => {
+  reset();
+  let looked = 0;
+  const pc = npc("Actor.pc1", [tokenDoc("pc")], "character");
+  pc.getDependentTokens = () => { looked++; return pc.docs; };
+  assert.equal(await A.onActorUpdate(pc, hp(5)), false);
+  assert.equal(looked, 0);
+});
+
+test("a fallen token later charmed (friendly) still stands up when healed", async () => {
+  reset();
+  const d = tokenDoc("c1");
+  const a = npc("Actor.r6", [d]);
+  await A.onActorUpdate(a, hp(0));
+  d.disposition = 1;
+  await A.onActorUpdate(a, hp(5));
+  assert.equal(d.rotation, 0);
+  assert.equal(d.flags["ddt-vault"].fallen, undefined);
+});
+
+test("Auto effects off: a foe still falls at once (no effect plays)", async () => {
+  reset();
+  set("autoFx", "off");
+  const a = npc("Actor.r7");
+  assert.equal(await A.onActorUpdate(a, hp(0)), true);
+  assert.equal(a.docs[0].updates.length, 1);
+  assert.deepEqual(a.toggles, [["dead", true, true]]);
+});
+
+test("socket claims: a player's claim must be for creatures on that scene or a template of theirs; the GM's is taken as it is", () => {
+  reset();
+  const a = npc("Actor.s1a", [tokenDoc("s1t", "tokens/wolf-token.webm", -1, "s1")]);
+  assert.equal(A.onDeathSocket({ action: "deathClaim", args: [{ id: "x1", actors: ["Actor.s1a"], scene: "s2", ttl: 5000 }] }, "player2"), false, "its tokens are not on the claimed scene");
+  assert.equal(A.onDeathSocket({ action: "deathClaim", args: [{ id: "x2", actors: ["Actor.nobody"], scene: "s1", ttl: 5000 }] }, "player2"), false, "unknown actor");
+  assert.equal(A.onDeathSocket({ action: "deathClaim", args: [{ id: "x3", actors: null, scene: "s1", ttl: 5000 }] }, "player2"), false, "a whole-scene claim with no template of theirs");
+  assert.equal(A.onDeathSocket({ action: "deathClaim", args: [{ id: "x4", actors: ["Actor.s1a"], scene: "s1", ttl: 5000 }] }, "player2"), true);
+  assert.equal(A.onDeathSocket({ action: "deathClaim", args: [{ id: "x5", actors: null, scene: "s9", ttl: 5000 }] }, f.game.user.id), true, "the GM");
+  void a;
+});
+
+test("Fade: a player's claim with no damage seen does not move the dissolve; with matching damage it does", async () => {
+  reset();
+  set("foeFalls", "fade");
+  const a = npc("Actor.s2a");
+  A.onDeathSocket({ action: "deathClaim", args: [{ id: "y1", actors: ["Actor.s2a"], scene: "s1", ttl: 5000 }] }, "player2");
+  assert.equal(await A.onActorUpdate(a, hp(0)), true, "spoofed claim ignored: the GM dissolves it");
+  assert.ok(dissolved());
+  reset();
+  set("foeFalls", "fade");
+  const b = npc("Actor.s2b");
+  A.onDeathSocket({ action: "deathClaim", args: [{ id: "y2", actors: ["Actor.s2b"], scene: "s1", ttl: 5000 }] }, "player2");
+  A.onPreCalculateDamage(b, [{ type: "fire", value: 9 }]);
+  A.onPreApplyDamage(b);
+  assert.equal(await A.onActorUpdate(b, hp(0)), false, "damage matches the claim: that client plays it");
+  assert.equal(dissolved(), false);
 });

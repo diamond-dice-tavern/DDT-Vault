@@ -18,11 +18,16 @@ const sent = [];
 f.game.socket = { emit: (ch, msg) => sent.push([ch, msg]) };
 globalThis.canvas = { scene: { id: "s1", grid: { size: 100, distance: 5 } }, grid: { size: 100 }, tokens: { placeables: [] } };
 
-const token = (id, x, y) => ({ id, center: { x, y }, x, y, actor: { uuid: `Actor.${id}`, system: { attributes: { ac: { value: 10 } } } }, document: { id, disposition: -1 } });
+const token = (id, x, y) => ({ id, center: { x, y }, x, y, actor: { uuid: `Actor.${id}`, system: { attributes: { ac: { value: 10 } } } }, document: { id, disposition: -1, parent: { id: "s1" } } });
 const src = token("src", 0, 0);
 const spell = (id) => ({ type: "spell", name: id, uuid: `Item.${id}`, flags: {}, identifier: id, system: { identifier: id, school: "evo" } });
 const act = (item, o = {}) => ({ id: "a1", type: "save", item, actor: { getActiveTokens: () => [src] }, damage: { parts: [{ types: new Set(["fire"]) }] }, duration: {}, target: {}, ...o });
-const npc = (uuid, tok = token("nt", 300, 0)) => ({ uuid, type: "npc", hasPlayerOwner: false, system: { details: { type: { value: "beast" } }, attributes: { hp: { value: 0 } } }, statuses: new Set(), getActiveTokens: () => [tok] });
+const registry = new Map();
+globalThis.fromUuidSync = (u) => registry.get(u) ?? null;
+const npc = (uuid, tok = token("nt", 300, 0)) => { const a = npcOf(uuid, tok); registry.set(uuid, a); return a; };
+const npcOf = (uuid, tok) => ({ uuid, type: "npc", hasPlayerOwner: false, system: { details: { type: { value: "beast" } }, attributes: { hp: { value: 0 } } }, statuses: new Set(), getActiveTokens: () => [tok] });
+/** The GM's client saw this damage applied (a player's fade claim only counts then). */
+const hurt = (a) => { A.onPreCalculateDamage(a, [{ type: "fire", value: 9 }]); A.onPreApplyDamage(a); };
 const hp0 = { system: { attributes: { hp: { value: 0 } } } };
 const dissolved = () => calls().some((r) => flat(r, "file").some((k) => k.startsWith("ddt-vault.dissolve.")));
 const reset = () => { A.resetLandings(); calls().length = 0; sent.length = 0; f.game.user.targets = new Set(); set("autoFx", "fill"); set("fx", "on"); set("autoDeath", true); };
@@ -97,12 +102,16 @@ test("the wait is capped: a very long effect still lets the creature fade within
 
 test("another client's effect: the GM leaves the dissolve to the client that played it; an expired claim falls back to the GM at once", async () => {
   reset();
+  const rm1 = npc("Actor.rm1");
   A.onDeathSocket({ action: "deathClaim", args: [{ actors: ["Actor.rm1"], scene: "s1", ttl: 5000 }] }, "player2");
-  assert.equal(await A.onActorUpdate(npc("Actor.rm1"), hp0), false, "the player's client plays it");
+  hurt(rm1);
+  assert.equal(await A.onActorUpdate(rm1, hp0), false, "the player's client plays it (the GM saw its damage)");
   assert.equal(dissolved(), false);
+  const rm2 = npc("Actor.rm2");
   A.onDeathSocket({ action: "deathClaim", args: [{ actors: ["Actor.rm2"], scene: "s1", ttl: 5000 }] }, "player2");
+  hurt(rm2);
   const real = Date.now; Date.now = () => real() + 60000;
-  try { assert.equal(await A.onActorUpdate(npc("Actor.rm2"), hp0), true, "stale claim: the GM fades it"); } finally { Date.now = real; }
+  try { assert.equal(await A.onActorUpdate(rm2, hp0), true, "stale claim: the GM fades it"); } finally { Date.now = real; }
   assert.equal(A.onDeathSocket({ action: "deathClaim", args: [{ actors: "x", ttl: 1e9 }] }, "player2"), false, "a malformed claim is ignored");
   assert.equal(A.onDeathSocket({ action: "claim", args: [] }, "player2"), false, "other actions are not ours");
 });
