@@ -14,7 +14,7 @@
  * Setting "autoFx" (world): off | fill (skip what Automated Animations would animate) | ours (ours first, AA is stopped for it).
  * Everything above the "Foundry side" line is pure and tested without Foundry.
  */
-import { ID } from "./catalog.mjs";
+import { ID, loadCatalog } from "./catalog.mjs";
 import { NAMESPACE, playFlag, preloadSteps, alignSound, run, soundKey, landingMs } from "./fx.mjs";
 
 const asList = (v) => (Array.isArray(v) ? v : v ? [v] : []);
@@ -451,23 +451,61 @@ function untilLanded(c) {
 
 const FALL_MS = 400;
 const isVideo = (src) => /\.(webm|mp4|m4v|ogv)(\?.*)?$/i.test(String(src ?? ""));
-/** The token documents of an actor whose tokens are hostile (every scene for a linked actor; its own token for an unlinked one). */
+const SECRET = () => globalThis.CONST?.TOKEN_DISPOSITIONS?.SECRET ?? -2;
+/** The token documents of an actor whose tokens are foes: hostile, or secret (an undercover villain); never friendly or neutral. Every scene for a linked actor; its own token for an unlinked one. */
 function foeDocs(actor) {
   let docs;
   try { docs = actor.isToken && actor.token ? [actor.token] : actor.getDependentTokens?.() ?? null; } catch { docs = null; }
   docs ??= (actor.getActiveTokens?.() ?? []).map((t) => t.document ?? t);
-  return docs.filter((d) => d && d.disposition === HOSTILE());
+  return docs.filter((d) => d && (d.disposition === HOSTILE() || d.disposition === SECRET()));
 }
-/** The still picture beside a token video (same name, .png or .webp), or null (then each client freezes the video, fallenVideo). */
-async function stillOf(doc) {
+const fileOf = (p) => String(p ?? "").split("?")[0].split("/").pop();
+/** The art a file shows: "token-guard-0c0d426302.webm", "portrait-guard-9a801e6ac8.png" and "guard-token.png" are all "guard". */
+const artSlug = (p) => fileOf(p).replace(/\.\w+$/, "").replace(/-[0-9a-f]{10}$/, "").replace(/^(token|portrait)-/, "").replace(/-token$/, "");
+/**
+ * The actor's picture when it is a still of the token's own art, else null. Vault packs name files token-<slug>-<hash>.webm and
+ * portrait-<slug>-<hash>.png, where the PNG is the token's still (a creature's, or a named character's ring portrait); a painted
+ * portrait is a WEBP there, so only a PNG counts. Pure.
+ */
+export function stillFromActor(src, img) {
+  if (!isVideo(src) || !/\.png(\?.*)?$/i.test(String(img ?? ""))) return null;
+  const a = artSlug(src);
+  return a && a === artSlug(img) ? img : null;
+}
+/** The free catalog's PNG for a token that shows one of its videos (downloaded into the token folder or linked from the art host): the same place, the PNG's name. Pure. */
+export function stillFromCatalog(src, creatures) {
+  const f = fileOf(src);
+  if (!isVideo(src) || !Array.isArray(creatures)) return null;
+  const c = creatures.find((x) => fileOf(x?.files?.webm) === f && x?.files?.png);
+  if (!c) return null;
+  const at = String(src).lastIndexOf(f);
+  return `${String(src).slice(0, at)}${fileOf(c.files.png)}`;
+}
+let catalogSource = null;
+/** Tests: where the catalog's creatures come from (null: the Vault's own loadCatalog). */
+export const setCatalogSource = (fn) => { catalogSource = fn; };
+/** A catalog file name: "<slug>-<hash>.webm" (no token-/portrait- prefix). */
+const CATALOG_FILE = /^(?!token-|portrait-)[a-z0-9-]+-[0-9a-f]{10}\.webm$/i;
+/**
+ * The still picture for a token video, or null (then each client freezes the video, fallenVideo). In order: the same name as a PNG
+ * or WEBP beside it (our own tokens), the free catalog's PNG, the actor's picture when it is a still of the same art (Vault packs).
+ * Works on anything already imported: nothing is re-imported or rewritten.
+ */
+async function stillOf(doc, actor) {
   const src = doc.texture?.src;
+  if (!isVideo(src)) return null;
   const exists = globalThis.foundry?.utils?.srcExists;
-  if (!isVideo(src) || !exists) return null;
-  for (const ext of [".png", ".webp"]) {
+  if (exists) for (const ext of [".png", ".webp"]) {
     const p = src.replace(/\.\w+(\?.*)?$/, ext);
     try { if (await exists(p)) return p; } catch { /* try the next */ }
   }
-  return null;
+  if (CATALOG_FILE.test(fileOf(src))) {
+    let creatures = null;
+    try { creatures = await (catalogSource ?? loadCatalog)(); } catch { /* no catalog: next */ }
+    const c = stillFromCatalog(src, creatures);
+    if (c) return c;
+  }
+  return stillFromActor(src, actor?.img ?? doc.actor?.img);
 }
 const deadId = () => globalThis.CONFIG?.specialStatusEffects?.DEFEATED ?? "dead";
 async function setDead(actor, on) {
@@ -478,7 +516,7 @@ async function setDead(actor, on) {
 async function fall(actor, docs) {
   for (const d of docs) {
     if (d.flags?.[ID]?.fallen) continue;
-    const still = await stillOf(d);
+    const still = await stillOf(d, actor);
     const was = { rotation: d.rotation ?? 0, src: still ? d.texture.src : null };
     const ch = { rotation: (was.rotation + 90) % 360, [`flags.${ID}.fallen`]: was };
     if (still) ch["texture.src"] = still;

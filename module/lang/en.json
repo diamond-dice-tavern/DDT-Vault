@@ -189,7 +189,7 @@
       },
       "FoeFalls": {
         "Name": "When a foe falls",
-        "Hint": "What happens to a hostile monster or NPC at 0 hit points while Auto effects is on, once the effect that did the damage has reached it (at most 3 seconds). Fall: the token tips over, stops moving and is marked dead, in full colour and fully visible for looting (healing stands it back up). Fade: it dissolves away. Nothing: no change.",
+        "Hint": "What happens to a hostile (or secret) monster or NPC at 0 hit points while Auto effects is on, once the effect that did the damage has reached it (at most 3 seconds). Fall: the token tips over, stops moving and is marked dead, in full colour and fully visible for looting (healing stands it back up). Fade: it dissolves away. Nothing: no change.",
         "Fall": "Fall",
         "Fade": "Fade",
         "None": "Nothing"

@@ -185,3 +185,45 @@ test("only the active GM writes the fall; the caster's client claims and then sa
     assert.equal(landed[1].args[0].id, sent[0][1].args[0].id);
   } finally { f.game.user = real; }
 });
+
+/* ---- every imported adventure and pack ---- */
+
+test("stillFromActor: a pack token's portrait PNG of the same slug is its still; a painted WEBP portrait or another slug is not", () => {
+  const dir = "ddt-vault/packs/brindlemoor";
+  assert.equal(A.stillFromActor(`${dir}/token-guard-0c0d426302.webm`, `${dir}/portrait-guard-9a801e6ac8.png`), `${dir}/portrait-guard-9a801e6ac8.png`);
+  assert.equal(A.stillFromActor(`${dir}/token-agna-rook-8060d2904b.webm`, `${dir}/portrait-agna-rook-32226be1cb.png`), `${dir}/portrait-agna-rook-32226be1cb.png`, "a framed named character's ring portrait");
+  assert.equal(A.stillFromActor(`${dir}/token-banshee-1234567890.webm`, `${dir}/portrait-banshee-4c43cc1f01.webp`), null, "a painting, not the token art");
+  assert.equal(A.stillFromActor(`${dir}/token-guard-0c0d426302.webm`, `${dir}/portrait-thug-a30f18ec3b.png`), null);
+  assert.equal(A.stillFromActor("homebrew/ghoul-token.webm", "homebrew/ghoul-token.png"), "homebrew/ghoul-token.png");
+  assert.equal(A.stillFromActor("x/token-guard-0c0d426302.webm", "icons/svg/mystery-man.svg"), null);
+  assert.equal(A.stillFromActor("x/guard.png", "x/guard.png"), null, "not a video");
+});
+
+test("stillFromCatalog: a free-catalog token video (downloaded or remote) has the catalog's PNG beside it", () => {
+  const cat = [{ slug: "aboleth", files: { webm: "art/aboleth-59a5d3470f.webm", png: "art/aboleth-f4ee05152f.png" } }];
+  assert.equal(A.stillFromCatalog("ddt-vault/tokens/aboleth-59a5d3470f.webm", cat), "ddt-vault/tokens/aboleth-f4ee05152f.png");
+  assert.equal(A.stillFromCatalog("https://art.example/art/aboleth-59a5d3470f.webm", cat), "https://art.example/art/aboleth-f4ee05152f.png");
+  assert.equal(A.stillFromCatalog("ddt-vault/tokens/aboleth-0000000000.webm", cat), null, "an older paint");
+  assert.equal(A.stillFromCatalog("ddt-vault/tokens/aboleth-59a5d3470f.webm", null), null);
+});
+
+test("a pack token falls onto its portrait still, a catalog token onto the catalog still; secret foes fall too, neutral ones never", async () => {
+  reset();
+  const dir = "ddt-vault/packs/slw";
+  const packTok = tokenDoc("p1", `${dir}/token-anchorite-1111111111.webm`, -2);
+  const a = npc("Actor.k1", [packTok]);
+  a.img = `${dir}/portrait-anchorite-2222222222.png`;
+  assert.equal(await A.onActorUpdate(a, hp(0)), true, "an undercover villain (secret disposition) is a foe");
+  assert.equal(packTok.updates[0].changes["texture.src"], `${dir}/portrait-anchorite-2222222222.png`);
+  A.setCatalogSource(async () => [{ slug: "aboleth", files: { webm: "art/aboleth-59a5d3470f.webm", png: "art/aboleth-f4ee05152f.png" } }]);
+  try {
+    const catTok = tokenDoc("c1", "ddt-vault/tokens/aboleth-59a5d3470f.webm");
+    const b = npc("Actor.k2", [catTok]);
+    await A.onActorUpdate(b, hp(0));
+    assert.equal(catTok.updates[0].changes["texture.src"], "ddt-vault/tokens/aboleth-f4ee05152f.png");
+  } finally { A.setCatalogSource(null); }
+  const neutral = tokenDoc("n1", "x/token-guard-0c0d426302.webm", 0);
+  const c = npc("Actor.k3", [neutral]);
+  assert.equal(await A.onActorUpdate(c, hp(0)), false);
+  assert.equal(neutral.updates.length, 0);
+});
