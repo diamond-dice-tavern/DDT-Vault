@@ -34,7 +34,7 @@ const entryName = (e) => (typeof e === "string" ? e : e?.name);
 const entryOk = (e) => nonEmpty(e) || (isObj(e) && nonEmpty(e.name) && (e.qty == null || (Number.isInteger(e.qty) && e.qty > 0)));
 const fold = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
-/** A character's recipe: names, a level, and ability scores that are the standard array plus a +2/+1 (or +1/+1/+1) background bonus. */
+/** A character's recipe: names, a level, and ability scores that are the standard array plus a +2/+1 (or +1/+1/+1) background bonus (pc.asi; pc.abilities are the scores after it) and, from level 4, an optional pc.improve ({ str: 2 } or { str: 1, dex: 1 }) added on import. */
 export function validPc(pc) {
   if (!isObj(pc) || ![pc.species, pc.class, pc.background].every(nonEmpty)) return false;
   if (!Number.isInteger(pc.level) || pc.level < 1 || pc.level > 20) return false;
@@ -47,6 +47,12 @@ export function validPc(pc) {
   if (!["12", "111"].includes(shape)) return false;
   const base = ABILITIES.map((k) => a[k] - (asi[k] ?? 0)).sort((x, y) => y - x);
   if (base.join() !== STANDARD_ARRAY.join()) return false;
+  // "improve": the Ability Score Improvement of level 4 and up, added on import to the scores above: +2 to one score or +1 to two, none past 20.
+  if (pc.improve != null) {
+    const imp = pc.improve, e = isObj(imp) ? Object.entries(imp) : [];
+    if (!isObj(imp) || pc.level < 4 || !e.length || !e.every(([k, v]) => ABILITIES.includes(k) && (v === 1 || v === 2))) return false;
+    if (e.reduce((n, [, v]) => n + v, 0) !== 2 || e.some(([k, v]) => a[k] + v > 20)) return false;
+  }
   if (pc.saves != null && !(Array.isArray(pc.saves) && pc.saves.every((k) => ABILITIES.includes(k)))) return false;
   for (const k of ["armor", "weapons"]) if (pc[k] != null && !(Array.isArray(pc[k]) && pc[k].every(nonEmpty))) return false;
   if (pc.skills != null && !(isObj(pc.skills) && Object.entries(pc.skills).every(([k, v]) => /^[a-z]{3}$/.test(k) && (v === 1 || v === 2)))) return false;
@@ -138,7 +144,7 @@ export async function buildPc(recipe, ctx) {
   const t = o.token ?? {}, path = (v) => (typeof v === "string" && v.startsWith("@file:") ? ctx.path(v.slice(6)) ?? "" : v);
   const saves = pc.saves ?? [];
   return { name: o.name, type: "character", img: o.img ? path(o.img) : "icons/svg/mystery-man.svg",
-    system: { abilities: Object.fromEntries(ABILITIES.map((k) => [k, { value: pc.abilities[k], proficient: saves.includes(k) ? 1 : 0 }])),
+    system: { abilities: Object.fromEntries(ABILITIES.map((k) => [k, { value: pc.abilities[k] + (pc.improve?.[k] ?? 0), proficient: saves.includes(k) ? 1 : 0 }])),
       attributes: { ac: { calc: "default" }, spellcasting: pc.casting ?? "" },
       skills: Object.fromEntries(Object.entries(pc.skills ?? {}).map(([k, v]) => [k, { value: v }])),
       traits: { armorProf: { value: pc.armor ?? [] }, weaponProf: { value: pc.weapons ?? [] } },

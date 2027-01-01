@@ -358,3 +358,68 @@ test("an unlinked token's copy of an effect from the world actor is the same ove
   delete globalThis.fromUuidSync; globalThis.canvas.tokens.placeables = [];
   A.setAutoData(DATA);
 });
+
+/* ---- Midi live findings: concentration buffs by their origin, Mirror Image's Duplicate effects ---- */
+
+const conc = { uuid: "Actor.c.ActiveEffect.conc", statuses: new Set(["concentrating"]), flags: { dnd5e: { item: { uuid: "Actor.c.Item.bless" } } }, origin: "Actor.c.Item.bless" };
+const world = { "Actor.c.ActiveEffect.conc": conc, "Actor.c.Item.bless": { identifier: "bless" }, "Actor.c.Item.bane": { identifier: "bane" }, "Actor.c.Item.haste": { identifier: "haste" },
+  "Actor.c.Item.hero": { identifier: "heroism" }, "Actor.c.Item.ff": { identifier: "faerie-fire" }, "Actor.c.Item.mi.Activity.act1": { item: { identifier: "mirror-image" } } };
+const withWorld = (fn) => { globalThis.fromUuidSync = (u) => world[u] ?? null; try { return fn(); } finally { delete globalThis.fromUuidSync; } };
+const buff = (name, origin, over = {}) => ({ uuid: `Actor.t.ActiveEffect.${name.replace(/\W/g, "")}`, id: name, name, statuses: new Set(), origin, disabled: false, flags: {}, parent: { getActiveTokens: () => [readyToken("t")] }, ...over });
+
+test("Bless and the other concentration buffs match through the caster's concentration effect, and by their own name when the origin cannot be read", () => {
+  withWorld(() => {
+    assert.deepEqual(A.markFor(buff("Blessed", conc.uuid), DATA), DATA.buffs.bless, "origin is the concentration effect: its item is Bless");
+    assert.deepEqual(A.markFor(buff("Blessed", "Actor.gone.ActiveEffect.x"), DATA), DATA.buffs.bless, "the name is enough");
+    assert.deepEqual(A.markFor(buff("Blessed", null), DATA), DATA.buffs.bless);
+    assert.deepEqual(A.markFor(buff("Bane", "Actor.c.Item.bane"), DATA), DATA.buffs.bane, "bane has a mark now");
+    assert.deepEqual(A.markFor(buff("Hasted", null), DATA), DATA.buffs.haste);
+    assert.deepEqual(A.markFor(buff("Bravery", null), DATA), DATA.buffs.heroism);
+    assert.deepEqual(A.markFor(buff("Outlined", null), DATA), DATA.buffs["faerie-fire"]);
+    // through the effect's own dnd5e flags (the item or the activity), too
+    assert.deepEqual(A.markFor(buff("Whatever", null, { flags: { dnd5e: { item: { uuid: "Actor.c.Item.hero" } } } }), DATA), DATA.buffs.heroism);
+    assert.deepEqual(A.markFor(buff("Whatever", null, { flags: { dnd5e: { activity: { uuid: "Actor.c.Item.mi.Activity.act1" } } } }), DATA), DATA.buffs["mirror-image"]);
+    assert.equal(A.markFor(buff("Potion of Luck", "Actor.c.Item.nothing"), DATA), null);
+  });
+});
+
+test("originIdentifier: an Activity has an identifier of its own; the effect spell is the activity item (live finding, dnd5e 6.1.2)", () => {
+  const real = { ...world, "Actor.c.Item.mi.Activity.act1": { identifier: "use", item: { identifier: "mirror-image" } } };
+  globalThis.fromUuidSync = (u) => real[u] ?? null;
+  try {
+    assert.equal(A.originIdentifier(buff("Duplicate A", "Actor.c.Item.mi.Activity.act1")), "mirror-image");
+    assert.deepEqual(A.mirrorPlan(buff("Duplicate A", "Actor.c.Item.mi.Activity.act1"), DATA)?.phases?.length, 1);
+    assert.equal(A.originIdentifier(buff("Blessed", "Actor.c.Item.bless")), "bless", "an item still answers with its own identifier");
+  } finally { delete globalThis.fromUuidSync; }
+});
+
+test("Mirror Image under dnd5e 6: each Duplicate effect is one orbiting copy; a deleted one takes its copy, the last takes the last", async () => {
+  reset();
+  const dups = ["A", "B", "C"].map((l) => buff(`Duplicate ${l}`, "Actor.c.Item.mi.Activity.act1", { parent: { getActiveTokens: () => [readyToken("t")] } }));
+  await withWorld(async () => {
+    for (const d of dups) assert.equal(await A.onCreateEffect(d), true);
+    const copies = calls().filter((r) => names(r).includes("copySprite"));
+    assert.equal(copies.length, 3, "one copy per Duplicate");
+    assert.deepEqual(copies.map((r) => r.find((c) => c[0] === "loopProperty")[3].from), [0, 120, 240], "spread round the token by letter");
+    assert.deepEqual(copies.map((r) => flat(r, "name")[0]), dups.map((d) => `ddt-auto-e:${d.uuid}`), "each named for its own effect");
+    assert.ok(!calls().some((r) => flat(r, "file").includes("ddt-vault.mirror.silver")), "no stacked shimmer");
+    const em = f.sequencer.Sequencer.EffectManager;
+    em.persisted = dups.map((d) => ({ data: { name: `ddt-auto-e:${d.uuid}` } })); em.ended = [];
+    await A.onDeleteEffect(dups[1]);
+    assert.deepEqual(em.ended.map((x) => x.name), [`ddt-auto-e:${dups[1].uuid}`], "only that copy");
+    A.resetEnding();
+    await A.onDeleteEffect(dups[0]); await A.onDeleteEffect(dups[2]);
+    assert.equal(em.ended.length, 3, "every copy is gone with the last Duplicate");
+  });
+});
+
+test("preloading does not make the GM wait for every client: the broadcast is sent, only this client's load is awaited", async () => {
+  const fx = await import("../module/scripts/fx.mjs");
+  const P = f.sequencer.Sequencer.Preloader; P.calls.length = 0; fx.resetPreloaded();
+  const real = P.preloadForClients; P.preloadForClients = (s) => { P.calls.push(["preloadForClients", s]); return new Promise(() => {}); };
+  const t0 = Date.now();
+  await fx.preloadSteps([{ db: "wall.stone" }], f.sequencer.Sequencer);
+  assert.ok(Date.now() - t0 < 500, "a client that never answers does not delay the first play");
+  assert.deepEqual(P.calls.map((c) => c[0]).sort(), ["preload", "preloadForClients"]);
+  P.preloadForClients = real;
+});

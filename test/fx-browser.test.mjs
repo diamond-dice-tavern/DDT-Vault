@@ -346,3 +346,19 @@ test("carryTyping: nothing to do when the box already says the same, or there is
   assert.doesNotThrow(() => B.carryTyping(null, fresh));
   assert.equal(fresh.value, "x");
 });
+
+test("the item chosen from Effects coverage is used once: Cancel and Close forget it", async () => {
+  const btn = (act) => ({ dataset: { fxbAct: act }, closest: () => null });
+  const x = { list: [{ id: "bolt-ember", kind: "projectile", family: "bolt", colour: "ember", title: "Ember bolt" }], have: new Map() };
+  const s = B.newFxb();
+  s.attachFor = "Item.x"; s.play = { id: "bolt-ember" };
+  await B.fxbClick(s, btn("attach"), x);
+  assert.equal(s.attach.uuid, "Item.x");
+  await B.fxbClick(s, btn("attach-cancel"), x);
+  assert.equal(s.attachFor, null);
+  await B.fxbClick(s, btn("attach"), x);
+  assert.equal(s.attach.uuid, "");
+  s.attachFor = "Item.y";
+  await B.fxbClick(s, btn("stop"), x);
+  assert.equal(s.attachFor, null);
+});

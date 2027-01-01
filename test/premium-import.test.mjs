@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { fakeHooks } from "./helpers/foundry-fake.mjs";
 
 const read = (p) => JSON.parse(fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8"));
 const lang = read("module/lang/en.json");
@@ -1299,6 +1300,17 @@ test("dropItems: a built actor loses the named items; the SRD actor and a GM's o
   assert.equal(world.actors.find((x) => x.name === "Hedge Mage").items.length, 1, "the GM's own actor keeps its items");
 });
 
+test("dropItems: drops the SRD actor's item, never our own item of the same name (the Gloamwing keeps her own Spellcasting)", async () => {
+  reset();
+  const b = actorBundle();
+  b.items.push({ key: "own-bolt", data: { name: "Fire Bolt", type: "spell", system: { description: { value: "<p>ours</p>" } } } });
+  b.actors.find((x) => x.key === "mage-npc").overrides.itemRefs = ["own-bolt"];
+  await pi.importPack(pack, { fetcher: fetcherFor(b) });
+  const a = world.actors.find((x) => x.name === "Hedge Mage");
+  assert.deepEqual(a.items.map((i) => i.name), ["Fire Bolt"], "our own Fire Bolt stays");
+  assert.match(a.items[0].system.description.value, /ours/, "and it is ours, not the SRD copy");
+});
+
 test("dropItems: validBundle wants a list of names, on the actor or its overrides", () => {
   const bad = (v) => { const b = actorBundle(); b.actors[3].dropItems = v; return pi.validBundle(b, pack); };
   assert.ok(bad(["Fire Bolt"]));
@@ -1944,4 +1956,160 @@ test("fx refresh: an actor with two same-named items refreshes them one to one, 
   assert.deepEqual(staffs().map((i) => i.flags["ddt-vault"].fx), [FXA, FXB]);
   await pi.importPack(gPack, { fetcher: fetcherFor(two(FXC, FXD)) });
   assert.deepEqual(staffs().map((i) => i.flags["ddt-vault"].fx), [FXC, FXD]);
+});
+
+// A light or token placeable is built as soon as its document is made in the viewed scene, and its light source reads the canvas
+// environment (darkness level, ambient colours). Until the canvas has finished its first draw of that scene the environment is
+// empty, so each light made then threw "reading 'between'" (v0.16.0) or, with the stand-in darkness level, "reading 'applyRGB'"
+// (uncaught, one per light). The import now waits for the canvas to finish drawing a viewed scene before it rebuilds its geometry.
+const canvasStub = (ready) => {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "canvas"), savedHooks = Object.getOwnPropertyDescriptor(globalThis, "Hooks");
+  const hooks = fakeHooks();
+  globalThis.Hooks = hooks; globalThis.canvas = { ready };
+  const restore = () => {
+    if (saved) Object.defineProperty(globalThis, "canvas", saved); else delete globalThis.canvas;
+    if (savedHooks) Object.defineProperty(globalThis, "Hooks", savedHooks); else delete globalThis.Hooks;
+  };
+  return { hooks, restore };
+};
+const ticks = (n = 20) => new Promise((r) => { const go = (i) => (i ? setImmediate(() => go(i - 1)) : r()); go(n); });
+
+test("whenSceneDrawn: a viewed scene the canvas is still drawing waits for canvasReady; any other scene, or a drawn canvas, goes straight on", async () => {
+  const { hooks, restore } = canvasStub(false);
+  try {
+    const { whenSceneDrawn } = await import("../module/scripts/premium-import.mjs");
+    let ran = 0;
+    const p = whenSceneDrawn({ isView: true }, () => ++ran);
+    await ticks();
+    assert.equal(ran, 0, "not while the canvas is drawing the viewed scene");
+    canvas.ready = true; hooks.callAll("canvasReady", canvas);
+    assert.equal(await p, 1);
+    assert.equal(hooks.handlers("canvasReady").length, 0, "the hook is gone");
+    canvas.ready = false;
+    assert.equal(await whenSceneDrawn({ isView: false }, () => "other"), "other", "a scene nobody views has no placeables");
+    canvas.ready = true;
+    assert.equal(await whenSceneDrawn({ isView: true }, () => "drawn"), "drawn", "a canvas that is drawn");
+    delete globalThis.canvas;
+    assert.equal(await whenSceneDrawn({ isView: true }, () => "none"), "none", "no canvas at all");
+  } finally { restore(); }
+});
+
+test("whenSceneDrawn: a canvas that never finishes its draw does not hold the import for ever", async () => {
+  const { hooks, restore } = canvasStub(false);
+  try {
+    const { whenSceneDrawn } = await import("../module/scripts/premium-import.mjs");
+    assert.equal(await whenSceneDrawn({ isView: true }, () => "late", { wait: 20 }), "late");
+    assert.equal(hooks.handlers("canvasReady").length, 0, "the waiting hook is taken off");
+  } finally { restore(); }
+});
+
+test("importPack: the viewed scene's walls, lights and tokens are rebuilt only after the canvas has drawn it", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  const sc = world.scenes[0], made = [];
+  const create = sc.createEmbeddedDocuments.bind(sc);
+  sc.createEmbeddedDocuments = (type, arr) => { made.push(type); return create(type, arr); };
+  sc.isView = true;
+  const { hooks, restore } = canvasStub(false);
+  try {
+    let done = false;
+    const p = pi.importPack(pack, { fetcher: fetcherFor(bundle()), reset: true }).then(() => { done = true; });
+    await ticks(400);
+    assert.equal(done, false, "held while the canvas draws the scene");
+    assert.deepEqual(made.filter((t) => ["AmbientLight", "Token", "Wall", "Tile"].includes(t)), [], "no placeable made mid-draw");
+    canvas.ready = true; hooks.callAll("canvasReady", canvas);
+    await p;
+    assert.ok(made.includes("AmbientLight")); assert.equal(sc.lights.length, 1); assert.equal(sc.walls.length, 1);
+  } finally { restore(); delete sc.isView; }
+});
+
+/* ---- shared documents: an item or journal the bundle says belongs to another pack (owner) ---- */
+
+const pack2 = { slug: "demo2", name: "Demo Two", tier: 1, rev: "r1", owners: ["demo"], files: { bundle: "t1/packs/demo2/bundle-0123456789.json", thumb: "premium/pack-demo2-0123456789.webp" } };
+const bundle2 = (over = {}) => ({ schema: 1, slug: "demo2", name: "Demo Two", tier: 1, files: {}, folders: [], actors: [], scenes: [],
+  items: [{ key: "staff", owner: "demo", data: { name: "Staff", type: "feat", system: { description: { value: "<p>x</p>" } } } }],
+  journal: [{ key: "note", owner: "demo", name: "GM note", pages: [{ name: "Who he was", html: "<p>A clerk.</p>" }] }], ...over });
+
+test("owner: a bundle may name a pack its catalog entry declares as an owner; a bad slug, an undeclared pack, or no declaration is refused; its own slug is ignored", () => {
+  assert.equal(pi.validBundle(bundle2(), pack2), true);
+  assert.equal(pi.validBundle(bundle2(), { ...pack2, owners: undefined }), false, "the catalog does not declare it");
+  assert.equal(pi.validBundle(bundle2(), { ...pack2, owners: ["other"] }), false);
+  assert.equal(pi.validBundle(bundle2({ items: [{ key: "staff", owner: "demo2", data: { name: "S" } }], journal: [] }), { ...pack2, owners: undefined }), true, "owner = itself is nothing special");
+  assert.equal(pi.validBundle(bundle2({ items: [{ key: "staff", owner: "Not A Slug!", data: { name: "S" } }] }), pack2), false);
+  assert.equal(pi.validBundle(bundle2({ journal: [{ key: "note", owner: 5, name: "n", pages: [] }] }), pack2), false);
+  assert.deepEqual(pi.unknownFields(bundle2()), []);
+  assert.equal(pi.validBundle(bundle(), pack), true, "a bundle with no owner is as before");
+});
+
+test("owner: two packs that share an item and a journal make one copy of each, in either order", async () => {
+  for (const order of [[[pack, bundle()], [pack2, bundle2()]], [[pack2, bundle2()], [pack, bundle()]]]) {
+    reset();
+    for (const [p, b] of order) await pi.importPack(p, { fetcher: fetcherFor(b) });
+    assert.equal(world.items.filter((i) => i.name === "Staff").length, 1, `one Staff (${order[0][0].slug} first)`);
+    assert.equal(world.journal.filter((j) => j.name === "GM note").length, 1, "one journal");
+    const staff = world.items.find((i) => i.name === "Staff");
+    assert.equal(staff.flags["ddt-vault"].pack, "demo", "stamped with the owning pack");
+    assert.equal(staff.flags["ddt-vault"].source, "item:staff");
+    // importing them all again changes nothing
+    for (const [p, b] of order) await pi.importPack(p, { fetcher: fetcherFor(b) });
+    assert.equal(world.items.filter((i) => i.name === "Staff").length, 1);
+    assert.equal(world.journal.filter((j) => j.name === "GM note").length, 1);
+    // an Update from either pack still finds and refreshes the same copy
+    const b = bundle(); b.items[1].data.img = "icons/x.svg";
+    await pi.importPack(pack, { fetcher: fetcherFor(b), reset: true });
+    assert.equal(world.items.filter((i) => i.name === "Staff").length, 1);
+  }
+});
+
+test("owner: a pack that merely borrows the shared item never moves it; the owning pack's own import puts it in its folder", async () => {
+  reset();
+  const staff = () => world.items.find((i) => i.name === "Staff");
+  await pi.importPack(pack2, { fetcher: fetcherFor(bundle2()) });
+  const first = staff().folder;
+  assert.ok(first, "made in Demo Two's Items folder");
+  await pi.importPack(pack2, { fetcher: fetcherFor(bundle2()), reset: true });
+  assert.equal(staff().folder, first, "the same pack again");
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  const home = staff().folder;
+  await pi.importPack(pack2, { fetcher: fetcherFor(bundle2()), reset: true });
+  assert.equal(staff().folder, home, "a borrowing pack's reset leaves it where the owner put it");
+  assert.equal(world.items.filter((i) => i.name === "Staff").length, 1);
+});
+
+test("owner: an item with no owner is still the importing pack's own, so two packs that happen to use one key keep separate copies", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(bundle()) });
+  await pi.importPack(pack2, { fetcher: fetcherFor(bundle2({ items: [{ key: "staff", data: { name: "Staff", type: "feat" } }], journal: [] })) });
+  assert.equal(world.items.filter((i) => i.name === "Staff").length, 2);
+});
+
+const bundleArt = (owner) => ({ ...bundle(), items: [{ key: "book", data: { name: "Book", type: "feat", img: "@file:map-a", system: { activities: { a: { spell: { uuid: "@item:staff" } } } } } }, { key: "staff", data: { name: "Staff", type: "feat" } }], ...(owner ? {} : {}) });
+const borrower = () => ({ ...bundle2(), files: { "map-b": "t1/packs/demo2/map-b-0123456789.webp" }, journal: [],
+  items: [{ key: "book", owner: "demo", data: { name: "Book", type: "feat", img: "@file:map-b", system: { activities: { a: { spell: { uuid: "@item:staff" } } } } } }, { key: "staff", owner: "demo", data: { name: "Staff", type: "feat", img: "@file:map-b" } }] });
+
+test("owner: only the owning pack writes a shared item's art; a borrower's import, Update and Reset never change it, in either order", async () => {
+  const OWN = "ddt-vault/packs/demo/map-a-0123456789.webp";
+  const book = () => world.items.find((i) => i.name === "Book");
+  for (const order of [["demo", "demo2"], ["demo2", "demo"]]) {
+    reset();
+    const run = async (which, opts = {}) => (which === "demo" ? pi.importPack(pack, { fetcher: fetcherFor(bundleArt()), ...opts }) : pi.importPack(pack2, { fetcher: fetcherFor(borrower()), ...opts }));
+    for (const w of order) await run(w);
+    assert.equal(world.items.filter((i) => i.name === "Book").length, 1);
+    assert.equal(book().img, OWN, `the owner's art after ${order.join(" then ")}`);
+    const folder = book().folder;
+    for (const w of ["demo2", "demo", "demo2"]) { await run(w); await run(w, { reset: true }); assert.equal(book().img, OWN, `still the owner's after ${w}`); }
+    await run("demo2", { reset: true });
+    assert.equal(book().folder, order[0] === "demo" ? folder : book().folder);
+    assert.equal(world.items.filter((i) => i.name === "Book").length, 1);
+  }
+});
+
+test("owner: a borrowed item links to its shared sibling without moving it (the second pass of the import)", async () => {
+  reset();
+  await pi.importPack(pack, { fetcher: fetcherFor(bundleArt()) });
+  const folder = world.items.find((i) => i.name === "Book").folder;
+  await pi.importPack(pack2, { fetcher: fetcherFor(borrower()), reset: true });
+  const book = world.items.find((i) => i.name === "Book");
+  assert.equal(book.folder, folder);
+  assert.equal(book.system.activities.a.spell.uuid, `Item.${world.items.find((i) => i.name === "Staff").id}`);
 });

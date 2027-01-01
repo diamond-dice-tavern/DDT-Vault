@@ -139,7 +139,7 @@ export function hitTargets(roll, targets) {
 
 const rinse = (n) => n?.replace(/\s+/g, "").toLowerCase();
 /** An item or activity carrying its own custom AA animation: AA plays it whatever we do, so ours never stops it. */
-export const aaCustomized = (...docs) => docs.some((d) => aaFlags(d)?.isCustomized);
+export const aaCustomized = (...docs) => docs.some((d) => { const f = aaFlags(d); return f?.isCustomized && !f.killAnim && f.isEnabled !== false; });
 /** AA only honours an item's own flags with this schema version (see AA_OPTOUT in fx.mjs). */
 const aaFlags = (doc) => { const f = doc?.flags?.autoanimations; return Number(f?.version) >= 5 ? f : null; };
 /**
@@ -155,16 +155,26 @@ export function aaHandles({ item, activity, effect, ammo } = {}, env = aaEnv()) 
   if (flags.some((f) => f && (f.killAnim || f.isEnabled === false))) return false;
   if (flags.some((f) => f?.isCustomized)) return true;
   if (env.disabled) return false;
-  let entries;
-  try { entries = env.AA.AutorecManager?.getAutorecEntries?.(); } catch { return false; }
-  if (!entries) return false;
-  const menus = effect ? asList(entries.aefx) : Object.entries(entries).filter(([k, v]) => k !== "version" && k !== "aefx" && Array.isArray(v)).flatMap(([, v]) => v);
-  const list = menus.filter((e) => e?.label);
-  const exact = list.filter((e) => e.advanced?.exactMatch), best = list.filter((e) => !e.advanced?.exactMatch).sort((a, b) => rinse(b.label).length - rinse(a.label).length);
+  const lists = autorecLists(env, !!effect);
+  if (!lists) return false;
+  const { exact, best } = lists;
   // AA ignores an activity named just "heal" or "summon", and also looks at the ammunition's name.
   const own = activity?.name && !["heal", "summon"].includes(activity.name.trim().toLowerCase()) ? activity.name : null;
   const names = (effect ? [effect.name] : [own, item?.name, ammo?.name]).filter(Boolean);
   return names.some((name) => { const r = rinse(name); return exact.some((e) => e.label === name) || best.some((e) => r.includes(rinse(e.label)) && !e.advanced?.excludedTerms?.some((t) => t && r.includes(rinse(t)))); });
+}
+/** The exact and best-first label lists of one AA menu. env.memo (an object a caller keeps for one pass over many items) holds them, so they are read and sorted once; without it every call reads them afresh. */
+function autorecLists(env, effect) {
+  const mk = effect ? "effect" : "item";
+  if (env.memo?.[mk]) return env.memo[mk];
+  let entries;
+  try { entries = env.AA.AutorecManager?.getAutorecEntries?.(); } catch { return null; }
+  if (!entries) return null;
+  const menus = effect ? asList(entries.aefx) : Object.entries(entries).filter(([k, v]) => k !== "version" && k !== "aefx" && Array.isArray(v)).flatMap(([, v]) => v);
+  const list = menus.filter((e) => e?.label);
+  const lists = { exact: list.filter((e) => e.advanced?.exactMatch), best: list.filter((e) => !e.advanced?.exactMatch).sort((a, b) => rinse(b.label).length - rinse(a.label).length) };
+  if (env.memo) env.memo[mk] = lists;
+  return lists;
 }
 function aaEnv() {
   let disabled = false;
@@ -188,9 +198,27 @@ export const markName = (uuid) => `${AUTO}e:${uuid}`;
 export function markFor(effect, data, { any = false } = {}) {
   if (!effect || !data || (!any && (effect.disabled || effect.isSuppressed))) return null;
   for (const st of effect.statuses ?? []) if (data.conditions?.[st]) return data.conditions[st];
-  let id = null;
-  if (effect.origin) { try { const o = globalThis.fromUuidSync?.(effect.origin); id = o?.identifier ?? o?.system?.identifier ?? null; } catch { /* unresolved origin */ } }
-  return (id && data.buffs?.[slug(id)]) || data.buffs?.[slug(effect.name)] || null;
+  const id = originIdentifier(effect), name = slug(effect.name);
+  return (id && data.buffs?.[slug(id)]) || data.buffs?.[name] || data.buffs?.[data.effectNames?.[name]] || null;
+}
+/**
+ * The identifier of the spell (or feature) an effect came from. dnd5e 6 points an applied effect at the caster's concentration effect
+ * (Bless), or at the spell's activity (Mirror Image's Duplicates); the effect's own dnd5e flags name the item or activity too. Follows
+ * the origin up to two steps (effect, then its item). Null when nothing resolves.
+ */
+export function originIdentifier(effect) {
+  const get = (u) => { try { return u ? globalThis.fromUuidSync?.(u) ?? null : null; } catch { return null; } };
+  const idOf = (d) => d?.item?.identifier ?? d?.identifier ?? d?.system?.identifier ?? null; // an Activity answers with its item (its own identifier is the activity's, e.g. "use"), an Item with its own
+  const f = effect?.flags?.dnd5e;
+  for (const u of [f?.item?.uuid, f?.activity?.uuid, effect?.origin]) {
+    let d = get(u);
+    for (let hop = 0; d && hop < 3; hop++) {
+      const id = idOf(d);
+      if (id) return id;
+      d = get(d.flags?.dnd5e?.item?.uuid ?? d.flags?.dnd5e?.activity?.uuid ?? d.origin);
+    }
+  }
+  return null;
 }
 
 /* -------------------- Foundry side -------------------- */
@@ -361,11 +389,11 @@ async function beginMark(effect, ce, name, p, S) {
   if (mode === "off") return false;
   const table = await loadAutoData();
   const keys = markFor(effect, table);
-  const mir = isMirror(effect, table);
+  const mir = mirrorPlan(effect, table);
   if (!keys && !mir) return false;
   const Seq = globalThis.Sequence ?? S?.Sequence;
   if (!Seq || !S?.Database?.entryExists) return false;
-  const key = keys?.find(hasKey(S));
+  const key = mir && !mir.shimmer ? undefined : keys?.find(hasKey(S)); // a Duplicate is its copy alone: three shimmers would stack
   if (!key && !mir) return false;
   if (aaCustomized(effect) && aaEnv().active) return false;
   if (mode === "fill" && aaHandles({ effect })) return false;
@@ -382,7 +410,7 @@ async function beginMark(effect, ce, name, p, S) {
     const sec = seq.sound().file(`${NAMESPACE}.${snd}`).volume(0.8);
     if (ms > 0) sec.duration(ms);
   }
-  if (mir) await playCopies(Seq, tokens.filter(copyable), name, table.mirror);
+  if (mir) await playCopies(Seq, tokens.filter(copyable), name, table.mirror, mir.phases);
   for (const t of key ? tokens : []) {
     const e = seq.effect().file(`${NAMESPACE}.${key}`).attachTo(t).scaleToObject(1.4).persist().name(name).opacity(key.startsWith("aura.") ? 0.55 : 0.8).fadeIn(400).fadeOut(400);
     if (key.startsWith("aura.")) e.belowTokens();
@@ -392,12 +420,21 @@ async function beginMark(effect, ce, name, p, S) {
   return true;
 }
 /** Mirror image: the matching effect is the spell's (origin identifier or name). */
-function isMirror(effect, table) {
+export function isMirror(effect, table) {
   const m = table?.mirror;
   if (!m || effect?.disabled || effect?.isSuppressed) return false;
-  let id = null;
-  if (effect.origin) { try { const o = globalThis.fromUuidSync?.(effect.origin); id = o?.identifier ?? o?.system?.identifier ?? null; } catch { /* unresolved */ } }
-  return asList(m.identifiers).includes(slug(id)) || asList(m.identifiers).includes(slug(effect.name));
+  const id = slug(originIdentifier(effect));
+  return asList(m.identifiers).includes(id) || asList(m.identifiers).includes(slug(effect.name)) || (DUPLICATE.test(effect?.name ?? "") && (!id || asList(m.identifiers).includes(id)));
+}
+/** dnd5e 6 makes Mirror Image as three effects named "Duplicate A", "Duplicate B", "Duplicate C" (one per image left). */
+const DUPLICATE = /^duplicate\b/i;
+/** What to draw for a mirror effect: a Duplicate is one copy (spread round the token by its letter), the whole spell effect is all of them with a shimmer under. */
+export function mirrorPlan(effect, table) {
+  const m = table?.mirror;
+  if (!m || !isMirror(effect, table)) return null;
+  if (!DUPLICATE.test(effect.name ?? "")) return { phases: Array.from({ length: m.copies }, (_, k) => k), shimmer: true };
+  const letter = (/^duplicate\s+([a-z])/i.exec(effect.name)?.[1] ?? "a").toUpperCase().charCodeAt(0) - 65;
+  return { phases: [((letter % m.copies) + m.copies) % m.copies], shimmer: false };
 }
 /** The copies of a token orbiting it (Sequencer copySprite, persisted and attached, ended by the effect's name). Built in its own sequence, so a token Sequencer cannot copy leaves only the shimmer. */
 /** Sequencer copies a token by its texture, or for a ring token by cloning it and rendering the clone (then destroying it, which other renders can trip on): only a token that is drawn with a plain, valid texture is copied. */
@@ -405,11 +442,11 @@ export function copyable(t) {
   const m = t?.mesh;
   return !!m && !m.destroyed && m.texture?.valid !== false && !t.document?.ring?.enabled && !t.destroyed;
 }
-async function playCopies(Seq, tokens, name, m) {
+async function playCopies(Seq, tokens, name, m, phases) {
   if (!tokens.length) return;
   try {
     const seq = new Seq();
-    for (const t of tokens) for (let k = 0; k < m.copies; k++) {
+    for (const t of tokens) for (const k of phases) {
       const from = Math.round((k * 360) / m.copies);
       seq.effect().copySprite(t).attachTo(t).persist().name(name).opacity(m.opacity).belowTokens()
         .spriteOffset({ x: m.radius, y: 0 }, { gridUnits: true }).loopProperty("spriteContainer", "rotation", { from, to: from + 360, duration: m.duration, ease: "linear" });

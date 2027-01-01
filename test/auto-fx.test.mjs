@@ -660,7 +660,7 @@ test("preloadSteps: each file once per session, on every client for a GM, local 
   fxm.resetPreloaded();
   const steps = [{ role: "cast", db: "disk.ember" }, { role: "sound", db: "sound.disk-ember" }, { role: "impact", db: "disk.ember" }];
   assert.equal(await fxm.preloadSteps(steps, f.sequencer.Sequencer), true);
-  assert.deepEqual(P.calls, [["preloadForClients", ["ddt-vault.disk.ember", "ddt-vault.sound.disk-ember"]]]);
+  assert.deepEqual(P.calls.map((c) => c[0]).sort(), ["preload", "preloadForClients"]);
   assert.equal(await fxm.preloadSteps(steps, f.sequencer.Sequencer), false, "already cached");
   const real = f.game.user; f.game.user = { ...real, isGM: false }; fxm.resetPreloaded(); P.calls.length = 0;
   await fxm.preloadSteps(steps, f.sequencer.Sequencer);

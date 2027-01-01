@@ -220,6 +220,13 @@ const validPage = (p) => isObj(p) && typeof p.name === "string" && (typeof p.htm
 const validIcon = (i, files) => { const ic = i.data?.flags?.[ID]?.icon; return ic === undefined || (isObj(ic) && [ic.animated, ic.still].every((v) => typeof v === "string" && v.startsWith("@file:") && Object.hasOwn(files, v.slice(6)))); };
 
 /** A pack bundle, checked against its catalog entry before anything is fetched or created. */
+/**
+ * An item or journal entry may name the pack it belongs to ("owner": a pack slug). The pack's own catalog entry must declare that
+ * pack in its "owners" list (and patron.mjs keeps only real catalog slugs there), or the bundle is refused; its own slug is ignored. A document two packs share (the full pack and the
+ * one-shot's own items pack) is stamped with its owner's slug whichever pack brings it, so importing both, in any order, updates
+ * the one copy instead of making a second.
+ */
+const validOwner = (d, pack) => d.owner == null || d.owner === pack.slug || (typeof d.owner === "string" && SLUG.test(d.owner) && Array.isArray(pack.owners) && pack.owners.includes(d.owner));
 export function validBundle(b, pack) {
   if (!isObj(b) || b.schema !== 1 || b.slug !== pack?.slug) return false;
   const fileKey = new RegExp(`^t${pack.tier}/packs/${pack.slug}/[a-z0-9-]+-[0-9a-f]{10}\\.(webp|png|webm)$`);
@@ -235,7 +242,7 @@ export function validBundle(b, pack) {
   if (b.delivery != null && !validDelivery(b.delivery)) return false;
   if (b.guide != null && !validGuide(b.guide, { scenes: new Set(b.scenes.map((s) => s?.key)), journals: new Set(b.journal.map((j) => j.key)), actors: new Set(b.actors.map((a) => a.key)) })) return false;
   return b.actors.every((a) => validRecipe(a) || validPcActor(a) || validArtOnly(a)) && b.scenes.every((s) => validScene(s, actorKeys, pageNames, b.files)) && b.scenes.every((s) => typeof s.name === "string" && typeof s.background === "string" && Object.hasOwn(b.files, s.background)
-    && Number.isFinite(s.width) && Number.isFinite(s.height)) && b.items.every((i) => isObj(i.data) && validIcon(i, b.files)) && b.journal.every((j) => Array.isArray(j.pages) && j.pages.every(validPage));
+    && Number.isFinite(s.width) && Number.isFinite(s.height)) && b.items.every((i) => isObj(i.data) && validIcon(i, b.files) && validOwner(i, pack)) && b.journal.every((j) => Array.isArray(j.pages) && j.pages.every(validPage) && validOwner(j, pack));
 }
 
 /**
@@ -249,7 +256,7 @@ export function unknownFields(b) {
   K(b.guide, GUIDE_FIELDS.guide, "guide");
   (b.guide?.stages ?? []).forEach((st, i) => { K(st, GUIDE_FIELDS.stage, `guide.stages[${i}]`); (st.steps ?? []).forEach((p, j) => { K(p, GUIDE_FIELDS.step, `guide.stages[${i}].steps[${j}]`); K(p.action, GUIDE_FIELDS.action, `guide.stages[${i}].steps[${j}].action`); }); });
   (b.folders ?? []).forEach((f, i) => K(f, ["key", "type", "name"], `folders[${i}]`));
-  (b.items ?? []).forEach((x, i) => K(x, ["key", "data", "folder"], `items[${i}]`));
+  (b.items ?? []).forEach((x, i) => K(x, ["key", "data", "folder", "owner"], `items[${i}]`));
   (b.actors ?? []).forEach((a, i) => {
     K(a, ["key", "srd", "pack", "also", "folder", "overrides", "pregen", "pc", "ownership", "itemEdits", "srdItems", "dropItems", "artOnly", "disposition"], `actors[${i}]`);
     K(a.overrides, ["name", "tokenName", "img", "token", "bare", "system", "union", "itemRefs", "itemEdits", "srdItems", "dropItems", "disposition", "biography"], `actors[${i}].overrides`);
@@ -277,7 +284,7 @@ export function unknownFields(b) {
     (s.drawings ?? []).forEach((d, j) => { K(d, ["text", "shape", "x", "y", "rotation", "fontSize", "textColor", "textAlpha", "strokeWidth", "strokeColor", "strokeAlpha", "fillType", "fillColor", "fillAlpha", "hidden", "gmOnly", "locked", "flags"], `${at}.drawings[${j}]`); K(d.shape, ["type", "width", "height", "radius", "points"], `${at}.drawings[${j}].shape`); });
     (s.patrols ?? []).forEach((p, j) => K(p, ["who", "id", "speed", "waypoints", "rotations", "pauses", "note"], `${at}.patrols[${j}]`));
   });
-  (b.journal ?? []).forEach((j, i) => { K(j, ["key", "name", "folder", "ownership", "pages"], `journal[${i}]`); (j.pages ?? []).forEach((p, k) => K(p, ["name", "html", "image", "caption"], `journal[${i}].pages[${k}]`)); });
+  (b.journal ?? []).forEach((j, i) => { K(j, ["key", "name", "folder", "ownership", "pages", "owner"], `journal[${i}]`); (j.pages ?? []).forEach((p, k) => K(p, ["name", "html", "image", "caption"], `journal[${i}].pages[${k}]`)); });
   return out;
 }
 
@@ -661,6 +668,25 @@ async function placeSceneTokens(scene, def, { pack, actorOf, dispositionFor = ()
   return tokens.length;
 }
 
+/**
+ * Run fn (which makes a scene's walls, lights, tiles and tokens) once the canvas may draw them. A document made in the viewed scene
+ * gets its placeable at once, and a light's source reads the canvas environment (darkness level, ambient colours), which is empty
+ * until the canvas has finished drawing that scene: lights made then threw "reading 'between'" or "reading 'applyRGB'", one
+ * uncaught error per light. So while the canvas is still drawing the viewed scene (the first draw after a page load, or a redraw
+ * an update of the scene started) this waits for canvasReady, at most `wait` ms. A scene nobody views has no placeables and goes
+ * straight on, as does everything when the canvas is drawn or absent.
+ */
+export async function whenSceneDrawn(scene, fn, { wait = 30000 } = {}) {
+  const c = globalThis.canvas;
+  if (c && scene?.isView && !c.ready) {
+    await new Promise((resolve) => {
+      const id = Hooks.once("canvasReady", () => { clearTimeout(timer); resolve(); });
+      const timer = setTimeout(() => { Hooks.off("canvasReady", id); resolve(); }, wait);
+    });
+  }
+  return fn();
+}
+
 async function makeScene(def, ctx) {
   const { pack, folder, paths, actorOf, dispositionFor, pages = {}, keep = false, seed = false, prev, written } = ctx, source = `scene:${def.key}`, bg = paths[def.background];
   const tag = { [ID]: { pack, source } };
@@ -713,6 +739,8 @@ async function makeScene(def, ctx) {
       if (fresh.length) await scene.createEmbeddedDocuments("Level", fresh);
     }
   }
+  // The viewed scene's geometry is rebuilt only once the canvas has drawn it (see whenSceneDrawn).
+  await whenSceneDrawn(scene, () => {});
   // Walls, lights and wake regions are ours to replace; tokens the GM moved or deleted are left alone.
   const ours = (d) => d.flags?.[ID]?.pack === pack;
   // An Update rebuilds this geometry (that is how a fix reaches a world) but keeps the live play state: a door's open/closed/locked
@@ -735,11 +763,6 @@ async function makeScene(def, ctx) {
   await scene.createEmbeddedDocuments("Tile", (def.tiles ?? []).filter((t) => paths[t.file]).map((t) => ({ texture: { src: paths[t.file], anchorX: 0, anchorY: 0 }, x: t.x + dx, y: t.y + dy, width: t.w, height: t.h,
     elevation: t.elevation ?? 10, occlusion: { modes: t.occlusion?.modes ?? [1], alpha: t.occlusion?.alpha ?? 0 }, restrictions: { light: t.restrictions?.light ?? false, weather: t.restrictions?.weather ?? true },
     hidden: !!t.hidden, rotation: t.rotation ?? 0, ...(t.sort != null ? { sort: t.sort } : {}), ...(t.levels ? { levels: t.levels } : {}), alpha: 1, flags: tag })));
-  // KNOWN, NOT PREVENTED (first import logged 19 x "Cannot read properties of undefined (reading 'between')"): AmbientLight
-  // _isLightSourceDisabled() calls canvas.darknessLevel.between(...), and darknessLevel is still undefined while the canvas
-  // is drawing the scene that was just made (Foundry draws a new scene when it is the viewed one, e.g. after the previous
-  // scene's draw was interrupted). The lights are created with their final data and the error is harmless: the next draw
-  // is clean. Not reproducible without a live world, and we never activate or view the scenes, so nothing here avoids it.
   await scene.createEmbeddedDocuments("AmbientLight", (def.lights ?? []).map((l) => ({ ...l, x: l.x + dx, y: l.y + dy, flags: tag, ...(lightState.has(`${l.x + dx},${l.y + dy}`) ? { hidden: lightState.get(`${l.x + dx},${l.y + dy}`) } : {}) })));
   await placeSceneTokens(scene, def, { pack, actorOf, dispositionFor });
   const regions = (def.regions ?? []).map((r) => makeRegion(r, scene, tag, dx, dy));
@@ -871,18 +894,38 @@ export async function importPack(pack, { fetcher, onProgress, reset = false } = 
   // "@file:<name>" is one of the pack's images; "@item:<key>" links to another of its items (known once that item exists).
   const resolve = (v) => (typeof v === "string" ? (v.startsWith("@file:") ? paths[v.slice(6)] ?? "" : v.startsWith("@item:") ? (ids[v.slice(6)] ? `Item.${ids[v.slice(6)]}` : "") : v)
     : Array.isArray(v) ? v.map(resolve) : isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolve(x)])) : v);
+  // A document another pack owns is stamped and found under that pack's slug, and keeps the folder it was first made in.
+  const homeOf = (d) => d.owner ?? pack.slug;
+  // Only the owning pack writes a shared item's art; a borrower's writes leave it (and its folder) alone.
+  const borrows = (d) => !!d.owner && d.owner !== pack.slug;
+  const noArt = (data) => { delete data.img; if (data.flags?.[ID]) delete data.flags[ID].icon; return data; };
   const itemDoc = async (it) => {
-    const data = { ...resolve(plain(it.data)), folder: await folderOf("Item", it.folder), flags: stamped(resolve(plain(it.data.flags ?? {})), pack.slug, `item:${it.key}`) };
+    const data = { ...resolve(plain(it.data)), folder: await folderOf("Item", it.folder), flags: stamped(resolve(plain(it.data.flags ?? {})), homeOf(it), `item:${it.key}`) };
     delete data._id;
     itemData[it.key] = data;
     return data;
   };
   for (const it of bundle.items) {
-    const data = await itemDoc(it), old = game.items.find((d) => mine(d, pack.slug, `item:${it.key}`)), wk = `item:${it.key}`;
-    if (old && keep) {
+    const data = await itemDoc(it), old = game.items.find((d) => mine(d, homeOf(it), `item:${it.key}`)), wk = `item:${it.key}`;
+    if (old && borrows(it)) {
+      // Another pack's document: this pack never writes its art, flags or folder (only its owner does); a Reset refreshes the rest of its data.
+      delete data.folder; noArt(data); delete data.flags;
+      if (!keep) await old.update(data);
+      else if (!wprev[wk]) wset(wk)(pick(plain(old.toObject?.() ?? old), ART.item)); // the baseline is what is there
+      ids[it.key] = old.id;
+    } else if (!old && borrows(it)) {
+      data.flags[ID].borrowed = true; // made with our art until the owning pack's import writes its own
+      ids[it.key] = (fresh.add(it.key), await Item.create(data)).id;
+      wnext[wk] = pick(data, ART.item);
+    } else if (old?.flags?.[ID]?.borrowed) {
+      // The owning pack meets a copy a borrower made first: its art goes on now, and the copy is no longer borrowed.
+      await old.update({ ...(keep ? pick(data, ["img"]) : data), ...(data.flags[ID].icon ? { [`flags.${ID}.icon`]: data.flags[ID].icon } : {}) });
+      await old.update({ [`flags.${ID}.-=borrowed`]: null });
+      wnext[wk] = pick(data, ART.item); ids[it.key] = old.id;
+    } else if (old && keep) {
       const { up, w } = refreshed(old, ART.item, data, wprev[wk]);
       if ("img" in up && data.flags[ID].icon) up[`flags.${ID}.icon`] = data.flags[ID].icon; // a refreshed animated img keeps its still beside it
-      Object.assign(up, fxRefreshUp(old, data, pack.slug, new Set()) ?? {});
+      Object.assign(up, fxRefreshUp(old, data, homeOf(it), new Set()) ?? {});
       if (Object.keys(up).length) await old.update(up);
       wset(wk)(w); ids[it.key] = old.id;
     } else {
@@ -892,7 +935,9 @@ export async function importPack(pack, { fetcher, onProgress, reset = false } = 
     count.items++; step();
   }
   for (const it of bundle.items.filter((x) => (!keep || fresh.has(x.key)) && JSON.stringify(x.data).includes("@item:"))) {
-    await game.items.find((d) => d.id === ids[it.key]).update(await itemDoc(it));
+    const d = await itemDoc(it);
+    if (borrows(it)) { delete d.folder; noArt(d); delete d.flags; }
+    await game.items.find((x) => x.id === ids[it.key]).update(d);
   }
   // SRD items the bundle names: the GM's own copy of each, in the pack's Items folder (one per name, updated in place).
   for (const e of bundle.srdItems ?? []) {
@@ -926,9 +971,12 @@ export async function importPack(pack, { fetcher, onProgress, reset = false } = 
       actors[r.key] = await dressTheirs(theirs.actor, r, ctx, pack.slug, r.key);
       sources.push({ key: r.key, name: theirs.actor.name, from: theirs.from });
     } else {
-      const data = r.pc ? await buildPc(r, pcContext(name, ctx)) : r.artOnly ? artOnlyData(r, ctx) : applyRecipe(await srdData(r, name), r, ctx);
+      const drops = [...(r.dropItems ?? []), ...(r.overrides?.dropItems ?? [])];
+      // dropItems names the SRD actor's items: it is applied to the base before the recipe adds our own (itemRefs), so our own
+      // item of the same name (the Gloamwing's Spellcasting) is never dropped with it. A character or art-only actor has no base.
+      const data = r.pc ? await buildPc(r, pcContext(name, ctx)) : r.artOnly ? artOnlyData(r, ctx) : applyRecipe(applyDropItems(await srdData(r, name), drops), r, ctx);
       applyItemEdits(data, [...(r.itemEdits ?? []), ...(r.overrides?.itemEdits ?? [])], pack.slug);
-      applyDropItems(data, [...(r.dropItems ?? []), ...(r.overrides?.dropItems ?? [])]);
+      if (r.pc || r.artOnly) applyDropItems(data, drops);
       const disp = dispositionOf(r.disposition ?? r.overrides?.disposition);
       if (disp !== undefined) data.prototypeToken = { ...(data.prototypeToken ?? {}), disposition: disp };
       for (const e of [...(r.srdItems ?? []), ...(r.overrides?.srdItems ?? [])]) {
@@ -955,7 +1003,7 @@ export async function importPack(pack, { fetcher, onProgress, reset = false } = 
     const pages = j.pages.flatMap((p, i) => (p.image
       ? (paths[p.image] ? [{ name: p.name, type: "image", sort: i * 100, src: paths[p.image], image: { caption: p.caption ?? "" } }] : [])
       : [{ name: p.name, type: "text", sort: i * 100, text: { content: noticeDone || gmPages.has(p.name) ? p.html : (noticeDone = true, notice + p.html), format: 1 }, ...(gmPages.has(p.name) ? { ownership: { default: 0 } } : {}) }]));
-    const old = game.journal.find((d) => mine(d, pack.slug, `journal:${j.key}`)), wk = `journal:${j.key}`;
+    const old = game.journal.find((d) => mine(d, homeOf(j), `journal:${j.key}`)), wk = `journal:${j.key}`;
     const folder = await folderOf("JournalEntry", j.folder), ownership = { default: j.ownership ?? 0 };
     const body = (p) => (p.type === "image" ? p.src : p.text?.content), fp = (p) => hashText(String(body(p) ?? ""));
     let entry = old;
@@ -989,9 +1037,9 @@ export async function importPack(pack, { fetcher, onProgress, reset = false } = 
     } else {
       if (old) {
         await old.deleteEmbeddedDocuments("JournalEntryPage", old.pages.map((p) => p.id));
-        await old.update({ name: j.name, folder, ownership });
+        await old.update({ name: j.name, ...(j.owner ? {} : { folder }), ownership });
         await old.createEmbeddedDocuments("JournalEntryPage", pages);
-      } else entry = await JournalEntry.create({ name: j.name, folder, ownership, pages, flags: stamp(pack.slug, wk) });
+      } else entry = await JournalEntry.create({ name: j.name, folder, ownership, pages, flags: stamp(homeOf(j), wk) });
       wnext[wk] = { name: j.name, pages: Object.fromEntries(pages.map((p) => [p.name, fp(p)])) };
     }
     for (const p of entry.pages) pageIds[p.name] ??= { entryId: entry.id, pageId: p.id };

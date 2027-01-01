@@ -136,3 +136,21 @@ test("finishPc: full hit points, full slots, feature uses reset", async () => {
   assert.deepEqual(updates, [{ "system.attributes.hp.value": 14, "system.spells.spell1.value": 2 }]);
   assert.deepEqual(itemUpdates, [{ "system.uses.spent": 0 }]);
 });
+
+test("improve: a level 4 pc may take an Ability Score Improvement (+2 to one score or +1 to two), never past 20, never below level 4", () => {
+  const lv4 = (over = {}) => pc({ level: 4, ...over });
+  assert.ok(pg.validPc(lv4({ improve: { str: 2 } })));
+  assert.ok(pg.validPc(lv4({ improve: { str: 1, dex: 1 } })));
+  assert.ok(!pg.validPc(lv4({ improve: { str: 1 } })), "the total is +2");
+  assert.ok(!pg.validPc(lv4({ improve: { str: 2, dex: 2 } })));
+  assert.ok(!pg.validPc(lv4({ improve: { str: 3 } })));
+  assert.ok(!pg.validPc(lv4({ improve: { luck: 2 } })));
+  assert.ok(!pg.validPc(pc({ level: 3, improve: { str: 2 } })), "from level 4");
+  assert.ok(pg.validPc(lv4({ improve: { con: 2 } })), "17 + 2 = 19 is fine; a standard array plus a background bonus never reaches 20 before the improvement");
+  assert.ok(pg.validPc(lv4()), "no improvement is fine");
+});
+
+test("buildPc: the improvement is added to the scores on the sheet", async () => {
+  const data = await pg.buildPc(actor({ pc: pc({ level: 4, improve: { str: 1, dex: 1 } }) }), ctx());
+  assert.deepEqual(Object.fromEntries(Object.entries(data.system.abilities).map(([k, v]) => [k, v.value])), { str: 18, dex: 14, con: 15, int: 8, wis: 12, cha: 10 });
+});

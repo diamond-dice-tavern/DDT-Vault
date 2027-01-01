@@ -121,7 +121,11 @@ const valid = (c) => !!c && typeof c.slug === "string" && /^[a-z0-9-]+$/.test(c.
 export const validPack = (p) => !!p && typeof p.slug === "string" && /^[a-z0-9-]+$/.test(p.slug) && typeof p.name === "string" && typeof p.rev === "string"
   && Number.isInteger(p.tier) && p.tier >= 0 && p.tier <= 9
   && typeof p.files?.bundle === "string" && new RegExp(`^t${p.tier}/packs/${p.slug}/bundle-[0-9a-f]{10}\\.json$`).test(p.files.bundle)
-  && typeof p.files.thumb === "string" && new RegExp(`^premium/pack-${p.slug}-[0-9a-f]{10}\\.webp$`).test(p.files.thumb);
+  && typeof p.files.thumb === "string" && new RegExp(`^premium/pack-${p.slug}-[0-9a-f]{10}\\.webp$`).test(p.files.thumb)
+  // "owners": the packs whose items and journals this pack may share (the bundle's "owner" fields must name one of them)
+  && (p.owners == null || (Array.isArray(p.owners) && p.owners.length <= 8 && p.owners.every((o) => typeof o === "string" && /^[a-z0-9-]+$/.test(o))));
+/** A pack's owners that are not itself and are real slugs of this catalog (anything else cannot be shared from). */
+const withRealOwners = (packs) => { const slugs = new Set(packs.map((x) => x.slug)); return packs.map((x) => (x.owners ? { ...x, owners: x.owners.filter((o) => o !== x.slug && slugs.has(o)) } : x)); };
 let premium;
 export async function loadPremium({ fetcher = fetch } = {}) {
   if (premium) return premium;
@@ -131,7 +135,7 @@ export async function loadPremium({ fetcher = fetch } = {}) {
     noteLiveKeys(j);
     premium = { tiers: Array.isArray(j?.tiers) ? j.tiers.filter((t) => Number.isInteger(t?.level) && typeof t.title === "string") : [],
       creatures: (Array.isArray(j?.creatures) ? j.creatures : []).filter(valid).map((c) => ({ ...c, premium: true })),
-      packs: (Array.isArray(j?.packs) ? j.packs : []).filter(validPack) };
+      packs: withRealOwners((Array.isArray(j?.packs) ? j.packs : []).filter(validPack)) };
   } catch { premium = { tiers: [], creatures: [], packs: [] }; }
   return premium;
 }

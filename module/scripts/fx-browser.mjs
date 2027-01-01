@@ -436,7 +436,7 @@ export async function fxbClick(s, b, x) {
   switch (act) {
     case "clear": s.text = ""; s.kind = ""; s.colour = ""; s.limit = PAGE; s.sugOpen = false; return;
     case "more": s.limit += PAGE; return;
-    case "stop": s.play = null; s.attach = null; return;
+    case "stop": s.play = null; s.attach = null; s.attachFor = null; return;
     case "replay": s.fresh = true; return;
     case "get": return void await guard(s, async () => { const n = await fetchFor(c, x); s.msg = L("Toolkit.Fx.Done", { count: n }); });
     case "play": return void await guard(s, async () => {
@@ -444,15 +444,15 @@ export async function fxbClick(s, b, x) {
       s.play = { id: c.id, distance: s.play?.id === c.id ? s.play.distance : undefined }; s.attach = null; s.fresh = true;
     });
     case "canvas": return void await guard(s, () => playOnCanvas(c, x, s.play?.distance));
-    case "attach": s.attach = { id: c.id, uuid: "", activity: "*", step: defaultStep(c.kind), scale: "", withSound: !!soundKeyFor(c, x.list), text: "" }; return;
-    case "attach-cancel": s.attach = null; return;
+    case "attach": s.attach = { id: c.id, uuid: s.attachFor ?? "", activity: "*", step: defaultStep(c.kind), scale: "", withSound: !!soundKeyFor(c, x.list), text: "" }; return;
+    case "attach-cancel": s.attach = null; s.attachFor = null; return;
     case "attach-save": return void await guard(s, async () => {
       const a = s.attach, item = await itemOf(a.uuid);
       if (!item?.canUserModify?.(game.user, "update")) throw new Error(L("FxB.NoPermission"));
       const p = attachPlan(c, x.list, a, item);
       if (!p.next) throw new Error(L("FxB.BadChoice"));
       await item.update(fxUpdate(p.old, p.next, { optOut: true }));
-      s.undo = { uuid: item.uuid, from: p.next, to: p.old }; s.msg = L("FxB.Saved", { item: item.name });
+      s.undo = { uuid: item.uuid, from: p.next, to: p.old }; s.msg = L("FxB.Saved", { item: item.name }); s.attachFor = null;
     });
     case "remove": return void await guard(s, async () => {
       const a = s.attach, item = await itemOf(a.uuid);
