@@ -74,7 +74,7 @@ test("features never apply to spells: a spell keeps its table entry or its shape
 });
 
 test("heal-item: a heal that is not a spell gets the gold rise (no disk); a healing spell keeps its own heal shape", () => {
-  const second = thing("feat", "Second Wind");
+  const second = thing("feat", "Lay on Hands");
   const r = R(second, act(second, { type: "heal" }));
   assert.equal(r.source, "shape"); assert.equal(r.shape, "heal-item");
   assert.deepEqual(r.flag.cast, ["rise.gold", "pulse.gold"]);

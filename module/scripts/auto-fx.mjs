@@ -8,7 +8,8 @@
  *     by its school (schoolShapes); else the activity's shape (area, ranged attack, heal) coloured by its first damage type.
  *     The recipe is an ordinary fx entry ({ cast, travel, impact, sound }, each a key or a list: the first one downloaded plays), so
  *     a key that is not published yet is skipped silently. Only the user who acted plays it; Sequencer broadcasts.
- *   - A buff or condition is an ActiveEffect: on create the active GM starts a persisted overlay on the actor's tokens, named for
+ *   - A buff or condition is an ActiveEffect: on create the active GM starts a persisted overlay on the actor's tokens (for an effect
+ *     on an owned item, a transferred one or an applied weapon enchantment, the owner's tokens), named for
  *     the effect's uuid; on delete (or disabling) it ends; after a reload a sweep ends overlays whose effect is gone and starts
  *     missing ones.
  * Setting "autoFx" (world): off | fill (skip what Automated Animations would animate) | ours (ours first, AA is stopped for it).
@@ -212,12 +213,37 @@ export function canon(effect) {
 }
 /** The Sequencer name of the overlays for one effect. */
 export const markName = (uuid) => `${AUTO}e:${uuid}`;
-/** The keys (first downloaded plays) of the overlay for an ActiveEffect: by status, else by its origin item's identifier, else by its name. Null for none, a disabled or a suppressed effect. Pure. */
+/**
+ * The keys (first downloaded plays) of the overlay for an ActiveEffect: by status, else by its origin item's identifier, else by its name.
+ * An effect that lives on an item counts only when it reaches the item's owner: a transferred one (Rage) as above, an applied
+ * enchantment (Magic Weapon on a sword) from enchantBuffs; a spell's stored effects (applied to others) never. Null for none, a disabled
+ * or a suppressed effect. Pure.
+ */
 export function markFor(effect, data, { any = false } = {}) {
   if (!effect || !data || (!any && (effect.disabled || effect.isSuppressed))) return null;
+  if (effect.parent?.documentName === "Item") {
+    if (effect.type === "enchantment") return appliedEnchantment(effect) ? enchantMark(effect, data) : null;
+    if (!effect.transfer) return null;
+  }
   for (const st of effect.statuses ?? []) if (data.conditions?.[st]) return data.conditions[st];
   const id = originIdentifier(effect), name = slug(effect.name);
   return (id && data.buffs?.[slug(id)]) || data.buffs?.[name] || data.buffs?.[data.effectNames?.[name]] || null;
+}
+/** dnd5e's isAppliedEnchantment: an enchantment put on an item by an activity elsewhere (its origin), not the spell's own stored profile. */
+const appliedEnchantment = (e) => e.isAppliedEnchantment ?? (e.type === "enchantment" && !!e.origin && e.origin !== e.parent?.uuid);
+/** An applied enchantment's mark: by the enchanting spell's identifier, else by the start of its name ("Magic Weapon +2", "Shillelagh (1d8)"). */
+function enchantMark(effect, data) {
+  const table = data.enchantBuffs ?? {};
+  const id = slug(originIdentifier(effect));
+  if (id && table[id]) return table[id];
+  const name = slug(effect.name);
+  const key = Object.keys(table).find((k) => name === k || name.startsWith(`${k}-`));
+  return key ? table[key] : null;
+}
+/** The actor whose tokens show an effect's overlay: its own actor, or the owner of the item it lives on. */
+export function ownerOf(effect) {
+  const p = effect?.parent;
+  return p?.documentName === "Item" ? p.actor ?? p.parent ?? null : p ?? null;
 }
 /**
  * The identifier of the spell (or feature) an effect came from. dnd5e 6 points an applied effect at the caster's concentration effect
@@ -665,7 +691,7 @@ const viewedScene = () => globalThis.canvas?.scene?.id;
 /** Every scene the effect's actor has a token on, plus the viewed one (Sequencer looks effects up per scene). */
 function sceneIdsOf(effect) {
   const ids = new Set();
-  try { for (const t of effect?.parent?.getDependentTokens?.() ?? []) if (t?.parent?.id) ids.add(t.parent.id); } catch { /* none */ }
+  try { for (const t of ownerOf(effect)?.getDependentTokens?.() ?? []) if (t?.parent?.id) ids.add(t.parent.id); } catch { /* none */ }
   if (viewedScene()) ids.add(viewedScene());
   return [...ids];
 }
@@ -693,7 +719,7 @@ async function beginMark(effect, ce, name, p, S) {
   if (aaCustomized(effect) && aaEnv().active) return false;
   if (mode === "fill" && aaHandles({ effect })) return false;
   const em = S.EffectManager;
-  const tokens = (ce.parent?.getActiveTokens?.() ?? []).filter((t) => !em?.getEffects?.({ name, object: t })?.length);
+  const tokens = (ownerOf(ce)?.getActiveTokens?.() ?? []).filter((t) => !em?.getEffects?.({ name, object: t })?.length);
   if (!tokens.length || p.cancel) return false;
   const snd = key ? soundOf(key) : null;
   // Both files in the cache first, so the sound and the overlay start together (a persisted overlay cannot be chained like a swing).
@@ -855,7 +881,7 @@ export async function sweepMarks(S = globalThis.Sequencer, { start = true } = {}
   }
   if (start && table) {
     const seen = new Set();
-    for (const t of globalThis.canvas?.tokens?.placeables ?? []) for (const effect of t?.actor?.effects ?? []) {
+    for (const t of globalThis.canvas?.tokens?.placeables ?? []) for (const effect of effectsOf(t?.actor)) {
       const ce = canon(effect);
       if (!ce?.uuid || seen.has(ce.uuid)) continue;
       seen.add(ce.uuid);
@@ -864,6 +890,12 @@ export async function sweepMarks(S = globalThis.Sequencer, { start = true } = {}
     }
   }
   return out;
+}
+
+/** An actor's own effects, then the effects on its items that reach it (transferred, or applied enchantments: markFor sorts them). */
+function* effectsOf(actor) {
+  yield* actor?.effects ?? [];
+  for (const item of actor?.items ?? []) for (const e of item?.effects ?? []) if (e?.transfer || e?.type === "enchantment") yield e;
 }
 
 /** Automated Animations' workflow start: in "ours first" mode, stop its animation for an item or effect we have something to play for (never one with its own custom AA animation). */

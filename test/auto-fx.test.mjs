@@ -82,7 +82,7 @@ test("resolveRecipe (d): natural attacks by name; a feature heal gets the item h
   const claws = { type: "feat", name: "Claws", flags: {}, system: {} };
   const c = A.resolveRecipe(claws, act(claws, { type: "attack", name: "Claw" }), DATA);
   assert.equal(c.source, "natural"); assert.deepEqual(c.flag.travel, ["rake.steel"]);
-  const second = { type: "feat", name: "Second Wind", flags: {}, system: {} };
+  const second = { type: "feat", name: "Lay on Hands", flags: {}, system: {} };
   assert.equal(A.resolveRecipe(second, act(second, { type: "heal" }), DATA).shape, "heal-item");
   const dash = { type: "feat", name: "Dash", flags: {}, system: {} };
   assert.equal(A.resolveRecipe(dash, act(dash, { type: "utility" }), DATA), null);
