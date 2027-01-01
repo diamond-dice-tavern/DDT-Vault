@@ -1,0 +1,5180 @@
+{
+ "schema": 1,
+ "updated": "2026-12-31T23:17:01.593Z",
+ "families": [
+  {
+   "id": "aura-azure",
+   "family": "aura",
+   "colour": "azure",
+   "title": "Azure aura (loop)",
+   "kind": "aura",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/aura-azure/aura-azure-a89dd245db.webm",
+     "type": "video",
+     "duration": 3000,
+     "size": 400,
+     "bytes": 366767
+    }
+   ]
+  },
+  {
+   "id": "aura-ember",
+   "family": "aura",
+   "colour": "ember",
+   "title": "Ember aura (loop)",
+   "kind": "aura",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/aura-ember/aura-ember-3bcddd4a9e.webm",
+     "type": "video",
+     "duration": 3000,
+     "size": 400,
+     "bytes": 468418
+    }
+   ]
+  },
+  {
+   "id": "aura-frost",
+   "family": "aura",
+   "colour": "frost",
+   "title": "Frost aura (loop)",
+   "kind": "aura",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/aura-frost/aura-frost-87173132bc.webm",
+     "type": "video",
+     "duration": 3000,
+     "size": 400,
+     "bytes": 463002
+    }
+   ]
+  },
+  {
+   "id": "aura-gold",
+   "family": "aura",
+   "colour": "gold",
+   "title": "Gold aura (loop)",
+   "kind": "aura",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/aura-gold/aura-gold-6d01bcc11f.webm",
+     "type": "video",
+     "duration": 3000,
+     "size": 400,
+     "bytes": 377460
+    }
+   ]
+  },
+  {
+   "id": "aura-grave",
+   "family": "aura",
+   "colour": "grave",
+   "title": "Grave aura (loop)",
+   "kind": "aura",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/aura-grave/aura-grave-864575b78c.webm",
+     "type": "video",
+     "duration": 3000,
+     "size": 400,
+     "bytes": 411830
+    }
+   ]
+  },
+  {
+   "id": "aura-silver",
+   "family": "aura",
+   "colour": "silver",
+   "title": "Silver aura (loop)",
+   "kind": "aura",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/aura-silver/aura-silver-6b7a110934.webm",
+     "type": "video",
+     "duration": 3000,
+     "size": 400,
+     "bytes": 378723
+    }
+   ]
+  },
+  {
+   "id": "aura-verdant",
+   "family": "aura",
+   "colour": "verdant",
+   "title": "Verdant aura (loop)",
+   "kind": "aura",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/aura-verdant/aura-verdant-11b5e5e3e3.webm",
+     "type": "video",
+     "duration": 3000,
+     "size": 400,
+     "bytes": 375508
+    }
+   ]
+  },
+  {
+   "id": "aura-violet",
+   "family": "aura",
+   "colour": "violet",
+   "title": "Violet aura (loop)",
+   "kind": "aura",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/aura-violet/aura-violet-5b47c89d48.webm",
+     "type": "video",
+     "duration": 3000,
+     "size": 400,
+     "bytes": 351964
+    }
+   ]
+  },
+  {
+   "id": "beam-azure",
+   "family": "beam",
+   "colour": "azure",
+   "title": "Azure beam",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "markers": {
+    "loop": {
+     "start": 500,
+     "end": 2500
+    },
+    "forcedEnd": 2500
+   },
+   "files": [
+    {
+     "key": "fx/beam-azure/beam-azure-05ft-700273be13.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 381114
+    },
+    {
+     "key": "fx/beam-azure/beam-azure-15ft-2afa0b9591.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 767499
+    },
+    {
+     "key": "fx/beam-azure/beam-azure-30ft-a4e43df90c.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 1217740
+    },
+    {
+     "key": "fx/beam-azure/beam-azure-60ft-fa19b0e72a.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 1482673
+    },
+    {
+     "key": "fx/beam-azure/beam-azure-90ft-41b412379e.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 2347082
+    }
+   ]
+  },
+  {
+   "id": "beam-ember",
+   "family": "beam",
+   "colour": "ember",
+   "title": "Ember beam",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "markers": {
+    "loop": {
+     "start": 500,
+     "end": 2500
+    },
+    "forcedEnd": 2500
+   },
+   "files": [
+    {
+     "key": "fx/beam-ember/beam-ember-05ft-270344649a.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 387512
+    },
+    {
+     "key": "fx/beam-ember/beam-ember-15ft-ce287cb62b.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 791281
+    },
+    {
+     "key": "fx/beam-ember/beam-ember-30ft-760e396bfe.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 1276818
+    },
+    {
+     "key": "fx/beam-ember/beam-ember-60ft-4277aa059b.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 1472410
+    },
+    {
+     "key": "fx/beam-ember/beam-ember-90ft-91265506f1.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 2448142
+    }
+   ]
+  },
+  {
+   "id": "beam-frost",
+   "family": "beam",
+   "colour": "frost",
+   "title": "Frost beam",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "markers": {
+    "loop": {
+     "start": 500,
+     "end": 2500
+    },
+    "forcedEnd": 2500
+   },
+   "files": [
+    {
+     "key": "fx/beam-frost/beam-frost-05ft-9afadb5a19.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 359601
+    },
+    {
+     "key": "fx/beam-frost/beam-frost-15ft-4aaca52fe3.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 706890
+    },
+    {
+     "key": "fx/beam-frost/beam-frost-30ft-566c3d9539.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 1118708
+    },
+    {
+     "key": "fx/beam-frost/beam-frost-60ft-0e2eca2844.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 1505499
+    },
+    {
+     "key": "fx/beam-frost/beam-frost-90ft-59503f0dd0.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 2195614
+    }
+   ]
+  },
+  {
+   "id": "beam-gold",
+   "family": "beam",
+   "colour": "gold",
+   "title": "Gold beam",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "markers": {
+    "loop": {
+     "start": 500,
+     "end": 2500
+    },
+    "forcedEnd": 2500
+   },
+   "files": [
+    {
+     "key": "fx/beam-gold/beam-gold-05ft-15ebfa84d4.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 366619
+    },
+    {
+     "key": "fx/beam-gold/beam-gold-15ft-6a49ddd30c.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 694172
+    },
+    {
+     "key": "fx/beam-gold/beam-gold-30ft-45493caf97.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 1080999
+    },
+    {
+     "key": "fx/beam-gold/beam-gold-60ft-579c9f616b.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 1494643
+    },
+    {
+     "key": "fx/beam-gold/beam-gold-90ft-60383d16e6.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 2108127
+    }
+   ]
+  },
+  {
+   "id": "beam-grave",
+   "family": "beam",
+   "colour": "grave",
+   "title": "Grave beam",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "markers": {
+    "loop": {
+     "start": 500,
+     "end": 2500
+    },
+    "forcedEnd": 2500
+   },
+   "files": [
+    {
+     "key": "fx/beam-grave/beam-grave-05ft-1a06945030.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 413470
+    },
+    {
+     "key": "fx/beam-grave/beam-grave-15ft-c7f57d2e46.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 938449
+    },
+    {
+     "key": "fx/beam-grave/beam-grave-30ft-093f9f102b.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 1424921
+    },
+    {
+     "key": "fx/beam-grave/beam-grave-60ft-cb119abcc0.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 1494682
+    },
+    {
+     "key": "fx/beam-grave/beam-grave-90ft-4ba4321be3.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 2444662
+    }
+   ]
+  },
+  {
+   "id": "beam-storm",
+   "family": "beam",
+   "colour": "storm",
+   "title": "Storm beam",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "markers": {
+    "loop": {
+     "start": 500,
+     "end": 2500
+    },
+    "forcedEnd": 2500
+   },
+   "files": [
+    {
+     "key": "fx/beam-storm/beam-storm-05ft-41798545b8.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 353614
+    },
+    {
+     "key": "fx/beam-storm/beam-storm-15ft-29b78c8db2.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 706927
+    },
+    {
+     "key": "fx/beam-storm/beam-storm-30ft-9e5a2af98e.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 1117635
+    },
+    {
+     "key": "fx/beam-storm/beam-storm-60ft-1016a31bce.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 1505457
+    },
+    {
+     "key": "fx/beam-storm/beam-storm-90ft-2a4ad94563.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 2218304
+    }
+   ]
+  },
+  {
+   "id": "beam-verdant",
+   "family": "beam",
+   "colour": "verdant",
+   "title": "Verdant beam",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "markers": {
+    "loop": {
+     "start": 500,
+     "end": 2500
+    },
+    "forcedEnd": 2500
+   },
+   "files": [
+    {
+     "key": "fx/beam-verdant/beam-verdant-05ft-06ff3811e5.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 385377
+    },
+    {
+     "key": "fx/beam-verdant/beam-verdant-15ft-2a931b7610.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 766615
+    },
+    {
+     "key": "fx/beam-verdant/beam-verdant-30ft-e214c8ffa5.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 1225234
+    },
+    {
+     "key": "fx/beam-verdant/beam-verdant-60ft-4d0a786930.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 1470113
+    },
+    {
+     "key": "fx/beam-verdant/beam-verdant-90ft-0f5fc26e5a.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 2400731
+    }
+   ]
+  },
+  {
+   "id": "beam-violet",
+   "family": "beam",
+   "colour": "violet",
+   "title": "Violet beam",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "markers": {
+    "loop": {
+     "start": 500,
+     "end": 2500
+    },
+    "forcedEnd": 2500
+   },
+   "files": [
+    {
+     "key": "fx/beam-violet/beam-violet-05ft-89581c5d27.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 360891
+    },
+    {
+     "key": "fx/beam-violet/beam-violet-15ft-70f0f469f2.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 697455
+    },
+    {
+     "key": "fx/beam-violet/beam-violet-30ft-f59e2895fc.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 1094604
+    },
+    {
+     "key": "fx/beam-violet/beam-violet-60ft-eaaf95d6c4.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 1497009
+    },
+    {
+     "key": "fx/beam-violet/beam-violet-90ft-4ab0261d51.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 2139257
+    }
+   ]
+  },
+  {
+   "id": "bolt-azure",
+   "family": "bolt",
+   "colour": "azure",
+   "title": "Azure bolt",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "files": [
+    {
+     "key": "fx/bolt-azure/bolt-azure-05ft-b-53ed9f7652.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 1367,
+     "size": 400,
+     "bytes": 138094
+    },
+    {
+     "key": "fx/bolt-azure/bolt-azure-05ft-f9764a6036.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 1367,
+     "size": 400,
+     "bytes": 136441
+    },
+    {
+     "key": "fx/bolt-azure/bolt-azure-15ft-b-c2d9b1889b.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 1467,
+     "size": 400,
+     "bytes": 195657
+    },
+    {
+     "key": "fx/bolt-azure/bolt-azure-15ft-dffc52daf8.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 1467,
+     "size": 400,
+     "bytes": 206370
+    },
+    {
+     "key": "fx/bolt-azure/bolt-azure-30ft-07946c10d3.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 1667,
+     "size": 400,
+     "bytes": 307966
+    },
+    {
+     "key": "fx/bolt-azure/bolt-azure-30ft-b-62fab20258.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 1667,
+     "size": 400,
+     "bytes": 315738
+    },
+    {
+     "key": "fx/bolt-azure/bolt-azure-60ft-93ed416c17.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 2033,
+     "size": 400,
+     "bytes": 526572
+    },
+    {
+     "key": "fx/bolt-azure/bolt-azure-60ft-b-45ab8b885a.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 2033,
+     "size": 400,
+     "bytes": 525735
+    },
+    {
+     "key": "fx/bolt-azure/bolt-azure-90ft-0682bb8631.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 2367,
+     "size": 400,
+     "bytes": 682941
+    },
+    {
+     "key": "fx/bolt-azure/bolt-azure-90ft-b-e0e791a35a.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 2367,
+     "size": 400,
+     "bytes": 683966
+    }
+   ]
+  },
+  {
+   "id": "bolt-ember",
+   "family": "bolt",
+   "colour": "ember",
+   "title": "Ember bolt",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "files": [
+    {
+     "key": "fx/bolt-ember/bolt-ember-05ft-b-2dca5a7d3d.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 1367,
+     "size": 400,
+     "bytes": 109020
+    },
+    {
+     "key": "fx/bolt-ember/bolt-ember-05ft-d43cab77a2.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 1367,
+     "size": 400,
+     "bytes": 107979
+    },
+    {
+     "key": "fx/bolt-ember/bolt-ember-15ft-113c496916.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 1467,
+     "size": 400,
+     "bytes": 143936
+    },
+    {
+     "key": "fx/bolt-ember/bolt-ember-15ft-b-1bbd3da454.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 1467,
+     "size": 400,
+     "bytes": 136011
+    },
+    {
+     "key": "fx/bolt-ember/bolt-ember-30ft-b-d1cdea55e1.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 1667,
+     "size": 400,
+     "bytes": 189466
+    },
+    {
+     "key": "fx/bolt-ember/bolt-ember-30ft-b451eafce8.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 1667,
+     "size": 400,
+     "bytes": 186687
+    },
+    {
+     "key": "fx/bolt-ember/bolt-ember-60ft-36aaa4a862.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 2033,
+     "size": 400,
+     "bytes": 272643
+    },
+    {
+     "key": "fx/bolt-ember/bolt-ember-60ft-b-7fc5db4701.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 2033,
+     "size": 400,
+     "bytes": 273991
+    },
+    {
+     "key": "fx/bolt-ember/bolt-ember-90ft-065834a00f.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 2367,
+     "size": 400,
+     "bytes": 332208
+    },
+    {
+     "key": "fx/bolt-ember/bolt-ember-90ft-b-4d9a42e341.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 2367,
+     "size": 400,
+     "bytes": 336869
+    }
+   ]
+  },
+  {
+   "id": "bolt-frost",
+   "family": "bolt",
+   "colour": "frost",
+   "title": "Frost bolt",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "files": [
+    {
+     "key": "fx/bolt-frost/bolt-frost-05ft-3fb0b3e3b6.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 1367,
+     "size": 400,
+     "bytes": 117370
+    },
+    {
+     "key": "fx/bolt-frost/bolt-frost-05ft-b-76adf68391.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 1367,
+     "size": 400,
+     "bytes": 122688
+    },
+    {
+     "key": "fx/bolt-frost/bolt-frost-15ft-b-76949f8f93.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 1467,
+     "size": 400,
+     "bytes": 143895
+    },
+    {
+     "key": "fx/bolt-frost/bolt-frost-15ft-bf88f6ac45.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 1467,
+     "size": 400,
+     "bytes": 165568
+    },
+    {
+     "key": "fx/bolt-frost/bolt-frost-30ft-62e91070a6.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 1667,
+     "size": 400,
+     "bytes": 201493
+    },
+    {
+     "key": "fx/bolt-frost/bolt-frost-30ft-b-263a4e3ca4.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 1667,
+     "size": 400,
+     "bytes": 208836
+    },
+    {
+     "key": "fx/bolt-frost/bolt-frost-60ft-2d57ddc021.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 2033,
+     "size": 400,
+     "bytes": 255694
+    },
+    {
+     "key": "fx/bolt-frost/bolt-frost-60ft-b-80a6a5bee5.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 2033,
+     "size": 400,
+     "bytes": 266936
+    },
+    {
+     "key": "fx/bolt-frost/bolt-frost-90ft-67c549f521.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 2367,
+     "size": 400,
+     "bytes": 306858
+    },
+    {
+     "key": "fx/bolt-frost/bolt-frost-90ft-b-aade7a3998.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 2367,
+     "size": 400,
+     "bytes": 308251
+    }
+   ]
+  },
+  {
+   "id": "bolt-gold",
+   "family": "bolt",
+   "colour": "gold",
+   "title": "Gold bolt",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "files": [
+    {
+     "key": "fx/bolt-gold/bolt-gold-05ft-b-3573068b86.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 1367,
+     "size": 400,
+     "bytes": 103001
+    },
+    {
+     "key": "fx/bolt-gold/bolt-gold-05ft-e25e63c3ba.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 1367,
+     "size": 400,
+     "bytes": 100162
+    },
+    {
+     "key": "fx/bolt-gold/bolt-gold-15ft-798ad4be73.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 1467,
+     "size": 400,
+     "bytes": 133583
+    },
+    {
+     "key": "fx/bolt-gold/bolt-gold-15ft-b-9c129373a8.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 1467,
+     "size": 400,
+     "bytes": 123524
+    },
+    {
+     "key": "fx/bolt-gold/bolt-gold-30ft-b-3a83df6a1e.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 1667,
+     "size": 400,
+     "bytes": 166779
+    },
+    {
+     "key": "fx/bolt-gold/bolt-gold-30ft-e7f7f4dcb2.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 1667,
+     "size": 400,
+     "bytes": 162380
+    },
+    {
+     "key": "fx/bolt-gold/bolt-gold-60ft-6078f3e377.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 2033,
+     "size": 400,
+     "bytes": 213817
+    },
+    {
+     "key": "fx/bolt-gold/bolt-gold-60ft-b-7b9e1c9311.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 2033,
+     "size": 400,
+     "bytes": 223230
+    },
+    {
+     "key": "fx/bolt-gold/bolt-gold-90ft-1984cf6336.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 2367,
+     "size": 400,
+     "bytes": 261204
+    },
+    {
+     "key": "fx/bolt-gold/bolt-gold-90ft-b-90e079ce80.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 2367,
+     "size": 400,
+     "bytes": 260437
+    }
+   ]
+  },
+  {
+   "id": "bolt-grave",
+   "family": "bolt",
+   "colour": "grave",
+   "title": "Grave bolt",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "files": [
+    {
+     "key": "fx/bolt-grave/bolt-grave-05ft-a4b1bf596f.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 1367,
+     "size": 400,
+     "bytes": 100434
+    },
+    {
+     "key": "fx/bolt-grave/bolt-grave-05ft-b-6c59c635fb.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 1367,
+     "size": 400,
+     "bytes": 102738
+    },
+    {
+     "key": "fx/bolt-grave/bolt-grave-15ft-b-fe23c94ce2.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 1467,
+     "size": 400,
+     "bytes": 123023
+    },
+    {
+     "key": "fx/bolt-grave/bolt-grave-15ft-da6cc9db45.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 1467,
+     "size": 400,
+     "bytes": 131625
+    },
+    {
+     "key": "fx/bolt-grave/bolt-grave-30ft-65b18f23b5.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 1667,
+     "size": 400,
+     "bytes": 165025
+    },
+    {
+     "key": "fx/bolt-grave/bolt-grave-30ft-b-d5f9f3f835.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 1667,
+     "size": 400,
+     "bytes": 168236
+    },
+    {
+     "key": "fx/bolt-grave/bolt-grave-60ft-842a8733fc.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 2033,
+     "size": 400,
+     "bytes": 225123
+    },
+    {
+     "key": "fx/bolt-grave/bolt-grave-60ft-b-45344c0871.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 2033,
+     "size": 400,
+     "bytes": 233704
+    },
+    {
+     "key": "fx/bolt-grave/bolt-grave-90ft-0417c0e1e0.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 2367,
+     "size": 400,
+     "bytes": 276925
+    },
+    {
+     "key": "fx/bolt-grave/bolt-grave-90ft-b-5c5b65712b.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 2367,
+     "size": 400,
+     "bytes": 278466
+    }
+   ]
+  },
+  {
+   "id": "bolt-verdant",
+   "family": "bolt",
+   "colour": "verdant",
+   "title": "Verdant bolt",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "files": [
+    {
+     "key": "fx/bolt-verdant/bolt-verdant-05ft-7a8b310ae3.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 1367,
+     "size": 400,
+     "bytes": 105851
+    },
+    {
+     "key": "fx/bolt-verdant/bolt-verdant-05ft-b-a588a4bab5.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 1367,
+     "size": 400,
+     "bytes": 107452
+    },
+    {
+     "key": "fx/bolt-verdant/bolt-verdant-15ft-0da65a57ca.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 1467,
+     "size": 400,
+     "bytes": 140609
+    },
+    {
+     "key": "fx/bolt-verdant/bolt-verdant-15ft-b-40ca1463cf.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 1467,
+     "size": 400,
+     "bytes": 130635
+    },
+    {
+     "key": "fx/bolt-verdant/bolt-verdant-30ft-aaddc545c1.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 1667,
+     "size": 400,
+     "bytes": 180075
+    },
+    {
+     "key": "fx/bolt-verdant/bolt-verdant-30ft-b-806a247e24.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 1667,
+     "size": 400,
+     "bytes": 182561
+    },
+    {
+     "key": "fx/bolt-verdant/bolt-verdant-60ft-b-7ad2accec4.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 2033,
+     "size": 400,
+     "bytes": 253473
+    },
+    {
+     "key": "fx/bolt-verdant/bolt-verdant-60ft-bd4ef62fa5.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 2033,
+     "size": 400,
+     "bytes": 250591
+    },
+    {
+     "key": "fx/bolt-verdant/bolt-verdant-90ft-4a3004bf78.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 2367,
+     "size": 400,
+     "bytes": 306748
+    },
+    {
+     "key": "fx/bolt-verdant/bolt-verdant-90ft-b-5bbcac36af.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 2367,
+     "size": 400,
+     "bytes": 307982
+    }
+   ]
+  },
+  {
+   "id": "bolt-violet",
+   "family": "bolt",
+   "colour": "violet",
+   "title": "Violet bolt",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "files": [
+    {
+     "key": "fx/bolt-violet/bolt-violet-05ft-962b0e3db4.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 1367,
+     "size": 400,
+     "bytes": 96214
+    },
+    {
+     "key": "fx/bolt-violet/bolt-violet-05ft-b-42c27e1817.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 1367,
+     "size": 400,
+     "bytes": 98329
+    },
+    {
+     "key": "fx/bolt-violet/bolt-violet-15ft-b-77915c7c42.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 1467,
+     "size": 400,
+     "bytes": 118009
+    },
+    {
+     "key": "fx/bolt-violet/bolt-violet-15ft-f93c39b751.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 1467,
+     "size": 400,
+     "bytes": 127224
+    },
+    {
+     "key": "fx/bolt-violet/bolt-violet-30ft-b-854ef02fa7.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 1667,
+     "size": 400,
+     "bytes": 159517
+    },
+    {
+     "key": "fx/bolt-violet/bolt-violet-30ft-cb6993cc67.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 1667,
+     "size": 400,
+     "bytes": 155790
+    },
+    {
+     "key": "fx/bolt-violet/bolt-violet-60ft-822248a379.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 2033,
+     "size": 400,
+     "bytes": 207210
+    },
+    {
+     "key": "fx/bolt-violet/bolt-violet-60ft-b-7fc6c0a8aa.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 2033,
+     "size": 400,
+     "bytes": 212992
+    },
+    {
+     "key": "fx/bolt-violet/bolt-violet-90ft-1110affdcf.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 2367,
+     "size": 400,
+     "bytes": 249329
+    },
+    {
+     "key": "fx/bolt-violet/bolt-violet-90ft-b-ed193209e8.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 2367,
+     "size": 400,
+     "bytes": 249390
+    }
+   ]
+  },
+  {
+   "id": "burst-azure",
+   "family": "burst",
+   "colour": "azure",
+   "title": "Azure burst",
+   "kind": "burst",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/burst-azure/burst-azure-04d279b309.webm",
+     "type": "video",
+     "duration": 2400,
+     "size": 800,
+     "bytes": 579450
+    }
+   ]
+  },
+  {
+   "id": "burst-ember",
+   "family": "burst",
+   "colour": "ember",
+   "title": "Ember burst",
+   "kind": "burst",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/burst-ember/burst-ember-9c7fe6dff7.webm",
+     "type": "video",
+     "duration": 2400,
+     "size": 800,
+     "bytes": 402591
+    }
+   ]
+  },
+  {
+   "id": "burst-frost",
+   "family": "burst",
+   "colour": "frost",
+   "title": "Frost burst",
+   "kind": "burst",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/burst-frost/burst-frost-b1ef3ea57b.webm",
+     "type": "video",
+     "duration": 2400,
+     "size": 800,
+     "bytes": 428107
+    }
+   ]
+  },
+  {
+   "id": "burst-gold",
+   "family": "burst",
+   "colour": "gold",
+   "title": "Gold burst",
+   "kind": "burst",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/burst-gold/burst-gold-344cf44d61.webm",
+     "type": "video",
+     "duration": 2400,
+     "size": 800,
+     "bytes": 517926
+    }
+   ]
+  },
+  {
+   "id": "burst-grave",
+   "family": "burst",
+   "colour": "grave",
+   "title": "Grave burst",
+   "kind": "burst",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/burst-grave/burst-grave-c735bf11db.webm",
+     "type": "video",
+     "duration": 2400,
+     "size": 800,
+     "bytes": 455298
+    }
+   ]
+  },
+  {
+   "id": "burst-silver",
+   "family": "burst",
+   "colour": "silver",
+   "title": "Silver burst",
+   "kind": "burst",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/burst-silver/burst-silver-9e1fe263c1.webm",
+     "type": "video",
+     "duration": 2400,
+     "size": 800,
+     "bytes": 499250
+    }
+   ]
+  },
+  {
+   "id": "burst-verdant",
+   "family": "burst",
+   "colour": "verdant",
+   "title": "Verdant burst",
+   "kind": "burst",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/burst-verdant/burst-verdant-ddd9bbbacd.webm",
+     "type": "video",
+     "duration": 2400,
+     "size": 800,
+     "bytes": 420360
+    }
+   ]
+  },
+  {
+   "id": "burst-violet",
+   "family": "burst",
+   "colour": "violet",
+   "title": "Violet burst",
+   "kind": "burst",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/burst-violet/burst-violet-59c0f9241f.webm",
+     "type": "video",
+     "duration": 2400,
+     "size": 800,
+     "bytes": 491963
+    }
+   ]
+  },
+  {
+   "id": "chain-azure",
+   "family": "chain",
+   "colour": "azure",
+   "title": "Azure chain lightning arc",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "files": [
+    {
+     "key": "fx/chain-azure/chain-azure-05ft-ae852fa88d.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 900,
+     "size": 400,
+     "bytes": 55982
+    },
+    {
+     "key": "fx/chain-azure/chain-azure-15ft-d232c27968.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 900,
+     "size": 400,
+     "bytes": 117124
+    },
+    {
+     "key": "fx/chain-azure/chain-azure-30ft-0f5f97be2e.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 900,
+     "size": 400,
+     "bytes": 257955
+    },
+    {
+     "key": "fx/chain-azure/chain-azure-60ft-13ebe2ea45.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 900,
+     "size": 400,
+     "bytes": 382201
+    },
+    {
+     "key": "fx/chain-azure/chain-azure-90ft-7aae07b30b.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 900,
+     "size": 400,
+     "bytes": 627256
+    }
+   ]
+  },
+  {
+   "id": "chain-storm",
+   "family": "chain",
+   "colour": "storm",
+   "title": "Storm chain lightning arc",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "files": [
+    {
+     "key": "fx/chain-storm/chain-storm-05ft-8a6733fab5.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 900,
+     "size": 400,
+     "bytes": 56295
+    },
+    {
+     "key": "fx/chain-storm/chain-storm-15ft-ab1a9927e3.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 900,
+     "size": 400,
+     "bytes": 115131
+    },
+    {
+     "key": "fx/chain-storm/chain-storm-30ft-92c5681657.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 900,
+     "size": 400,
+     "bytes": 254269
+    },
+    {
+     "key": "fx/chain-storm/chain-storm-60ft-22296b4030.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 900,
+     "size": 400,
+     "bytes": 375916
+    },
+    {
+     "key": "fx/chain-storm/chain-storm-90ft-a6d7870f76.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 900,
+     "size": 400,
+     "bytes": 627815
+    }
+   ]
+  },
+  {
+   "id": "chain-violet",
+   "family": "chain",
+   "colour": "violet",
+   "title": "Violet chain lightning arc",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "files": [
+    {
+     "key": "fx/chain-violet/chain-violet-05ft-817f3aafe4.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 900,
+     "size": 400,
+     "bytes": 53266
+    },
+    {
+     "key": "fx/chain-violet/chain-violet-15ft-7144829640.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 900,
+     "size": 400,
+     "bytes": 111984
+    },
+    {
+     "key": "fx/chain-violet/chain-violet-30ft-b333e1691f.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 900,
+     "size": 400,
+     "bytes": 247649
+    },
+    {
+     "key": "fx/chain-violet/chain-violet-60ft-5571c3745d.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 900,
+     "size": 400,
+     "bytes": 366558
+    },
+    {
+     "key": "fx/chain-violet/chain-violet-90ft-ed4838eae6.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 900,
+     "size": 400,
+     "bytes": 610079
+    }
+   ]
+  },
+  {
+   "id": "cone-ember",
+   "family": "cone",
+   "colour": "ember",
+   "title": "Ember cone",
+   "kind": "cone",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    100,
+    100
+   ],
+   "files": [
+    {
+     "key": "fx/cone-ember/cone-ember-15ft-300cad0a7b.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 2600,
+     "size": 800,
+     "bytes": 716481
+    },
+    {
+     "key": "fx/cone-ember/cone-ember-30ft-afa0412d8d.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 2600,
+     "size": 1400,
+     "bytes": 1251019
+    }
+   ]
+  },
+  {
+   "id": "cone-frost",
+   "family": "cone",
+   "colour": "frost",
+   "title": "Frost cone",
+   "kind": "cone",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    100,
+    100
+   ],
+   "files": [
+    {
+     "key": "fx/cone-frost/cone-frost-15ft-a0ccd006ad.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 2600,
+     "size": 800,
+     "bytes": 756152
+    },
+    {
+     "key": "fx/cone-frost/cone-frost-30ft-de289bc830.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 2600,
+     "size": 1400,
+     "bytes": 1433445
+    }
+   ]
+  },
+  {
+   "id": "cone-verdant",
+   "family": "cone",
+   "colour": "verdant",
+   "title": "Verdant cone",
+   "kind": "cone",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    100,
+    100
+   ],
+   "files": [
+    {
+     "key": "fx/cone-verdant/cone-verdant-15ft-7a6dc41636.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 2600,
+     "size": 800,
+     "bytes": 710157
+    },
+    {
+     "key": "fx/cone-verdant/cone-verdant-30ft-a38cbcd459.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 2600,
+     "size": 1400,
+     "bytes": 1383193
+    }
+   ]
+  },
+  {
+   "id": "disk-azure",
+   "family": "disk",
+   "colour": "azure",
+   "title": "Azure rune disk",
+   "kind": "disk",
+   "tier": 0,
+   "rev": "1",
+   "markers": {
+    "loop": {
+     "start": 1500,
+     "end": 4500
+    },
+    "forcedEnd": 4500
+   },
+   "files": [
+    {
+     "key": "fx/disk-azure/disk-azure-159317d0e1.webm",
+     "type": "video",
+     "duration": 5300,
+     "size": 800,
+     "bytes": 1535571
+    }
+   ]
+  },
+  {
+   "id": "disk-ember",
+   "family": "disk",
+   "colour": "ember",
+   "title": "Ember rune disk",
+   "kind": "disk",
+   "tier": 0,
+   "rev": "1",
+   "markers": {
+    "loop": {
+     "start": 1500,
+     "end": 4500
+    },
+    "forcedEnd": 4500
+   },
+   "files": [
+    {
+     "key": "fx/disk-ember/disk-ember-fc5d42da0d.webm",
+     "type": "video",
+     "duration": 5300,
+     "size": 800,
+     "bytes": 1542669
+    }
+   ]
+  },
+  {
+   "id": "disk-frost",
+   "family": "disk",
+   "colour": "frost",
+   "title": "Frost rune disk",
+   "kind": "disk",
+   "tier": 0,
+   "rev": "1",
+   "markers": {
+    "loop": {
+     "start": 1500,
+     "end": 4500
+    },
+    "forcedEnd": 4500
+   },
+   "files": [
+    {
+     "key": "fx/disk-frost/disk-frost-091e2f9c1f.webm",
+     "type": "video",
+     "duration": 5300,
+     "size": 800,
+     "bytes": 1495974
+    }
+   ]
+  },
+  {
+   "id": "disk-gold",
+   "family": "disk",
+   "colour": "gold",
+   "title": "Gold rune disk",
+   "kind": "disk",
+   "tier": 0,
+   "rev": "1",
+   "markers": {
+    "loop": {
+     "start": 1500,
+     "end": 4500
+    },
+    "forcedEnd": 4500
+   },
+   "files": [
+    {
+     "key": "fx/disk-gold/disk-gold-92fcb253de.webm",
+     "type": "video",
+     "duration": 5300,
+     "size": 800,
+     "bytes": 1479991
+    }
+   ]
+  },
+  {
+   "id": "disk-grave",
+   "family": "disk",
+   "colour": "grave",
+   "title": "Grave rune disk",
+   "kind": "disk",
+   "tier": 0,
+   "rev": "1",
+   "markers": {
+    "loop": {
+     "start": 1500,
+     "end": 4500
+    },
+    "forcedEnd": 4500
+   },
+   "files": [
+    {
+     "key": "fx/disk-grave/disk-grave-b94ef82be9.webm",
+     "type": "video",
+     "duration": 5300,
+     "size": 800,
+     "bytes": 1480449
+    }
+   ]
+  },
+  {
+   "id": "disk-storm",
+   "family": "disk",
+   "colour": "storm",
+   "title": "Storm rune disk",
+   "kind": "disk",
+   "tier": 0,
+   "rev": "1",
+   "markers": {
+    "loop": {
+     "start": 1500,
+     "end": 4500
+    },
+    "forcedEnd": 4500
+   },
+   "files": [
+    {
+     "key": "fx/disk-storm/disk-storm-207c4f7e7c.webm",
+     "type": "video",
+     "duration": 5300,
+     "size": 800,
+     "bytes": 1492531
+    }
+   ]
+  },
+  {
+   "id": "disk-verdant",
+   "family": "disk",
+   "colour": "verdant",
+   "title": "Verdant rune disk",
+   "kind": "disk",
+   "tier": 0,
+   "rev": "1",
+   "markers": {
+    "loop": {
+     "start": 1500,
+     "end": 4500
+    },
+    "forcedEnd": 4500
+   },
+   "files": [
+    {
+     "key": "fx/disk-verdant/disk-verdant-8311b0fede.webm",
+     "type": "video",
+     "duration": 5300,
+     "size": 800,
+     "bytes": 1535652
+    }
+   ]
+  },
+  {
+   "id": "disk-violet",
+   "family": "disk",
+   "colour": "violet",
+   "title": "Violet rune disk",
+   "kind": "disk",
+   "tier": 0,
+   "rev": "1",
+   "markers": {
+    "loop": {
+     "start": 1500,
+     "end": 4500
+    },
+    "forcedEnd": 4500
+   },
+   "files": [
+    {
+     "key": "fx/disk-violet/disk-violet-bffcb0c528.webm",
+     "type": "video",
+     "duration": 5300,
+     "size": 800,
+     "bytes": 1530813
+    }
+   ]
+  },
+  {
+   "id": "glint-gold",
+   "family": "glint",
+   "colour": "gold",
+   "title": "Gold glint",
+   "kind": "aura",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/glint-gold/glint-gold-cb6a6c74cc.webm",
+     "type": "video",
+     "duration": 1200,
+     "size": 400,
+     "bytes": 104219
+    }
+   ]
+  },
+  {
+   "id": "glint-silver",
+   "family": "glint",
+   "colour": "silver",
+   "title": "Silver glint",
+   "kind": "aura",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/glint-silver/glint-silver-cd499a171f.webm",
+     "type": "video",
+     "duration": 1200,
+     "size": 400,
+     "bytes": 95026
+    }
+   ]
+  },
+  {
+   "id": "impact-azure",
+   "family": "impact",
+   "colour": "azure",
+   "title": "Azure impact",
+   "kind": "impact",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/impact-azure/impact-azure-5d98fdd499.webm",
+     "type": "video",
+     "duration": 800,
+     "size": 400,
+     "bytes": 128737
+    },
+    {
+     "key": "fx/impact-azure/impact-azure-b-7fa152f3f7.webm",
+     "type": "video",
+     "duration": 800,
+     "size": 400,
+     "bytes": 129640
+    }
+   ]
+  },
+  {
+   "id": "impact-ember",
+   "family": "impact",
+   "colour": "ember",
+   "title": "Ember impact",
+   "kind": "impact",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/impact-ember/impact-ember-28057c7323.webm",
+     "type": "video",
+     "duration": 800,
+     "size": 400,
+     "bytes": 92570
+    },
+    {
+     "key": "fx/impact-ember/impact-ember-b-682f7c0f58.webm",
+     "type": "video",
+     "duration": 800,
+     "size": 400,
+     "bytes": 93439
+    }
+   ]
+  },
+  {
+   "id": "impact-frost",
+   "family": "impact",
+   "colour": "frost",
+   "title": "Frost impact",
+   "kind": "impact",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/impact-frost/impact-frost-b-001a772599.webm",
+     "type": "video",
+     "duration": 800,
+     "size": 400,
+     "bytes": 109382
+    },
+    {
+     "key": "fx/impact-frost/impact-frost-d8a3691a2b.webm",
+     "type": "video",
+     "duration": 800,
+     "size": 400,
+     "bytes": 110294
+    }
+   ]
+  },
+  {
+   "id": "impact-gold",
+   "family": "impact",
+   "colour": "gold",
+   "title": "Gold impact",
+   "kind": "impact",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/impact-gold/impact-gold-b-843a68e166.webm",
+     "type": "video",
+     "duration": 800,
+     "size": 400,
+     "bytes": 85790
+    },
+    {
+     "key": "fx/impact-gold/impact-gold-ea53a5ebeb.webm",
+     "type": "video",
+     "duration": 800,
+     "size": 400,
+     "bytes": 87131
+    }
+   ]
+  },
+  {
+   "id": "impact-grave",
+   "family": "impact",
+   "colour": "grave",
+   "title": "Grave impact",
+   "kind": "impact",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/impact-grave/impact-grave-0ab11a382e.webm",
+     "type": "video",
+     "duration": 800,
+     "size": 400,
+     "bytes": 98828
+    },
+    {
+     "key": "fx/impact-grave/impact-grave-b-8de669b637.webm",
+     "type": "video",
+     "duration": 800,
+     "size": 400,
+     "bytes": 97829
+    }
+   ]
+  },
+  {
+   "id": "impact-verdant",
+   "family": "impact",
+   "colour": "verdant",
+   "title": "Verdant impact",
+   "kind": "impact",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/impact-verdant/impact-verdant-2e946dc6aa.webm",
+     "type": "video",
+     "duration": 800,
+     "size": 400,
+     "bytes": 92289
+    },
+    {
+     "key": "fx/impact-verdant/impact-verdant-b-8cc5fe9797.webm",
+     "type": "video",
+     "duration": 800,
+     "size": 400,
+     "bytes": 91869
+    }
+   ]
+  },
+  {
+   "id": "impact-violet",
+   "family": "impact",
+   "colour": "violet",
+   "title": "Violet impact",
+   "kind": "impact",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/impact-violet/impact-violet-b-1a2deadd16.webm",
+     "type": "video",
+     "duration": 800,
+     "size": 400,
+     "bytes": 82202
+    },
+    {
+     "key": "fx/impact-violet/impact-violet-e3a55f31e4.webm",
+     "type": "video",
+     "duration": 800,
+     "size": 400,
+     "bytes": 82811
+    }
+   ]
+  },
+  {
+   "id": "lightning-azure",
+   "family": "lightning",
+   "colour": "azure",
+   "title": "Azure lightning bolt",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "files": [
+    {
+     "key": "fx/lightning-azure/lightning-azure-05ft-9e029ad6f8.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 1400,
+     "size": 400,
+     "bytes": 114193
+    },
+    {
+     "key": "fx/lightning-azure/lightning-azure-05ft-b-0d2dafd782.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 1400,
+     "size": 400,
+     "bytes": 113860
+    },
+    {
+     "key": "fx/lightning-azure/lightning-azure-15ft-b-6950e85c4c.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 1467,
+     "size": 400,
+     "bytes": 213923
+    },
+    {
+     "key": "fx/lightning-azure/lightning-azure-15ft-cd8ba2cccd.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 1467,
+     "size": 400,
+     "bytes": 199032
+    },
+    {
+     "key": "fx/lightning-azure/lightning-azure-30ft-aa86882677.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 1500,
+     "size": 400,
+     "bytes": 370241
+    },
+    {
+     "key": "fx/lightning-azure/lightning-azure-30ft-b-c061ff3ba4.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 1500,
+     "size": 400,
+     "bytes": 359783
+    },
+    {
+     "key": "fx/lightning-azure/lightning-azure-60ft-7afe937345.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 1567,
+     "size": 400,
+     "bytes": 669642
+    },
+    {
+     "key": "fx/lightning-azure/lightning-azure-60ft-b-ae5a4ba9f5.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 1567,
+     "size": 400,
+     "bytes": 717911
+    },
+    {
+     "key": "fx/lightning-azure/lightning-azure-90ft-b-d2a1c8a42e.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 1667,
+     "size": 400,
+     "bytes": 951696
+    },
+    {
+     "key": "fx/lightning-azure/lightning-azure-90ft-e487814651.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 1667,
+     "size": 400,
+     "bytes": 987082
+    }
+   ]
+  },
+  {
+   "id": "lightning-storm",
+   "family": "lightning",
+   "colour": "storm",
+   "title": "Storm lightning bolt",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "files": [
+    {
+     "key": "fx/lightning-storm/lightning-storm-05ft-5dfa618ba0.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 1400,
+     "size": 400,
+     "bytes": 114944
+    },
+    {
+     "key": "fx/lightning-storm/lightning-storm-05ft-b-70c06fa912.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 1400,
+     "size": 400,
+     "bytes": 113885
+    },
+    {
+     "key": "fx/lightning-storm/lightning-storm-15ft-8aa98cd3ef.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 1467,
+     "size": 400,
+     "bytes": 200039
+    },
+    {
+     "key": "fx/lightning-storm/lightning-storm-15ft-b-0d322d49ea.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 1467,
+     "size": 400,
+     "bytes": 215854
+    },
+    {
+     "key": "fx/lightning-storm/lightning-storm-30ft-68abf28352.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 1500,
+     "size": 400,
+     "bytes": 365780
+    },
+    {
+     "key": "fx/lightning-storm/lightning-storm-30ft-b-f7aca39c12.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 1500,
+     "size": 400,
+     "bytes": 357023
+    },
+    {
+     "key": "fx/lightning-storm/lightning-storm-60ft-b-5b915dbfef.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 1567,
+     "size": 400,
+     "bytes": 709905
+    },
+    {
+     "key": "fx/lightning-storm/lightning-storm-60ft-dc82b36afe.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 1567,
+     "size": 400,
+     "bytes": 666414
+    },
+    {
+     "key": "fx/lightning-storm/lightning-storm-90ft-acbbb7b35e.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 1667,
+     "size": 400,
+     "bytes": 970210
+    },
+    {
+     "key": "fx/lightning-storm/lightning-storm-90ft-b-fd9ba836d6.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 1667,
+     "size": 400,
+     "bytes": 934610
+    }
+   ]
+  },
+  {
+   "id": "lightning-violet",
+   "family": "lightning",
+   "colour": "violet",
+   "title": "Violet lightning bolt",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "files": [
+    {
+     "key": "fx/lightning-violet/lightning-violet-05ft-407255e64e.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 1400,
+     "size": 400,
+     "bytes": 110754
+    },
+    {
+     "key": "fx/lightning-violet/lightning-violet-05ft-b-10cdde051c.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 1400,
+     "size": 400,
+     "bytes": 109903
+    },
+    {
+     "key": "fx/lightning-violet/lightning-violet-15ft-b-0153fc2690.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 1467,
+     "size": 400,
+     "bytes": 205762
+    },
+    {
+     "key": "fx/lightning-violet/lightning-violet-15ft-df43bac5bd.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 1467,
+     "size": 400,
+     "bytes": 191930
+    },
+    {
+     "key": "fx/lightning-violet/lightning-violet-30ft-5956f31037.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 1500,
+     "size": 400,
+     "bytes": 357273
+    },
+    {
+     "key": "fx/lightning-violet/lightning-violet-30ft-b-71086fc0a9.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 1500,
+     "size": 400,
+     "bytes": 345366
+    },
+    {
+     "key": "fx/lightning-violet/lightning-violet-60ft-b-029fee2221.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 1567,
+     "size": 400,
+     "bytes": 688861
+    },
+    {
+     "key": "fx/lightning-violet/lightning-violet-60ft-f012a0d5f5.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 1567,
+     "size": 400,
+     "bytes": 645088
+    },
+    {
+     "key": "fx/lightning-violet/lightning-violet-90ft-6f5d5842da.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 1667,
+     "size": 400,
+     "bytes": 948521
+    },
+    {
+     "key": "fx/lightning-violet/lightning-violet-90ft-b-b06706642b.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 1667,
+     "size": 400,
+     "bytes": 912757
+    }
+   ]
+  },
+  {
+   "id": "pulse-azure",
+   "family": "pulse",
+   "colour": "azure",
+   "title": "Azure aura pulse",
+   "kind": "aura",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/pulse-azure/pulse-azure-cb96f7c0e6.webm",
+     "type": "video",
+     "duration": 1600,
+     "size": 400,
+     "bytes": 361997
+    }
+   ]
+  },
+  {
+   "id": "pulse-ember",
+   "family": "pulse",
+   "colour": "ember",
+   "title": "Ember aura pulse",
+   "kind": "aura",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/pulse-ember/pulse-ember-a643333012.webm",
+     "type": "video",
+     "duration": 1600,
+     "size": 400,
+     "bytes": 367053
+    }
+   ]
+  },
+  {
+   "id": "pulse-frost",
+   "family": "pulse",
+   "colour": "frost",
+   "title": "Frost aura pulse",
+   "kind": "aura",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/pulse-frost/pulse-frost-f0dc0d9594.webm",
+     "type": "video",
+     "duration": 1600,
+     "size": 400,
+     "bytes": 356112
+    }
+   ]
+  },
+  {
+   "id": "pulse-gold",
+   "family": "pulse",
+   "colour": "gold",
+   "title": "Gold aura pulse",
+   "kind": "aura",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/pulse-gold/pulse-gold-4e8e04e64f.webm",
+     "type": "video",
+     "duration": 1600,
+     "size": 400,
+     "bytes": 364635
+    }
+   ]
+  },
+  {
+   "id": "pulse-grave",
+   "family": "pulse",
+   "colour": "grave",
+   "title": "Grave aura pulse",
+   "kind": "aura",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/pulse-grave/pulse-grave-28b2513435.webm",
+     "type": "video",
+     "duration": 1600,
+     "size": 400,
+     "bytes": 365611
+    }
+   ]
+  },
+  {
+   "id": "pulse-silver",
+   "family": "pulse",
+   "colour": "silver",
+   "title": "Silver aura pulse",
+   "kind": "aura",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/pulse-silver/pulse-silver-ade3fbf2c1.webm",
+     "type": "video",
+     "duration": 1600,
+     "size": 400,
+     "bytes": 353317
+    }
+   ]
+  },
+  {
+   "id": "pulse-verdant",
+   "family": "pulse",
+   "colour": "verdant",
+   "title": "Verdant aura pulse",
+   "kind": "aura",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/pulse-verdant/pulse-verdant-b1598eb881.webm",
+     "type": "video",
+     "duration": 1600,
+     "size": 400,
+     "bytes": 362240
+    }
+   ]
+  },
+  {
+   "id": "pulse-violet",
+   "family": "pulse",
+   "colour": "violet",
+   "title": "Violet aura pulse",
+   "kind": "aura",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/pulse-violet/pulse-violet-ce9522b069.webm",
+     "type": "video",
+     "duration": 1600,
+     "size": 400,
+     "bytes": 354302
+    }
+   ]
+  },
+  {
+   "id": "rise-gold",
+   "family": "rise",
+   "colour": "gold",
+   "title": "Gold healing rise",
+   "kind": "aura",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/rise-gold/rise-gold-36391db13d.webm",
+     "type": "video",
+     "duration": 2200,
+     "size": 400,
+     "bytes": 256291
+    }
+   ]
+  },
+  {
+   "id": "rise-violet",
+   "family": "rise",
+   "colour": "violet",
+   "title": "Violet healing rise",
+   "kind": "aura",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/rise-violet/rise-violet-87a94899b5.webm",
+     "type": "video",
+     "duration": 2200,
+     "size": 400,
+     "bytes": 247861
+    }
+   ]
+  },
+  {
+   "id": "sound-aura-azure",
+   "family": "sound",
+   "colour": "aura-azure",
+   "title": "Azure aura sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-aura-azure/sound-aura-azure-7a54e5bc7c.ogg",
+     "type": "audio",
+     "duration": 6000,
+     "bytes": 103658
+    }
+   ]
+  },
+  {
+   "id": "sound-aura-ember",
+   "family": "sound",
+   "colour": "aura-ember",
+   "title": "Ember aura sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-aura-ember/sound-aura-ember-12701e2368.ogg",
+     "type": "audio",
+     "duration": 6000,
+     "bytes": 114881
+    }
+   ]
+  },
+  {
+   "id": "sound-aura-frost",
+   "family": "sound",
+   "colour": "aura-frost",
+   "title": "Frost aura sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-aura-frost/sound-aura-frost-5ef9cd144e.ogg",
+     "type": "audio",
+     "duration": 6000,
+     "bytes": 121079
+    }
+   ]
+  },
+  {
+   "id": "sound-aura-gold",
+   "family": "sound",
+   "colour": "aura-gold",
+   "title": "Gold aura sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-aura-gold/sound-aura-gold-8b0f9b71de.ogg",
+     "type": "audio",
+     "duration": 6000,
+     "bytes": 103347
+    }
+   ]
+  },
+  {
+   "id": "sound-aura-grave",
+   "family": "sound",
+   "colour": "aura-grave",
+   "title": "Grave aura sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-aura-grave/sound-aura-grave-f4387261a4.ogg",
+     "type": "audio",
+     "duration": 6000,
+     "bytes": 106181
+    }
+   ]
+  },
+  {
+   "id": "sound-aura-silver",
+   "family": "sound",
+   "colour": "aura-silver",
+   "title": "Silver aura sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-aura-silver/sound-aura-silver-502d0229be.ogg",
+     "type": "audio",
+     "duration": 6000,
+     "bytes": 103551
+    }
+   ]
+  },
+  {
+   "id": "sound-aura-verdant",
+   "family": "sound",
+   "colour": "aura-verdant",
+   "title": "Verdant aura sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-aura-verdant/sound-aura-verdant-fc8cc6058f.ogg",
+     "type": "audio",
+     "duration": 6000,
+     "bytes": 104238
+    }
+   ]
+  },
+  {
+   "id": "sound-aura-violet",
+   "family": "sound",
+   "colour": "aura-violet",
+   "title": "Violet aura sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-aura-violet/sound-aura-violet-bfeff016e5.ogg",
+     "type": "audio",
+     "duration": 6000,
+     "bytes": 103700
+    }
+   ]
+  },
+  {
+   "id": "sound-beam-azure",
+   "family": "sound",
+   "colour": "beam-azure",
+   "title": "Azure beam sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-beam-azure/sound-beam-azure-bbc1427bdf.ogg",
+     "type": "audio",
+     "duration": 4000,
+     "bytes": 114339
+    }
+   ]
+  },
+  {
+   "id": "sound-beam-ember",
+   "family": "sound",
+   "colour": "beam-ember",
+   "title": "Ember beam sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-beam-ember/sound-beam-ember-93424d9a4e.ogg",
+     "type": "audio",
+     "duration": 4000,
+     "bytes": 80997
+    }
+   ]
+  },
+  {
+   "id": "sound-beam-frost",
+   "family": "sound",
+   "colour": "beam-frost",
+   "title": "Frost beam sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-beam-frost/sound-beam-frost-ea1aebf38d.ogg",
+     "type": "audio",
+     "duration": 4000,
+     "bytes": 79539
+    }
+   ]
+  },
+  {
+   "id": "sound-beam-gold",
+   "family": "sound",
+   "colour": "beam-gold",
+   "title": "Gold beam sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-beam-gold/sound-beam-gold-6d79ba14e2.ogg",
+     "type": "audio",
+     "duration": 4000,
+     "bytes": 81338
+    }
+   ]
+  },
+  {
+   "id": "sound-beam-grave",
+   "family": "sound",
+   "colour": "beam-grave",
+   "title": "Grave beam sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-beam-grave/sound-beam-grave-7b688bcb2a.ogg",
+     "type": "audio",
+     "duration": 4000,
+     "bytes": 70453
+    }
+   ]
+  },
+  {
+   "id": "sound-beam-storm",
+   "family": "sound",
+   "colour": "beam-storm",
+   "title": "Storm beam sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-beam-storm/sound-beam-storm-53b6ebaafd.ogg",
+     "type": "audio",
+     "duration": 4000,
+     "bytes": 117785
+    }
+   ]
+  },
+  {
+   "id": "sound-beam-verdant",
+   "family": "sound",
+   "colour": "beam-verdant",
+   "title": "Verdant beam sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-beam-verdant/sound-beam-verdant-0fd5fe2e2a.ogg",
+     "type": "audio",
+     "duration": 4000,
+     "bytes": 79206
+    }
+   ]
+  },
+  {
+   "id": "sound-beam-violet",
+   "family": "sound",
+   "colour": "beam-violet",
+   "title": "Violet beam sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-beam-violet/sound-beam-violet-ddfb736ea3.ogg",
+     "type": "audio",
+     "duration": 4000,
+     "bytes": 76800
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-azure-05ft",
+   "family": "sound",
+   "colour": "bolt-azure-05ft",
+   "title": "Azure bolt sound (5 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-azure-05ft/sound-bolt-azure-05ft-cce5d39f74.ogg",
+     "type": "audio",
+     "duration": 2117,
+     "bytes": 39449
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-azure-15ft",
+   "family": "sound",
+   "colour": "bolt-azure-15ft",
+   "title": "Azure bolt sound (15 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-azure-15ft/sound-bolt-azure-15ft-e249fa5379.ogg",
+     "type": "audio",
+     "duration": 2217,
+     "bytes": 42496
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-azure-30ft",
+   "family": "sound",
+   "colour": "bolt-azure-30ft",
+   "title": "Azure bolt sound (30 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-azure-30ft/sound-bolt-azure-30ft-01ea2639e4.ogg",
+     "type": "audio",
+     "duration": 2417,
+     "bytes": 50882
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-azure-60ft",
+   "family": "sound",
+   "colour": "bolt-azure-60ft",
+   "title": "Azure bolt sound (60 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-azure-60ft/sound-bolt-azure-60ft-04f69d7c44.ogg",
+     "type": "audio",
+     "duration": 2783,
+     "bytes": 58987
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-azure-90ft",
+   "family": "sound",
+   "colour": "bolt-azure-90ft",
+   "title": "Azure bolt sound (90 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-azure-90ft/sound-bolt-azure-90ft-9dfb5fe0ed.ogg",
+     "type": "audio",
+     "duration": 3117,
+     "bytes": 71963
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-ember-05ft",
+   "family": "sound",
+   "colour": "bolt-ember-05ft",
+   "title": "Ember bolt sound (5 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-ember-05ft/sound-bolt-ember-05ft-fe0dd3e121.ogg",
+     "type": "audio",
+     "duration": 2117,
+     "bytes": 44029
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-ember-15ft",
+   "family": "sound",
+   "colour": "bolt-ember-15ft",
+   "title": "Ember bolt sound (15 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-ember-15ft/sound-bolt-ember-15ft-b5a7de7986.ogg",
+     "type": "audio",
+     "duration": 2217,
+     "bytes": 46925
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-ember-30ft",
+   "family": "sound",
+   "colour": "bolt-ember-30ft",
+   "title": "Ember bolt sound (30 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-ember-30ft/sound-bolt-ember-30ft-d21839a336.ogg",
+     "type": "audio",
+     "duration": 2417,
+     "bytes": 51750
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-ember-60ft",
+   "family": "sound",
+   "colour": "bolt-ember-60ft",
+   "title": "Ember bolt sound (60 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-ember-60ft/sound-bolt-ember-60ft-bc833b3194.ogg",
+     "type": "audio",
+     "duration": 2783,
+     "bytes": 61534
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-ember-90ft",
+   "family": "sound",
+   "colour": "bolt-ember-90ft",
+   "title": "Ember bolt sound (90 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-ember-90ft/sound-bolt-ember-90ft-5fadc6f877.ogg",
+     "type": "audio",
+     "duration": 3117,
+     "bytes": 70720
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-frost-05ft",
+   "family": "sound",
+   "colour": "bolt-frost-05ft",
+   "title": "Frost bolt sound (5 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-frost-05ft/sound-bolt-frost-05ft-5cea2b8b1b.ogg",
+     "type": "audio",
+     "duration": 2117,
+     "bytes": 39226
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-frost-15ft",
+   "family": "sound",
+   "colour": "bolt-frost-15ft",
+   "title": "Frost bolt sound (15 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-frost-15ft/sound-bolt-frost-15ft-800570236b.ogg",
+     "type": "audio",
+     "duration": 2217,
+     "bytes": 39802
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-frost-30ft",
+   "family": "sound",
+   "colour": "bolt-frost-30ft",
+   "title": "Frost bolt sound (30 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-frost-30ft/sound-bolt-frost-30ft-b29de7ac5b.ogg",
+     "type": "audio",
+     "duration": 2417,
+     "bytes": 43514
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-frost-60ft",
+   "family": "sound",
+   "colour": "bolt-frost-60ft",
+   "title": "Frost bolt sound (60 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-frost-60ft/sound-bolt-frost-60ft-7090992d8d.ogg",
+     "type": "audio",
+     "duration": 2783,
+     "bytes": 47125
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-frost-90ft",
+   "family": "sound",
+   "colour": "bolt-frost-90ft",
+   "title": "Frost bolt sound (90 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-frost-90ft/sound-bolt-frost-90ft-139e822584.ogg",
+     "type": "audio",
+     "duration": 3117,
+     "bytes": 57609
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-gold-05ft",
+   "family": "sound",
+   "colour": "bolt-gold-05ft",
+   "title": "Gold bolt sound (5 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-gold-05ft/sound-bolt-gold-05ft-be7b79996b.ogg",
+     "type": "audio",
+     "duration": 2117,
+     "bytes": 37839
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-gold-15ft",
+   "family": "sound",
+   "colour": "bolt-gold-15ft",
+   "title": "Gold bolt sound (15 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-gold-15ft/sound-bolt-gold-15ft-d826534e6f.ogg",
+     "type": "audio",
+     "duration": 2217,
+     "bytes": 39802
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-gold-30ft",
+   "family": "sound",
+   "colour": "bolt-gold-30ft",
+   "title": "Gold bolt sound (30 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-gold-30ft/sound-bolt-gold-30ft-591ae4139b.ogg",
+     "type": "audio",
+     "duration": 2417,
+     "bytes": 43406
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-gold-60ft",
+   "family": "sound",
+   "colour": "bolt-gold-60ft",
+   "title": "Gold bolt sound (60 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-gold-60ft/sound-bolt-gold-60ft-c45f2a86ce.ogg",
+     "type": "audio",
+     "duration": 2783,
+     "bytes": 50917
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-gold-90ft",
+   "family": "sound",
+   "colour": "bolt-gold-90ft",
+   "title": "Gold bolt sound (90 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-gold-90ft/sound-bolt-gold-90ft-0946b6f76a.ogg",
+     "type": "audio",
+     "duration": 3117,
+     "bytes": 57595
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-grave-05ft",
+   "family": "sound",
+   "colour": "bolt-grave-05ft",
+   "title": "Grave bolt sound (5 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-grave-05ft/sound-bolt-grave-05ft-57ca408374.ogg",
+     "type": "audio",
+     "duration": 2117,
+     "bytes": 34841
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-grave-15ft",
+   "family": "sound",
+   "colour": "bolt-grave-15ft",
+   "title": "Grave bolt sound (15 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-grave-15ft/sound-bolt-grave-15ft-ff1d8113e8.ogg",
+     "type": "audio",
+     "duration": 2217,
+     "bytes": 39230
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-grave-30ft",
+   "family": "sound",
+   "colour": "bolt-grave-30ft",
+   "title": "Grave bolt sound (30 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-grave-30ft/sound-bolt-grave-30ft-7c8d0108ee.ogg",
+     "type": "audio",
+     "duration": 2417,
+     "bytes": 39495
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-grave-60ft",
+   "family": "sound",
+   "colour": "bolt-grave-60ft",
+   "title": "Grave bolt sound (60 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-grave-60ft/sound-bolt-grave-60ft-94fd9601af.ogg",
+     "type": "audio",
+     "duration": 2783,
+     "bytes": 49206
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-grave-90ft",
+   "family": "sound",
+   "colour": "bolt-grave-90ft",
+   "title": "Grave bolt sound (90 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-grave-90ft/sound-bolt-grave-90ft-b4d889e60d.ogg",
+     "type": "audio",
+     "duration": 3117,
+     "bytes": 52435
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-verdant-05ft",
+   "family": "sound",
+   "colour": "bolt-verdant-05ft",
+   "title": "Verdant bolt sound (5 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-verdant-05ft/sound-bolt-verdant-05ft-c2fca5cd67.ogg",
+     "type": "audio",
+     "duration": 2117,
+     "bytes": 36205
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-verdant-15ft",
+   "family": "sound",
+   "colour": "bolt-verdant-15ft",
+   "title": "Verdant bolt sound (15 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-verdant-15ft/sound-bolt-verdant-15ft-2f6cbe0009.ogg",
+     "type": "audio",
+     "duration": 2217,
+     "bytes": 37773
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-verdant-30ft",
+   "family": "sound",
+   "colour": "bolt-verdant-30ft",
+   "title": "Verdant bolt sound (30 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-verdant-30ft/sound-bolt-verdant-30ft-12ab16aa9c.ogg",
+     "type": "audio",
+     "duration": 2417,
+     "bytes": 42456
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-verdant-60ft",
+   "family": "sound",
+   "colour": "bolt-verdant-60ft",
+   "title": "Verdant bolt sound (60 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-verdant-60ft/sound-bolt-verdant-60ft-4afc6a6cd7.ogg",
+     "type": "audio",
+     "duration": 2783,
+     "bytes": 48454
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-verdant-90ft",
+   "family": "sound",
+   "colour": "bolt-verdant-90ft",
+   "title": "Verdant bolt sound (90 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-verdant-90ft/sound-bolt-verdant-90ft-07b6d6f536.ogg",
+     "type": "audio",
+     "duration": 3117,
+     "bytes": 54926
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-violet-05ft",
+   "family": "sound",
+   "colour": "bolt-violet-05ft",
+   "title": "Violet bolt sound (5 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-violet-05ft/sound-bolt-violet-05ft-b477bd72c4.ogg",
+     "type": "audio",
+     "duration": 2117,
+     "bytes": 34008
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-violet-15ft",
+   "family": "sound",
+   "colour": "bolt-violet-15ft",
+   "title": "Violet bolt sound (15 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-violet-15ft/sound-bolt-violet-15ft-8f10137070.ogg",
+     "type": "audio",
+     "duration": 2217,
+     "bytes": 39869
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-violet-30ft",
+   "family": "sound",
+   "colour": "bolt-violet-30ft",
+   "title": "Violet bolt sound (30 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-violet-30ft/sound-bolt-violet-30ft-6c300b0be7.ogg",
+     "type": "audio",
+     "duration": 2417,
+     "bytes": 39891
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-violet-60ft",
+   "family": "sound",
+   "colour": "bolt-violet-60ft",
+   "title": "Violet bolt sound (60 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-violet-60ft/sound-bolt-violet-60ft-0eb7d29781.ogg",
+     "type": "audio",
+     "duration": 2783,
+     "bytes": 50585
+    }
+   ]
+  },
+  {
+   "id": "sound-bolt-violet-90ft",
+   "family": "sound",
+   "colour": "bolt-violet-90ft",
+   "title": "Violet bolt sound (90 ft)",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-bolt-violet-90ft/sound-bolt-violet-90ft-351207d11d.ogg",
+     "type": "audio",
+     "duration": 3117,
+     "bytes": 53292
+    }
+   ]
+  },
+  {
+   "id": "sound-burst-azure",
+   "family": "sound",
+   "colour": "burst-azure",
+   "title": "Azure burst sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-burst-azure/sound-burst-azure-2984d09b91.ogg",
+     "type": "audio",
+     "duration": 4000,
+     "bytes": 70636
+    }
+   ]
+  },
+  {
+   "id": "sound-burst-ember",
+   "family": "sound",
+   "colour": "burst-ember",
+   "title": "Ember burst sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-burst-ember/sound-burst-ember-a713870177.ogg",
+     "type": "audio",
+     "duration": 4000,
+     "bytes": 64511
+    }
+   ]
+  },
+  {
+   "id": "sound-burst-frost",
+   "family": "sound",
+   "colour": "burst-frost",
+   "title": "Frost burst sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-burst-frost/sound-burst-frost-15a04ded95.ogg",
+     "type": "audio",
+     "duration": 4000,
+     "bytes": 66084
+    }
+   ]
+  },
+  {
+   "id": "sound-burst-gold",
+   "family": "sound",
+   "colour": "burst-gold",
+   "title": "Gold burst sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-burst-gold/sound-burst-gold-ba95595cc8.ogg",
+     "type": "audio",
+     "duration": 4000,
+     "bytes": 59766
+    }
+   ]
+  },
+  {
+   "id": "sound-burst-grave",
+   "family": "sound",
+   "colour": "burst-grave",
+   "title": "Grave burst sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-burst-grave/sound-burst-grave-30e77409d0.ogg",
+     "type": "audio",
+     "duration": 4000,
+     "bytes": 58670
+    }
+   ]
+  },
+  {
+   "id": "sound-burst-silver",
+   "family": "sound",
+   "colour": "burst-silver",
+   "title": "Silver burst sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-burst-silver/sound-burst-silver-76ea4fa6d0.ogg",
+     "type": "audio",
+     "duration": 4000,
+     "bytes": 60308
+    }
+   ]
+  },
+  {
+   "id": "sound-burst-verdant",
+   "family": "sound",
+   "colour": "burst-verdant",
+   "title": "Verdant burst sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-burst-verdant/sound-burst-verdant-cbcdadd4fc.ogg",
+     "type": "audio",
+     "duration": 4000,
+     "bytes": 66107
+    }
+   ]
+  },
+  {
+   "id": "sound-burst-violet",
+   "family": "sound",
+   "colour": "burst-violet",
+   "title": "Violet burst sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-burst-violet/sound-burst-violet-97a70dd91b.ogg",
+     "type": "audio",
+     "duration": 4000,
+     "bytes": 60954
+    }
+   ]
+  },
+  {
+   "id": "sound-chain-azure",
+   "family": "sound",
+   "colour": "chain-azure",
+   "title": "Azure chain lightning arc sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-chain-azure/sound-chain-azure-5d315dcd96.ogg",
+     "type": "audio",
+     "duration": 2200,
+     "bytes": 38372
+    }
+   ]
+  },
+  {
+   "id": "sound-chain-storm",
+   "family": "sound",
+   "colour": "chain-storm",
+   "title": "Storm chain lightning arc sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-chain-storm/sound-chain-storm-9d10da33ca.ogg",
+     "type": "audio",
+     "duration": 2200,
+     "bytes": 38920
+    }
+   ]
+  },
+  {
+   "id": "sound-chain-violet",
+   "family": "sound",
+   "colour": "chain-violet",
+   "title": "Violet chain lightning arc sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-chain-violet/sound-chain-violet-b211756752.ogg",
+     "type": "audio",
+     "duration": 2200,
+     "bytes": 38619
+    }
+   ]
+  },
+  {
+   "id": "sound-cone-ember",
+   "family": "sound",
+   "colour": "cone-ember",
+   "title": "Ember cone sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-cone-ember/sound-cone-ember-1fc47e0991.ogg",
+     "type": "audio",
+     "duration": 3400,
+     "bytes": 69933
+    }
+   ]
+  },
+  {
+   "id": "sound-cone-frost",
+   "family": "sound",
+   "colour": "cone-frost",
+   "title": "Frost cone sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-cone-frost/sound-cone-frost-a37f3a8e92.ogg",
+     "type": "audio",
+     "duration": 3400,
+     "bytes": 61420
+    }
+   ]
+  },
+  {
+   "id": "sound-cone-verdant",
+   "family": "sound",
+   "colour": "cone-verdant",
+   "title": "Verdant cone sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-cone-verdant/sound-cone-verdant-5d399af70b.ogg",
+     "type": "audio",
+     "duration": 3400,
+     "bytes": 60747
+    }
+   ]
+  },
+  {
+   "id": "sound-disk-azure",
+   "family": "sound",
+   "colour": "disk-azure",
+   "title": "Azure disk sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-disk-azure/sound-disk-azure-7293b8c8bd.ogg",
+     "type": "audio",
+     "duration": 6700,
+     "bytes": 114092
+    }
+   ]
+  },
+  {
+   "id": "sound-disk-ember",
+   "family": "sound",
+   "colour": "disk-ember",
+   "title": "Ember disk sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-disk-ember/sound-disk-ember-969ac797ff.ogg",
+     "type": "audio",
+     "duration": 6700,
+     "bytes": 120807
+    }
+   ]
+  },
+  {
+   "id": "sound-disk-frost",
+   "family": "sound",
+   "colour": "disk-frost",
+   "title": "Frost disk sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-disk-frost/sound-disk-frost-591ea24d8a.ogg",
+     "type": "audio",
+     "duration": 6700,
+     "bytes": 130546
+    }
+   ]
+  },
+  {
+   "id": "sound-disk-gold",
+   "family": "sound",
+   "colour": "disk-gold",
+   "title": "Gold disk sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-disk-gold/sound-disk-gold-8c50f2b815.ogg",
+     "type": "audio",
+     "duration": 6700,
+     "bytes": 113587
+    }
+   ]
+  },
+  {
+   "id": "sound-disk-grave",
+   "family": "sound",
+   "colour": "disk-grave",
+   "title": "Grave disk sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-disk-grave/sound-disk-grave-c74efa48fa.ogg",
+     "type": "audio",
+     "duration": 6700,
+     "bytes": 114938
+    }
+   ]
+  },
+  {
+   "id": "sound-disk-storm",
+   "family": "sound",
+   "colour": "disk-storm",
+   "title": "Storm disk sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-disk-storm/sound-disk-storm-520e7c1c39.ogg",
+     "type": "audio",
+     "duration": 6700,
+     "bytes": 113962
+    }
+   ]
+  },
+  {
+   "id": "sound-disk-verdant",
+   "family": "sound",
+   "colour": "disk-verdant",
+   "title": "Verdant disk sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-disk-verdant/sound-disk-verdant-43308828f2.ogg",
+     "type": "audio",
+     "duration": 6700,
+     "bytes": 114836
+    }
+   ]
+  },
+  {
+   "id": "sound-disk-violet",
+   "family": "sound",
+   "colour": "disk-violet",
+   "title": "Violet disk sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-disk-violet/sound-disk-violet-79bffdd0a2.ogg",
+     "type": "audio",
+     "duration": 6700,
+     "bytes": 113772
+    }
+   ]
+  },
+  {
+   "id": "sound-glint-gold",
+   "family": "sound",
+   "colour": "glint-gold",
+   "title": "Gold glint sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-glint-gold/sound-glint-gold-eccbb6c100.ogg",
+     "type": "audio",
+     "duration": 2600,
+     "bytes": 33840
+    }
+   ]
+  },
+  {
+   "id": "sound-glint-silver",
+   "family": "sound",
+   "colour": "glint-silver",
+   "title": "Silver glint sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-glint-silver/sound-glint-silver-4809087aeb.ogg",
+     "type": "audio",
+     "duration": 2600,
+     "bytes": 33303
+    }
+   ]
+  },
+  {
+   "id": "sound-impact-azure",
+   "family": "sound",
+   "colour": "impact-azure",
+   "title": "Azure impact sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-impact-azure/sound-impact-azure-d8efbb55f6.ogg",
+     "type": "audio",
+     "duration": 1800,
+     "bytes": 35267
+    }
+   ]
+  },
+  {
+   "id": "sound-impact-ember",
+   "family": "sound",
+   "colour": "impact-ember",
+   "title": "Ember impact sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-impact-ember/sound-impact-ember-c363df45ba.ogg",
+     "type": "audio",
+     "duration": 1800,
+     "bytes": 29365
+    }
+   ]
+  },
+  {
+   "id": "sound-impact-frost",
+   "family": "sound",
+   "colour": "impact-frost",
+   "title": "Frost impact sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-impact-frost/sound-impact-frost-dedaabe89d.ogg",
+     "type": "audio",
+     "duration": 1800,
+     "bytes": 26754
+    }
+   ]
+  },
+  {
+   "id": "sound-impact-gold",
+   "family": "sound",
+   "colour": "impact-gold",
+   "title": "Gold impact sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-impact-gold/sound-impact-gold-44a842dd21.ogg",
+     "type": "audio",
+     "duration": 1800,
+     "bytes": 18129
+    }
+   ]
+  },
+  {
+   "id": "sound-impact-grave",
+   "family": "sound",
+   "colour": "impact-grave",
+   "title": "Grave impact sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-impact-grave/sound-impact-grave-602b393ab9.ogg",
+     "type": "audio",
+     "duration": 1800,
+     "bytes": 30060
+    }
+   ]
+  },
+  {
+   "id": "sound-impact-verdant",
+   "family": "sound",
+   "colour": "impact-verdant",
+   "title": "Verdant impact sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-impact-verdant/sound-impact-verdant-eeb112c1a6.ogg",
+     "type": "audio",
+     "duration": 1800,
+     "bytes": 28640
+    }
+   ]
+  },
+  {
+   "id": "sound-impact-violet",
+   "family": "sound",
+   "colour": "impact-violet",
+   "title": "Violet impact sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-impact-violet/sound-impact-violet-46161475f7.ogg",
+     "type": "audio",
+     "duration": 1800,
+     "bytes": 25263
+    }
+   ]
+  },
+  {
+   "id": "sound-lightning-azure-05ft",
+   "family": "sound",
+   "colour": "lightning-azure-05ft",
+   "title": "Azure lightning bolt sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-lightning-azure-05ft/sound-lightning-azure-05ft-45f79ed8d7.ogg",
+     "type": "audio",
+     "duration": 3217,
+     "bytes": 60712
+    }
+   ]
+  },
+  {
+   "id": "sound-lightning-azure-15ft",
+   "family": "sound",
+   "colour": "lightning-azure-15ft",
+   "title": "Azure lightning bolt sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-lightning-azure-15ft/sound-lightning-azure-15ft-3127354008.ogg",
+     "type": "audio",
+     "duration": 3250,
+     "bytes": 59672
+    }
+   ]
+  },
+  {
+   "id": "sound-lightning-azure-30ft",
+   "family": "sound",
+   "colour": "lightning-azure-30ft",
+   "title": "Azure lightning bolt sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-lightning-azure-30ft/sound-lightning-azure-30ft-58426d5e8b.ogg",
+     "type": "audio",
+     "duration": 3283,
+     "bytes": 62417
+    }
+   ]
+  },
+  {
+   "id": "sound-lightning-azure-60ft",
+   "family": "sound",
+   "colour": "lightning-azure-60ft",
+   "title": "Azure lightning bolt sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-lightning-azure-60ft/sound-lightning-azure-60ft-42b7a64341.ogg",
+     "type": "audio",
+     "duration": 3350,
+     "bytes": 60097
+    }
+   ]
+  },
+  {
+   "id": "sound-lightning-azure-90ft",
+   "family": "sound",
+   "colour": "lightning-azure-90ft",
+   "title": "Azure lightning bolt sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-lightning-azure-90ft/sound-lightning-azure-90ft-94141394e7.ogg",
+     "type": "audio",
+     "duration": 3450,
+     "bytes": 62662
+    }
+   ]
+  },
+  {
+   "id": "sound-lightning-storm-05ft",
+   "family": "sound",
+   "colour": "lightning-storm-05ft",
+   "title": "Storm lightning bolt sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-lightning-storm-05ft/sound-lightning-storm-05ft-eb12bca91d.ogg",
+     "type": "audio",
+     "duration": 3217,
+     "bytes": 65922
+    }
+   ]
+  },
+  {
+   "id": "sound-lightning-storm-15ft",
+   "family": "sound",
+   "colour": "lightning-storm-15ft",
+   "title": "Storm lightning bolt sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-lightning-storm-15ft/sound-lightning-storm-15ft-7512dbf0b5.ogg",
+     "type": "audio",
+     "duration": 3250,
+     "bytes": 61930
+    }
+   ]
+  },
+  {
+   "id": "sound-lightning-storm-30ft",
+   "family": "sound",
+   "colour": "lightning-storm-30ft",
+   "title": "Storm lightning bolt sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-lightning-storm-30ft/sound-lightning-storm-30ft-90766f02fd.ogg",
+     "type": "audio",
+     "duration": 3283,
+     "bytes": 62980
+    }
+   ]
+  },
+  {
+   "id": "sound-lightning-storm-60ft",
+   "family": "sound",
+   "colour": "lightning-storm-60ft",
+   "title": "Storm lightning bolt sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-lightning-storm-60ft/sound-lightning-storm-60ft-4ea7a82fdd.ogg",
+     "type": "audio",
+     "duration": 3350,
+     "bytes": 64246
+    }
+   ]
+  },
+  {
+   "id": "sound-lightning-storm-90ft",
+   "family": "sound",
+   "colour": "lightning-storm-90ft",
+   "title": "Storm lightning bolt sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-lightning-storm-90ft/sound-lightning-storm-90ft-9cfd608361.ogg",
+     "type": "audio",
+     "duration": 3450,
+     "bytes": 68262
+    }
+   ]
+  },
+  {
+   "id": "sound-lightning-violet-05ft",
+   "family": "sound",
+   "colour": "lightning-violet-05ft",
+   "title": "Violet lightning bolt sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-lightning-violet-05ft/sound-lightning-violet-05ft-fe6a076688.ogg",
+     "type": "audio",
+     "duration": 3217,
+     "bytes": 61391
+    }
+   ]
+  },
+  {
+   "id": "sound-lightning-violet-15ft",
+   "family": "sound",
+   "colour": "lightning-violet-15ft",
+   "title": "Violet lightning bolt sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-lightning-violet-15ft/sound-lightning-violet-15ft-f3b49642c9.ogg",
+     "type": "audio",
+     "duration": 3250,
+     "bytes": 60089
+    }
+   ]
+  },
+  {
+   "id": "sound-lightning-violet-30ft",
+   "family": "sound",
+   "colour": "lightning-violet-30ft",
+   "title": "Violet lightning bolt sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-lightning-violet-30ft/sound-lightning-violet-30ft-2d3aa848b9.ogg",
+     "type": "audio",
+     "duration": 3283,
+     "bytes": 63027
+    }
+   ]
+  },
+  {
+   "id": "sound-lightning-violet-60ft",
+   "family": "sound",
+   "colour": "lightning-violet-60ft",
+   "title": "Violet lightning bolt sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-lightning-violet-60ft/sound-lightning-violet-60ft-31e6eb2979.ogg",
+     "type": "audio",
+     "duration": 3350,
+     "bytes": 63968
+    }
+   ]
+  },
+  {
+   "id": "sound-lightning-violet-90ft",
+   "family": "sound",
+   "colour": "lightning-violet-90ft",
+   "title": "Violet lightning bolt sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-lightning-violet-90ft/sound-lightning-violet-90ft-a2fd2c10ed.ogg",
+     "type": "audio",
+     "duration": 3450,
+     "bytes": 68481
+    }
+   ]
+  },
+  {
+   "id": "sound-pulse-azure",
+   "family": "sound",
+   "colour": "pulse-azure",
+   "title": "Azure pulse sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-pulse-azure/sound-pulse-azure-0ee6cb00b0.ogg",
+     "type": "audio",
+     "duration": 3000,
+     "bytes": 46017
+    }
+   ]
+  },
+  {
+   "id": "sound-pulse-ember",
+   "family": "sound",
+   "colour": "pulse-ember",
+   "title": "Ember pulse sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-pulse-ember/sound-pulse-ember-49698a9f7b.ogg",
+     "type": "audio",
+     "duration": 3000,
+     "bytes": 51218
+    }
+   ]
+  },
+  {
+   "id": "sound-pulse-frost",
+   "family": "sound",
+   "colour": "pulse-frost",
+   "title": "Frost pulse sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-pulse-frost/sound-pulse-frost-b2b03475fd.ogg",
+     "type": "audio",
+     "duration": 3000,
+     "bytes": 44809
+    }
+   ]
+  },
+  {
+   "id": "sound-pulse-gold",
+   "family": "sound",
+   "colour": "pulse-gold",
+   "title": "Gold pulse sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-pulse-gold/sound-pulse-gold-cab61f1904.ogg",
+     "type": "audio",
+     "duration": 3000,
+     "bytes": 42701
+    }
+   ]
+  },
+  {
+   "id": "sound-pulse-grave",
+   "family": "sound",
+   "colour": "pulse-grave",
+   "title": "Grave pulse sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-pulse-grave/sound-pulse-grave-73cd608812.ogg",
+     "type": "audio",
+     "duration": 3000,
+     "bytes": 43366
+    }
+   ]
+  },
+  {
+   "id": "sound-pulse-silver",
+   "family": "sound",
+   "colour": "pulse-silver",
+   "title": "Silver pulse sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-pulse-silver/sound-pulse-silver-008ae52a70.ogg",
+     "type": "audio",
+     "duration": 3000,
+     "bytes": 43103
+    }
+   ]
+  },
+  {
+   "id": "sound-pulse-verdant",
+   "family": "sound",
+   "colour": "pulse-verdant",
+   "title": "Verdant pulse sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-pulse-verdant/sound-pulse-verdant-8e00075b04.ogg",
+     "type": "audio",
+     "duration": 3000,
+     "bytes": 45005
+    }
+   ]
+  },
+  {
+   "id": "sound-pulse-violet",
+   "family": "sound",
+   "colour": "pulse-violet",
+   "title": "Violet pulse sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-pulse-violet/sound-pulse-violet-fc743fd25e.ogg",
+     "type": "audio",
+     "duration": 3000,
+     "bytes": 44473
+    }
+   ]
+  },
+  {
+   "id": "sound-rise-gold",
+   "family": "sound",
+   "colour": "rise-gold",
+   "title": "Gold rise sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-rise-gold/sound-rise-gold-ebf0c2da1c.ogg",
+     "type": "audio",
+     "duration": 3600,
+     "bytes": 64858
+    }
+   ]
+  },
+  {
+   "id": "sound-rise-violet",
+   "family": "sound",
+   "colour": "rise-violet",
+   "title": "Violet rise sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-rise-violet/sound-rise-violet-e9b55ec01f.ogg",
+     "type": "audio",
+     "duration": 3600,
+     "bytes": 66008
+    }
+   ]
+  },
+  {
+   "id": "sound-storm-strike-azure",
+   "family": "sound",
+   "colour": "storm-strike-azure",
+   "title": "Azure storm-strike sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-storm-strike-azure/sound-storm-strike-azure-1a0c9ad16b.ogg",
+     "type": "audio",
+     "duration": 6000,
+     "bytes": 98693
+    }
+   ]
+  },
+  {
+   "id": "sound-storm-strike-storm",
+   "family": "sound",
+   "colour": "storm-strike-storm",
+   "title": "Storm storm-strike sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-storm-strike-storm/sound-storm-strike-storm-19669f968e.ogg",
+     "type": "audio",
+     "duration": 6000,
+     "bytes": 98961
+    }
+   ]
+  },
+  {
+   "id": "sound-storm-strike-violet",
+   "family": "sound",
+   "colour": "storm-strike-violet",
+   "title": "Violet storm-strike sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-storm-strike-violet/sound-storm-strike-violet-1b0a30ecdd.ogg",
+     "type": "audio",
+     "duration": 6000,
+     "bytes": 96342
+    }
+   ]
+  },
+  {
+   "id": "sound-stream-azure",
+   "family": "sound",
+   "colour": "stream-azure",
+   "title": "Azure lightning stream sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-stream-azure/sound-stream-azure-8b06ba6e44.ogg",
+     "type": "audio",
+     "duration": 4000,
+     "bytes": 86362
+    }
+   ]
+  },
+  {
+   "id": "sound-stream-violet",
+   "family": "sound",
+   "colour": "stream-violet",
+   "title": "Violet lightning stream sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-stream-violet/sound-stream-violet-803b0cc4b8.ogg",
+     "type": "audio",
+     "duration": 4000,
+     "bytes": 87233
+    }
+   ]
+  },
+  {
+   "id": "sound-sunrise-gold",
+   "family": "sound",
+   "colour": "sunrise-gold",
+   "title": "Gold sunrise sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-sunrise-gold/sound-sunrise-gold-9c0556d17b.ogg",
+     "type": "audio",
+     "duration": 5000,
+     "bytes": 77590
+    }
+   ]
+  },
+  {
+   "id": "sound-wall-azure",
+   "family": "sound",
+   "colour": "wall-azure",
+   "title": "Azure wall sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-wall-azure/sound-wall-azure-627fdcc6d4.ogg",
+     "type": "audio",
+     "duration": 5600,
+     "bytes": 155504
+    }
+   ]
+  },
+  {
+   "id": "sound-wall-ember",
+   "family": "sound",
+   "colour": "wall-ember",
+   "title": "Ember wall sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-wall-ember/sound-wall-ember-463b0e371b.ogg",
+     "type": "audio",
+     "duration": 5600,
+     "bytes": 114798
+    }
+   ]
+  },
+  {
+   "id": "sound-wall-frost",
+   "family": "sound",
+   "colour": "wall-frost",
+   "title": "Frost wall sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-wall-frost/sound-wall-frost-29374489a6.ogg",
+     "type": "audio",
+     "duration": 5600,
+     "bytes": 114617
+    }
+   ]
+  },
+  {
+   "id": "sound-wall-gold",
+   "family": "sound",
+   "colour": "wall-gold",
+   "title": "Gold wall sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-wall-gold/sound-wall-gold-860a480a1d.ogg",
+     "type": "audio",
+     "duration": 5600,
+     "bytes": 112862
+    }
+   ]
+  },
+  {
+   "id": "sound-wall-grave",
+   "family": "sound",
+   "colour": "wall-grave",
+   "title": "Grave wall sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-wall-grave/sound-wall-grave-b0d703c73e.ogg",
+     "type": "audio",
+     "duration": 5600,
+     "bytes": 96299
+    }
+   ]
+  },
+  {
+   "id": "sound-wall-storm",
+   "family": "sound",
+   "colour": "wall-storm",
+   "title": "Storm wall sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-wall-storm/sound-wall-storm-003afa9196.ogg",
+     "type": "audio",
+     "duration": 5600,
+     "bytes": 162080
+    }
+   ]
+  },
+  {
+   "id": "sound-wall-verdant",
+   "family": "sound",
+   "colour": "wall-verdant",
+   "title": "Verdant wall sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-wall-verdant/sound-wall-verdant-22d2eb3930.ogg",
+     "type": "audio",
+     "duration": 5600,
+     "bytes": 97263
+    }
+   ]
+  },
+  {
+   "id": "sound-wall-violet",
+   "family": "sound",
+   "colour": "wall-violet",
+   "title": "Violet wall sound",
+   "kind": "sound",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sound-wall-violet/sound-wall-violet-d64e6ec233.ogg",
+     "type": "audio",
+     "duration": 5600,
+     "bytes": 61898
+    }
+   ]
+  },
+  {
+   "id": "storm-strike-azure",
+   "family": "storm-strike",
+   "colour": "azure",
+   "title": "Azure strike from the sky",
+   "kind": "impact",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/storm-strike-azure/storm-strike-azure-5527007f37.webm",
+     "type": "video",
+     "duration": 1800,
+     "size": 800,
+     "bytes": 382828
+    }
+   ]
+  },
+  {
+   "id": "storm-strike-storm",
+   "family": "storm-strike",
+   "colour": "storm",
+   "title": "Storm strike from the sky",
+   "kind": "impact",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/storm-strike-storm/storm-strike-storm-c59b47e356.webm",
+     "type": "video",
+     "duration": 1800,
+     "size": 800,
+     "bytes": 392007
+    }
+   ]
+  },
+  {
+   "id": "storm-strike-violet",
+   "family": "storm-strike",
+   "colour": "violet",
+   "title": "Violet strike from the sky",
+   "kind": "impact",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/storm-strike-violet/storm-strike-violet-e6f90ea6b2.webm",
+     "type": "video",
+     "duration": 1800,
+     "size": 800,
+     "bytes": 367859
+    }
+   ]
+  },
+  {
+   "id": "stream-azure",
+   "family": "stream",
+   "colour": "azure",
+   "title": "Azure lightning stream",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "markers": {
+    "loop": {
+     "start": 500,
+     "end": 2500
+    },
+    "forcedEnd": 2500
+   },
+   "files": [
+    {
+     "key": "fx/stream-azure/stream-azure-05ft-1a4f15de76.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 425871
+    },
+    {
+     "key": "fx/stream-azure/stream-azure-15ft-573ba4af8d.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 991808
+    },
+    {
+     "key": "fx/stream-azure/stream-azure-30ft-f8a179252a.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 1900772
+    },
+    {
+     "key": "fx/stream-azure/stream-azure-60ft-5c5c6fa498.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 3708132
+    },
+    {
+     "key": "fx/stream-azure/stream-azure-90ft-5c4317ae7f.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 5036784
+    }
+   ]
+  },
+  {
+   "id": "stream-violet",
+   "family": "stream",
+   "colour": "violet",
+   "title": "Violet lightning stream",
+   "kind": "projectile",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "markers": {
+    "loop": {
+     "start": 500,
+     "end": 2500
+    },
+    "forcedEnd": 2500
+   },
+   "files": [
+    {
+     "key": "fx/stream-violet/stream-violet-05ft-2dbf04340a.webm",
+     "type": "video",
+     "distance": 5,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 412983
+    },
+    {
+     "key": "fx/stream-violet/stream-violet-15ft-7d66c85598.webm",
+     "type": "video",
+     "distance": 15,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 963912
+    },
+    {
+     "key": "fx/stream-violet/stream-violet-30ft-111377cfc1.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 1865074
+    },
+    {
+     "key": "fx/stream-violet/stream-violet-60ft-197638a069.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 3644385
+    },
+    {
+     "key": "fx/stream-violet/stream-violet-90ft-02795518d5.webm",
+     "type": "video",
+     "distance": 90,
+     "duration": 3000,
+     "size": 400,
+     "bytes": 4957402
+    }
+   ]
+  },
+  {
+   "id": "sunrise-gold",
+   "family": "sunrise",
+   "colour": "gold",
+   "title": "Gold sunrise burst",
+   "kind": "burst",
+   "tier": 0,
+   "rev": "1",
+   "files": [
+    {
+     "key": "fx/sunrise-gold/sunrise-gold-bcaa45aa2e.webm",
+     "type": "video",
+     "duration": 3000,
+     "size": 800,
+     "bytes": 784109
+    }
+   ]
+  },
+  {
+   "id": "wall-azure",
+   "family": "wall",
+   "colour": "azure",
+   "title": "Azure wall",
+   "kind": "wall",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "markers": {
+    "loop": {
+     "start": 1000,
+     "end": 4000
+    },
+    "forcedEnd": 4000
+   },
+   "files": [
+    {
+     "key": "fx/wall-azure/wall-azure-30ft-ec6db36799.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 4800,
+     "size": 1600,
+     "bytes": 1263055
+    },
+    {
+     "key": "fx/wall-azure/wall-azure-60ft-bdeee953d3.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 4800,
+     "size": 2800,
+     "bytes": 1459113
+    }
+   ]
+  },
+  {
+   "id": "wall-ember",
+   "family": "wall",
+   "colour": "ember",
+   "title": "Ember wall",
+   "kind": "wall",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "markers": {
+    "loop": {
+     "start": 1000,
+     "end": 4000
+    },
+    "forcedEnd": 4000
+   },
+   "files": [
+    {
+     "key": "fx/wall-ember/wall-ember-30ft-0e155d8a06.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 4800,
+     "size": 1600,
+     "bytes": 1490564
+    },
+    {
+     "key": "fx/wall-ember/wall-ember-60ft-9da85670e5.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 4800,
+     "size": 2800,
+     "bytes": 1494415
+    }
+   ]
+  },
+  {
+   "id": "wall-frost",
+   "family": "wall",
+   "colour": "frost",
+   "title": "Frost wall",
+   "kind": "wall",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "markers": {
+    "loop": {
+     "start": 1000,
+     "end": 4000
+    },
+    "forcedEnd": 4000
+   },
+   "files": [
+    {
+     "key": "fx/wall-frost/wall-frost-30ft-f526acc259.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 4800,
+     "size": 1600,
+     "bytes": 1069830
+    },
+    {
+     "key": "fx/wall-frost/wall-frost-60ft-ad5cdd928b.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 4800,
+     "size": 2800,
+     "bytes": 1340331
+    }
+   ]
+  },
+  {
+   "id": "wall-gold",
+   "family": "wall",
+   "colour": "gold",
+   "title": "Gold wall",
+   "kind": "wall",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "markers": {
+    "loop": {
+     "start": 1000,
+     "end": 4000
+    },
+    "forcedEnd": 4000
+   },
+   "files": [
+    {
+     "key": "fx/wall-gold/wall-gold-30ft-5d7188c767.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 4800,
+     "size": 1600,
+     "bytes": 883676
+    },
+    {
+     "key": "fx/wall-gold/wall-gold-60ft-48e68ad761.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 4800,
+     "size": 2800,
+     "bytes": 1370128
+    }
+   ]
+  },
+  {
+   "id": "wall-grave",
+   "family": "wall",
+   "colour": "grave",
+   "title": "Grave wall",
+   "kind": "wall",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "markers": {
+    "loop": {
+     "start": 1000,
+     "end": 4000
+    },
+    "forcedEnd": 4000
+   },
+   "files": [
+    {
+     "key": "fx/wall-grave/wall-grave-30ft-5dc5f0a919.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 4800,
+     "size": 1600,
+     "bytes": 1473402
+    },
+    {
+     "key": "fx/wall-grave/wall-grave-60ft-6e768a3244.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 4800,
+     "size": 2800,
+     "bytes": 1490063
+    }
+   ]
+  },
+  {
+   "id": "wall-storm",
+   "family": "wall",
+   "colour": "storm",
+   "title": "Storm wall",
+   "kind": "wall",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "markers": {
+    "loop": {
+     "start": 1000,
+     "end": 4000
+    },
+    "forcedEnd": 4000
+   },
+   "files": [
+    {
+     "key": "fx/wall-storm/wall-storm-30ft-8616d665b4.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 4800,
+     "size": 1600,
+     "bytes": 1229086
+    },
+    {
+     "key": "fx/wall-storm/wall-storm-60ft-9336952d67.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 4800,
+     "size": 2800,
+     "bytes": 1471307
+    }
+   ]
+  },
+  {
+   "id": "wall-verdant",
+   "family": "wall",
+   "colour": "verdant",
+   "title": "Verdant wall",
+   "kind": "wall",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "markers": {
+    "loop": {
+     "start": 1000,
+     "end": 4000
+    },
+    "forcedEnd": 4000
+   },
+   "files": [
+    {
+     "key": "fx/wall-verdant/wall-verdant-30ft-a16d80ecff.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 4800,
+     "size": 1600,
+     "bytes": 949306
+    },
+    {
+     "key": "fx/wall-verdant/wall-verdant-60ft-4aefdefa0c.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 4800,
+     "size": 2800,
+     "bytes": 1515436
+    }
+   ]
+  },
+  {
+   "id": "wall-violet",
+   "family": "wall",
+   "colour": "violet",
+   "title": "Violet wall",
+   "kind": "wall",
+   "tier": 0,
+   "rev": "1",
+   "template": [
+    200,
+    200,
+    200
+   ],
+   "markers": {
+    "loop": {
+     "start": 1000,
+     "end": 4000
+    },
+    "forcedEnd": 4000
+   },
+   "files": [
+    {
+     "key": "fx/wall-violet/wall-violet-30ft-b173d9fa5e.webm",
+     "type": "video",
+     "distance": 30,
+     "duration": 4800,
+     "size": 1600,
+     "bytes": 947590
+    },
+    {
+     "key": "fx/wall-violet/wall-violet-60ft-9e4887101f.webm",
+     "type": "video",
+     "distance": 60,
+     "duration": 4800,
+     "size": 2800,
+     "bytes": 1487151
+    }
+   ]
+  }
+ ]
+}

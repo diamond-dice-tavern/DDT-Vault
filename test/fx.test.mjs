@@ -254,8 +254,10 @@ test("playFx with a list: the registered key plays", async () => {
   game.user.targets = new Set();
 });
 
-test("the real manifest validates: at least 120 free families, and any premium (deluxe) family has a tier key under t<tier>/", { skip: !fs.existsSync("C:/Development/DiamondDiceTavern/homebrew/vfx/fx.json") && "manifest not on this machine" }, () => {
-  const real = JSON.parse(fs.readFileSync("C:/Development/DiamondDiceTavern/homebrew/vfx/fx.json", "utf8"));
+// test/fixtures/fx-live.json is a committed snapshot of the live manifest, so this test never depends on another checkout.
+// Refresh it after an effects upload: curl -sS -o test/fixtures/fx-live.json https://vault.woodlandwilds.com/fx.json
+test("the real manifest validates: at least 120 free families, and any premium (deluxe) family has a tier key under t<tier>/", () => {
+  const real = JSON.parse(fs.readFileSync(new URL("./fixtures/fx-live.json", import.meta.url), "utf8"));
   const ok = fx.usable(real);
   assert.equal(ok.length, real.families.length);
   assert.ok(ok.length >= 120);
