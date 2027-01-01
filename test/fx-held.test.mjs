@@ -239,3 +239,36 @@ test("playOnCanvas (4): the fallback line length uses the scene's grid distance"
   const row = s.record.calls.slice(before).find((r) => names(r).includes("stretchTo"));
   assert.deepEqual(row.find((x) => x[0] === "stretchTo")[1], { x: 500, y: 500 + 300 }, "30 ft at 10 ft a square is 3 squares");
 });
+
+test("held (5): after a reload Sequencer restores persisted effects late: the sweep also runs on sequencerEffectManagerReady", () => {
+  fresh();
+  fx.registerFx();
+  const hs = f.hooks.handlers("sequencerEffectManagerReady");
+  assert.ok(hs.length >= 1, "hook registered");
+  persisted("ddt-held-e:Actor.a.ActiveEffect.late-dead");
+  world({});
+  hs.at(-1)();
+  assert.deepEqual(S().EffectManager.ended.map((e) => e.name), ["ddt-held-e:Actor.a.ActiveEffect.late-dead"]);
+});
+
+test("held (5): with nothing held (a reload), deleting a concentration effect still ends the persisted effects named for it or its item", () => {
+  fresh();
+  persisted("ddt-held-e:Actor.a.ActiveEffect.lazy", "ddt-held-i:Actor.a.Item.lazyitem|tok1#2", "ddt-held-e:Actor.a.ActiveEffect.other");
+  assert.equal(fx.onDeleteEffect(conc("Actor.a.ActiveEffect.lazy", "Actor.a.Item.lazyitem"), S()) > 0, true);
+  assert.deepEqual(S().EffectManager.persisted.map((e) => e.data.name), ["ddt-held-e:Actor.a.ActiveEffect.other"]);
+  assert.equal(fx.onDeleteEffect({ uuid: "z", statuses: new Set(["blinded"]), flags: {} }, S()), 0);
+});
+
+test("held (6): ending concentration right after the cast ends the delayed beam too, once it has started", async (t) => {
+  fresh();
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  await fx.playFx(act2(), { templates: [], effects: [conc("Actor.a.ActiveEffect.race", "Actor.a.Item.i")] }, S());
+  const em = S().EffectManager;
+  em.ended.length = 0;
+  assert.equal(fx.onDeleteEffect(conc("Actor.a.ActiveEffect.race", "Actor.a.Item.i"), S()), 1);
+  assert.equal(em.ended.length, 1);
+  t.mock.timers.tick(10);
+  assert.equal(em.ended.length, 1, "not yet");
+  t.mock.timers.tick(5000);
+  assert.deepEqual(em.ended.map((e) => e.name), ["ddt-held-e:Actor.a.ActiveEffect.race", "ddt-held-e:Actor.a.ActiveEffect.race"], "a second end after the longest delay");
+});

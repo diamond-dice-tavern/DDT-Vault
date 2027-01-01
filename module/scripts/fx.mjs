@@ -357,6 +357,7 @@ export async function playFx(activity, results, S = globalThis.Sequencer) {
   if (!steps.length) return false;
   let name;
   if (holdKey && steps.some((s) => s.hold)) { endHeld(holdKey, S); name = heldName(holdKey, src, results); held.set(holdKey, [...(held.get(holdKey) ?? []), name]); }
+  if (name) lateEnd.set(name, Math.max(0, ...steps.map((s) => s.delay ?? 0)) + 500);
   await run(steps, Seq, src, { name });
   return true;
 }
@@ -375,6 +376,8 @@ export function rangedKeys(tree) {
 
 /** Item uuid -> names of the persisted effects this client started for it. */
 const held = new Map();
+/** Held name -> ms after which a delayed step (the beam) may have started, so ending ends it once more. */
+const lateEnd = new Map();
 let heldCount = 0;
 /** The item uuid to hold effects under when the activity needs concentration (dnd5e makes a concentration effect only then; the held effects end with it), else null. */
 export function heldUuid(activity) {
@@ -442,15 +445,34 @@ export function endHeld(uuid, S = globalThis.Sequencer) {
   const names = held.get(uuid);
   if (!names) return 0;
   held.delete(uuid);
-  for (const name of names) { try { S?.EffectManager?.endEffects?.({ name }); } catch (e) { console.warn(`${ID} | held effect not ended`, e); } }
+  const end = (name) => { try { S?.EffectManager?.endEffects?.({ name }); } catch (e) { console.warn(`${ID} | held effect not ended`, e); } };
+  for (const name of names) {
+    end(name);
+    // A step with a delay may not have started yet: end the name again once it has (unless it was held again meanwhile).
+    const ms = lateEnd.get(name) ?? 3000;
+    lateEnd.delete(name);
+    const t = setTimeout(() => { if (![...held.values()].some((l) => l.includes(name))) end(name); }, ms);
+    t?.unref?.();
+  }
   return names.length;
 }
 /** A deleted concentration effect on a held item ends its effects. Returns what it ended. Cheap: nothing held, nothing to read. */
 export function onDeleteEffect(effect, S = globalThis.Sequencer) {
-  if (!held.size) return 0;
   if (!isConcentration(effect)) return 0;
   const uuid = effect?.flags?.dnd5e?.item?.uuid ?? effect?.getFlag?.("dnd5e", "item")?.uuid;
-  return uuid && held.has(uuid) ? endHeld(uuid, S) : 0;
+  if (uuid && held.has(uuid)) return endHeld(uuid, S);
+  return endPersisted(effect, uuid, S);
+}
+/** After a reload nothing is held in memory: end the persisted effects Sequencer restored that are named for this concentration effect or its item. Active GM only. */
+function endPersisted(effect, itemUuid, S) {
+  if (!game.user?.isActiveGM) return 0;
+  const em = S?.EffectManager;
+  if (!em?.getEffects) return 0;
+  let n = 0;
+  for (const name of [effect?.uuid && `${HELD}e:${effect.uuid}`, itemUuid && `${HELD}i:${itemUuid}|*`].filter(Boolean)) {
+    try { if (em.getEffects({ name }).length) { em.endEffects({ name }); n++; } } catch (e) { console.warn(`${ID} | held effect not ended`, e); }
+  }
+  return n;
 }
 export const heldCountFor = (uuid) => held.get(uuid)?.length ?? 0;
 
@@ -671,6 +693,8 @@ export function registerFx() {
   Hooks.on("deleteActor", (actor) => { endHeldFor(actor?.uuid); });
   Hooks.on("deleteToken", (token) => { endHeldFor(token?.actor?.uuid); });
   Hooks.on("canvasReady", () => { sweepHeld(); });
+  // Sequencer restores its persisted effects after canvasReady: sweep again once it has.
+  Hooks.on("sequencerEffectManagerReady", () => { sweepHeld(); });
   // A client with no active scene may never get sequencerReady, but Sequencer's database exists by "ready".
   Hooks.on("ready", () => { if (globalThis.Sequencer?.Database) early(); sweepHeld(); });
   // The activity's flags are read first and nothing else runs for the many items without effects.
