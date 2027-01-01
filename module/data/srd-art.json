@@ -1,5 +1,19 @@
 {
  "dnd5e.monsters": {
+  "shhHtE7b92PefCWB": {
+   "img": "https://vault.woodlandwilds.com/art/aboleth-f4ee05152f.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/aboleth-59a5d3470f.webm",
+     "scaleX": 1.5,
+     "scaleY": 1.5
+    },
+    "lockRotation": false,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
   "CHEUjiYrVM9X0vIT": {
    "img": "https://vault.woodlandwilds.com/art/acolyte-ed3cf282d0.png",
    "token": {
@@ -196,6 +210,20 @@
     }
    }
   },
+  "SXXvwaLBNuzBymp3": {
+   "img": "https://vault.woodlandwilds.com/art/axe-beak-7238041396.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/axe-beak-7196e0ea5f.webm",
+     "scaleX": 1.4,
+     "scaleY": 1.4
+    },
+    "lockRotation": false,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
   "JW8bXggOMBx1S6tF": {
    "img": "https://vault.woodlandwilds.com/art/baboon-613f1969af.png",
    "token": {
@@ -303,6 +331,20 @@
      "scaleY": 1.5
     },
     "lockRotation": false,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
+  "9ggQBmAKXraOtz7S": {
+   "img": "https://vault.woodlandwilds.com/art/bearded-devil-7881bff5dc.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/bearded-devil-c3da6e69fc.webm",
+     "scaleX": 1.3,
+     "scaleY": 1.3
+    },
+    "lockRotation": true,
     "ring": {
      "enabled": false
     }
@@ -420,6 +462,20 @@
     }
    }
   },
+  "hY9ptpO5Xl2tfkcj": {
+   "img": "https://vault.woodlandwilds.com/art/bronze-dragon-wyrmling-83435add67.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/bronze-dragon-wyrmling-db34e6a4e0.webm",
+     "scaleX": 1.5,
+     "scaleY": 1.5
+    },
+    "lockRotation": false,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
   "omcDpBoB69esCXeM": {
    "img": "https://vault.woodlandwilds.com/art/brown-bear-d3465cc73a.png",
    "token": {
@@ -495,6 +551,20 @@
    "token": {
     "texture": {
      "src": "https://vault.woodlandwilds.com/art/centaur-51c2d2ed43.webm",
+     "scaleX": 1.4,
+     "scaleY": 1.4
+    },
+    "lockRotation": true,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
+  "KtM6IV9I5l1MWUDk": {
+   "img": "https://vault.woodlandwilds.com/art/chain-devil-482323eecf.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/chain-devil-6f77d770ca.webm",
      "scaleX": 1.4,
      "scaleY": 1.4
     },
@@ -709,6 +779,20 @@
      "scaleY": 1.5
     },
     "lockRotation": false,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
+  "ZM1P6LoYSwMiIJN9": {
+   "img": "https://vault.woodlandwilds.com/art/deep-gnome-svirfneblin-ecffd05300.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/deep-gnome-svirfneblin-dd28735efe.webm",
+     "scaleX": 1.3,
+     "scaleY": 1.3
+    },
+    "lockRotation": true,
     "ring": {
      "enabled": false
     }
@@ -1148,6 +1232,20 @@
     }
    }
   },
+  "SoK7l5zJQKxTVgLL": {
+   "img": "https://vault.woodlandwilds.com/art/giant-bat-688b8f57fb.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/giant-bat-7be5a98c7a.webm",
+     "scaleX": 1.5,
+     "scaleY": 1.5
+    },
+    "lockRotation": false,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
   "SsuCaF2fIEoDdFA3": {
    "img": "https://vault.woodlandwilds.com/art/giant-boar-aa6b397618.png",
    "token": {
@@ -1456,6 +1554,20 @@
     }
    }
   },
+  "R2GPY9BhRmmwZwkh": {
+   "img": "https://vault.woodlandwilds.com/art/gnoll-b4bf9f7146.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/gnoll-1ffab5bbb5.webm",
+     "scaleX": 1.3,
+     "scaleY": 1.3
+    },
+    "lockRotation": true,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
   "y8sRU8Ks2lcrGsaf": {
    "img": "https://vault.woodlandwilds.com/art/goat-84ff58614c.png",
    "token": {
@@ -1591,6 +1703,20 @@
      "scaleY": 1.3
     },
     "lockRotation": true,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
+  "8ExSFCar5Lbhdo7u": {
+   "img": "https://vault.woodlandwilds.com/art/guardian-naga-bcd125ed48.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/guardian-naga-5828ff4e52.webm",
+     "scaleX": 1.5,
+     "scaleY": 1.5
+    },
+    "lockRotation": false,
     "ring": {
      "enabled": false
     }
@@ -2002,6 +2128,20 @@
     }
    }
   },
+  "KUpbXdn1XmHEeOPk": {
+   "img": "https://vault.woodlandwilds.com/art/merfolk-02439fbb75.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/merfolk-eed2a1114b.webm",
+     "scaleX": 1.3,
+     "scaleY": 1.3
+    },
+    "lockRotation": true,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
   "1cwfYaACm5F0l4y3": {
    "img": "https://vault.woodlandwilds.com/art/merrow-e476a155d6.png",
    "token": {
@@ -2261,6 +2401,20 @@
      "src": "https://vault.woodlandwilds.com/art/panther-ba32e4b34a.webm",
      "scaleX": 1.35,
      "scaleY": 1.35
+    },
+    "lockRotation": false,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
+  "EIgAW1dWVPpyWLUh": {
+   "img": "https://vault.woodlandwilds.com/art/pegasus-ce2f635b32.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/pegasus-1ac42aab86.webm",
+     "scaleX": 1.6,
+     "scaleY": 1.6
     },
     "lockRotation": false,
     "ring": {
@@ -2786,6 +2940,20 @@
     }
    }
   },
+  "UthHOT7QfZfEIUue": {
+   "img": "https://vault.woodlandwilds.com/art/steam-mephit-871b566f64.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/steam-mephit-09d9a59e0b.webm",
+     "scaleX": 1.4,
+     "scaleY": 1.4
+    },
+    "lockRotation": true,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
   "gKRtiMNAjZiCVfwz": {
    "img": "https://vault.woodlandwilds.com/art/stirge-c98ff7f138.png",
    "token": {
@@ -3136,6 +3304,20 @@
     }
    }
   },
+  "J9hgSaZODGjrNl9B": {
+   "img": "https://vault.woodlandwilds.com/art/wereboar-d5d778de0f.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/wereboar-cffd937a01.webm",
+     "scaleX": 1.3,
+     "scaleY": 1.3
+    },
+    "lockRotation": true,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
   "CrnUJhTbkdZjCZsH": {
    "img": "https://vault.woodlandwilds.com/art/wererat-d4425c8350.png",
    "token": {
@@ -3290,6 +3472,20 @@
     }
    }
   },
+  "bcapsJdIhY5WktpT": {
+   "img": "https://vault.woodlandwilds.com/art/young-black-dragon-51a701945e.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/young-black-dragon-d6aa8df7f8.webm",
+     "scaleX": 1.6,
+     "scaleY": 1.6
+    },
+    "lockRotation": false,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
   "mNijwXPMhwR7yYfc": {
    "img": "https://vault.woodlandwilds.com/art/young-blue-dragon-895f5ce575.png",
    "token": {
@@ -3348,6 +3544,20 @@
   }
  },
  "dnd5e.actors24": {
+  "mmAboleth0000000": {
+   "img": "https://vault.woodlandwilds.com/art/aboleth-f4ee05152f.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/aboleth-59a5d3470f.webm",
+     "scaleX": 1.5,
+     "scaleY": 1.5
+    },
+    "lockRotation": false,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
   "mmAdultBronzeDra": {
    "img": "https://vault.woodlandwilds.com/art/adult-bronze-dragon-539c39daea.png",
    "token": {
@@ -3562,6 +3772,20 @@
     }
    }
   },
+  "mmAxeBeak0000000": {
+   "img": "https://vault.woodlandwilds.com/art/axe-beak-7238041396.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/axe-beak-7196e0ea5f.webm",
+     "scaleX": 1.4,
+     "scaleY": 1.4
+    },
+    "lockRotation": false,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
   "mmBaboon00000000": {
    "img": "https://vault.woodlandwilds.com/art/baboon-613f1969af.png",
    "token": {
@@ -3669,6 +3893,20 @@
      "scaleY": 1.5
     },
     "lockRotation": false,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
+  "mmBeardedDevil00": {
+   "img": "https://vault.woodlandwilds.com/art/bearded-devil-7881bff5dc.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/bearded-devil-c3da6e69fc.webm",
+     "scaleX": 1.3,
+     "scaleY": 1.3
+    },
+    "lockRotation": true,
     "ring": {
      "enabled": false
     }
@@ -3786,6 +4024,20 @@
     }
    }
   },
+  "mmBronzeDragonWy": {
+   "img": "https://vault.woodlandwilds.com/art/bronze-dragon-wyrmling-83435add67.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/bronze-dragon-wyrmling-db34e6a4e0.webm",
+     "scaleX": 1.5,
+     "scaleY": 1.5
+    },
+    "lockRotation": false,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
   "mmBrownBear00000": {
    "img": "https://vault.woodlandwilds.com/art/brown-bear-d3465cc73a.png",
    "token": {
@@ -3893,6 +4145,20 @@
      "scaleY": 1.3
     },
     "lockRotation": false,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
+  "mmChainDevil0000": {
+   "img": "https://vault.woodlandwilds.com/art/chain-devil-482323eecf.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/chain-devil-6f77d770ca.webm",
+     "scaleX": 1.4,
+     "scaleY": 1.4
+    },
+    "lockRotation": true,
     "ring": {
      "enabled": false
     }
@@ -4502,6 +4768,20 @@
     }
    }
   },
+  "mmGiantBat000000": {
+   "img": "https://vault.woodlandwilds.com/art/giant-bat-688b8f57fb.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/giant-bat-7be5a98c7a.webm",
+     "scaleX": 1.5,
+     "scaleY": 1.5
+    },
+    "lockRotation": false,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
   "mmGiantBoar00000": {
    "img": "https://vault.woodlandwilds.com/art/giant-boar-aa6b397618.png",
    "token": {
@@ -4810,6 +5090,20 @@
     }
    }
   },
+  "mmGnollWarrior00": {
+   "img": "https://vault.woodlandwilds.com/art/gnoll-b4bf9f7146.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/gnoll-1ffab5bbb5.webm",
+     "scaleX": 1.3,
+     "scaleY": 1.3
+    },
+    "lockRotation": true,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
   "mmGoat0000000000": {
    "img": "https://vault.woodlandwilds.com/art/goat-84ff58614c.png",
    "token": {
@@ -4959,6 +5253,34 @@
      "scaleY": 1.3
     },
     "lockRotation": true,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
+  "mmGuardCaptain00": {
+   "img": "https://vault.woodlandwilds.com/art/guard-captain-d666967938.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/guard-captain-1653d75cc9.webm",
+     "scaleX": 1.3,
+     "scaleY": 1.3
+    },
+    "lockRotation": true,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
+  "mmGuardianNaga00": {
+   "img": "https://vault.woodlandwilds.com/art/guardian-naga-bcd125ed48.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/guardian-naga-5828ff4e52.webm",
+     "scaleX": 1.5,
+     "scaleY": 1.5
+    },
+    "lockRotation": false,
     "ring": {
      "enabled": false
     }
@@ -5430,6 +5752,20 @@
     }
    }
   },
+  "mmMerfolkSkirmis": {
+   "img": "https://vault.woodlandwilds.com/art/merfolk-02439fbb75.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/merfolk-eed2a1114b.webm",
+     "scaleX": 1.3,
+     "scaleY": 1.3
+    },
+    "lockRotation": true,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
   "mmMerrow00000000": {
    "img": "https://vault.woodlandwilds.com/art/merrow-e476a155d6.png",
    "token": {
@@ -5682,6 +6018,20 @@
     }
    }
   },
+  "mmPegasus0000000": {
+   "img": "https://vault.woodlandwilds.com/art/pegasus-ce2f635b32.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/pegasus-1ac42aab86.webm",
+     "scaleX": 1.6,
+     "scaleY": 1.6
+    },
+    "lockRotation": false,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
   "mmPhaseSpider000": {
    "img": "https://vault.woodlandwilds.com/art/phase-spider-46b9e66bc7.png",
    "token": {
@@ -5773,6 +6123,20 @@
      "src": "https://vault.woodlandwilds.com/art/pseudodragon-5f8a8ab538.webm",
      "scaleX": 1.5,
      "scaleY": 1.5
+    },
+    "lockRotation": false,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
+  "mmPteranodon0000": {
+   "img": "https://vault.woodlandwilds.com/art/pteranodon-648143611e.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/pteranodon-e178aa09ab.webm",
+     "scaleX": 1.6,
+     "scaleY": 1.6
     },
     "lockRotation": false,
     "ring": {
@@ -6218,6 +6582,20 @@
     }
    }
   },
+  "mmSteamMephit000": {
+   "img": "https://vault.woodlandwilds.com/art/steam-mephit-871b566f64.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/steam-mephit-09d9a59e0b.webm",
+     "scaleX": 1.4,
+     "scaleY": 1.4
+    },
+    "lockRotation": true,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
   "mmStirge00000000": {
    "img": "https://vault.woodlandwilds.com/art/stirge-c98ff7f138.png",
    "token": {
@@ -6598,6 +6976,20 @@
     }
    }
   },
+  "mmWereboar000000": {
+   "img": "https://vault.woodlandwilds.com/art/wereboar-d5d778de0f.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/wereboar-cffd937a01.webm",
+     "scaleX": 1.3,
+     "scaleY": 1.3
+    },
+    "lockRotation": true,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
   "mmWererat0000000": {
    "img": "https://vault.woodlandwilds.com/art/wererat-d4425c8350.png",
    "token": {
@@ -6747,6 +7139,20 @@
      "scaleY": 1.3
     },
     "lockRotation": true,
+    "ring": {
+     "enabled": false
+    }
+   }
+  },
+  "mmYoungBlackDrag": {
+   "img": "https://vault.woodlandwilds.com/art/young-black-dragon-51a701945e.png",
+   "token": {
+    "texture": {
+     "src": "https://vault.woodlandwilds.com/art/young-black-dragon-d6aa8df7f8.webm",
+     "scaleX": 1.6,
+     "scaleY": 1.6
+    },
+    "lockRotation": false,
     "ring": {
      "enabled": false
     }
