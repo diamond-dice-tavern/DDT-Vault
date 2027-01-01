@@ -254,12 +254,13 @@ test("playFx with a list: the registered key plays", async () => {
   game.user.targets = new Set();
 });
 
-test("the real manifest (at least the 120 first families, all free) validates", { skip: !fs.existsSync("C:/Development/DiamondDiceTavern/homebrew/vfx/fx.json") && "manifest not on this machine" }, () => {
+test("the real manifest validates: at least 120 free families, and any premium (deluxe) family has a tier key under t<tier>/", { skip: !fs.existsSync("C:/Development/DiamondDiceTavern/homebrew/vfx/fx.json") && "manifest not on this machine" }, () => {
   const real = JSON.parse(fs.readFileSync("C:/Development/DiamondDiceTavern/homebrew/vfx/fx.json", "utf8"));
   const ok = fx.usable(real);
   assert.equal(ok.length, real.families.length);
   assert.ok(ok.length >= 120);
-  assert.ok(ok.every((c) => c.tier === 0));
+  assert.ok(ok.filter((c) => c.tier === 0).length >= 120);
+  for (const c of ok.filter((c) => c.tier > 0)) assert.ok(c.files.every((f) => f.key.startsWith(`t${c.tier}/`)), `${c.id}: premium files live under t${c.tier}/`);
 });
 
 const fam2 = fx.usable(fixture);
