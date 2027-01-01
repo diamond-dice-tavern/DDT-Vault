@@ -133,11 +133,20 @@ test("art: serves a pack's bundle and maps and a creation's actor recipe at thei
   assert.equal((await call(e, "/art/t1/packs/lost-ancients/bundle-0123456789.jpg", auth)).status, 404, "only the served kinds");
 });
 
-test("alpha art: /alpha/art/<key> serves alpha/<key> with the same pass and level checks, never the live object", async () => {
+test("alpha art: staff only (the creator or STAFF ids); serves alpha/<key> with the level checks, never the live object", async () => {
   const asked = [];
-  const e = env({ PREMIUM: { get: async (k) => { asked.push(k); return k === "alpha/t1/art/gate-guardian-0123456789.webm" ? { body: "ALPHA", writeHttpMetadata: () => {} } : null; } } });
+  const e = env({ STAFF: "tester1, tester2", PREMIUM: { get: async (k) => { asked.push(k); return k === "alpha/t1/art/gate-guardian-0123456789.webm" ? { body: "ALPHA", writeHttpMetadata: () => {} } : null; } } });
   const key = "/alpha/art/t1/art/gate-guardian-0123456789.webm";
-  const low = await makePass(e, "u", 0), ok = await makePass(e, "u", 1), old = await makePass(e, "u", 2, Date.now() - 30 * 864e5);
+  // A paying patron who is not staff must not read staged work, whatever their level.
+  for (const sub of ["u", "tester"]) {
+    const p = await makePass(e, sub, 2);
+    assert.equal((await call(e, key, { headers: { Authorization: `Bearer ${p}` } })).status, 403, `${sub} is not staff`);
+  }
+  assert.deepEqual(asked, [], "a non-staff pass never reaches the bucket");
+  assert.equal((await call(env({ STAFF: undefined }), key, { headers: { Authorization: `Bearer ${await makePass(e, "tester1", 2)}` } })).status, 403, "no STAFF var: only the creator");
+  assert.equal((await call(e, key, { headers: { Authorization: `Bearer ${await makePass(e, "tester2", 1)}` } })).status, 200, "a STAFF id works");
+  asked.length = 0;
+  const low = await makePass(e, "creator", 0), ok = await makePass(e, "creator", 1), old = await makePass(e, "creator", 2, Date.now() - 30 * 864e5);
   assert.equal((await call(e, key)).status, 401);
   assert.equal((await call(e, key, { headers: { Authorization: `Bearer ${low}` } })).status, 403);
   assert.equal((await call(e, key, { headers: { Authorization: `Bearer ${old}` } })).status, 401);

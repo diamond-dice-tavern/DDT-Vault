@@ -10,7 +10,7 @@
  * membership every couple of weeks without a new sign-in.
  *
  * Bindings: KV (short-lived states and nonces, refresh tokens), PREMIUM (R2 bucket).
- * Secrets: PATREON_CLIENT_ID, PATREON_CLIENT_SECRET, PASS_KEY (HMAC key). Vars: CAMPAIGN_ID, CREATOR_ID, TIERS
+ * Secrets: PATREON_CLIENT_ID, PATREON_CLIENT_SECRET, PASS_KEY (HMAC key). Vars: CAMPAIGN_ID, CREATOR_ID, STAFF (optional comma list of Patreon user ids who may read /alpha/art), TIERS
  * (JSON { "<Patreon tier id>": level }), REDIRECT_URI, PATREON_PAGE.
  */
 const PATREON = "https://www.patreon.com";
@@ -172,8 +172,11 @@ async function check(req, env) {
 
 /**
  * /art/<key> serves the live object <key>; /alpha/art/<key> serves the staged copy alpha/<key> (the test server's alpha
- * channel), with exactly the same pass and level checks: the level still comes from the key's own t<level>/ start.
+ * channel), for staff only (staged work must not reach paying patrons), with the same pass and level checks: the level still comes from the key's own t<level>/ start.
  */
+/** Staff: the creator, plus the Patreon user ids in the STAFF var (comma list). Staged work is theirs alone. */
+export const isStaff = (env, sub) => !!sub && (sub === env.CREATOR_ID || String(env.STAFF ?? "").split(",").map((s) => s.trim()).filter(Boolean).includes(sub));
+
 async function art(req, env, url, prefix = "") {
   let key;
   try { key = decodeURIComponent(url.pathname.slice(`/${prefix}art/`.length)); } catch { return json({ error: "not found" }, 404); }
@@ -181,6 +184,7 @@ async function art(req, env, url, prefix = "") {
   if (!m) return json({ error: "not found" }, 404);
   const claims = await readPass(env, bearer(req));
   if (!claims || claims.exp < Date.now()) return json({ error: "relink" }, 401);
+  if (prefix && !isStaff(env, claims.sub)) return json({ error: "staff only" }, 403);
   if (claims.level < Number(m[1])) return json({ error: "tier" }, 403);
   const obj = await env.PREMIUM.get(`${prefix}${key}`);
   if (!obj) return json({ error: "not found" }, 404);
