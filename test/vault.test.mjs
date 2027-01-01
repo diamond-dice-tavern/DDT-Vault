@@ -51,7 +51,9 @@ test("catalog: every token has its art, thumbnail, names and tags, and nothing l
 });
 
 test("catalog: our campaign's spoilers and versions stay out", () => {
-  for (const s of ["changeling", "changeling-true", "ankalagon", "cryovain", "cryovain-freed", "klarg", "daran-edermath"]) assert.ok(!creatures.some((c) => c.slug === s), s);
+  for (const s of ["changeling", "ankalagon", "cryovain", "cryovain-freed", "klarg", "daran-edermath"]) assert.ok(!creatures.some((c) => c.slug === s), s);
+  // The true form was repainted in clothes of its own (GM, 2027-01-01): it shows as "Changeling"; the disguise stays out.
+  assert.equal(creatures.find((c) => c.slug === "changeling-true")?.name, "Changeling");
 });
 
 test("filters: text over every name, book, adventure, type, size, and only creatures in the world", () => {
