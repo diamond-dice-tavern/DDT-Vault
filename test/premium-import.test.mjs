@@ -1945,3 +1945,34 @@ test("fx refresh: an actor with two same-named items refreshes them one to one, 
   await pi.importPack(gPack, { fetcher: fetcherFor(two(FXC, FXD)) });
   assert.deepEqual(staffs().map((i) => i.flags["ddt-vault"].fx), [FXC, FXD]);
 });
+
+// Foundry's AmbientLight._isLightSourceDisabled reads canvas.darknessLevel.between(...). Until any scene has been drawn on a
+// client, the canvas environment has no darkness level (undefined), so lights created for a scene that is not the viewed one
+// logged "Cannot read properties of undefined (reading 'between')". While lights are made, the canvas gets a fallback level.
+test("lights: while a scene's lights are made the canvas has a darkness level even before any scene was drawn, and the real one is back after the next draw", async () => {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "canvas"), savedHooks = Object.getOwnPropertyDescriptor(globalThis, "Hooks");
+  const once = [];
+  globalThis.Hooks = { once: (h, fn) => once.push([h, fn]) };
+  class Canvas { get darknessLevel() { return this.environment.darknessLevel; } environment = { darknessLevel: undefined }; }
+  globalThis.canvas = new Canvas();
+  const { withDarknessLevel } = await import("../module/scripts/premium-import.mjs");
+  let seen;
+  await withDarknessLevel(async () => { seen = canvas.darknessLevel; });
+  assert.equal(typeof seen, "number", "a number, so .between works");
+  assert.equal(Number.isFinite(seen), true);
+  assert.equal(typeof canvas.darknessLevel, "number", "it stays while the lights draw after the create call returned");
+  assert.equal(once.length, 1); assert.equal(once[0][0], "canvasReady");
+  canvas.environment.darknessLevel = 0.6;
+  once[0][1]();
+  assert.equal(canvas.darknessLevel, 0.6, "the canvas's own level again once a scene is drawn");
+  // a canvas that already has a level is left alone
+  once.length = 0;
+  await withDarknessLevel(async () => {});
+  assert.equal(once.length, 0);
+  assert.equal(Object.getOwnPropertyDescriptor(canvas, "darknessLevel"), undefined);
+  // and no canvas at all (a client that has none yet) is no problem
+  delete globalThis.canvas;
+  await withDarknessLevel(async () => {});
+  if (saved) Object.defineProperty(globalThis, "canvas", saved); else delete globalThis.canvas;
+  if (savedHooks) Object.defineProperty(globalThis, "Hooks", savedHooks); else delete globalThis.Hooks;
+});
