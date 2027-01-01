@@ -353,6 +353,28 @@ function chainSound(steps, snd, eff, durations) {
   return out;
 }
 
+/**
+ * When the steps' effect reaches the creatures, in ms after they start playing (Sequencer runs sections in order; a section with
+ * waitUntilFinished(w) lets the next start at its own start + its length + w, others let it start at once). The moment is the first
+ * impact's start plus 30% of it (at most 300 ms: a cone or burst spreading over them); with no impact, the end of the last bolt;
+ * else the end of the last effect (held ones count as their start). A sound alone lands nothing (0). Pure.
+ */
+export function landingMs(steps, durations = {}) {
+  const dur = (st) => (st.role === "sound" ? st.ms ?? durations[st.db] ?? 0 : durations[st.db] ?? (st.role === "cast" ? 1000 : st.role === "travel" || st.role === "transfer" ? 800 : 1000));
+  let t = 0, impact = null, bolt = null, end = 0;
+  for (const st of steps) {
+    const start = t + (st.delay ?? 0);
+    if (st.role !== "sound") {
+      if (impact == null && (st.role === "impact" || st.role === "transferImpact")) impact = start + Math.min(300, Math.round(dur(st) * 0.3));
+      if (st.role === "travel" || st.role === "transfer") bolt = Math.max(bolt ?? 0, start + dur(st));
+      end = Math.max(end, start + (st.hold || st.zone ? 0 : dur(st)));
+    }
+    if (st.sync) t = start;
+    else if (st.wait != null) t = start + dur(st) + st.wait;
+  }
+  return Math.max(0, Math.round(impact ?? bolt ?? end));
+}
+
 /** Files already asked for this session: a repeat play does not wait. */
 const preloaded = new Set();
 export const resetPreloaded = () => preloaded.clear();
@@ -416,7 +438,8 @@ export async function playFx(activity, results, S = globalThis.Sequencer) {
 }
 /**
  * Play one fx entry (a cleaned flag, or an automatic recipe) for an activity. opts.hold: keep a concentration spell's cast and beams
- * until it ends (default yes); opts.missed: a Set of target tokens the attack missed (their impacts are dropped, their bolts fly wide).
+ * until it ends (default yes); opts.missed: a Set of target tokens the attack missed (their impacts are dropped, their bolts fly wide);
+ * opts.onSteps(steps, durations): what will play, before the files are cached; opts.onRun(): the moment it starts playing.
  */
 export async function playFlag(flag, activity, results, S = globalThis.Sequencer, opts = {}) {
   // Sequence is a global of Sequencer (there is no Sequencer.Sequence).
@@ -442,12 +465,14 @@ export async function playFlag(flag, activity, results, S = globalThis.Sequencer
   if (!src) steps = steps.filter((s) => s.role === "sound" || s.at !== "caster");
   if (!steps.length) return false;
   steps = alignSound(steps, ready?.durations ?? {});
+  opts.onSteps?.(steps, ready?.durations ?? {});
   await preloadSteps(steps, S);
   let name;
   if (holdKey && steps.some((s) => s.hold)) { endHeld(holdKey, S); name = heldName(holdKey, src, results); held.set(holdKey, [...(held.get(holdKey) ?? []), name]); heldAt.set(name, ++heldCount); }
   const zones = steps.filter((s) => s.zone).map((s) => zoneName(s.zone));
   if (holdKey && zones.length) held.set(holdKey, [...new Set([...(held.get(holdKey) ?? []), ...zones])]);
   if (name) lateEnd.set(name, Math.max(0, ...steps.map((s) => s.delay ?? 0)) + 500);
+  opts.onRun?.();
   await run(steps, Seq, src, { name });
   return true;
 }
@@ -750,7 +775,7 @@ export function registerFxSettings() {
   // World: what plays for items and effects that carry no flag of ours (see auto-fx.mjs). Nothing is written to any item.
   game.settings.register(ID, "autoFx", { name: "DDTVAULT.Settings.AutoFx.Name", hint: "DDTVAULT.Settings.AutoFx.Hint", scope: "world", config: true, restricted: true, type: String, default: "fill", onChange: (v) => Hooks.callAll("ddt-vault.autoFxChanged", v),
     choices: { off: "DDTVAULT.Settings.AutoFx.Off", fill: "DDTVAULT.Settings.AutoFx.Fill", ours: "DDTVAULT.Settings.AutoFx.Ours" } });
-  // Per client: the GM's client plays the dissolve when an NPC drops to 0 HP (Auto effects, Death); off here turns it off for this client.
+  // Per client: the client that played the damaging effect (else the GM's) plays the dissolve when an NPC drops to 0 HP (Auto effects, Death); off here turns it off for this client.
   game.settings.register(ID, "autoDeath", { name: "DDTVAULT.Settings.AutoDeath.Name", hint: "DDTVAULT.Settings.AutoDeath.Hint", scope: "client", config: true, type: Boolean, default: true });
   game.settings.register(ID, "fxReady", { scope: "world", config: false, type: Object, default: {}, restricted: true, onChange: () => registerReady() });
 }

@@ -15,7 +15,7 @@
  * Everything above the "Foundry side" line is pure and tested without Foundry.
  */
 import { ID } from "./catalog.mjs";
-import { NAMESPACE, playFlag, preloadSteps, alignSound, run, soundKey } from "./fx.mjs";
+import { NAMESPACE, playFlag, preloadSteps, alignSound, run, soundKey, landingMs } from "./fx.mjs";
 
 const asList = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 const PHYSICAL = ["slashing", "piercing", "bludgeoning"];
@@ -274,7 +274,14 @@ export async function playAuto(activity, phase, { results, rolls } = {}, S = glo
   if (mode === "fill" && aaHandles({ item, activity, ammo })) return false;
   const missed = attack ? hitTargets(roll, [...(game.user.targets ?? [])]) : null;
   if (r.flag.arrive) expectArrival(activity, r.flag.arrive, S);
-  return playFlag(r.flag, activity, results, S, { hold: !attack, missed });
+  let claim = null;
+  const played = await playFlag(r.flag, activity, results, S, {
+    hold: !attack, missed,
+    onSteps: (steps, durations) => { claim = claimDeaths(activity, results, steps, durations); },
+    onRun: () => claim?.run(),
+  });
+  if (!played) claim?.drop();
+  return played;
 }
 
 /* ---- teleports: the arrival plays where the token lands ---- */
@@ -353,22 +360,100 @@ export const damageMemory = () => lastDamage.size;
 /** A deleted actor is no longer dying. */
 export const forgetActor = (uuid) => { dying.delete(uuid); lastDamage.delete(uuid); candidates.delete(uuid); };
 const HOSTILE = () => globalThis.CONST?.TOKEN_DISPOSITIONS?.HOSTILE ?? -1;
-/** updateActor: the active GM sees an NPC reach 0 HP and plays the dissolve on its tokens, once until it is above 0 again. */
+
+/*
+ * The dissolve waits for the effect that did the damage to land (a cone reaching the creature, a bolt arriving), at most DEATH_CAP_MS
+ * after the creature reached 0 HP. The client that plays an auto effect claims the deaths it may cause (its targets; with a placed
+ * area, any creature on that scene) for CLAIM_MS, and tells the others over the module socket (no document is written). At 0 HP the
+ * latest claim in force decides: its client plays the dissolve when its effect lands; with no claim, the active GM plays it at once.
+ */
+export const DEATH_CAP_MS = 3000;
+const CLAIM_MS = 10000;
+let deathCap = DEATH_CAP_MS;
+/** Tests: a shorter cap. Returns the one before. */
+export const setDeathCap = (ms) => { const p = deathCap; deathCap = ms; return p; };
+const CHANNEL = `module.${ID}`;
+/** Claims in force: { user, actors: Set | null (any on the scene), scene, at, until, types, landAt (ms, null until it plays), waiters }. */
+let landings = [];
+export const resetLandings = () => { landings = []; };
+const prune = (now) => { if (landings.length) landings = landings.filter((c) => c.until > now).slice(-50); };
+/** The activity's damage types, strongest first as listed (the dissolve's colour when this client did not see the damage applied). */
+const damageTypes = (activity) => [...new Set((activity?.damage?.parts ?? []).flatMap((p) => [...(p?.types ?? [])]))];
+/** onSteps of an auto effect about to play: claim the deaths it may cause, when this client would play a dissolve. Null otherwise. */
+function claimDeaths(activity, results, steps, durations) {
+  let on = false;
+  try { on = !!game.settings.get(ID, "autoDeath"); } catch { /* not registered: no dissolve here */ }
+  if (!on || !data?.death || !steps.some((s) => s.role !== "sound")) return null;
+  const now = Date.now();
+  prune(now);
+  const area = (results?.templates ?? []).length > 0;
+  const actors = area ? null : [...(game.user?.targets ?? [])].map((t) => t?.actor?.uuid).filter(Boolean);
+  if (actors && !actors.length) return null;
+  const ms = landingMs(steps, durations);
+  const c = { user: game.user?.id, actors: actors ? new Set(actors) : null, scene: globalThis.canvas?.scene?.id ?? null, at: now, until: now + CLAIM_MS, types: damageTypes(activity), landAt: null, waiters: [] };
+  landings.push(c);
+  try { game.socket?.emit?.(CHANNEL, { action: "deathClaim", args: [{ actors, scene: c.scene, ttl: CLAIM_MS }] }); } catch (e) { warn("claim")(e); }
+  return {
+    run: () => { c.landAt = Date.now() + ms; c.waiters.splice(0).forEach((w) => w()); },
+    // Nothing played after all: the claim stays (the others were told), but lands at once.
+    drop: () => { c.landAt = Date.now(); c.waiters.splice(0).forEach((w) => w()); },
+  };
+}
+/** The module socket: another client claimed deaths for its effect. False when the message is not a valid claim. */
+export function onDeathSocket(msg, senderId) {
+  if (msg?.action !== "deathClaim" || !Array.isArray(msg.args) || typeof senderId !== "string") return false;
+  const { actors, scene, ttl } = msg.args[0] ?? {};
+  if (actors !== null && !(Array.isArray(actors) && actors.every((a) => typeof a === "string"))) return false;
+  const now = Date.now();
+  prune(now);
+  landings.push({ user: senderId, actors: actors ? new Set(actors.slice(0, 100)) : null, scene: typeof scene === "string" ? scene : null, at: now, until: now + Math.min(Math.max(Number(ttl) || 0, 0), CLAIM_MS), types: [], landAt: now, waiters: [] });
+  return true;
+}
+/** The latest claim in force that covers an actor, or null. */
+function claimFor(actor, now) {
+  const scene = globalThis.canvas?.scene?.id ?? null;
+  for (let i = landings.length - 1; i >= 0; i--) {
+    const c = landings[i];
+    if (c.until <= now) continue;
+    if (c.actors ? c.actors.has(actor.uuid) : c.scene === scene) return c;
+  }
+  return null;
+}
+/** Resolves when the claim's effect has landed, or after the cap, whichever is first. */
+function untilLanded(c) {
+  return new Promise((resolve) => {
+    let timer = null;
+    const done = () => { clearTimeout(timer); resolve(); };
+    const land = () => { const left = c.landAt - Date.now(); if (left <= 0) done(); else { clearTimeout(timer); timer = setTimeout(done, Math.min(left, capLeft())); } };
+    const t0 = Date.now(), capLeft = () => Math.max(0, deathCap - (Date.now() - t0));
+    timer = setTimeout(done, deathCap);
+    if (c.landAt != null) land(); else c.waiters.push(land);
+  });
+}
+
+/** updateActor: an NPC reaches 0 HP; the client whose effect did it (else the active GM) plays the dissolve on its tokens, once until it is above 0 again. */
 export async function onActorUpdate(actor, changes, S = globalThis.Sequencer) {
   const hp = changes?.system?.attributes?.hp;
   if (!hp || !("value" in hp) || !actor?.uuid) return false;
   if (hp.value > 0) { dying.delete(actor.uuid); return false; }
-  if (hp.value !== 0 || dying.has(actor.uuid) || !game.user?.isActiveGM || actor.type !== "npc" || actor.hasPlayerOwner) return false;
+  if (hp.value !== 0 || dying.has(actor.uuid) || actor.type !== "npc" || actor.hasPlayerOwner) return false;
+  const now = Date.now();
+  const claim = landings.length ? claimFor(actor, now) : null;
+  if (claim ? claim.user !== game.user?.id : !game.user?.isActiveGM) return false;
   if (autoMode() === "off" || game.settings.get(ID, "fx") === "off" || !game.settings.get(ID, "autoDeath") || !data) return false;
   const tokens = (actor.getActiveTokens?.() ?? []).filter((t) => (t.document?.disposition ?? t.disposition) === HOSTILE());
   if (!tokens.length) return false;
   if (dying.size > 500) dying.clear();
   dying.add(actor.uuid);
   const seen = lastDamage.get(actor.uuid);
-  const key = deathKey(actor, data, seen && Date.now() - seen.at < 15000 ? seen.types : []);
+  const key = deathKey(actor, data, seen && now - seen.at < 15000 ? seen.types : claim?.types ?? []);
   const has = hasKey(S);
   const use = [key, data.death.default].find((k) => k && has(k));
   if (!use) return false;
+  if (claim) {
+    await untilLanded(claim);
+    if (!dying.has(actor.uuid)) return false; // healed (or deleted) meanwhile
+  }
   await Promise.all(tokens.map((t) => playSteps([...soundStep(soundOf(use), S), { role: "cast", db: use, at: "caster", scale: 0.7, above: true, wait: null }], t, S)));
   return true;
 }
@@ -628,6 +713,7 @@ export function registerAutoFx() {
   Hooks.on("updateToken", (doc, changes, _o, userId) => { onTokenMoved(doc, changes, userId).catch(warn("arrive")); });
   Hooks.on("preDeleteToken", (doc) => { onDeleteToken(doc).catch(warn("end")); });
   Hooks.on("updateActor", (actor, changes) => { onActorUpdate(actor, changes).catch(warn("death")); });
+  Hooks.once("setup", () => { game.socket?.on?.(CHANNEL, (msg, senderId) => { onDeathSocket(msg, senderId); }); });
   Hooks.on("dnd5e.preCalculateDamage", (actor, damages) => { onPreCalculateDamage(actor, damages); });
   Hooks.on("dnd5e.preApplyDamage", (actor) => { onPreApplyDamage(actor); });
   Hooks.on("deleteActor", (actor) => { forgetActor(actor?.uuid); });

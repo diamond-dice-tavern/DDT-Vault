@@ -189,7 +189,7 @@
       },
       "AutoDeath": {
         "Name": "Death dissolve",
-        "Hint": "When a monster or NPC drops to 0 hit points, play a dissolve on its token (by creature type, then by the damage that killed it). Played from the GM's client while Auto effects is on; switch it off here for this client."
+        "Hint": "When a monster or NPC drops to 0 hit points, play a dissolve on its token (by creature type, then by the damage that killed it). It starts once the effect that did the damage has reached the creature (at most 3 seconds), played from the client that played that effect, else from the GM's, while Auto effects is on; switch it off here for this client."
       },
       "AutoFx": {
         "Name": "Auto effects",
