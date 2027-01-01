@@ -362,10 +362,13 @@ export const forgetActor = (uuid) => { dying.delete(uuid); lastDamage.delete(uui
 const HOSTILE = () => globalThis.CONST?.TOKEN_DISPOSITIONS?.HOSTILE ?? -1;
 
 /*
- * The dissolve waits for the effect that did the damage to land (a cone reaching the creature, a bolt arriving), at most DEATH_CAP_MS
- * after the creature reached 0 HP. The client that plays an auto effect claims the deaths it may cause (its targets; with a placed
- * area, any creature on that scene) for CLAIM_MS, and tells the others over the module socket (no document is written). At 0 HP the
- * latest claim in force decides: its client plays the dissolve when its effect lands; with no claim, the active GM plays it at once.
+ * "When a foe falls" (world setting foeFalls): fall (default) tips the token over, shows its still picture (or freezes its video) and
+ * adds the dead status, in full colour and fully opaque (bodies stay easy to find and loot), written by the active GM only; fade plays
+ * the dissolve; none does nothing. Either waits for the effect that did the damage to land (a cone reaching the creature, a bolt
+ * arriving), at most DEATH_CAP_MS after the creature reached 0 HP. The client that plays an auto effect claims the deaths it may cause
+ * (its targets; with a placed area, any creature on that scene) for CLAIM_MS, tells the others over the module socket, and says again
+ * when the effect has landed (deathLanded). At 0 HP the latest claim in force decides: for a fade its client plays the dissolve when
+ * its effect lands; for a fall the active GM writes it when the claim lands. With no claim the active GM acts at once.
  */
 export const DEATH_CAP_MS = 3000;
 const CLAIM_MS = 10000;
@@ -373,6 +376,8 @@ let deathCap = DEATH_CAP_MS;
 /** Tests: a shorter cap. Returns the one before. */
 export const setDeathCap = (ms) => { const p = deathCap; deathCap = ms; return p; };
 const CHANNEL = `module.${ID}`;
+const foeMode = () => { try { return game.settings.get(ID, "foeFalls") ?? "fall"; } catch { return "fall"; } };
+let claimCount = 0;
 /** Claims in force: { user, actors: Set | null (any on the scene), scene, at, until, types, landAt (ms, null until it plays), waiters }. */
 let landings = [];
 export const resetLandings = () => { landings = []; };
@@ -381,8 +386,9 @@ const prune = (now) => { if (landings.length) landings = landings.filter((c) => 
 const damageTypes = (activity) => [...new Set((activity?.damage?.parts ?? []).flatMap((p) => [...(p?.types ?? [])]))];
 /** onSteps of an auto effect about to play: claim the deaths it may cause, when this client would play a dissolve. Null otherwise. */
 function claimDeaths(activity, results, steps, durations) {
-  let on = false;
-  try { on = !!game.settings.get(ID, "autoDeath"); } catch { /* not registered: no dissolve here */ }
+  const mode = foeMode();
+  let on = mode === "fall";
+  if (mode === "fade") try { on = !!game.settings.get(ID, "autoDeath"); } catch { /* not registered: no dissolve here */ }
   if (!on || !data?.death || !steps.some((s) => s.role !== "sound")) return null;
   const now = Date.now();
   prune(now);
@@ -390,23 +396,33 @@ function claimDeaths(activity, results, steps, durations) {
   const actors = area ? null : [...(game.user?.targets ?? [])].map((t) => t?.actor?.uuid).filter(Boolean);
   if (actors && !actors.length) return null;
   const ms = landingMs(steps, durations);
-  const c = { user: game.user?.id, actors: actors ? new Set(actors) : null, scene: globalThis.canvas?.scene?.id ?? null, at: now, until: now + CLAIM_MS, types: damageTypes(activity), landAt: null, waiters: [] };
+  const id = `${game.user?.id}.${++claimCount}`;
+  const c = { id, user: game.user?.id, actors: actors ? new Set(actors) : null, scene: globalThis.canvas?.scene?.id ?? null, at: now, until: now + CLAIM_MS, types: damageTypes(activity), landAt: null, waiters: [] };
   landings.push(c);
-  try { game.socket?.emit?.(CHANNEL, { action: "deathClaim", args: [{ actors, scene: c.scene, ttl: CLAIM_MS }] }); } catch (e) { warn("claim")(e); }
+  const emit = (action, arg) => { try { game.socket?.emit?.(CHANNEL, { action, args: [arg] }); } catch (e) { warn("claim")(e); } };
+  emit("deathClaim", { id, actors, scene: c.scene, ttl: CLAIM_MS });
+  const landed = () => emit("deathLanded", { id });
   return {
-    run: () => { c.landAt = Date.now() + ms; c.waiters.splice(0).forEach((w) => w()); },
+    run: () => { c.landAt = Date.now() + ms; c.waiters.splice(0).forEach((w) => w()); const t = setTimeout(landed, ms); t.unref?.(); },
     // Nothing played after all: the claim stays (the others were told), but lands at once.
-    drop: () => { c.landAt = Date.now(); c.waiters.splice(0).forEach((w) => w()); },
+    drop: () => { c.landAt = Date.now(); c.waiters.splice(0).forEach((w) => w()); landed(); },
   };
 }
-/** The module socket: another client claimed deaths for its effect. False when the message is not a valid claim. */
+/** The module socket: another client claimed deaths for its effect (deathClaim), or its effect has landed (deathLanded). False when the message is not a valid one. */
 export function onDeathSocket(msg, senderId) {
-  if (msg?.action !== "deathClaim" || !Array.isArray(msg.args) || typeof senderId !== "string") return false;
-  const { actors, scene, ttl } = msg.args[0] ?? {};
+  if (!Array.isArray(msg?.args) || typeof senderId !== "string") return false;
+  if (msg.action === "deathLanded") {
+    const c = landings.find((x) => x.id === msg.args[0]?.id && x.user === senderId);
+    if (!c || c.landAt != null) return false;
+    c.landAt = Date.now(); c.waiters.splice(0).forEach((w) => w());
+    return true;
+  }
+  if (msg.action !== "deathClaim") return false;
+  const { id, actors, scene, ttl } = msg.args[0] ?? {};
   if (actors !== null && !(Array.isArray(actors) && actors.every((a) => typeof a === "string"))) return false;
   const now = Date.now();
   prune(now);
-  landings.push({ user: senderId, actors: actors ? new Set(actors.slice(0, 100)) : null, scene: typeof scene === "string" ? scene : null, at: now, until: now + Math.min(Math.max(Number(ttl) || 0, 0), CLAIM_MS), types: [], landAt: now, waiters: [] });
+  landings.push({ id: typeof id === "string" ? id : null, user: senderId, actors: actors ? new Set(actors.slice(0, 100)) : null, scene: typeof scene === "string" ? scene : null, at: now, until: now + Math.min(Math.max(Number(ttl) || 0, 0), CLAIM_MS), types: [], landAt: null, waiters: [] });
   return true;
 }
 /** The latest claim in force that covers an actor, or null. */
@@ -431,14 +447,78 @@ function untilLanded(c) {
   });
 }
 
-/** updateActor: an NPC reaches 0 HP; the client whose effect did it (else the active GM) plays the dissolve on its tokens, once until it is above 0 again. */
+/* ---- a fallen foe: tipped over, frozen, marked dead (full colour, fully opaque); undone when healed ---- */
+
+const FALL_MS = 400;
+const isVideo = (src) => /\.(webm|mp4|m4v|ogv)(\?.*)?$/i.test(String(src ?? ""));
+/** The token documents of an actor whose tokens are hostile (every scene for a linked actor; its own token for an unlinked one). */
+function foeDocs(actor) {
+  let docs;
+  try { docs = actor.isToken && actor.token ? [actor.token] : actor.getDependentTokens?.() ?? null; } catch { docs = null; }
+  docs ??= (actor.getActiveTokens?.() ?? []).map((t) => t.document ?? t);
+  return docs.filter((d) => d && d.disposition === HOSTILE());
+}
+/** The still picture beside a token video (same name, .png or .webp), or null (then each client freezes the video, fallenVideo). */
+async function stillOf(doc) {
+  const src = doc.texture?.src;
+  const exists = globalThis.foundry?.utils?.srcExists;
+  if (!isVideo(src) || !exists) return null;
+  for (const ext of [".png", ".webp"]) {
+    const p = src.replace(/\.\w+(\?.*)?$/, ext);
+    try { if (await exists(p)) return p; } catch { /* try the next */ }
+  }
+  return null;
+}
+const deadId = () => globalThis.CONFIG?.specialStatusEffects?.DEFEATED ?? "dead";
+async function setDead(actor, on) {
+  if (!!actor.statuses?.has?.(deadId()) === on) return;
+  try { await actor.toggleStatusEffect?.(deadId(), { active: on, overlay: true }); } catch (e) { warn("dead status")(e); }
+}
+/** Tip the foe's tokens over (active GM). The token's own rotation and picture are kept in a flag for the way back. */
+async function fall(actor, docs) {
+  for (const d of docs) {
+    if (d.flags?.[ID]?.fallen) continue;
+    const still = await stillOf(d);
+    const was = { rotation: d.rotation ?? 0, src: still ? d.texture.src : null };
+    const ch = { rotation: (was.rotation + 90) % 360, [`flags.${ID}.fallen`]: was };
+    if (still) ch["texture.src"] = still;
+    await d.update(ch, { animation: { duration: FALL_MS } });
+  }
+  await setDead(actor, true);
+}
+/** Healed: stand the fallen tokens back up (active GM). False when none had fallen. */
+async function rise(actor) {
+  const docs = foeDocs(actor).filter((d) => d.flags?.[ID]?.fallen);
+  if (!docs.length) return false;
+  for (const d of docs) {
+    const was = d.flags[ID].fallen;
+    const ch = { rotation: was.rotation ?? 0, [`flags.${ID}.-=fallen`]: null };
+    if (was.src) ch["texture.src"] = was.src;
+    await d.update(ch, { animation: { duration: FALL_MS } });
+  }
+  await setDead(actor, false);
+  return true;
+}
+/** Each client: a fallen token's video (no still beside it) holds its frame; a risen one plays again. Cheap when not ours. */
+export function fallenVideo(token) {
+  const v = token?.mesh?.texture?.baseTexture?.resource?.source;
+  if (!v?.pause) return false;
+  if (token.document?.flags?.[ID]?.fallen) { v.pause(); return true; }
+  if (v.paused !== false) v.play?.()?.catch?.(() => {});
+  return true;
+}
+
+/** updateActor: an NPC reaches 0 HP and falls (active GM) or dissolves (the client whose effect did it, else the active GM), once until it is above 0 again; healed, a fallen one stands up. */
 export async function onActorUpdate(actor, changes, S = globalThis.Sequencer) {
   const hp = changes?.system?.attributes?.hp;
   if (!hp || !("value" in hp) || !actor?.uuid) return false;
-  if (hp.value > 0) { dying.delete(actor.uuid); return false; }
+  if (hp.value > 0) { dying.delete(actor.uuid); if (game.user?.isActiveGM) await rise(actor); return false; }
   if (hp.value !== 0 || dying.has(actor.uuid) || actor.type !== "npc" || actor.hasPlayerOwner) return false;
+  const mode = foeMode();
+  if (mode === "none" || autoMode() === "off") return false;
   const now = Date.now();
   const claim = landings.length ? claimFor(actor, now) : null;
+  if (mode === "fall") return fallAfter(actor, claim);
   if (claim ? claim.user !== game.user?.id : !game.user?.isActiveGM) return false;
   if (autoMode() === "off" || game.settings.get(ID, "fx") === "off" || !game.settings.get(ID, "autoDeath") || !data) return false;
   const tokens = (actor.getActiveTokens?.() ?? []).filter((t) => (t.document?.disposition ?? t.disposition) === HOSTILE());
@@ -455,6 +535,19 @@ export async function onActorUpdate(actor, changes, S = globalThis.Sequencer) {
     if (!dying.has(actor.uuid)) return false; // healed (or deleted) meanwhile
   }
   await Promise.all(tokens.map((t) => playSteps([...soundStep(soundOf(use), S), { role: "cast", db: use, at: "caster", scale: 0.7, above: true, wait: null }], t, S)));
+  return true;
+}
+async function fallAfter(actor, claim) {
+  if (!game.user?.isActiveGM) return false;
+  const docs = foeDocs(actor);
+  if (!docs.length) return false;
+  if (dying.size > 500) dying.clear();
+  dying.add(actor.uuid);
+  if (claim) {
+    await untilLanded(claim);
+    if (!dying.has(actor.uuid)) return false; // healed (or deleted) meanwhile
+  }
+  await fall(actor, docs);
   return true;
 }
 
@@ -710,7 +803,12 @@ export function registerAutoFx() {
     const effects = [...(doc?.actor?.effects ?? [])];
     if (effects.length) setTimeout(() => { for (const e of effects) startMark(e).catch(warn("mark")); }, 300);
   });
-  Hooks.on("updateToken", (doc, changes, _o, userId) => { onTokenMoved(doc, changes, userId).catch(warn("arrive")); });
+  Hooks.on("updateToken", (doc, changes, _o, userId) => {
+    onTokenMoved(doc, changes, userId).catch(warn("arrive"));
+    const fl = changes?.flags?.[ID];
+    if (fl && ("fallen" in fl || "-=fallen" in fl)) setTimeout(() => fallenVideo(doc.object), 50);
+  });
+  Hooks.on("drawToken", (token) => { if (token?.document?.flags?.[ID]?.fallen) fallenVideo(token); });
   Hooks.on("preDeleteToken", (doc) => { onDeleteToken(doc).catch(warn("end")); });
   Hooks.on("updateActor", (actor, changes) => { onActorUpdate(actor, changes).catch(warn("death")); });
   Hooks.once("setup", () => { game.socket?.on?.(CHANNEL, (msg, senderId) => { onDeathSocket(msg, senderId); }); });

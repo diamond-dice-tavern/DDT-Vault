@@ -187,9 +187,16 @@
         "Silent": "Without sound",
         "Off": "Off"
       },
+      "FoeFalls": {
+        "Name": "When a foe falls",
+        "Hint": "What happens to a hostile monster or NPC at 0 hit points while Auto effects is on, once the effect that did the damage has reached it (at most 3 seconds). Fall: the token tips over, stops moving and is marked dead, in full colour and fully visible for looting (healing stands it back up). Fade: it dissolves away. Nothing: no change.",
+        "Fall": "Fall",
+        "Fade": "Fade",
+        "None": "Nothing"
+      },
       "AutoDeath": {
         "Name": "Death dissolve",
-        "Hint": "When a monster or NPC drops to 0 hit points, play a dissolve on its token (by creature type, then by the damage that killed it). It starts once the effect that did the damage has reached the creature (at most 3 seconds), played from the client that played that effect, else from the GM's, while Auto effects is on; switch it off here for this client."
+        "Hint": "When 'When a foe falls' is set to Fade: play the dissolve on a foe's token at 0 hit points (by creature type, then by the damage that killed it), from the client that played the effect that did it, else from the GM's; switch it off here for this client."
       },
       "AutoFx": {
         "Name": "Auto effects",

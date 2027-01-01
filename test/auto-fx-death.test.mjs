@@ -5,7 +5,7 @@ import { installFoundry } from "./helpers/foundry-fake.mjs";
 
 // The death dissolve waits for the effect that did the damage to land (cone, bolt), at most DEATH_CAP_MS; with no effect it plays at once.
 const KNOWN = ["disk.ember", "cone.ember", "bolt.ember", "impact.ember", "dissolve.stone", "dissolve.ember"].map((k) => `ddt-vault.${k}`);
-const f = installFoundry({ isGM: true, sequencer: KNOWN, settings: { "ddt-vault.fx": "on", "ddt-vault.autoFx": "fill", "ddt-vault.autoDeath": true, "ddt-vault.folder": "t", "autoanimations.disableAutoRec": false,
+const f = installFoundry({ isGM: true, sequencer: KNOWN, settings: { "ddt-vault.fx": "on", "ddt-vault.autoFx": "fill", "ddt-vault.autoDeath": true, "ddt-vault.foeFalls": "fade", "ddt-vault.folder": "t", "autoanimations.disableAutoRec": false,
   "ddt-vault.fxReady": { tree: {}, durations: { "disk.ember": 200, "cone.ember": 200, "bolt.ember": 300, "impact.ember": 200 }, kinds: { "cone.ember": "cone", "bolt.ember": "projectile" } } } });
 const A = await import("../module/scripts/auto-fx.mjs");
 const fx = await import("../module/scripts/fx.mjs");

@@ -6,7 +6,7 @@ import { installFoundry } from "./helpers/foundry-fake.mjs";
 const KNOWN = ["impact.steel", "impact.bile", "tentacle.steel", "sting.verdant", "pseudopod.bile", "punch.steel", "slash.steel", "slash.azure", "slash.storm", "hammer.steel", "dart.steel", "needle.steel", "smash.steel",
   "line.ember", "wall.ember", "disk.ember", "disk.violet", "blink-out.violet", "blink-in.violet", "sound.blink-out-violet", "sound.blink-in-violet", "dissolve.stone", "dissolve.grave", "dissolve.ember", "sound.dissolve-stone",
   "mirror.silver", "aura.silver", "flame-strike.x", "pillar.ember", "burst.ember", "scorch.ember", "sound.pillar-ember", "wall.stone", "sound.wall-stone", "darts.violet", "bolt.violet", "sound.disk-violet", "sound.darts-violet-30ft", "sound.darts-violet-60ft", "sound.bolt-violet-30ft"].map((k) => `ddt-vault.${k}`);
-const f = installFoundry({ isGM: true, sequencer: KNOWN, settings: { "ddt-vault.fx": "on", "ddt-vault.autoFx": "fill", "ddt-vault.autoDeath": true, "ddt-vault.folder": "t", "autoanimations.disableAutoRec": false,
+const f = installFoundry({ isGM: true, sequencer: KNOWN, settings: { "ddt-vault.fx": "on", "ddt-vault.autoFx": "fill", "ddt-vault.autoDeath": true, "ddt-vault.foeFalls": "fade", "ddt-vault.folder": "t", "autoanimations.disableAutoRec": false,
   "ddt-vault.fxReady": { tree: {}, durations: { "blink-in.violet": 1200, "sound.blink-in-violet": 900 }, kinds: {} } } });
 const A = await import("../module/scripts/auto-fx.mjs");
 const DATA = JSON.parse(readFileSync(new URL("../module/data/auto-fx.json", import.meta.url), "utf8"));

@@ -775,7 +775,10 @@ export function registerFxSettings() {
   // World: what plays for items and effects that carry no flag of ours (see auto-fx.mjs). Nothing is written to any item.
   game.settings.register(ID, "autoFx", { name: "DDTVAULT.Settings.AutoFx.Name", hint: "DDTVAULT.Settings.AutoFx.Hint", scope: "world", config: true, restricted: true, type: String, default: "fill", onChange: (v) => Hooks.callAll("ddt-vault.autoFxChanged", v),
     choices: { off: "DDTVAULT.Settings.AutoFx.Off", fill: "DDTVAULT.Settings.AutoFx.Fill", ours: "DDTVAULT.Settings.AutoFx.Ours" } });
-  // Per client: the client that played the damaging effect (else the GM's) plays the dissolve when an NPC drops to 0 HP (Auto effects, Death); off here turns it off for this client.
+  // Per client, Fade only: the client that played the damaging effect (else the GM's) plays the dissolve when an NPC drops to 0 HP (Auto effects, Death); off here turns it off for this client.
+  // World: what happens to a hostile NPC at 0 HP (Auto effects): fall (tipped over, frozen, dead status; the active GM writes it), fade (the dissolve) or none.
+  game.settings.register(ID, "foeFalls", { name: "DDTVAULT.Settings.FoeFalls.Name", hint: "DDTVAULT.Settings.FoeFalls.Hint", scope: "world", config: true, type: String,
+    choices: { fall: "DDTVAULT.Settings.FoeFalls.Fall", fade: "DDTVAULT.Settings.FoeFalls.Fade", none: "DDTVAULT.Settings.FoeFalls.None" }, default: "fall" });
   game.settings.register(ID, "autoDeath", { name: "DDTVAULT.Settings.AutoDeath.Name", hint: "DDTVAULT.Settings.AutoDeath.Hint", scope: "client", config: true, type: Boolean, default: true });
   game.settings.register(ID, "fxReady", { scope: "world", config: false, type: Object, default: {}, restricted: true, onChange: () => registerReady() });
 }

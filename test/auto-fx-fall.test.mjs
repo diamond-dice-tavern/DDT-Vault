@@ -1,0 +1,187 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { installFoundry } from "./helpers/foundry-fake.mjs";
+
+// "When a foe falls": Fall (default) tips the token over, stills it and marks it dead, in full colour and fully opaque, once the effect that
+// did the damage has landed; healing undoes it. Fade plays the old dissolve; Nothing does nothing. Only the active GM writes.
+const KNOWN = ["disk.ember", "cone.ember", "dissolve.stone", "dissolve.ember"].map((k) => `ddt-vault.${k}`);
+const f = installFoundry({ isGM: true, sequencer: KNOWN, settings: { "ddt-vault.fx": "on", "ddt-vault.autoFx": "fill", "ddt-vault.autoDeath": true, "ddt-vault.foeFalls": "fall", "ddt-vault.folder": "t", "autoanimations.disableAutoRec": false,
+  "ddt-vault.fxReady": { tree: {}, durations: { "disk.ember": 200, "cone.ember": 200 }, kinds: { "cone.ember": "cone" } } } });
+const A = await import("../module/scripts/auto-fx.mjs");
+const DATA = JSON.parse(readFileSync(new URL("../module/data/auto-fx.json", import.meta.url), "utf8"));
+A.setAutoData({ ...DATA, spells: { ...DATA.spells, "test-cone": { cast: "disk.ember", impact: "cone.ember" } } });
+const set = (k, v) => f.game.settings.store.set(`ddt-vault.${k}`, v);
+const calls = () => f.sequencer.record.calls;
+const flat = (row, n) => row.filter((c) => c[0] === n).map((c) => c[1]);
+const sent = [];
+f.game.socket = { emit: (ch, msg) => sent.push([ch, msg]) };
+globalThis.canvas = { scene: { id: "s1", grid: { size: 100, distance: 5 } }, grid: { size: 100 }, tokens: { placeables: [] } };
+globalThis.CONFIG = { specialStatusEffects: { DEFEATED: "dead" } };
+const stills = new Set(["tokens/wolf-token.png"]);
+globalThis.foundry.utils.srcExists = async (p) => stills.has(p);
+
+/** A token document that applies dotted updates (and "-=key" deletions) and logs them. */
+function tokenDoc(id, src = "tokens/wolf-token.webm", disposition = -1) {
+  const d = { id, disposition, rotation: 0, alpha: 1, texture: { src, tint: "#ffffff" }, flags: {}, updates: [] };
+  d.update = async (changes, options) => {
+    d.updates.push({ changes, options });
+    for (const [k, v] of Object.entries(changes)) {
+      const parts = k.split("."), last = parts.pop();
+      let o = d; for (const p of parts) o = o[p] ??= {};
+      if (last.startsWith("-=")) delete o[last.slice(2)]; else o[last] = v;
+    }
+    return d;
+  };
+  return d;
+}
+function npc(uuid, docs = [tokenDoc("nt")]) {
+  const statuses = new Set(), toggles = [];
+  return {
+    uuid, type: "npc", hasPlayerOwner: false, statuses, toggles,
+    system: { details: { type: { value: "beast" } }, attributes: { hp: { value: 0 } } },
+    getActiveTokens: () => docs.map((document) => ({ id: document.id, center: { x: 300, y: 0 }, document })),
+    toggleStatusEffect: async (id, { active, overlay } = {}) => { toggles.push([id, active, overlay]); if (active) statuses.add(id); else statuses.delete(id); },
+    docs,
+  };
+}
+const hp = (value) => ({ system: { attributes: { hp: { value } } } });
+const dissolved = () => calls().some((r) => flat(r, "file").some((k) => k.startsWith("ddt-vault.dissolve.")));
+const reset = () => { A.resetLandings(); calls().length = 0; sent.length = 0; f.game.user.targets = new Set(); set("autoFx", "fill"); set("fx", "on"); set("foeFalls", "fall"); };
+const cone = () => A.playAuto({ id: "a1", type: "save", item: { type: "spell", name: "test-cone", uuid: "Item.tc", flags: {}, identifier: "test-cone", system: { identifier: "test-cone", school: "evo" } },
+  actor: { getActiveTokens: () => [{ id: "src", center: { x: 0, y: 0 }, document: { id: "src" } }] }, damage: { parts: [{ types: new Set(["fire"]) }] }, duration: {}, target: { template: { type: "cone" } } },
+"use", { results: { templates: [{ shapes: [{ type: "cone", x: 0, y: 0, rotation: 0, radius: 400, angle: 60 }] }] } });
+
+test("fall (the default): the token tips over 90 degrees in 0.4 s, swaps to its still, keeps its colour and opacity, and is marked dead; no dissolve", async () => {
+  reset();
+  const a = npc("Actor.f1");
+  assert.equal(await A.onActorUpdate(a, hp(0)), true);
+  const d = a.docs[0];
+  assert.equal(d.updates.length, 1);
+  const { changes, options } = d.updates[0];
+  assert.equal(changes.rotation, 90);
+  assert.equal(changes["texture.src"], "tokens/wolf-token.png");
+  assert.ok(!("alpha" in changes), "never transparent");
+  assert.ok(!Object.keys(changes).some((k) => k.includes("tint")), "never dimmed or tinted");
+  assert.equal(options.animation.duration, 400);
+  assert.deepEqual(changes["flags.ddt-vault.fallen"], { rotation: 0, src: "tokens/wolf-token.webm" });
+  assert.deepEqual(a.toggles, [["dead", true, true]]);
+  assert.equal(dissolved(), false);
+  assert.equal(await A.onActorUpdate(a, hp(0)), false, "once");
+});
+
+test("a video with no still keeps its picture (paused on each client) but still falls; friendly tokens are left", async () => {
+  reset();
+  const foe = tokenDoc("v1", "tokens/ghoul-token.webm"), friend = tokenDoc("v2", "tokens/ghoul-token.webm", 1);
+  const a = npc("Actor.f2", [foe, friend]);
+  await A.onActorUpdate(a, hp(0));
+  assert.ok(!("texture.src" in foe.updates[0].changes));
+  assert.equal(foe.updates[0].changes.rotation, 90);
+  assert.equal(friend.updates.length, 0);
+  let paused = 0, played = 0;
+  const video = { pause: () => paused++, play: () => { played++; return Promise.resolve(); } };
+  const tok = { document: foe, mesh: { texture: { baseTexture: { resource: { source: video } } } } };
+  A.fallenVideo(tok);
+  assert.equal(paused, 1);
+  delete foe.flags["ddt-vault"].fallen;
+  A.fallenVideo(tok);
+  assert.equal(played, 1, "a risen token plays again");
+});
+
+test("healed above 0 HP: the rotation and the moving picture come back, the video plays again, the flag and the dead status go", async () => {
+  reset();
+  const d = tokenDoc("h1", "tokens/troll-token.webm");
+  d.rotation = 30;
+  const a = npc("Actor.f3", [d]);
+  await A.onActorUpdate(a, hp(0));
+  assert.equal(d.rotation, 120);
+  let paused = 0, played = 0;
+  const video = { paused: false, pause() { paused++; this.paused = true; }, play() { played++; this.paused = false; return Promise.resolve(); } };
+  const tok = { document: d, mesh: { texture: { baseTexture: { resource: { source: video } } } } };
+  A.fallenVideo(tok);
+  assert.equal(paused, 1, "frozen while fallen");
+  assert.equal(await A.onActorUpdate(a, hp(4)), false);
+  const { changes, options } = d.updates[1];
+  assert.equal(changes.rotation, 30);
+  assert.equal(d.rotation, 30);
+  assert.ok(!Object.keys(changes).some((k) => k.includes("tint")));
+  A.fallenVideo(tok);
+  assert.equal(played, 1, "the video resumes");
+  assert.equal(video.paused, false);
+  assert.ok("flags.ddt-vault.-=fallen" in changes);
+  assert.equal(options.animation.duration, 400);
+  assert.equal(d.flags["ddt-vault"].fallen, undefined);
+  assert.deepEqual(a.toggles.at(-1), ["dead", false, true]);
+  assert.equal(await A.onActorUpdate(a, hp(6)), false);
+  assert.equal(d.updates.length, 2, "nothing more to undo");
+  assert.equal(await A.onActorUpdate(a, hp(0)), true, "falls again");
+});
+
+test("fade: the old dissolve, no token change; nothing: neither", async () => {
+  reset();
+  set("foeFalls", "fade");
+  const a = npc("Actor.f4");
+  assert.equal(await A.onActorUpdate(a, hp(0)), true);
+  assert.ok(dissolved());
+  assert.equal(a.docs[0].updates.length, 0);
+  assert.equal(a.toggles.length, 0);
+  reset();
+  set("foeFalls", "none");
+  const b = npc("Actor.f5");
+  assert.equal(await A.onActorUpdate(b, hp(0)), false);
+  assert.equal(dissolved(), false);
+  assert.equal(b.docs[0].updates.length, 0);
+  assert.equal(b.toggles.length, 0);
+});
+
+test("the fall waits until the GM's own cone has landed", async () => {
+  reset();
+  assert.equal(await cone(), true);
+  const a = npc("Actor.f6");
+  const t0 = Date.now();
+  assert.equal(await A.onActorUpdate(a, hp(0)), true);
+  const ms = Date.now() - t0;
+  assert.ok(ms >= 130 && ms < 1000, `fell after ${ms} ms (cone lands at 160 ms)`);
+  assert.equal(a.docs[0].updates.length, 1);
+});
+
+test("a player's effect: the GM waits for that client's 'landed' message (or the cap), then writes the fall", async () => {
+  reset();
+  A.onDeathSocket({ action: "deathClaim", args: [{ id: "p2.1", actors: ["Actor.f7"], scene: "s1", ttl: 5000 }] }, "player2");
+  const a = npc("Actor.f7");
+  const t0 = Date.now();
+  const p = A.onActorUpdate(a, hp(0));
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(a.docs[0].updates.length, 0, "not before it lands");
+  A.onDeathSocket({ action: "deathLanded", args: [{ id: "p2.1" }] }, "player2");
+  assert.equal(await p, true);
+  const ms = Date.now() - t0;
+  assert.ok(ms >= 70 && ms < 1000, `fell ${ms} ms after`);
+  // No landed message: the cap.
+  const prev = A.setDeathCap(100);
+  try {
+    A.onDeathSocket({ action: "deathClaim", args: [{ id: "p2.2", actors: ["Actor.f8"], scene: "s1", ttl: 5000 }] }, "player2");
+    const b = npc("Actor.f8");
+    const t1 = Date.now();
+    assert.equal(await A.onActorUpdate(b, hp(0)), true);
+    assert.ok(Date.now() - t1 >= 90);
+  } finally { A.setDeathCap(prev); }
+});
+
+test("only the active GM writes the fall; the caster's client claims and then says when its effect landed", async () => {
+  reset();
+  const real = f.game.user; f.game.user = { ...real, isActiveGM: false, isGM: false, targets: new Set() };
+  try {
+    await cone();
+    const a = npc("Actor.f9");
+    assert.equal(await A.onActorUpdate(a, hp(0)), false);
+    assert.equal(a.docs[0].updates.length, 0);
+    assert.equal(await A.onActorUpdate(a, hp(3)), false);
+    assert.equal(a.docs[0].updates.length, 0, "nor undoes it");
+    assert.equal(sent[0][1].action, "deathClaim");
+    await new Promise((r) => setTimeout(r, 250));
+    const landed = sent.find(([, m]) => m.action === "deathLanded");
+    assert.ok(landed, "landed was sent");
+    assert.equal(landed[1].args[0].id, sent[0][1].args[0].id);
+  } finally { f.game.user = real; }
+});
