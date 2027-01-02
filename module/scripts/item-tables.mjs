@@ -10,26 +10,19 @@
  */
 import { ID, L, esc, fold } from "./catalog.mjs";
 import { searchBoxHtml } from "./search-box.mjs";
+import { SRD_ITEM_PACKS, FIELDS, priceGp, weightOf, compIndex, syncBarHtml, infoButtonHtml, includeMineHtml } from "./compendium-index.mjs";
 
-export const SRD_PACKS = ["dnd5e.equipment24", "dnd5e.items", "dnd5e.tradegoods"];
-export const INDEX_FIELDS = ["img", "type", "system.price", "system.weight", "system.rarity"];
+export { priceGp };
+export const SRD_PACKS = SRD_ITEM_PACKS;
+export const INDEX_FIELDS = FIELDS;
 export const SORTS = ["name", "type", "value"];
 export const KINDS = ["roll", "shop", "both"];
 export const FOLDER = "Vault Item Tables";
 export const MAX_ROWS = 200, MAX_SHOWN = 80;
-const GP = { cp: 0.01, sp: 0.1, ep: 0.5, gp: 1, pp: 10 };
 const num = (v, lo, hi, dflt) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt; };
 
 /* ---------------------------------------------------------------- reading the packs */
 
-/** The price of an index entry in gold pieces (dnd5e keeps { value, denomination }). 0 when unknown. */
-export function priceGp(system) {
-  const p = system?.price;
-  if (typeof p === "number") return p;
-  const v = Number(p?.value);
-  return Number.isFinite(v) ? Math.round(v * (GP[p?.denomination] ?? 1) * 100) / 100 : 0;
-}
-const weightOf = (system) => { const w = system?.weight; const v = Number(typeof w === "object" ? w?.value : w); return Number.isFinite(v) ? v : 0; };
 
 /** One list row from a pack index entry. src: "srd" or "mine"; label: the pack's name, shown beside it. */
 export function indexRow(entry, pack, src, label) {
@@ -203,13 +196,13 @@ export const missingCount = (draft) => draft.rows.filter((r) => !r.uuid && r.typ
 export const newItemTables = () => ({ text: "", sort: "name", type: "", mine: false, sugOpen: false, sugIndex: 0, draft: newDraft(), msg: "", roll: null });
 
 const opt = (v, cur, label) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(label)}</option>`;
-/** ctx: { items: the indexed list, saved: [{ id, name, kind }], busy, gm }. */
+/** ctx: { items: the indexed list, saved: [{ id, name, kind }], busy, gm, ix: the index status (enabled, age, progress), now }. */
 export function itemTablesTab(s, ctx = {}) {
-  const items = ctx.items ?? [], off = ctx.busy ? "disabled" : "";
+  const items = ctx.items ?? [], off = ctx.busy ? "disabled" : "", ixOn = ctx.ix?.enabled !== false;
   const shown = sortItems(filterItems(items, s), s.sort), groups = s.sugOpen ? suggestItems(items, s.text) : [];
   const active = groups.length ? Math.min(s.sugIndex ?? 0, groups[0].items.length - 1) : -1;
   const d = s.draft, inTable = new Set(d.rows.map((r) => r.uuid).filter(Boolean));
-  const list = shown.slice(0, MAX_SHOWN).map((i) => `<li class="ddt-it-item" draggable="true" data-it-drag="${esc(i.uuid)}"><img src="${esc(i.img)}" alt="" width="28" height="28" loading="lazy"><span class="ddt-it-name">${esc(i.name)}<small>${esc(i.type)}${i.src === "mine" ? ` \u00b7 ${esc(i.pack)}` : ""}</small></span><span class="ddt-it-price">${esc(fmtPrice(i.price))}</span><button type="button" data-it-act="add" data-uuid="${esc(i.uuid)}" ${inTable.has(i.uuid) ? "disabled" : off} aria-label="${esc(L("Items.AddAria", { name: i.name }))}"><i class="fa-solid fa-plus" inert></i></button></li>`).join("");
+  const list = shown.slice(0, MAX_SHOWN).map((i) => `<li class="ddt-it-item" draggable="true" data-it-drag="${esc(i.uuid)}"><img src="${esc(i.img)}" alt="" width="28" height="28" loading="lazy"><span class="ddt-it-name">${esc(i.name)}<small>${esc(i.type)}${i.src === "mine" ? ` \u00b7 ${esc(i.pack)}` : ""}</small></span><span class="ddt-it-price">${esc(fmtPrice(i.price))}</span>${infoButtonHtml(i.uuid, i.name)}<button type="button" data-it-act="add" data-uuid="${esc(i.uuid)}" ${inTable.has(i.uuid) ? "disabled" : off} aria-label="${esc(L("Items.AddAria", { name: i.name }))}"><i class="fa-solid fa-plus" inert></i></button></li>`).join("");
   const rows = ranges(d.rows).map(({ row: r, lo, hi }, i) => `<li class="ddt-it-row"><img src="${esc(r.img || "icons/svg/item-bag.svg")}" alt="" width="28" height="28"><span class="ddt-it-name">${esc(r.name)}<small>${r.uuid ? esc(r.type) : esc(L("Items.TextRow"))} \u00b7 ${lo === hi ? lo : `${lo}-${hi}`}</small></span>
     <label>${esc(L("Items.Col.Price"))}<input type="number" min="0" step="0.01" data-it="price" data-i="${i}" value="${r.price}" aria-label="${esc(L("Items.PriceAria", { name: r.name }))}"></label>
     <label>${esc(L("Items.Col.Weight"))}<input type="number" min="1" max="999" step="1" data-it="weight" data-i="${i}" value="${r.weight}" aria-label="${esc(L("Items.WeightAria", { name: r.name }))}"></label>
@@ -227,8 +220,9 @@ export function itemTablesTab(s, ctx = {}) {
         ${searchBoxHtml({ id: "ddt-it-q", value: s.text, placeholder: L("Items.SearchHint"), label: L("Items.Search"), data: { key: "data-it", value: "text" }, focus: "it-text", groups, active, listLabel: L("Items.Suggest"), groupLabel: () => L("Items.Suggest"), kindLabel: () => L("Items.One"), suggestAttr: "data-it-suggest" })}
         <div class="ddt-it-filters"><label>${esc(L("Items.Sort"))}<select data-it="sort">${SORTS.map((k) => opt(k, s.sort, L(`Items.SortBy.${k}`))).join("")}</select></label>
           <label>${esc(L("Items.Type"))}<select data-it="type">${opt("", s.type, L("Filter.Any"))}${typesOf(items).map((t) => opt(t, s.type, t[0].toUpperCase() + t.slice(1))).join("")}</select></label></div>
-        <label class="ddt-vault-check"><input type="checkbox" data-it="mine" ${s.mine ? "checked" : ""}> ${esc(L("Items.Mine"))}</label>
-        <p class="hint" aria-live="polite">${esc(L("Items.Count", { shown: Math.min(shown.length, MAX_SHOWN), total: shown.length }))} ${esc(L(s.mine ? "Items.SourcesMine" : "Items.SourcesSrd"))}</p>
+        ${includeMineHtml({ checked: s.mine, enabled: ixOn, attr: 'data-it="mine"', label: L("Items.Mine") })}
+        ${ctx.ix ? syncBarHtml(ctx.ix, ctx.now) : ""}
+        <p class="hint" aria-live="polite">${esc(L("Items.Count", { shown: Math.min(shown.length, MAX_SHOWN), total: shown.length }))} ${esc(L(s.mine && ixOn ? "Items.SourcesMine" : "Items.SourcesSrd"))}</p>
         <ul class="ddt-it-list">${list || `<li class="hint">${esc(L("Items.NoMatch"))}</li>`}</ul></section>
       <section class="ddt-it-col ddt-it-drop" data-it-drop aria-label="${esc(L("Items.Table"))}"><h3>${esc(L("Items.Table"))}</h3>
         <div class="ddt-it-head"><label>${esc(L("Items.Name"))}<input type="text" data-it="name" value="${esc(d.name)}" maxlength="80"></label>
@@ -286,17 +280,9 @@ export const ITEMS_STYLE = `
 
 /* ---------------------------------------------------------------- Foundry side */
 
-/** Read the Item compendium indexes into list rows. Only indexes are read (names, type, price, picture), never whole items. Nothing is written. */
-export async function loadItemIndex(mine, packs = game.packs) {
-  const out = [];
-  for (const pack of itemPacks(packs, mine)) {
-    const srd = isSrdPack(pack.collection);
-    try {
-      const index = await pack.getIndex({ fields: INDEX_FIELDS });
-      for (const e of index) out.push(indexRow(e, pack.collection, srd ? "srd" : "mine", pack.title));
-    } catch (e) { console.warn(`${ID} | item pack ${pack.collection} not read`, e); }
-  }
-  return out;
+/** The Item rows of the shared compendium index (the SRD packs, and the GM's own when mine is true). Nothing is read here but the index; nothing is written. */
+export async function loadItemIndex(mine, index = compIndex) {
+  return index.rowsFor({ kind: "Item", mine });
 }
 
 /** The saved tables (world RollTables this tool made), by name. */

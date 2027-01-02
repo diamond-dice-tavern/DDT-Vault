@@ -1196,6 +1196,24 @@
       "Leader": "Leader of the group: one step above the others.",
       "Size": "Size changed to {size}.",
       "Later": "Version 1 makes NPCs and creatures only. Items, spells and player characters come later."
+    },
+    "Index": {
+      "SettingName": "Index my compendiums",
+      "SettingHint": "Read the names, prices, challenge ratings and pictures of your compendiums a few seconds after the world loads, so the Vault's tools can search them quickly. Only this computer does the reading, and it is kept for a day. Off: the tools use only the SRD packs and Include my compendiums is unavailable.",
+      "Off": "Compendium indexing is switched off in the module settings.",
+      "MineOff": "Turn on Index my compendiums in the module settings to include your own compendiums.",
+      "Never": "Not indexed yet.",
+      "Indexed": "Indexed {age}.",
+      "Partial": "Partly indexed {age} (stopped early).",
+      "Syncing": "Indexing my compendiums: {done} of {total} packs.",
+      "Resync": "Resync my compendiums",
+      "Stop": "Stop",
+      "AgeNow": "just now",
+      "AgeMin": "{n} min ago",
+      "AgeHour": "{n} h ago",
+      "AgeDay": "{n} d ago",
+      "Info": "Read more about this", "NotFound": "That entry could not be opened. Its compendium may have been removed.",
+      "InfoAria": "Open the sheet of {name}"
     }
   }
 }

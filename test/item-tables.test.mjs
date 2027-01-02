@@ -31,11 +31,15 @@ test("which packs are read: the SRD packs always, every other Item pack only wit
   assert.deepEqual(it.itemPacks(packs, true).map((p) => p.collection), ["dnd5e.equipment24", "dnd5e.items", "world.mine"]);
 });
 
-test("loading reads indexes only, with the fields we use, and survives a pack that fails", async () => {
+test("loading goes through the shared index: indexes only, the fields we use, SRD first, and a pack that fails is skipped", async () => {
+  const ci = await import("../module/scripts/compendium-index.mjs");
   const asked = [];
-  const mk = (id, rows, fail) => ({ collection: id, title: id, documentName: "Item", getIndex: async (o) => { asked.push(o.fields); if (fail) throw new Error("x"); return rows; } });
-  const list = await it.loadItemIndex(true, [mk("dnd5e.equipment24", [entry("Dagger", "weapon", 2)]), mk("dnd5e.items", [], true), mk("world.mine", [entry("Moonblade", "weapon", 5000)])]);
+  const mk = (id, rows, fail) => ({ collection: id, title: id, documentName: "Item", metadata: {}, getIndex: async (o) => { asked.push(o.fields); if (fail) throw new Error("x"); return rows; } });
+  const packs = [mk("world.mine", [entry("Moonblade", "weapon", 5000)]), mk("dnd5e.equipment24", [entry("Dagger", "weapon", 2)]), mk("dnd5e.items", [], true)];
+  const ix = ci.createIndex({ packs: () => packs, world: () => "t", store: ci.memoryStore(), sleep: async () => {} });
+  const list = await it.loadItemIndex(true, ix);
   assert.deepEqual(list.map((i) => [i.name, i.src]), [["Dagger", "srd"], ["Moonblade", "mine"]]);
+  assert.deepEqual((await it.loadItemIndex(false, ix)).map((i) => i.name), ["Dagger"]);
   assert.deepEqual(asked[0], it.INDEX_FIELDS);
 });
 
@@ -211,4 +215,19 @@ test("a dropped uuid: found in the list, else read from the document, and only a
   assert.equal((await it.itemForUuid("Item.abc", SRD, async () => doc)).price, 0.1);
   assert.equal(await it.itemForUuid("Actor.x", SRD, async () => ({ documentName: "Actor" })), null);
   assert.equal(await it.itemForUuid("Item.none", SRD, async () => null), null);
+});
+
+test("the table window uses the shared index: info icon per row, a sync line, and Include my compendiums is refused when indexing is off", () => {
+  const s = it.newItemTables();
+  s.mine = true;
+  const on = it.itemTablesTab(s, { items: SRD, saved: [], ix: { enabled: true, syncing: false, at: 1000, count: 6 }, now: 1000 + 3 * 3600e3 });
+  assert.match(on, /data-ix-info="Compendium\.dnd5e\.equipment24\.Item\.Longswor"/);
+  assert.match(on, /Indexed 3 h ago/);
+  assert.match(on, /Resync my compendiums/);
+  assert.match(on, /type="checkbox" data-it="mine" checked/);
+  const off = it.itemTablesTab(s, { items: SRD, saved: [], ix: { enabled: false } });
+  assert.match(off, /data-it="mine" +disabled/);
+  assert.match(off, /Index my compendiums/);
+  assert.doesNotMatch(off, /data-it="mine" checked/);
+  assert.ok(!EMOJI.test(on) && !EMOJI.test(off));
 });

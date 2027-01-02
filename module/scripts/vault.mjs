@@ -7,6 +7,7 @@ import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, nameIn
 import { moduleStatus } from "./modules.mjs";
 import { searchBoxHtml, sugKey } from "./search-box.mjs";
 import { navHtml, NAV_STYLE, cleanNav, remember, allowed } from "./nav.mjs";
+import { compIndex, INDEX_STYLE, openInfo } from "./compendium-index.mjs";
 import { NAMES_STYLE, namesTab, namesInput, namesClick, newNames } from "./names.mjs";
 import { EDITOR_STYLE, editorHtml, myMacrosHtml, problemsHtml, splitMacros, newEditor, editorFor, checkScript, completions, applyCompletion, compHtml, gutterHtml, worldSnapshot, saveMine, deleteMine, testScript } from "./macro-editor.mjs";
 import { MACROS_STYLE, MACROS, macrosTab, macrosClick, macrosInput, newMacros, encounterHtml } from "./macros.mjs";
@@ -153,7 +154,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     // ddt-vault-main: only this window's root is held to the window's height; Report, Automation and Wards share ddt-vault-root and must scroll.
     root.className = "ddt-vault-root ddt-vault-main";
     const forge = this.state.tab === "forge" ? forgeTab(this.state.forge, await prepareForge(this.state.forge, list), this.state.busy) : "";
-    root.innerHTML = `<style>${STYLE}${NAV_STYLE}${MACROS_STYLE}${EDITOR_STYLE}${ITEMS_STYLE}${NAMES_STYLE}${FORGE_STYLE}${DECKS_STYLE}${FXB_STYLE}${TOOLKIT_STYLE}</style>
+    root.innerHTML = `<style>${STYLE}${NAV_STYLE}${MACROS_STYLE}${EDITOR_STYLE}${INDEX_STYLE}${ITEMS_STYLE}${NAMES_STYLE}${FORGE_STYLE}${DECKS_STYLE}${FXB_STYLE}${TOOLKIT_STYLE}</style>
       <header class="ddt-vault-head">${this.#headButtons()}${catalogLine(this.state.busy)}</header>
       ${navHtml({ tab: this.state.tab, gm: game.user.isGM, open: this.state.advOpen, last: readNav().adv })}
       <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "itemtables" && items ? itemTablesTab(this.state.items, items) : this.state.tab === "names" && game.user.isGM ? namesTab(this.state.names, { busy: this.state.busy }) : this.state.tab === "macros" ? this.#macrosBody() : packsTab && game.user.isGM ? adventuresSection({ packs: packsFor(this.state.tab, free?.packs, prem?.packs), tiers: prem?.tiers ?? [], patron: patronStatus(), kind: this.state.tab, folders: game.folders.contents, busy: this.state.progress, busySlug: this.state.packBusy, lmop: !!game.modules.get("ddt-lmop")?.active, records: getRecords(), view: readAdvView() }) : this.state.tab === "fx" && fxbx ? `<div class="ddt-vault-fxwrap"><p class="ddt-vault-fxbar"><button type="button" data-action="tk-coverage"><i class="fa-solid fa-table-list" inert></i> ${esc(L("Toolkit.Coverage.Button"))}</button></p>${fxbTab(this.state.fxb, fxbx)}${fx ? `<details class="ddt-vault-fxdl"><summary>${esc(L("Toolkit.Fx.Title"))}</summary><div class="ddt-vault-tk-cards">${fxCard({ ...fx, patron: patronStatus() })}</div></details>` : ""}</div>` : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy, suggest: suggestions }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), known, updates, srdArt, newsHtml: currentNews(), firstSteps: game.user.isGM ? stepsState(getRecords()) : null }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
@@ -295,9 +296,9 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
 
   /** The Item tables tab's data: the indexed items (the SRD packs, and the GM's own when ticked; kept until the tick changes) and the saved tables. */
   async #items() {
-    const s = this.state, want = !!s.items.mine;
-    if (!s.itemIndex || s.itemIndex.mine !== want) s.itemIndex = { mine: want, list: await loadItemIndex(want) };
-    return { items: s.itemIndex.list, saved: savedTables(), busy: s.busy, gm: game.user.isGM };
+    const s = this.state, ix = compIndex.status(), want = !!s.items.mine && ix.enabled;
+    s.itemIndex = { mine: want, list: await loadItemIndex(want) };
+    return { items: s.itemIndex.list, saved: savedTables(), busy: s.busy, gm: game.user.isGM, ix, now: Date.now() };
   }
 
   #browse(list, have) {
@@ -463,6 +464,8 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     super._onRender?.(context, options);
     // Show "checking…" and "downloading…" while the live catalog is read.
     this.#unwatch ??= onCatalogPhase(() => { if (this.rendered) this.render(); });
+    // The compendium index reports progress while it reads; draw again at most twice a second.
+    this.#unwatchIx ??= compIndex.onChange(() => { if (this.rendered && !this.#ixTimer) this.#ixTimer = setTimeout(() => { this.#ixTimer = null; if (this.rendered) this.render(); }, 500); });
     const root = this.element;
     fxbMedia(root, this.state.fxb);
     if (root.dataset.wired) return;
@@ -586,6 +589,15 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     super._onClose?.(options);
     releaseMedia(this.element);
     this.#unwatch?.(); this.#unwatch = undefined;
+    this.#unwatchIx?.(); this.#unwatchIx = undefined; clearTimeout(this.#ixTimer); this.#ixTimer = null;
+  }
+
+  #unwatchIx; #ixTimer;
+  /** The sync line and info icons of the shared compendium index. */
+  #ixClick(b) {
+    if (b.dataset.ixInfo) return openInfo(b.dataset.ixInfo).then((ok) => { if (!ok) ui.notifications.warn(L("Index.NotFound")); });
+    if (b.dataset.ixAct === "stop") { compIndex.stop(); return this.render(); }
+    if (b.dataset.ixAct === "resync") { compIndex.resync().catch((e) => console.warn(`${ID} | resync`, e)); return this.render(); }
   }
 
   /** Re-render once typing pauses (150 ms), not on every keystroke. */
@@ -606,6 +618,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       return this.render().then(() => { if (this.state.advOpen) this.element?.querySelector(".ddt-vault-advmenu [aria-checked=true], .ddt-vault-advmenu button")?.focus(); });
     }
     if (b.dataset.namesAct != null) { if (await namesClick(this.state.names, b)) this.render(); return; }
+    if (b.dataset.ixAct != null || b.dataset.ixInfo != null) return this.#ixClick(b);
     if (b.dataset.itAct != null || b.dataset.itSuggest != null) return this.#itemsClick(b);
     if (b.dataset.action?.startsWith("me-")) return this.#meClick(b);
     if (b.dataset.mePick != null) return this.#meApply(Number(b.dataset.mePick));
