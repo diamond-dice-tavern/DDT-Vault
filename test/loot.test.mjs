@@ -219,7 +219,10 @@ test("Drop as loot pile: GM only, needs a scene, makes an observable actor with 
   await assert.rejects(lt.dropPile(loot, s, { ...deps, user: { isGM: false } }), /Only the GM/);
   await assert.rejects(lt.dropPile(loot, s, { ...deps, scene: null, center: undefined }), /./);
   const r = await lt.dropPile(loot, s, deps);
-  assert.equal(created[0].ownership.default, 2, "players may open it");
+  assert.equal(created[0].ownership.default, 3, "players own it, so they can drag items out");
+  assert.equal(created[0].system.details.cr, 0, "CR 0, so no XP");
+  assert.match(created[0].system.details.biography.value, /pile of loot, not a creature/);
+  assert.match(created[0].name, /of loot$/);
   assert.equal(created[0].flags["ddt-vault"].lootPile, true);
   assert.equal(created[0].system.currency.gp, loot.lines[0].gp);
   assert.equal(created[0].items.length, loot.lines.filter((l) => l.uuid).length);
@@ -243,4 +246,22 @@ test("coins are normalised: silver is only the remainder under 10, so text never
     assert.equal(c.value, Math.round((c.gp + c.sp / 10) * 100) / 100);
     assert.doesNotMatch(c.text, /\b\d{2,} sp/);
   }
+});
+
+test("Drop as loot pile with Item Piles active: the module's API makes the pile; a failure falls back to the plain pile", async () => {
+  const loot = lt.generateLoot(base({ seed: 4 }));
+  const calls = [], created = [];
+  const scene = { id: "sc1", createEmbeddedDocuments: async (_t, docs) => docs };
+  const Actor = { create: async (d) => { created.push(d); return { name: d.name, getTokenDocument: async (o) => ({ toObject: () => ({ ...o }) }) }; } };
+  const fromUuid = async (u) => (u === "Actor.pile" ? { name: "Pile" } : { toObject: () => ({ _id: "a", name: "x", system: {} }) });
+  const itemPiles = { createItemPile: async (o) => { calls.push(o); return { actorUuid: "Actor.pile", tokenUuid: "Scene.sc1.Token.t" }; } };
+  const deps = { user: { isGM: true }, scene, Actor, center: { x: 10, y: 20 }, fromUuid, itemPiles };
+  const r = await lt.dropPile(loot, lt.newLoot(), deps);
+  assert.equal(r.itemPiles, true); assert.equal(created.length, 0, "no plain actor");
+  assert.deepEqual(calls[0].position, { x: 10, y: 20 }); assert.equal(calls[0].sceneId, "sc1");
+  assert.equal(calls[0].actorOverrides.system.currency.gp, loot.lines[0].gp);
+  const bad = await lt.dropPile(loot, lt.newLoot(), { ...deps, itemPiles: { createItemPile: async () => { throw new Error("no"); } } });
+  assert.equal(created.length, 1, "falls back to the plain pile"); assert.ok(!bad.itemPiles);
+  await lt.dropPile(loot, lt.newLoot(), { ...deps, itemPiles: null });
+  assert.equal(created.length, 2, "without the module: the plain pile");
 });

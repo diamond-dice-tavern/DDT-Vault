@@ -59,7 +59,7 @@ export function generateLoot({ container = "chest", richness = "moderate", level
   const c = CONTAINERS[container] ?? CONTAINERS.chest, lv = clamp(level, 1, 20);
   const rich = { ...(RICHNESS[richness] ?? RICHNESS.moderate) };
   if (c.boss) rich.cap *= BOSS_FACTOR;
-  const cid = CONTAINERS[container] ? container : "chest", boss = !!CONTAINERS[cid].boss, rid = RICHNESS[richness] ? richness : "moderate";
+  const cid = CONTAINERS[container] ? container : "chest", rid = RICHNESS[richness] ? richness : "moderate";
   const lines = [], at = (key) => rng(lineSeed(seed, key, rolls[key] ?? 0));
   const coin = coinsFor(lv, cid, rid, at("coins"));
   lines.push({ key: "coins", kind: "coins", name: L("Loot.Coins"), qty: 1, unit: coin.value, value: coin.value, text: `${coin.gp} gp${coin.sp ? `, ${coin.sp} sp` : ""}`, gp: coin.gp, sp: coin.sp });
@@ -197,16 +197,34 @@ export async function giveTo(loot, actor, deps = {}) {
   return { items: docs.length, gp, sp };
 }
 
-/** Drop the loot as a pile on the current scene: an actor holding it, observable by everyone, with a token near the centre of the view. GM only. */
+/**
+ * Drop the loot as a pile on the current scene. GM only. With the Item Piles module active the pile is made by its API (it looks after
+ * who may take what); otherwise (or if that call fails) it is an actor everyone owns, so players can drag items and coins out of it,
+ * set to CR 0 / 0 XP with a name and biography that say it is a loot pile, with a token near the centre of the view.
+ */
 export async function dropPile(loot, s, deps = {}) {
   requireGM(deps);
   const scene = deps.scene ?? canvas?.scene;
   if (!scene) throw new Error(L("Decks.NoScene"));
   const { docs, gp, sp } = await lootDocs(loot, deps);
   const name = L("Loot.PileName", { container: L(`Loot.Container.${s.container}`) });
-  const actor = await (deps.Actor ?? getDocumentClass("Actor")).create({ name, type: "npc", img: "icons/svg/item-bag.svg", ownership: { default: globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OBSERVER ?? 2 }, system: { currency: { gp, sp } }, items: docs, flags: { [ID]: { lootPile: true } }, prototypeToken: { name, actorLink: false, disposition: 0 } });
   const center = deps.center ?? { x: canvas.stage.pivot.x, y: canvas.stage.pivot.y };
-  const doc = (await actor.getTokenDocument({ x: Math.round(center.x), y: Math.round(center.y) })).toObject();
+  const position = { x: Math.round(center.x), y: Math.round(center.y) };
+  const piles = "itemPiles" in deps ? deps.itemPiles : globalThis.game?.modules?.get?.("item-piles")?.active ? globalThis.game.itempiles?.API : null;
+  if (piles?.createItemPile) {
+    try {
+      const made = await piles.createItemPile({ position, sceneId: scene.id, items: docs, pileActorName: name, actorOverrides: { system: { currency: { gp, sp } }, flags: { [ID]: { lootPile: true } } } });
+      const actor = (await (deps.fromUuid ?? ((u) => fromUuid(u)))(made?.actorUuid)) ?? { name };
+      return { actor, token: made?.tokenUuid ? { uuid: made.tokenUuid } : null, itemPiles: true };
+    } catch (e) { console.warn(`${ID} | Item Piles could not make the pile; making a plain one`, e); }
+  }
+  const OWNER = globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3;
+  const actor = await (deps.Actor ?? getDocumentClass("Actor")).create({
+    name, type: "npc", img: "icons/svg/item-bag.svg", ownership: { default: OWNER },
+    system: { currency: { gp, sp }, details: { cr: 0, biography: { value: `<p>${esc(L("Loot.PileBio"))}</p>` } } },
+    items: docs, flags: { [ID]: { lootPile: true } }, prototypeToken: { name, actorLink: false, disposition: 0 },
+  });
+  const doc = (await actor.getTokenDocument(position)).toObject();
   const made = await scene.createEmbeddedDocuments("Token", [doc]);
   return { actor, token: made[0] };
 }

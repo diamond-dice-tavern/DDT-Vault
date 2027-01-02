@@ -1417,7 +1417,8 @@
       "NoActor": "Select a token, or choose a character to give it to.",
       "Given": "Gave {items} items and {gp} gp to {name}.",
       "PileName": "{container} of loot",
-      "Dropped": "Dropped {name} near the centre of the view. Players can open it."
+      "PileBio": "A pile of loot, not a creature. Drag the items and coins you want onto your character sheet.",
+      "Dropped": "Dropped {name} near the centre of the view. Players can open it and take items from it."
     }
   }
 }
