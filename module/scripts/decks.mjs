@@ -8,7 +8,7 @@
 import { ID, L, esc, fold, matchCreature, nameIndex, facets, filterCreatures, thumbOf, importSrd, applyArt, download, downloaded, isDownloaded, linkOf } from "./catalog.mjs";
 import { MIN_POOL, loadSourceData, composeSources, poolFor, readOff, saveOff, readArtMap, saveArtMap, keyOf, wearsDefaultArt } from "./decks-sources.mjs";
 import { PACK, NAMES, SPECIES, rng, loadIndex, makePlan, createActors } from "./forge.mjs";
-import { genPanel, savedPanel, newGen, readCards, saveCards } from "./encounter-gen.mjs";
+import { genPanel, savedPanel, newGen, resetParty, readCards, saveCards } from "./encounter-gen.mjs";
 import { tablePanel, copySetting, removeCreature, addCreature, renameSetting, readCustoms, saveCustoms, isCustom } from "./decks-custom.mjs";
 import { minePanel, addMember, suggestCreatures } from "./decks-mine.mjs";
 import { XP_BY_CR, BUDGET, BUDGET_SOURCE, DIFFICULTIES, SETTINGS, NPC_SPECIES, NPC_ROLES, NPC_QUIRKS, NPC_MOTIVES } from "./decks-data.mjs";
@@ -497,7 +497,7 @@ export async function decksClick(s, b, ctx) {
     s.mineSug = false;
     return it ? addFromUuid(s, it.uuid, ctx) : undefined;
   }
-  if (b.dataset.deckKind) { s.kind = ["npc", "random"].includes(b.dataset.deckKind) ? b.dataset.deckKind : "encounter"; s.msg = ""; return; }
+  if (b.dataset.deckKind) { s.kind = ["npc", "random"].includes(b.dataset.deckKind) ? b.dataset.deckKind : "encounter"; s.msg = ""; resetParty(s.gen); return; }
   const act = b.dataset.deckAct;
   if (act === "draw" || act === "redraw") {
     requireGM();

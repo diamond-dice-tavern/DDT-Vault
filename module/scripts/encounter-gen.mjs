@@ -192,6 +192,8 @@ export function live(gen, party) {
 
 /* ---------------------------------------------------------------- the panel */
 
+/** Forget a hand-set party level and size, so the panel is prefilled from the world's player characters again. */
+export const resetParty = (gen) => { gen.level = null; gen.size = null; return gen; };
 export const newGen = () => ({ env: "forest", target: "challenging", experience: DEFAULT_EXPERIENCE, structure: "group", level: null, size: null, adjust: true, world: true, srd: true, mine: false, seed: Math.floor(Math.random() * 2 ** 31), card: null, raw: null, sources: null, msg: "", placed: 0 });
 const n0 = (n) => new Intl.NumberFormat("en-US").format(n);
 const opt = (v, cur, label) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(label)}</option>`;

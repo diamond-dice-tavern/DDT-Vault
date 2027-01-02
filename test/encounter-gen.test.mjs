@@ -316,3 +316,18 @@ test("Solo boss: one creature, creatures with legendary actions favoured and sai
   assert.equal(E.encInput(gen, { dataset: { enc: "structure" }, value: "group" }), true);
   assert.equal(gen.structure, "group");
 });
+
+test("a hand-set party level and size reset to the world's party when the random encounter panel is entered again", async () => {
+  const s = D.newDecks();
+  s.kind = "random";
+  E.encInput(s.gen, { dataset: { enc: "level" }, value: "9" });
+  E.encInput(s.gen, { dataset: { enc: "size" }, value: "2" });
+  assert.equal(s.gen.level, 9);
+  assert.deepEqual(E.resetParty(s.gen) && [s.gen.level, s.gen.size], [null, null]);
+  s.gen.level = 7; s.gen.size = 6;
+  await D.decksClick(s, { dataset: { deckKind: "random" } }, { list: [] });
+  assert.deepEqual([s.gen.level, s.gen.size], [null, null], "switching to the panel again prefills from the world");
+  const src = fs.readFileSync(new URL("../module/scripts/vault.mjs", import.meta.url), "utf8");
+  assert.match(src, /#goTab\(tab\) \{[^}]*resetParty\(s\.decks\.gen\)/s, "changing tab resets it");
+  assert.match(src, /const pre = \(a\) => \{ resetParty\(a\.state\.decks\.gen\)/, "reopening the window resets it");
+});

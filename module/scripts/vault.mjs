@@ -9,7 +9,7 @@ import { searchBoxHtml, sugKey } from "./search-box.mjs";
 import { navHtml, NAV_STYLE, cleanNav, remember, allowed } from "./nav.mjs";
 import { compIndex, INDEX_STYLE, openInfo } from "./compendium-index.mjs";
 import { LOOT_STYLE, lootTab, lootInput, lootClick, newLoot, generateLoot, ourTables, chosenTables } from "./loot.mjs";
-import { ENC_STYLE, encInput, encClick, partyFrom, live, bossLootRequest } from "./encounter-gen.mjs";
+import { ENC_STYLE, resetParty, encInput, encClick, partyFrom, live, bossLootRequest } from "./encounter-gen.mjs";
 import { readWorld } from "./decks-sources.mjs";
 import { NPCGEN_STYLE } from "./npc-gen.mjs";
 import { CUSTOM_STYLE } from "./decks-custom.mjs";
@@ -298,7 +298,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
   #goTab(tab) {
     const s = this.state;
     if (!allowed(tab, game.user.isGM)) return;
-    s.tab = tab; s.slug = null; s.fxb.attachFor = null; s.advOpen = false;
+    s.tab = tab; s.slug = null; s.fxb.attachFor = null; s.advOpen = false; resetParty(s.decks.gen);
     saveNav(tab);
     return this.render().then(() => this.element?.querySelector(`.ddt-vault-tablist [data-tab="${tab}"], .ddt-vault-advbtn`)?.focus());
   }
@@ -1080,7 +1080,7 @@ export function openVault(tab, { attachFor } = {}) {
   forgetDownloads(); // files may have been removed by hand since the last look
   retryLive(); // the live catalog may be reachable again
   const open = foundry.applications.instances?.get(`${ID}-vault`);
-  const pre = (a) => { a.state.tab = tab || (open ? a.state.tab : readNav().tab); saveNav(a.state.tab); if (attachFor) { a.state.fxb.attachFor = attachFor; a.state.fxb.msg = L("Coverage.PickHint"); } };
+  const pre = (a) => { resetParty(a.state.decks.gen); a.state.tab = tab || (open ? a.state.tab : readNav().tab); saveNav(a.state.tab); if (attachFor) { a.state.fxb.attachFor = attachFor; a.state.fxb.msg = L("Coverage.PickHint"); } };
   if (open) { pre(open); return open.render({ force: true }); }
   const app = new VaultApp();
   pre(app);
