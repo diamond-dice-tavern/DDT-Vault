@@ -94,7 +94,7 @@ export function createIndex(deps = {}) {
   d.store ??= idbStore();
   const st = { rows: [], at: 0, sig: "", partial: false, syncing: false, stopped: false, done: 0, total: 0, loaded: false };
   const listeners = new Set();
-  let running = null, stopFlag = false;
+  let running = null, stopFlag = false, stoppedAuto = false; // stoppedAuto: no automatic sync until Resync, resume or a new session
   const emit = () => { for (const fn of listeners) { try { fn(status()); } catch (e) { console.warn(`${ID} | index listener`, e); } } };
   const key = () => `index:${d.world()}`;
 
@@ -129,8 +129,14 @@ export function createIndex(deps = {}) {
       if (done < packs.length && !stopFlag) await d.sleep(d.throttle);
     }
     const partial = stopFlag || done < packs.length;
-    Object.assign(st, { rows, at: d.now(), sig, partial, syncing: false, stopped: stopFlag });
-    try { await d.store.set(key(), { rows, at: st.at, sig, partial }); } catch (e) { console.warn(`${ID} | index not saved`, e); }
+    if (stopFlag) stoppedAuto = true;
+    if (partial && st.rows.length && !st.partial) {
+      // A stopped sync never replaces a full index with part of one: keep the old rows as they were.
+      Object.assign(st, { syncing: false, stopped: true });
+    } else {
+      Object.assign(st, { rows, at: d.now(), sig, partial, syncing: false, stopped: stopFlag });
+      try { await d.store.set(key(), { rows, at: st.at, sig, partial }); } catch (e) { console.warn(`${ID} | index not saved`, e); }
+    }
     emit();
   }
 
@@ -138,9 +144,11 @@ export function createIndex(deps = {}) {
   async function ensure({ force = false } = {}) {
     if (!d.enabled()) return status();
     if (running) return running;
+    if (stoppedAuto && !force) return status();
     running = (async () => {
       try {
         await load();
+        if (force) stoppedAuto = false;
         if (force || isStale(st.loaded && st.at ? { rows: st.rows, at: st.at, sig: st.sig, partial: st.partial } : null, signature(d.packs()), d.now())) await sync();
       } finally { running = null; }
       return status();
@@ -153,12 +161,15 @@ export function createIndex(deps = {}) {
     resync: () => ensure({ force: true }),
     /** Stop a running sync; the packs read so far are kept. */
     stop() { stopFlag = true; },
+    /** Let automatic syncs run again (the setting was switched back on). */
+    resume() { stoppedAuto = false; },
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     /** Rows of one kind ("Item" or "Actor"); mine false leaves out everything but the SRD packs. Never waits for a sync that is running. */
     async rowsFor({ kind, mine = false } = {}) {
       if (!d.enabled()) return directSrd(kind, d);
       await load();
       if (!running) { if (!st.rows.length) await ensure(); else ensure().catch(() => {}); }
+      if (!st.rows.length && stoppedAuto) return directSrd(kind, d);
       return st.rows.filter((r) => r.kind === kind && (mine || r.src === "srd"));
     },
     snapshot: () => ({ ...st, rows: st.rows }),
@@ -219,6 +230,7 @@ export const compIndex = createIndex();
 
 /** The client setting was switched: on starts (restarts) indexing, off stops a running sync; either way the open windows draw again. */
 export function applyIndexSetting(on, { index = compIndex, rerender = () => foundry.applications.instances?.get(`${ID}-vault`)?.render() } = {}) {
+  if (on) index.resume?.();
   if (on) index.ensure().catch((e) => console.warn(`${ID} | index`, e)); else index.stop();
   rerender();
 }

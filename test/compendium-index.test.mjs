@@ -85,7 +85,7 @@ test("Resync rebuilds even when fresh", async () => {
   assert.equal(p[0].calls.length, 2);
 });
 
-test("Stop keeps what was read so far, marks it partial, and the next ensure rebuilds it", async () => {
+test("Stop keeps what was read so far and marks it partial; only Resync rebuilds it", async () => {
   const p = world();
   const second = p.find((x) => x.collection === "dnd5e.actors24");
   const { api } = make(p);
@@ -101,7 +101,36 @@ test("Stop keeps what was read so far, marks it partial, and the next ensure reb
   assert.ok(ix.syncBarHtml(s).includes("data-ix-act=\"resync\""));
   second.getIndex = async () => [npc("Wolf", 0.25)];
   await api.ensure();
-  assert.equal(api.status().partial, false, "a partial index is rebuilt on the next ensure");
+  assert.equal(api.status().partial, true, "a stopped sync is not restarted by a later ensure");
+  await api.resync();
+  assert.equal(api.status().partial, false, "Resync rebuilds it");
+});
+
+test("after Stop the redraw's rowsFor does not restart a sync, and a stopped sync never replaces a stored full index with partial rows", async () => {
+  const p = world(), store = ix.memoryStore();
+  const mk = () => ix.createIndex({ packs: () => p, world: () => "w", store, now: () => 1_000_000, sleep: async () => {}, enabled: () => true });
+  const full = mk();
+  await full.ensure();
+  const all = full.status().count;
+  assert.equal(full.status().partial, false);
+  const again = mk(), second = p.find((x) => x.collection === "dnd5e.actors24");
+  const calls = () => p.reduce((n, x) => n + x.calls.length, 0);
+  second.getIndex = async function () { this.calls.push(1); again.stop(); return [npc("Wolf", 0.25)]; };
+  await again.resync();
+  assert.equal(again.status().stopped, true);
+  assert.equal(again.status().count, all, "the old full rows are kept");
+  assert.equal(again.status().partial, false, "and not marked partial");
+  assert.equal((await store.get("index:w")).rows.length, all, "the stored copy is the full one");
+  const before = calls();
+  await again.rowsFor({ kind: "Item", mine: true });
+  await again.rowsFor({ kind: "Actor", mine: true });
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(calls(), before, "no new sync after Stop");
+  assert.equal(again.status().syncing, false);
+  second.getIndex = async function () { this.calls.push(1); return [npc("Wolf", 0.25)]; };
+  await again.resync();
+  assert.equal(again.status().stopped, false, "Resync clears the stop");
+  assert.ok(calls() > before);
 });
 
 test("a pack that fails to read is skipped, not fatal", async () => {
@@ -163,8 +192,8 @@ test("the info icon opens the sheet of the uuid", async () => {
 test("the Index my compendiums setting has an onChange: on restarts indexing and redraws, off stops it and redraws", async () => {
   const src = fs.readFileSync(new URL("../module/scripts/compendium-index.mjs", import.meta.url), "utf8");
   assert.match(src, /register\(ID, SETTING, \{[^\n]*onChange:/, "registered with onChange");
-  const calls = [], index = { ensure: async () => { calls.push("ensure"); }, stop: () => calls.push("stop") };
+  const calls = [], index = { ensure: async () => { calls.push("ensure"); }, stop: () => calls.push("stop"), resume: () => calls.push("resume") };
   ix.applyIndexSetting(true, { index, rerender: () => calls.push("render") });
   ix.applyIndexSetting(false, { index, rerender: () => calls.push("render") });
-  assert.deepEqual(calls, ["ensure", "render", "stop", "render"]);
+  assert.deepEqual(calls, ["resume", "ensure", "render", "stop", "render"]);
 });
