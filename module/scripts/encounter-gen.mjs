@@ -208,7 +208,7 @@ export function heroesHtml(party, off = "", ctx = {}) {
   if (!party?.roster) return `<p class="hint">${esc(L("Enc.NoParty"))}</p>`;
   const rows = party.roster.map((h) => `<li><label class="ddt-vault-check"><input type="checkbox" data-enc-hero="${esc(h.id)}" ${h.on ? "checked" : ""} ${off}> ${esc(h.name)} <small>${esc(L("Enc.HeroLevel", { level: h.level }))}</small></label></li>`).join("");
   const add = party.others?.length ? `<label>${esc(L("Enc.AddHero"))}<select data-enc="addHero" ${off}><option value="">${esc(L("Enc.AddPick"))}</option>${party.others.map((o) => opt(o.id, "", o.name)).join("")}</select></label>` : "";
-  const gm = ctx.gm === false ? "" : `<button type="button" data-enc-act="place-party" ${party.actors?.length ? "" : "disabled"} ${off}><i class="fa-solid fa-people-group" inert></i> ${esc(L("Party.Place"))}</button>${ctx.canUndoPlace ? ` <button type="button" data-enc-act="place-undo" ${off}><i class="fa-solid fa-rotate-left" inert></i> ${esc(L("Party.Undo"))}</button>` : ""}`;
+  const gm = ctx.gm === false ? "" : `<div class="ddt-enc-placerow"><button type="button" data-enc-act="place-party" ${party.actors?.length ? "" : "disabled"} ${off}><i class="fa-solid fa-people-group" inert></i> ${esc(L("Party.Place"))}</button>${ctx.canUndoPlace ? `<button type="button" data-enc-act="place-undo" ${off}><i class="fa-solid fa-rotate-left" inert></i> ${esc(L("Party.Undo"))}</button>` : ""}</div>`;
   return `<fieldset class="ddt-enc-heroes"><legend>${esc(L("Enc.Who"))}</legend><p class="hint">${esc(party.roster.length ? L(`Enc.Source.${party.source}`) : L("Enc.NoParty"))}</p>
     <ul class="ddt-enc-herolist">${rows}</ul>${add}${gm}</fieldset>`;
 }
@@ -287,6 +287,9 @@ export const ENC_STYLE = `
 .ddt-enc-name { flex:1; min-width:0; display:flex; flex-direction:column; }
 .ddt-enc-name small { color:var(--dim); font-size:11px; }
 .ddt-enc-far { font-style:normal; color:#ff9c8a; }
+.ddt-enc-heroes > label { display:block; width:100%; }
+.ddt-enc-placerow { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+.ddt-enc-placerow button { height:34px; }
 .ddt-enc-herolist { list-style:none; margin:0 0 6px; padding:0; display:flex; flex-wrap:wrap; gap:2px 16px; }
 .ddt-enc-sources { border:1px solid var(--line); border-radius:4px; display:flex; flex-wrap:wrap; gap:4px 16px; }
 `;
