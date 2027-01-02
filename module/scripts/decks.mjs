@@ -8,6 +8,7 @@
 import { ID, L, esc, fold, matchCreature, nameIndex, facets, filterCreatures, thumbOf, importSrd, applyArt, download, downloaded, isDownloaded, linkOf } from "./catalog.mjs";
 import { MIN_POOL, loadSourceData, composeSources, poolFor, readOff, saveOff, readArtMap, saveArtMap, keyOf, wearsDefaultArt } from "./decks-sources.mjs";
 import { PACK, NAMES, SPECIES, rng, loadIndex, makePlan, createActors } from "./forge.mjs";
+import { tablePanel, copySetting, removeCreature, addCreature, renameSetting, readCustoms, saveCustoms, isCustom } from "./decks-custom.mjs";
 import { minePanel, addMember, suggestCreatures } from "./decks-mine.mjs";
 import { XP_BY_CR, BUDGET, BUDGET_SOURCE, DIFFICULTIES, SETTINGS, NPC_SPECIES, NPC_ROLES, NPC_QUIRKS, NPC_MOTIVES } from "./decks-data.mjs";
 
@@ -32,8 +33,8 @@ export function budgetFor(level, size, difficulty) {
 // ---------------------------------------------------------------- drawing an encounter
 
 /** The themes of a setting, with their pools cut to the creatures the world's compendium holds (`have`: a Set of folded names, or null for no filter). */
-export function themesFor(setting, have = null) {
-  return (SETTINGS[setting]?.themes ?? []).map((t) => ({ ...t, pool: have ? t.pool.filter(([n]) => have.has(fold(n))) : t.pool })).filter((t) => t.pool.length);
+export function themesFor(setting, have = null, def = null) {
+  return ((def ?? SETTINGS[setting])?.themes ?? []).map((t) => ({ ...t, pool: have ? t.pool.filter(([n]) => have.has(fold(n))) : t.pool })).filter((t) => t.pool.length);
 }
 
 const weighted = (r, items, w = (x) => x.w) => {
@@ -70,8 +71,8 @@ export function fillTheme(theme, budget, r) {
  * Draw one card. Deterministic for a seed. Returns null when nothing fits (no theme has a creature inside the budget, or the
  * compendium holds none of them). Card: { setting, theme, hook, tip, budget, xp, fill, members:[{name, cr, xp, count}] }.
  */
-export function drawEncounter({ setting, level, size, difficulty, seed, have = null, sources = null, onlyTokens = false }) {
-  const budget = budgetFor(level, size, difficulty);
+export function drawEncounter({ setting, level, size, difficulty, seed, have = null, sources = null, onlyTokens = false, def = null, budget: given = null }) {
+  const budget = given ?? budgetFor(level, size, difficulty), S = def ?? SETTINGS[setting];
   const base = (Number(seed) || 0) >>> 0;
   const attempt = (themes) => {
     const tries = themes.map((t, i) => ({ t, fill: fillTheme(t, budget, rng(base * 31 + i * 977 + 1)) })).filter((x) => x.fill);
@@ -80,19 +81,19 @@ export function drawEncounter({ setting, level, size, difficulty, seed, have = n
     const ok = tries.filter((x) => x.fill.xp >= best * 0.6);
     const r = rng(base);
     const pick = weighted(r, ok, (x) => x.t.w * (x.fill.xp / budget) ** 2);
-    const tips = SETTINGS[setting].tips;
+    const tips = S.tips;
     return {
       setting, theme: pick.t.id, hook: pick.t.hook, tip: tips[Math.floor(r() * tips.length)], budget,
       xp: pick.fill.xp, fill: pick.fill.xp / budget, members: pick.fill.members,
     };
   };
-  if (sources?.creatures?.length && SETTINGS[setting]) {
-    const from = (only) => (SETTINGS[setting].themes).map((t) => ({ ...t, pool: poolFor(t, sources, { onlyTokens: only }) })).filter((t) => t.pool.length >= MIN_POOL);
+  if (sources?.creatures?.length && S) {
+    const from = (only) => (S.themes).map((t) => ({ ...t, pool: poolFor(t, sources, { onlyTokens: only }) })).filter((t) => t.pool.length >= MIN_POOL);
     if (onlyTokens) { const c = attempt(from(true)); if (c && c.fill >= 0.5) return { ...c, source: "sources", onlyTokens: true }; }
     const c = attempt(from(false));
     if (c) return { ...c, source: "sources", onlyTokens: false, ...(onlyTokens ? { note: "NoTokens" } : {}) };
   }
-  const c = attempt(themesFor(setting, have));
+  const c = attempt(themesFor(setting, have, def));
   return c && { ...c, source: "srd" };
 }
 
@@ -348,6 +349,7 @@ export const newDecks = () => ({
   kind: "encounter", setting: "forest", level: 3, size: 4, difficulty: "medium", seed: Math.floor(Math.random() * 2 ** 31), card: null,
   hidden: false, dropped: [], droppedScene: null, msg: "", npcCount: 3, npcLevel: 3, npcs: [], made: {},
   mine: false, mineText: "", mineSort: "cr", mineType: "", mineSug: false, mineSugIndex: 0, mineOpen: false, rows: [],
+  customs: readCustoms(), tableOpen: false,
   onlyTokens: true, raw: null, sources: null, stale: false, off: readOff(), map: readArtMap(), art: {}, pick: null, placed: [],
 });
 
@@ -383,14 +385,14 @@ function encounterPanel(s, ctx, off) {
       </details>` : ""}
     </div>`;
   const controls = `<div class="ddt-deck-controls">
-      <label>${esc(L("Decks.SettingLabel"))}<select data-deck="setting" ${off}>${SETTING_IDS.map((id) => opt(id, L(`Decks.Setting.${id}`), s.setting)).join("")}</select></label>
+      <label>${esc(L("Decks.SettingLabel"))}<select data-deck="setting" ${off}>${SETTING_IDS.map((id) => opt(id, L(`Decks.Setting.${id}`), s.setting)).join("")}${Object.entries(s.customs ?? {}).map(([id, d]) => opt(id, L("Dup.MyPrefix", { name: d.name }), s.setting)).join("")}</select></label>
       <label>${esc(L("Decks.Level"))}<input type="number" min="1" max="20" data-deck="level" value="${clamp(s.level, 1, 20)}" ${off}></label>
       <label>${esc(L("Decks.Size"))}<input type="number" min="1" max="8" data-deck="size" value="${clamp(s.size, 1, 8)}" ${off}></label>
       <label>${esc(L("Decks.DifficultyLabel"))}<select data-deck="difficulty" ${off}>${Object.keys(DIFFICULTIES).map((d) => opt(d, L(`Decks.Difficulty.${d}`), s.difficulty)).join("")}</select></label>
     </div>
     <p class="ddt-deck-budget">${esc(L("Decks.Budget", { xp: budgetFor(s.level, s.size, s.difficulty), source: BUDGET_SOURCE }))}</p>`;
   const card = c ? `<article class="ddt-deck-card" aria-labelledby="ddt-deck-title">
-      <h3 id="ddt-deck-title">${esc(L(`Decks.Setting.${c.setting}`))}: ${esc(L("Decks.Spent", { xp: c.xp, budget: c.budget }))}</h3>
+      <h3 id="ddt-deck-title">${esc(c.settingName ?? L(`Decks.Setting.${c.setting}`))}: ${esc(L("Decks.Spent", { xp: c.xp, budget: c.budget }))}</h3>
       <p class="ddt-deck-hook"><em>${esc(c.hook)}</em></p>
       <ul class="ddt-deck-members">${c.members.map((m) => `<li>${art(m)}<span>${esc(m.count > 1 ? `${m.count} × ${m.name}` : m.name)}${artControl(m)}<small> ${esc(L("Decks.CrXp", { cr: m.cr === 0.125 ? "1/8" : m.cr === 0.25 ? "1/4" : m.cr === 0.5 ? "1/2" : m.cr, xp: m.xp }))}</small></span></li>`).join("")}</ul>
       ${c.tip ? `<p class="ddt-deck-tip"><i class="fa-solid fa-mountain" inert></i> ${esc(c.tip)}</p>` : ""}
@@ -402,7 +404,7 @@ function encounterPanel(s, ctx, off) {
       <label class="ddt-deck-check"><input type="checkbox" data-deck="hidden" ${s.hidden ? "checked" : ""} ${off}> ${esc(L("Decks.Hidden"))}</label>
       <button type="button" data-deck-act="combat" ${s.dropped.length ? off : "disabled"}><i class="fa-solid fa-swords" inert></i> ${esc(L("Decks.Combat"))}</button>
     </div>${picker}${placed}` : "";
-  return `${controls}${sourcesBox}${minePanel(s, ctx, off)}
+  return `${controls}${tablePanel(s, off)}${sourcesBox}${minePanel(s, ctx, off)}
     <div class="ddt-deck-actions">
       <button type="button" class="${c ? "" : "ddt-vault-primary"}" data-deck-act="draw" ${off}><i class="fa-solid fa-clone" inert></i> ${esc(L("Decks.Draw"))}</button>
       <button type="button" data-deck-act="redraw" ${c ? off : "disabled"}><i class="fa-solid fa-dice" inert></i> ${esc(L("Decks.Redraw"))}</button>
@@ -443,7 +445,7 @@ export function decksInput(s, el, type) {
     return false;
   }
   // The sources list was opened or closed: remember it, no re-render needed.
-  if (type === "toggle") { if (el.dataset.deckOpen === "sources") s.srcOpen = !!el.open; if (el.dataset.deckOpen === "mine") s.mineOpen = !!el.open; return false; }
+  if (type === "toggle") { if (el.dataset.deckOpen === "table") s.tableOpen = !!el.open; if (el.dataset.deckOpen === "sources") s.srcOpen = !!el.open; if (el.dataset.deckOpen === "mine") s.mineOpen = !!el.open; return false; }
   if (type !== "change") return false;
   if (el.dataset.deckArt != null) { s.art ??= {}; s.art[el.dataset.deckArt] = { ...s.art[el.dataset.deckArt], use: el.checked }; return true; }
   if (el.dataset.deck === "pickText" && s.pick) { s.pick.text = String(el.value ?? ""); return true; }
@@ -460,7 +462,8 @@ export function decksInput(s, el, type) {
   else if (key === "mineSort") s.mineSort = ["cr", "type", "name"].includes(el.value) ? el.value : "cr";
   else if (key === "mineType") s.mineType = String(el.value ?? "");
   else if (key === "onlyTokens") s.onlyTokens = el.checked;
-  else if (key === "setting") s.setting = SETTINGS[el.value] ? el.value : s.setting;
+  else if (key === "setting") s.setting = SETTINGS[el.value] || s.customs?.[el.value] ? el.value : s.setting;
+  else if (key === "tableName" && isCustom(s.setting) && s.customs?.[s.setting]) { renameSetting(s.customs[s.setting], el.value); saveCustoms(s.customs); }
   else if (key === "difficulty") s.difficulty = DIFFICULTIES[el.value] ? el.value : s.difficulty;
   else if (key === "level" || key === "npcLevel") s[key] = clamp(el.value, 1, 20);
   else if (key === "size") s.size = clamp(el.value, 1, 8);
@@ -501,10 +504,37 @@ export async function decksClick(s, b, ctx) {
     const sources = await sourcesFor(s, ctx.list ?? []);
     const have = new Set((await loadIndex()).map((e) => fold(e.name)));
     if (!have.size && !sources.creatures.length) { s.msg = L("Decks.NoPack", { pack: PACK }); return; }
-    s.card = drawEncounter({ setting: s.setting, level: s.level, size: s.size, difficulty: s.difficulty, seed: s.seed, have, sources, onlyTokens: s.onlyTokens });
+    const def = isCustom(s.setting) ? s.customs?.[s.setting] : null;
+    s.card = drawEncounter({ setting: s.setting, level: s.level, size: s.size, difficulty: s.difficulty, seed: s.seed, have, sources, onlyTokens: s.onlyTokens, def });
+    if (s.card && def) s.card.settingName = def.name;
     s.dropped = []; s.droppedScene = null; s.placed = []; s.art = {}; s.pick = null;
     if (s.card?.source === "srd") { const shop = (ctx.list ?? []).filter((x) => !x.premium), idx = nameIndex(shop); for (const m of s.card.members) m.slug = matchCreature(shop, m.name, idx)?.slug ?? null; }
     s.msg = s.card ? "" : L("Decks.NothingFits");
+  } else if (act === "table-duplicate") {
+    requireGM();
+    const made = copySetting(s.setting, s.customs ?? {});
+    if (!made) { s.msg = L("Dup.TooMany", { max: 20 }); return; }
+    s.customs = { ...s.customs, [made.id]: made.def };
+    saveCustoms(s.customs);
+    s.setting = made.id; s.tableOpen = true; s.card = null;
+    s.msg = L("Dup.Made", { name: made.def.name });
+  } else if (act === "table-remove") {
+    requireGM();
+    const def = s.customs?.[s.setting];
+    if (def && removeCreature(def, b.dataset.theme, b.dataset.name)) saveCustoms(s.customs);
+  } else if (act === "table-delete") {
+    requireGM();
+    const { [s.setting]: gone, ...rest } = s.customs ?? {};
+    s.customs = rest; saveCustoms(rest);
+    s.setting = gone?.base && SETTINGS[gone.base] ? gone.base : SETTING_IDS[0]; s.card = null;
+    s.msg = L("Dup.Deleted");
+  } else if (act === "table-add") {
+    requireGM();
+    const def = s.customs?.[s.setting], row = (s.rows ?? []).find((r) => r.uuid === b.dataset.uuid);
+    if (!def || !row) return;
+    const r = addCreature(def, row);
+    if (r === "added") saveCustoms(s.customs);
+    s.msg = L(`Dup.Add.${r}`, { name: row.name, table: def.name });
   } else if (act === "mine-add") {
     requireGM();
     addFromUuid(s, b.dataset.uuid, ctx);

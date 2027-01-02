@@ -8,11 +8,12 @@ import { moduleStatus } from "./modules.mjs";
 import { searchBoxHtml, sugKey } from "./search-box.mjs";
 import { navHtml, NAV_STYLE, cleanNav, remember, allowed } from "./nav.mjs";
 import { compIndex, INDEX_STYLE, openInfo } from "./compendium-index.mjs";
+import { CUSTOM_STYLE } from "./decks-custom.mjs";
 import { MINE_STYLE, suggestCreatures } from "./decks-mine.mjs";
 import { NAMES_STYLE, namesTab, namesInput, namesClick, newNames } from "./names.mjs";
 import { EDITOR_STYLE, editorHtml, myMacrosHtml, problemsHtml, splitMacros, newEditor, editorFor, checkScript, completions, applyCompletion, compHtml, gutterHtml, worldSnapshot, saveMine, deleteMine, testScript } from "./macro-editor.mjs";
 import { MACROS_STYLE, MACROS, macrosTab, macrosClick, macrosInput, newMacros, encounterHtml } from "./macros.mjs";
-import { ITEMS_STYLE, itemTablesTab, itemInput, newItemTables, loadItemIndex, savedTables, saveDraft, deleteSaved, itemForUuid, addRow, removeRow, draftFromStarter, draftFromTable, newDraft, drawRow, suggestItems } from "./item-tables.mjs";
+import { ITEMS_STYLE, itemTablesTab, itemInput, newItemTables, loadItemIndex, savedTables, saveDraft, deleteSaved, itemForUuid, addRow, removeRow, draftFromStarter, draftFromTable, duplicateDraft, newDraft, drawRow, suggestItems } from "./item-tables.mjs";
 import { newForge, prepareForge, forgeTab, forgeInput, forgeClick, FORGE_STYLE } from "./forge.mjs";
 import { importCreation, importPack } from "./premium-import.mjs";
 import { PackGuideWindow } from "./guide.mjs";
@@ -157,7 +158,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const ix = compIndex.status();
     if (this.state.tab === "decks" && game.user.isGM) this.state.decks.rows = await compIndex.rowsFor({ kind: "Actor", mine: this.state.decks.mine && ix.enabled });
     const forge = this.state.tab === "forge" ? forgeTab(this.state.forge, await prepareForge(this.state.forge, list), this.state.busy) : "";
-    root.innerHTML = `<style>${STYLE}${NAV_STYLE}${MACROS_STYLE}${EDITOR_STYLE}${INDEX_STYLE}${MINE_STYLE}${ITEMS_STYLE}${NAMES_STYLE}${FORGE_STYLE}${DECKS_STYLE}${FXB_STYLE}${TOOLKIT_STYLE}</style>
+    root.innerHTML = `<style>${STYLE}${NAV_STYLE}${MACROS_STYLE}${EDITOR_STYLE}${INDEX_STYLE}${MINE_STYLE}${CUSTOM_STYLE}${ITEMS_STYLE}${NAMES_STYLE}${FORGE_STYLE}${DECKS_STYLE}${FXB_STYLE}${TOOLKIT_STYLE}</style>
       <header class="ddt-vault-head">${this.#headButtons()}${catalogLine(this.state.busy)}</header>
       ${navHtml({ tab: this.state.tab, gm: game.user.isGM, open: this.state.advOpen, last: readNav().adv })}
       <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "itemtables" && items ? itemTablesTab(this.state.items, items) : this.state.tab === "names" && game.user.isGM ? namesTab(this.state.names, { busy: this.state.busy }) : this.state.tab === "macros" ? this.#macrosBody() : packsTab && game.user.isGM ? adventuresSection({ packs: packsFor(this.state.tab, free?.packs, prem?.packs), tiers: prem?.tiers ?? [], patron: patronStatus(), kind: this.state.tab, folders: game.folders.contents, busy: this.state.progress, busySlug: this.state.packBusy, lmop: !!game.modules.get("ddt-lmop")?.active, records: getRecords(), view: readAdvView() }) : this.state.tab === "fx" && fxbx ? `<div class="ddt-vault-fxwrap"><p class="ddt-vault-fxbar"><button type="button" data-action="tk-coverage"><i class="fa-solid fa-table-list" inert></i> ${esc(L("Toolkit.Coverage.Button"))}</button></p>${fxbTab(this.state.fxb, fxbx)}${fx ? `<details class="ddt-vault-fxdl"><summary>${esc(L("Toolkit.Fx.Title"))}</summary><div class="ddt-vault-tk-cards">${fxCard({ ...fx, patron: patronStatus() })}</div></details>` : ""}</div>` : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy, suggest: suggestions, rows: this.state.decks.rows, ix, now: Date.now() }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), known, updates, srdArt, newsHtml: currentNews(), firstSteps: game.user.isGM ? stepsState(getRecords()) : null }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
@@ -774,7 +775,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const it = await itemForUuid(uuid, this.state.itemIndex?.list ?? []);
     const s = this.state.items;
     if (!it) s.msg = L("Items.NotAnItem");
-    else { s.msg = addRow(s.draft, it) ? "" : L("Items.AlreadyThere"); s.roll = null; }
+    else { s.msg = addRow(s.draft, it) ? "" : L(s.draft.readonly ? "Dup.ReadOnly" : "Items.AlreadyThere"); s.roll = null; }
     return this.render();
   }
 
@@ -793,6 +794,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     if (act === "starter") { s.draft = draftFromStarter(b.dataset.id, list) ?? s.draft; s.msg = ""; s.roll = null; return this.render(); }
     if (act === "open") { s.draft = draftFromTable(game.tables.get(b.dataset.id)) ?? s.draft; s.msg = ""; s.roll = null; return this.render(); }
     if (act === "roll") { s.roll = drawRow(s.draft.rows); return this.render(); }
+    if (act === "duplicate") { s.draft = duplicateDraft(s.draft); s.msg = L("Dup.Made", { name: s.draft.name }); s.roll = null; return this.render(); }
     if (act === "shop") { game.journal.get(game.tables.get(s.draft.id)?.flags?.[ID]?.shop)?.sheet?.render(true); return; }
     if (act === "save") {
       return this.#busy(async () => {

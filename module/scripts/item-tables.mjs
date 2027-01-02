@@ -65,21 +65,27 @@ export function suggestItems(list, text, max = 8) {
 
 /* ---------------------------------------------------------------- the draft (the right list) */
 
-export const newDraft = () => ({ id: null, name: L("Items.NewName"), kind: "roll", rows: [], starter: null });
+export const newDraft = () => ({ id: null, name: L("Items.NewName"), kind: "roll", rows: [], starter: null, readonly: false });
+/** A ready-made table is read only: rolling it and reading it are fine, changing it is not until it is duplicated. */
+export const isReadonly = (draft) => draft?.readonly === true;
+/** An editable copy of a draft (a ready-made table or a saved one): its own name, no saved id, nothing linking it to the original. */
+export function duplicateDraft(draft) {
+  return { id: null, name: cleanName(L("Dup.CopyName", { name: draft.name })), kind: cleanKind(draft.kind), starter: null, readonly: false, rows: draft.rows.map((r) => ({ ...r })) };
+}
 /** A table row from a list item (a text-only row when there is no uuid). weight: chance weight; qty: stock, null for unlimited. */
 export const rowOf = (item) => ({ uuid: item.uuid ?? null, name: String(item.name), img: item.img ?? "", type: item.type ?? "loot", price: Math.max(0, Number(item.price) || 0), weight: Math.max(1, Math.round(Number(item.weight) || 1)), qty: item.qty ?? null });
 /** Add an item. False when it is already there or the table is full. */
 export function addRow(draft, item) {
-  if (draft.rows.length >= MAX_ROWS) return false;
+  if (isReadonly(draft) || draft.rows.length >= MAX_ROWS) return false;
   if (item.uuid && draft.rows.some((r) => r.uuid === item.uuid)) return false;
   draft.rows.push(rowOf({ ...item, weight: 1 }));
   return true;
 }
-export const removeRow = (draft, i) => { if (i >= 0 && i < draft.rows.length) draft.rows.splice(i, 1); };
+export const removeRow = (draft, i) => { if (!isReadonly(draft) && i >= 0 && i < draft.rows.length) draft.rows.splice(i, 1); };
 /** Edit a field of a row, cleaned: weight a whole number 1 to 999; qty a whole number 0 to 999 or empty for unlimited; price 0 or more (gold). */
 export function setField(draft, i, field, value) {
   const r = draft.rows[i];
-  if (!r) return false;
+  if (!r || isReadonly(draft)) return false;
   if (field === "weight") r.weight = Math.round(num(value, 1, 999, r.weight));
   else if (field === "qty") r.qty = String(value).trim() === "" ? null : Math.round(num(value, 0, 999, r.qty ?? 0));
   else if (field === "price") r.price = Math.round(num(value, 0, 1e7, r.price) * 100) / 100;
@@ -133,7 +139,7 @@ export function shopHtml(draft) {
 export function draftFromTable(t) {
   const f = t?.flags?.[ID];
   if (!f?.itemTable) return null;
-  return { id: t.id ?? null, name: t.name, kind: cleanKind(f.kind), starter: null, rows: (Array.isArray(f.rows) ? f.rows : []).slice(0, MAX_ROWS).map((r) => rowOf(r)) };
+  return { id: t.id ?? null, name: t.name, kind: cleanKind(f.kind), starter: null, readonly: false, rows: (Array.isArray(f.rows) ? f.rows : []).slice(0, MAX_ROWS).map((r) => rowOf(r)) };
 }
 
 /* ---------------------------------------------------------------- the starter tables (names only; SRD items) */
@@ -186,7 +192,7 @@ export function draftFromStarter(id, list) {
     const hit = findByName(srd, r);
     return rowOf({ uuid: hit?.uuid ?? null, name: hit?.name ?? r.name, img: hit?.img, type: hit?.type ?? "loot", price: r.price, weight: r.weight, qty: r.qty });
   });
-  return { id: null, name: L(`Items.Starter.${id}.Name`), kind: s.kind, rows, starter: id };
+  return { id: null, name: L(`Items.Starter.${id}.Name`), kind: s.kind, rows, starter: id, readonly: true };
 }
 /** How many of a draft's rows are items with nothing behind them (an SRD item that is not installed). */
 export const missingCount = (draft) => draft.rows.filter((r) => !r.uuid && r.type !== "text").length;
@@ -201,19 +207,19 @@ export function itemTablesTab(s, ctx = {}) {
   const items = ctx.items ?? [], off = ctx.busy ? "disabled" : "", ixOn = ctx.ix?.enabled !== false;
   const shown = sortItems(filterItems(items, s), s.sort), groups = s.sugOpen ? suggestItems(items, s.text) : [];
   const active = groups.length ? Math.min(s.sugIndex ?? 0, groups[0].items.length - 1) : -1;
-  const d = s.draft, inTable = new Set(d.rows.map((r) => r.uuid).filter(Boolean));
-  const list = shown.slice(0, MAX_SHOWN).map((i) => `<li class="ddt-it-item" draggable="true" data-it-drag="${esc(i.uuid)}"><img src="${esc(i.img)}" alt="" width="28" height="28" loading="lazy"><span class="ddt-it-name">${esc(i.name)}<small>${esc(i.type)}${i.src === "mine" ? ` \u00b7 ${esc(i.pack)}` : ""}</small></span><span class="ddt-it-price">${esc(fmtPrice(i.price))}</span>${infoButtonHtml(i.uuid, i.name)}<button type="button" data-it-act="add" data-uuid="${esc(i.uuid)}" ${inTable.has(i.uuid) ? "disabled" : off} aria-label="${esc(L("Items.AddAria", { name: i.name }))}"><i class="fa-solid fa-plus" inert></i></button></li>`).join("");
+  const d = s.draft, inTable = new Set(d.rows.map((r) => r.uuid).filter(Boolean)), ro = isReadonly(d) ? "disabled" : "";
+  const list = shown.slice(0, MAX_SHOWN).map((i) => `<li class="ddt-it-item" draggable="true" data-it-drag="${esc(i.uuid)}"><img src="${esc(i.img)}" alt="" width="28" height="28" loading="lazy"><span class="ddt-it-name">${esc(i.name)}<small>${esc(i.type)}${i.src === "mine" ? ` \u00b7 ${esc(i.pack)}` : ""}</small></span><span class="ddt-it-price">${esc(fmtPrice(i.price))}</span>${infoButtonHtml(i.uuid, i.name)}<button type="button" data-it-act="add" data-uuid="${esc(i.uuid)}" ${inTable.has(i.uuid) || isReadonly(d) ? "disabled" : off} aria-label="${esc(L("Items.AddAria", { name: i.name }))}"><i class="fa-solid fa-plus" inert></i></button></li>`).join("");
   const rows = ranges(d.rows).map(({ row: r, lo, hi }, i) => `<li class="ddt-it-row"><img src="${esc(r.img || "icons/svg/item-bag.svg")}" alt="" width="28" height="28"><span class="ddt-it-name">${esc(r.name)}<small>${r.uuid ? esc(r.type) : esc(L("Items.TextRow"))} \u00b7 ${lo === hi ? lo : `${lo}-${hi}`}</small></span>
-    <label>${esc(L("Items.Col.Price"))}<input type="number" min="0" step="0.01" data-it="price" data-i="${i}" value="${r.price}" aria-label="${esc(L("Items.PriceAria", { name: r.name }))}"></label>
-    <label>${esc(L("Items.Col.Weight"))}<input type="number" min="1" max="999" step="1" data-it="weight" data-i="${i}" value="${r.weight}" aria-label="${esc(L("Items.WeightAria", { name: r.name }))}"></label>
-    <label>${esc(L("Items.Col.Stock"))}<input type="number" min="0" max="999" step="1" data-it="qty" data-i="${i}" value="${r.qty ?? ""}" placeholder="${esc(L("Items.Unlimited"))}" aria-label="${esc(L("Items.StockAria", { name: r.name }))}"></label>
-    <button type="button" data-it-act="remove" data-i="${i}" ${off} aria-label="${esc(L("Items.RemoveAria", { name: r.name }))}"><i class="fa-solid fa-xmark" inert></i></button></li>`).join("");
+    <label>${esc(L("Items.Col.Price"))}<input type="number" min="0" step="0.01" ${ro} data-it="price" data-i="${i}" value="${r.price}" aria-label="${esc(L("Items.PriceAria", { name: r.name }))}"></label>
+    <label>${esc(L("Items.Col.Weight"))}<input type="number" min="1" max="999" step="1" ${ro} data-it="weight" data-i="${i}" value="${r.weight}" aria-label="${esc(L("Items.WeightAria", { name: r.name }))}"></label>
+    <label>${esc(L("Items.Col.Stock"))}<input type="number" min="0" max="999" step="1" ${ro} data-it="qty" data-i="${i}" value="${r.qty ?? ""}" placeholder="${esc(L("Items.Unlimited"))}" aria-label="${esc(L("Items.StockAria", { name: r.name }))}"></label>
+    <button type="button" data-it-act="remove" data-i="${i}" ${off || ro} aria-label="${esc(L("Items.RemoveAria", { name: r.name }))}"><i class="fa-solid fa-xmark" inert></i></button></li>`).join("");
   const saved = (ctx.saved ?? []).map((t) => `<li><button type="button" data-it-act="open" data-id="${esc(t.id)}" aria-pressed="${d.id === t.id}" ${off}>${esc(t.name)}</button></li>`).join("");
   const starters = STARTERS.map((st) => `<li><button type="button" data-it-act="starter" data-id="${st.id}" aria-pressed="${d.starter === st.id}" ${off}>${esc(L(`Items.Starter.${st.id}.Name`))}</button></li>`).join("");
   const miss = missingCount(d);
   return `<section class="ddt-vault-it">
     <aside class="ddt-it-side"><h3>${esc(L("Items.Yours"))}</h3><ul class="ddt-it-tabs" aria-label="${esc(L("Items.Yours"))}">${saved || `<li class="hint">${esc(L("Items.NoneSaved"))}</li>`}</ul>
-      <h3>${esc(L("Items.Starters"))}</h3><ul class="ddt-it-tabs">${starters}</ul>
+      <h3>${esc(L("Items.Starters"))}</h3><ul class="ddt-it-tabs">${starters}</ul><p class="hint">${esc(L("Dup.Hint"))}</p>
       <button type="button" data-it-act="new" ${off}><i class="fa-solid fa-plus" inert></i> ${esc(L("Items.New"))}</button></aside>
     <div class="ddt-it-cols">
       <section class="ddt-it-col" aria-label="${esc(L("Items.Available"))}"><h3>${esc(L("Items.Available"))}</h3>
@@ -225,14 +231,15 @@ export function itemTablesTab(s, ctx = {}) {
         <p class="hint" aria-live="polite">${esc(L("Items.Count", { shown: Math.min(shown.length, MAX_SHOWN), total: shown.length }))} ${esc(L(s.mine && ixOn ? "Items.SourcesMine" : "Items.SourcesSrd"))}</p>
         <ul class="ddt-it-list">${list || `<li class="hint">${esc(L("Items.NoMatch"))}</li>`}</ul></section>
       <section class="ddt-it-col ddt-it-drop" data-it-drop aria-label="${esc(L("Items.Table"))}"><h3>${esc(L("Items.Table"))}</h3>
-        <div class="ddt-it-head"><label>${esc(L("Items.Name"))}<input type="text" data-it="name" value="${esc(d.name)}" maxlength="80"></label>
-          <label>${esc(L("Items.SaveAs"))}<select data-it="kind">${KINDS.map((k) => opt(k, d.kind, L(`Items.Kind.${k}`))).join("")}</select></label>
+        <div class="ddt-it-head"><label>${esc(L("Items.Name"))}<input type="text" data-it="name" ${ro} value="${esc(d.name)}" maxlength="80"></label>
+          <label>${esc(L("Items.SaveAs"))}<select data-it="kind" ${ro}>${KINDS.map((k) => opt(k, d.kind, L(`Items.Kind.${k}`))).join("")}</select></label>
           <span class="hint">${esc(L("Items.Die", { formula: formulaOf(d.rows) }))}</span></div>
         ${d.starter ? `<p class="ddt-it-note" role="note">${esc(L(STARTER_NOTE))}</p>` : ""}
+        ${ro ? `<div class="ddt-it-dup"><p class="hint" role="note">${esc(L("Dup.ReadOnly"))}</p><button type="button" class="ddt-vault-primary" data-it-act="duplicate" ${off}><i class="fa-solid fa-copy" inert></i> ${esc(L("Dup.Button"))}</button><p class="hint">${esc(L("Dup.Hint"))}</p></div>` : ""}
         ${miss ? `<p class="hint" role="status">${esc(L("Items.Missing", { count: miss }))}</p>` : ""}
         <ul class="ddt-it-rows">${rows || `<li class="hint">${esc(L("Items.DropHere"))}</li>`}</ul>
         <div class="ddt-vault-actions">
-          <button type="button" class="ddt-vault-primary" data-it-act="save" ${ctx.gm === false || !d.rows.length ? "disabled" : off}><i class="fa-solid fa-floppy-disk" inert></i> ${esc(L("Items.Save"))}</button>
+          <button type="button" class="ddt-vault-primary" data-it-act="save" ${ctx.gm === false || !d.rows.length || ro ? "disabled" : off}><i class="fa-solid fa-floppy-disk" inert></i> ${esc(L("Items.Save"))}</button>
           <button type="button" data-it-act="roll" ${d.rows.length ? off : "disabled"}><i class="fa-solid fa-dice-d20" inert></i> ${esc(L("Items.Roll"))}</button>
           <button type="button" data-it-act="shop" ${d.id ? off : "disabled"}><i class="fa-solid fa-store" inert></i> ${esc(L("Items.OpenShop"))}</button>
           <button type="button" class="ddt-vault-quiet" data-it-act="delete" ${d.id ? off : "disabled"}><i class="fa-solid fa-trash" inert></i> ${esc(L("Items.Delete"))}</button></div>
@@ -245,6 +252,7 @@ export function itemInput(s, el, type) {
   const k = el.dataset.it;
   if (k === "text") { if (type === "input") { s.text = String(el.value ?? ""); s.sugOpen = true; s.sugIndex = 0; return "soon"; } return false; }
   if (type !== "change") return false;
+  if (isReadonly(s.draft) && ["name", "kind", "price", "weight", "qty"].includes(k)) return true;
   if (k === "sort") { s.sort = SORTS.includes(el.value) ? el.value : "name"; return true; }
   if (k === "type") { s.type = String(el.value ?? ""); return true; }
   if (k === "mine") { s.mine = !!el.checked; return "reload"; }

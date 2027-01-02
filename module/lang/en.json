@@ -1233,6 +1233,31 @@
       "Added": "Added {name} to the card.",
       "Full": "The card is full: a group holds at most {max} creatures.",
       "NoXp": "{name} has no challenge rating we can budget, so it was not added."
+    },
+    "Dup": {
+      "Button": "Duplicate to customise",
+      "Hint": "Duplicate a table to add your own items",
+      "ReadOnly": "A ready-made table. You can roll it, but to change it, duplicate it first.",
+      "CopyName": "{name} (copy)",
+      "Made": "Made your own copy: {name}.",
+      "CopyEnv": "Copy of {name}",
+      "MyPrefix": "Mine: {name}",
+      "TableTitle": "Environment table",
+      "NameLabel": "Table name",
+      "AddHint": "Your own copy. Remove creatures here, or add them with Add to my table in the creature list below.",
+      "DeleteTable": "Delete this table",
+      "RemoveAria": "Remove {name} from this table",
+      "AddTable": "Add to my table",
+      "AddTableAria": "Add {name} to my environment table",
+      "MineHook": "Creatures you added yourself.",
+      "TooMany": "You can keep at most {max} tables of your own.",
+      "Deleted": "Deleted your table.",
+      "Add": {
+        "added": "Added {name} to {table}.",
+        "have": "{name} is already in {table}.",
+        "noxp": "{name} has no challenge rating we can budget, so it was not added.",
+        "full": "{table} is full."
+      }
     }
   }
 }
