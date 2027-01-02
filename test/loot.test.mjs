@@ -125,17 +125,19 @@ test("Boss hoard: one signature item a tier above the usual rarity for the level
   assert.equal(lt.generateLoot(base({ container: "boss", level: 3 })).lines.filter((l) => l.kind === "magic").length, 1, "only the signature item");
 });
 
-test("Boss hoard scaling: about twice a loaded chest's coin, a higher cap for gems and art, the richness choice ignored", () => {
+test("Boss hoard scaling: about twice a loaded chest's coin, a higher cap for gems and art, the richness choice scales it too", () => {
   assert.equal(lt.BOSS_FACTOR, 2);
   const avg = (o) => { let n = 0; for (let seed = 1; seed <= 200; seed++) n += coins({ ...o, seed }); return n / 200; };
-  const ratio = avg({ container: "boss" }) / avg({ container: "chest", richness: "loaded" });
-  assert.ok(ratio > 1.9 && ratio < 2.1, `ratio ${ratio}`);
-  assert.equal(coins({ container: "boss", richness: "poor" }), coins({ container: "boss", richness: "loaded" }), "richness is ignored");
+  for (const richness of Object.keys(lt.RICHNESS)) {
+    const ratio = avg({ container: "boss", richness }) / avg({ container: "chest", richness });
+    assert.ok(ratio > 1.9 && ratio < 2.1, `${richness} ratio ${ratio}`);
+  }
+  assert.ok(avg({ container: "boss", richness: "poor" }) * 10 < avg({ container: "boss", richness: "loaded" }), "richness scales the boss hoard");
   assert.ok(lt.generateLoot(base({ container: "boss", seed: 2 })).lines.filter((l) => l.kind === "item").length >= 6);
   // the cap for gems and art is doubled
   const dear = [{ id: "dear", name: "Dear", rows: [{ name: "Big gem", type: "loot", price: 5000, weight: 1 }] }];
   assert.equal(lt.generateLoot(base({ tables: dear, container: "chest", richness: "loaded" })).lines.some((l) => l.name === "Big gem"), false, "5000 is over the loaded cap of 3000");
-  assert.equal(lt.generateLoot(base({ tables: dear, container: "boss" })).lines.some((l) => l.name === "Big gem"), true, "but within the boss cap of 6000");
+  assert.equal(lt.generateLoot(base({ tables: dear, container: "boss", richness: "loaded" })).lines.some((l) => l.name === "Big gem"), true, "but within the boss cap of 6000");
 });
 
 test("Boss hoard preview: the list with rarity and value, the total, a reroll for the whole hoard and for one line, a read-only ready table with Duplicate, and Give / Drop", () => {
@@ -153,7 +155,7 @@ test("Boss hoard preview: the list with rarity and value, the total, a reroll fo
   assert.match(html, /data-loot-act="give"/);
   assert.match(html, /data-loot-act="pile"/);
   assert.match(html, /<option value="boss" selected>Boss hoard/);
-  assert.match(html, /data-loot="richness" disabled/);
+  assert.doesNotMatch(html, /data-loot="richness" disabled/, "Richness stays usable for the boss hoard");
   assert.ok(!EMOJI.test(html));
   lt.rerollLootLine(s, "sig");
   const again = lt.generateLoot(base({ container: "boss", level: 8, seed: 2, rolls: s.rolls }));
@@ -228,4 +230,13 @@ test("the Toolkit has a card for it, and it opens the tab", async () => {
   assert.ok(tk.CARDS.find((c) => c.id === "loot" && c.gm));
   assert.equal(nav.advancedOf("loot"), "toolkit");
   assert.equal(nav.allowed("loot", false), false);
+});
+
+test("coins are normalised: silver is only the remainder under 10, so text never reads 14 sp", () => {
+  for (let seed = 1; seed <= 300; seed++) for (const container of ["bag", "chest", "wagon", "boss"]) for (const richness of Object.keys(lt.RICHNESS)) {
+    const c = lt.generateLoot(base({ container, richness, level: 1 + (seed % 20), seed })).lines[0];
+    assert.ok(Number.isInteger(c.sp) && c.sp >= 0 && c.sp < 10, `sp ${c.sp}`);
+    assert.equal(c.value, Math.round((c.gp + c.sp / 10) * 100) / 100);
+    assert.doesNotMatch(c.text, /\b\d{2,} sp/);
+  }
 });

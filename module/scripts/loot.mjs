@@ -14,8 +14,8 @@ import { infoButtonHtml, syncBarHtml, includeMineHtml } from "./compendium-index
 
 /**
  * The constants in one place. coin: how much gold a container holds against a moderate chest's 1 (times the richness and the party's level).
- * Boss hoard: it ignores the richness choice and reads as "loaded", with its coin, and the price cap for gems and art, at BOSS_FACTOR
- * (about twice) the loaded chest; it holds one signature item a tier above the rarity usual for the party's level (free SRD items only).
+ * Boss hoard: the richness choice scales it too, with its coin, and the price cap for gems and art, at BOSS_FACTOR
+ * (about twice) a chest of that richness; it holds one signature item a tier above the rarity usual for the party's level (free SRD items only).
  */
 export const BOSS_FACTOR = 2;
 export const CONTAINERS = {
@@ -43,7 +43,7 @@ const lineSeed = (seed, key, n) => { let h = (Number(seed) >>> 0) ^ (n * 9973); 
 /** The coins of a container: gold scales with the party's level, the richness and the container; a little is paid in silver. */
 export function coinsFor(level, container, richness, r) {
   const base = (8 + 6 * clamp(level, 1, 20)) * RICHNESS[richness].coin * CONTAINERS[container].coin * (0.7 + r() * 0.6);
-  const gp = Math.floor(base), sp = Math.floor((base - gp) * 10 + r() * 20);
+  const total = Math.floor(base * 10 + r() * 20), gp = Math.floor(total / 10), sp = total % 10;
   return { gp, sp, value: round2(gp + sp / 10) };
 }
 const pickWeighted = (r, rows) => { const total = rows.reduce((n, x) => n + x.weight, 0); let at = r() * total; for (const x of rows) { at -= x.weight; if (at < 0) return x; } return rows.at(-1); };
@@ -57,9 +57,9 @@ const qtyOf = (row, r) => (["weapon", "equipment", "container"].includes(row.typ
  */
 export function generateLoot({ container = "chest", richness = "moderate", level = 3, tables = [], mine = [], magic = [], seed = 1, rolls = {} } = {}) {
   const c = CONTAINERS[container] ?? CONTAINERS.chest, lv = clamp(level, 1, 20);
-  const rich = { ...(RICHNESS[CONTAINERS[container]?.boss ? "loaded" : richness] ?? RICHNESS.moderate) };
+  const rich = { ...(RICHNESS[richness] ?? RICHNESS.moderate) };
   if (c.boss) rich.cap *= BOSS_FACTOR;
-  const cid = CONTAINERS[container] ? container : "chest", boss = !!CONTAINERS[cid].boss, rid = boss ? "loaded" : RICHNESS[richness] ? richness : "moderate";
+  const cid = CONTAINERS[container] ? container : "chest", boss = !!CONTAINERS[cid].boss, rid = RICHNESS[richness] ? richness : "moderate";
   const lines = [], at = (key) => rng(lineSeed(seed, key, rolls[key] ?? 0));
   const coin = coinsFor(lv, cid, rid, at("coins"));
   lines.push({ key: "coins", kind: "coins", name: L("Loot.Coins"), qty: 1, unit: coin.value, value: coin.value, text: `${coin.gp} gp${coin.sp ? `, ${coin.sp} sp` : ""}`, gp: coin.gp, sp: coin.sp });
@@ -120,7 +120,7 @@ export function lootTab(s, ctx = {}) {
   return `<section class="ddt-vault-loot">
     <p>${esc(L("Loot.Intro"))}</p>
     <div class="ddt-it-head"><label>${esc(L("Loot.ContainerLabel"))}<select data-loot="container">${Object.keys(CONTAINERS).map((k) => opt(k, s.container, L(`Loot.Container.${k}`))).join("")}</select></label>
-      <label>${esc(L("Loot.RichnessLabel"))}<select data-loot="richness" ${s.container === "boss" ? "disabled" : ""}>${Object.keys(RICHNESS).map((k) => opt(k, s.richness, L(`Loot.Richness.${k}`))).join("")}</select></label>
+      <label>${esc(L("Loot.RichnessLabel"))}<select data-loot="richness" >${Object.keys(RICHNESS).map((k) => opt(k, s.richness, L(`Loot.Richness.${k}`))).join("")}</select></label>
       <label>${esc(L("Decks.Level"))}<input type="number" min="1" max="20" data-loot="level" value="${lv}"></label>
       <button type="button" class="ddt-vault-primary" data-loot-act="all" ${off}><i class="fa-solid fa-dice" inert></i> ${esc(L(loot ? "Loot.Again" : "Loot.Make"))}</button></div>
     <fieldset class="ddt-loot-tables"><legend>${esc(L("Loot.Tables"))}</legend><ul>${ours}${mine}</ul>
