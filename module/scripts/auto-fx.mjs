@@ -8,6 +8,9 @@
  *     by its school (schoolShapes); else the activity's shape (area, ranged attack, heal) coloured by its first damage type.
  *     Last, an attack or save that deals damage takes a general effect by its damage type and delivery (FALLBACK_FX), which
  *     never stops an Automated Animations match.
+ *   - A spell whose damage type is chosen at the damage roll (Chromatic Orb, Sorcerous Burst, Glyph of Warding: onDamage in the
+ *     table) plays on that roll (dnd5e.rollDamageV2), its {c} coloured by the chosen type and byDamage picking its keys; its attack
+ *     or use plays nothing.
  *     The recipe is an ordinary fx entry ({ cast, travel, impact, sound }, each a key or a list: the first one downloaded plays), so
  *     a key that is not published yet is skipped silently. Only the user who acted plays it; Sequencer broadcasts.
  *   - A buff or condition is an ActiveEffect: on create the active GM starts a persisted overlay on the actor's tokens (for an effect
@@ -64,7 +67,8 @@ export function tinted(flag, tint) {
 }
 
 /** The colours for an activity: the first damage type (a magic extra over the physical base), else the spell school, else the default; tint: the magic extra's colours. Pure. */
-export function coloursOf(item, activity, data) {
+export function coloursOf(item, activity, data, damageType = null) {
+  if (damageType && data?.damage?.[damageType]) return { colours: data.damage[damageType], tint: PHYSICAL.includes(damageType) ? [] : data.damage[damageType] };
   const typesOf = (p) => [...(p?.types ?? [])];
   const all = [...(activity?.damage?.parts ?? []).flatMap(typesOf), ...typesOf(item?.system?.damage?.base)].filter((t) => data?.damage?.[t]);
   const magic = all.find((t) => !PHYSICAL.includes(t));
@@ -145,7 +149,7 @@ const indexOf = (data) => {
   let x = indexes.get(data);
   if (!x) {
     const weapons = Object.entries(data.weapons ?? {}).map(([k, v]) => [letters(k), v]).sort((a, b) => b[0].length - a[0].length);
-    x = { weapons, natural: (data.natural ?? []).map((n) => [new RegExp(n.match, "i"), n.family]), features: (data.features ?? []).map((n) => [new RegExp(n.match, "i"), n.on, n.recipe]) };
+    x = { weapons, natural: (data.natural ?? []).map((n) => [new RegExp(n.match, "i"), n.family]), features: (data.features ?? []).map((n) => [new RegExp(n.match, "i"), n.on, n.recipe, n.item ?? null, n.actor ? new RegExp(n.actor, "i") : null]) };
     indexes.set(data, x);
   }
   return x;
@@ -160,20 +164,30 @@ export function resolveRecipe(item, activity, data, opts = {}) {
   const r = recipeOf(item, activity, data, opts);
   return r ? { ...r, flag: withSounds(r.flag) } : null;
 }
-function recipeOf(item, activity, data, { thrown = false } = {}) {
+function recipeOf(item, activity, data, { thrown = false, damageType = null } = {}) {
   if (!item || !activity || !data) return null;
-  const { colours, tint } = coloursOf(item, activity, data);
+  const { colours, tint } = coloursOf(item, activity, data, damageType);
   const idx = indexOf(data);
   if (item.type === "spell") {
     const found = data.spells?.[slug(item.identifier ?? item.system?.identifier)] ?? data.spells?.[slug(item.system?.identifier)] ?? data.spells?.[slug(item.name)];
     // noEffects: only when the activity applies no effect of its own (else the effect's mark shows it).
     const r = found?.noEffects && activity.effects?.length ? null : found;
-    if (r) { const { noEffects: _n, ...steps } = r; return { flag: expand(steps, colours), source: "spell" }; }
+    if (r) {
+      const { noEffects: _n, onDamage, byDamage, ...steps } = r;
+      // byDamage: the chosen damage type's keys (a key or list replaces impact; an object replaces the steps it names)
+      const pick = damageType ? byDamage?.[damageType] : null;
+      const chosen = pick == null ? steps : typeof pick === "string" || Array.isArray(pick) ? { ...steps, impact: pick } : { ...steps, ...pick };
+      return { flag: expand(chosen, colours), source: "spell", ...(onDamage ? { onDamage: true } : {}) };
+    }
   } else {
     const byItem = data.items?.[slug(item.identifier || item.system?.identifier)] ?? data.items?.[slug(item.name)];
     if (byItem) return { flag: expand(byItem, colours), source: "item" };
     const on = { activity: [activity.name], item: [item.name] };
-    const feat = idx.features.find(([re, where]) => (on[where] ?? [activity.name, item.name]).some((n) => n && re.test(n)));
+    // a feature may name its item (slug of identifier or name) and its actor (a pattern on the actor's name: Swarm of Rats)
+    const itemSlugs = [slug(item.identifier || item.system?.identifier), slug(item.name)];
+    const actorName = item.actor?.name ?? item.parent?.name ?? "";
+    const feat = idx.features.find(([re, where, , only, actor]) => (!only || itemSlugs.includes(only)) && (!actor || actor.test(actorName))
+      && (on[where] ?? [activity.name, item.name]).some((n) => n && re.test(n)));
     if (feat) return { flag: expand(feat[2], colours), source: "feature" };
   }
   if (item.type !== "spell" && activity.type === "attack") {
@@ -345,17 +359,29 @@ const autoMode = () => { try { return game.settings.get(ID, "autoFx") ?? "off"; 
 const hasKey = (S) => (k) => entryExact(S, `${NAMESPACE}.${k}`);
 const warn = (what) => (e) => console.warn(`${ID} | auto effect ${what} failed`, e);
 
-/** Play what the table has for a used activity (phase "use", not an attack) or a rolled attack (phase "attack", with its rolls). False when nothing played. */
+/** The damage type chosen on a damage roll (the first roll's type the table colours), or null. Pure. */
+export function chosenDamage(rolls, data) {
+  for (const r of rolls ?? []) { const t = r?.options?.type; if (t && data?.damage?.[t]) return t; }
+  return null;
+}
+
+/**
+ * Play what the table has for a used activity (phase "use", not an attack), a rolled attack (phase "attack", with its rolls) or a
+ * damage roll (phase "damage": only recipes marked onDamage, coloured by the chosen type). False when nothing played.
+ */
 export async function playAuto(activity, phase, { results, rolls } = {}, S = globalThis.Sequencer) {
   const mode = autoMode();
   const item = activity?.item;
   if (mode === "off" || !item || item.flags?.[ID]?.fx) return false;
   const attack = activity.type === "attack";
-  if (attack !== (phase === "attack")) return false;
+  const damage = phase === "damage";
+  if (!damage && attack !== (phase === "attack")) return false;
   const table = await loadAutoData();
-  const roll = rolls?.[0];
+  const roll = damage ? null : rolls?.[0];
   // A thrown weapon (dnd5e attack mode "thrown...") plays the ranged family, whatever the activity says.
-  const r = resolveRecipe(item, activity, table, { thrown: String(roll?.options?.attackMode ?? "").startsWith("thrown") });
+  const r = resolveRecipe(item, activity, table, { thrown: String(roll?.options?.attackMode ?? "").startsWith("thrown"), damageType: damage ? chosenDamage(rolls, table) : null });
+  // a recipe that waits for the chosen damage type plays on the damage roll only, and nothing else plays on a damage roll
+  if (!!r?.onDamage !== damage) return false;
   const ammo = attack && roll?.options?.ammunition ? activity.actor?.items?.get?.(roll.options.ammunition) : null;
   const aaOwn = aaCustomized(item, activity) && aaEnv().active;
   // Automated Animations plays it, and its timing is invisible to us: a fixed wait (missile or strike 1.2 s, area 1.6 s, within the cap) before the foe falls.
@@ -365,7 +391,7 @@ export async function playAuto(activity, phase, { results, rolls } = {}, S = glo
     return false;
   }
   if (!r) return false;
-  const missed = attack ? hitTargets(roll, [...(game.user.targets ?? [])]) : null;
+  const missed = attack && !damage ? hitTargets(roll, [...(game.user.targets ?? [])]) : null;
   if (r.flag.arrive) expectArrival(activity, r.flag.arrive, S);
   let claim = null;
   const played = await playFlag(r.flag, activity, results, S, {
@@ -1049,6 +1075,11 @@ export function registerAutoFx() {
     const activity = info?.subject;
     if (!activity?.item || autoMode() === "off") return;
     playAuto(activity, "attack", { rolls }).catch(warn("attack"));
+  });
+  Hooks.on("dnd5e.rollDamageV2", (rolls, info) => {
+    const activity = info?.subject;
+    if (!activity?.item || autoMode() === "off") return;
+    playAuto(activity, "damage", { rolls }).catch(warn("damage"));
   });
   Hooks.on("createActiveEffect", (effect) => { if (game.user?.isActiveGM) onCreateEffect(effect).catch(warn("mark")); });
   Hooks.on("deleteActiveEffect", (effect) => { onDeleteEffect(effect); });

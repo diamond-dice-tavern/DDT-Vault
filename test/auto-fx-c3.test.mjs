@@ -25,7 +25,7 @@ test("creature attacks that fell back before now take their own effect: Radiant 
   const flame = feat("Radiant Flame");
   const r = R(flame, attack(flame, ["radiant"], "ranged"));
   assert.equal(r.source, "feature");
-  assert.deepEqual([r.flag.travel, r.flag.impact], [["bolt.gold"], ["impact.gold"]]);
+  assert.deepEqual([r.flag.travel, r.flag.impact], [["wisp.gold", "bolt.gold"], ["impact.gold"]], "batch 4: the weaving wisp, then the live bolt");
   const touch = feat("Withering Touch");
   const t = R(touch, attack(touch, ["necrotic"]));
   assert.equal(t.source, "feature");

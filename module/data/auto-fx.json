@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "_note": "Auto effects: what plays for an item, spell, natural attack, buff or condition that carries no ddt-vault fx flag. Matching happens at play time and writes nothing to any item. A step value is a Sequencer key under our namespace (family.colour) or a list of keys: the first one the world has downloaded plays, so keys that are not published yet are skipped silently. {c} stands for each colour in turn (see damage, schools). Items that are not spells are looked up in items (by system.identifier, then the slugged name) and features (a pattern on the activity name and the item name, or only one of them with on), before the weapon, natural and shape rules; features never apply to spells. schoolShapes gives an unlisted spell of that school with a save, no damage and no area its own recipe. shapes.heal-item is the heal of anything that is not a spell. enchantBuffs is the mark of an enchantment that sits on a weapon (Magic Weapon, Shillelagh): by the enchanting spell's identifier, else the start of the enchantment's name, drawn on the token of the weapon's owner while it lasts. A transferred effect that lives on an owned item (Rage) marks its owner's tokens like an actor's own effect. A spell entry with noEffects applies only when the activity applies no effect of its own (2014 Beacon of Hope: the halo once on the targets, as there is no effect to mark). One mark per key per actor: when several effects ask for the same mark (a ring's Invisible and the core status), the first draws it and the others carry it on when it ends.",
+  "_note": "Auto effects: what plays for an item, spell, natural attack, buff or condition that carries no ddt-vault fx flag. Matching happens at play time and writes nothing to any item. A step value is a Sequencer key under our namespace (family.colour) or a list of keys: the first one the world has downloaded plays, so keys that are not published yet are skipped silently. {c} stands for each colour in turn (see damage, schools). Items that are not spells are looked up in items (by system.identifier, then the slugged name) and features (a pattern on the activity name and the item name, or only one of them with on), before the weapon, natural and shape rules; features never apply to spells. schoolShapes gives an unlisted spell of that school with a save, no damage and no area its own recipe. shapes.heal-item is the heal of anything that is not a spell. enchantBuffs is the mark of an enchantment that sits on a weapon (Magic Weapon, Shillelagh): by the enchanting spell's identifier, else the start of the enchantment's name, drawn on the token of the weapon's owner while it lasts. A transferred effect that lives on an owned item (Rage) marks its owner's tokens like an actor's own effect. A spell entry with noEffects applies only when the activity applies no effect of its own (2014 Beacon of Hope: the halo once on the targets, as there is no effect to mark). One mark per key per actor: when several effects ask for the same mark (a ring's Invisible and the core status), the first draws it and the others carry it on when it ends. A feature may also name its item (item: the slug of its identifier or name) and its actor (actor: a pattern on the actor's name, as Swarm of Rats). A spell with onDamage has its damage type chosen at the damage roll (Chromatic Orb, Sorcerous Burst, Glyph of Warding): it plays on that roll, {c} is the chosen type's colours, and byDamage names the impact keys per type (or an object of steps).",
   "damage": {
     "fire": [
       "ember"
@@ -871,6 +871,243 @@
         "possess.grave",
         "impact.grave"
       ]
+    },
+    "scrying": {
+      "cast": [
+        "eye.teal",
+        "glint.silver"
+      ]
+    },
+    "clairvoyance": {
+      "cast": [
+        "eye.teal",
+        "glint.silver"
+      ]
+    },
+    "arcane-eye": {
+      "cast": [
+        "eye.teal",
+        "glint.silver"
+      ]
+    },
+    "detect-magic": {
+      "cast": [
+        "eye.teal",
+        "glint.silver"
+      ]
+    },
+    "detect-evil-and-good": {
+      "cast": [
+        "eye.teal",
+        "glint.silver"
+      ]
+    },
+    "detect-poison-and-disease": {
+      "cast": [
+        "eye.teal",
+        "glint.silver"
+      ]
+    },
+    "locate-object": {
+      "cast": [
+        "eye.teal",
+        "glint.silver"
+      ]
+    },
+    "locate-creature": {
+      "cast": [
+        "eye.teal",
+        "glint.silver"
+      ]
+    },
+    "locate-animals-or-plants": {
+      "cast": [
+        "eye.teal",
+        "glint.silver"
+      ]
+    },
+    "find-the-path": {
+      "cast": [
+        "eye.teal",
+        "glint.silver"
+      ]
+    },
+    "legend-lore": {
+      "cast": [
+        "eye.teal",
+        "glint.silver"
+      ]
+    },
+    "divination": {
+      "cast": [
+        "eye.teal",
+        "glint.silver"
+      ]
+    },
+    "augury": {
+      "cast": [
+        "eye.teal",
+        "glint.silver"
+      ]
+    },
+    "commune": {
+      "cast": [
+        "eye.teal",
+        "glint.silver"
+      ]
+    },
+    "commune-with-nature": {
+      "cast": [
+        "eye.teal",
+        "glint.silver"
+      ]
+    },
+    "contact-other-plane": {
+      "cast": [
+        "eye.teal",
+        "glint.silver"
+      ]
+    },
+    "identify": {
+      "cast": [
+        "eye.teal",
+        "glint.silver"
+      ]
+    },
+    "see-invisibility": {
+      "cast": [
+        "eye.teal",
+        "glint.silver"
+      ]
+    },
+    "true-seeing": {
+      "cast": [
+        "eye.teal",
+        "glint.silver"
+      ]
+    },
+    "foresight": {
+      "cast": [
+        "eye.teal",
+        "glint.silver"
+      ]
+    },
+    "detect-thoughts": {
+      "cast": [
+        "eye.rose",
+        "pulse.violet"
+      ]
+    },
+    "telepathy": {
+      "cast": [
+        "eye.rose",
+        "pulse.violet"
+      ]
+    },
+    "telepathic-bond": {
+      "cast": [
+        "eye.rose",
+        "pulse.violet"
+      ]
+    },
+    "rarys-telepathic-bond": {
+      "cast": [
+        "eye.rose",
+        "pulse.violet"
+      ]
+    },
+    "hypnotic-pattern": {
+      "cast": "disk.violet",
+      "impact": "pattern.rose",
+      "sound": "sound.pattern-rose"
+    },
+    "bestow-curse": {
+      "cast": "disk.grave",
+      "impact": [
+        "curse.grave",
+        "brand.grave"
+      ]
+    },
+    "contagion": {
+      "cast": "disk.grave",
+      "impact": [
+        "curse.grave",
+        "impact.grave"
+      ]
+    },
+    "prismatic-spray": {
+      "cast": "disk.violet",
+      "impact": "spray.prism"
+    },
+    "prismatic-wall": {
+      "cast": "disk.violet",
+      "impact": [
+        "curtain.prism",
+        "wall.violet"
+      ],
+      "sound": "sound.curtain-prism"
+    },
+    "meteor-swarm": {
+      "cast": "disk.ember",
+      "impact": [
+        "meteor.ember",
+        "blast.ember",
+        "burst.ember"
+      ]
+    },
+    "spider-climb": {
+      "impact": "climb.silk"
+    },
+    "warding-bond": {
+      "impact": [
+        "tether.silver",
+        "beam.violet"
+      ],
+      "sound": "sound.tether-silver"
+    },
+    "chromatic-orb": {
+      "cast": "disk.{c}",
+      "travel": "bolt.{c}",
+      "impact": "impact.{c}",
+      "onDamage": true
+    },
+    "sorcerous-burst": {
+      "travel": "bolt.{c}",
+      "impact": "impact.{c}",
+      "onDamage": true
+    },
+    "glyph-of-warding": {
+      "impact": [
+        "glyph.violet",
+        "impact.violet"
+      ],
+      "onDamage": true,
+      "byDamage": {
+        "fire": [
+          "glyph.ember",
+          "impact.ember"
+        ],
+        "cold": [
+          "glyph.frost",
+          "impact.frost"
+        ],
+        "lightning": [
+          "glyph.azure",
+          "impact.azure"
+        ],
+        "thunder": [
+          "glyph.amber",
+          "impact.amber"
+        ],
+        "acid": [
+          "glyph.violet",
+          "impact.bile"
+        ],
+        "poison": [
+          "glyph.violet",
+          "impact.verdant"
+        ]
+      }
     }
   },
   "items": {
@@ -951,9 +1188,339 @@
     },
     "iron-bands-of-binding": {
       "travel": "net.silk"
+    },
+    "necrotic-sword": {
+      "travel": [
+        "slash.grave",
+        "slash.steel"
+      ],
+      "impact": [
+        "impact.grave",
+        "impact.steel"
+      ]
+    },
+    "storm-carved-staff": {
+      "travel": [
+        "smash.verdant",
+        "smash.stone",
+        "smash.steel"
+      ],
+      "impact": [
+        "impact.verdant",
+        "impact.stone"
+      ]
+    },
+    "caltrops": {
+      "impact": [
+        "scatter.steel",
+        "impact.steel"
+      ]
+    },
+    "ball-bearings": {
+      "impact": [
+        "bearings.steel",
+        "impact.steel"
+      ]
+    },
+    "hunting-trap": {
+      "impact": [
+        "snap.steel",
+        "impact.steel"
+      ]
+    },
+    "basic-poison": {
+      "impact": [
+        "venom.verdant",
+        "impact.verdant"
+      ]
+    },
+    "poison-basic": {
+      "impact": [
+        "venom.verdant",
+        "impact.verdant"
+      ]
+    },
+    "dagger-of-venom": {
+      "impact": [
+        "venom.verdant",
+        "impact.steel"
+      ]
+    },
+    "thunderous-greatclub": {
+      "impact": "impact.amber"
     }
   },
   "features": [
+    {
+      "match": "\\bthunder and lightning\\b",
+      "on": "activity",
+      "recipe": {
+        "impact": [
+          "stormclap.storm",
+          "impact.azure"
+        ]
+      }
+    },
+    {
+      "match": "\\bthunderclap\\b",
+      "item": "staff-of-thunder-and-lightning",
+      "recipe": {
+        "impact": [
+          "burst.amber",
+          "impact.amber"
+        ]
+      }
+    },
+    {
+      "match": "^thunder$",
+      "item": "staff-of-thunder-and-lightning",
+      "recipe": {
+        "impact": "impact.amber"
+      }
+    },
+    {
+      "match": "^lightning$",
+      "item": "staff-of-thunder-and-lightning",
+      "recipe": {
+        "impact": "impact.azure"
+      }
+    },
+    {
+      "match": "\\bstunning strike\\b",
+      "recipe": {
+        "impact": [
+          "ki-strike.gold",
+          "impact.gold"
+        ]
+      }
+    },
+    {
+      "match": "\\b(flurry of blows|open hand technique|hand of harm)\\b",
+      "recipe": {
+        "impact": [
+          "flurry.gold",
+          "impact.gold"
+        ]
+      }
+    },
+    {
+      "match": "\\b(use poison|apply poison|coat(ed)? (a |the )?(blade|weapon))\\b",
+      "recipe": {
+        "impact": [
+          "venom.verdant",
+          "impact.verdant"
+        ]
+      }
+    },
+    {
+      "match": "\\b(hunting trap|bear trap|jaw trap)\\b",
+      "recipe": {
+        "impact": [
+          "snap.steel",
+          "impact.steel"
+        ]
+      }
+    },
+    {
+      "match": "\\b(poison darts?|dart trap|darts? trap)\\b",
+      "recipe": {
+        "impact": [
+          "dart-volley.steel",
+          "impact.steel"
+        ]
+      }
+    },
+    {
+      "match": "\\b(falling net|net trap)\\b",
+      "recipe": {
+        "impact": [
+          "netfall.silk",
+          "net.silk",
+          "impact.steel"
+        ]
+      }
+    },
+    {
+      "match": "\\b(pit trap|hidden pit|spiked pit|collapsing (roof|ceiling|floor)|cave-in|collapse)\\b",
+      "recipe": {
+        "impact": [
+          "collapse.stone",
+          "impact.stone"
+        ]
+      }
+    },
+    {
+      "match": "\\b(poison gas|gas trap|gas vent|poison cloud trap)\\b",
+      "recipe": {
+        "impact": [
+          "gas-vent.verdant",
+          "zone-cloud.verdant"
+        ]
+      }
+    },
+    {
+      "match": "\\b(glyph|rune trap|explosive runes|warding rune)\\b",
+      "recipe": {
+        "impact": [
+          "glyph.violet",
+          "impact.violet"
+        ]
+      }
+    },
+    {
+      "match": "\\bdraining swipe\\b",
+      "recipe": {
+        "travel": [
+          "rake.shadow",
+          "rake.steel"
+        ],
+        "impact": [
+          "impact.grave",
+          "impact.steel"
+        ]
+      }
+    },
+    {
+      "match": "^bites?$",
+      "on": "item",
+      "actor": "^swarm of\\b",
+      "recipe": {
+        "impact": [
+          "swarm.steel",
+          "impact.steel"
+        ]
+      }
+    },
+    {
+      "match": "\\bpincers?\\b",
+      "recipe": {
+        "impact": [
+          "pincer.steel",
+          "impact.steel"
+        ]
+      }
+    },
+    {
+      "match": "^claws?$",
+      "on": "item",
+      "actor": "\\bcrab\\b",
+      "recipe": {
+        "impact": [
+          "pincer.steel",
+          "impact.steel"
+        ]
+      }
+    },
+    {
+      "match": "\\bproboscis\\b",
+      "recipe": {
+        "travel": [
+          "sting.steel",
+          "sting.verdant",
+          "punch.steel"
+        ],
+        "impact": "impact.steel"
+      }
+    },
+    {
+      "match": "\\bpoison jab\\b",
+      "recipe": {
+        "travel": [
+          "sting.verdant",
+          "punch.steel"
+        ],
+        "impact": [
+          "impact.verdant",
+          "impact.steel"
+        ]
+      }
+    },
+    {
+      "match": "^(grab|crush)$",
+      "on": "item",
+      "recipe": {
+        "impact": [
+          "grasp.steel",
+          "impact.steel"
+        ]
+      }
+    },
+    {
+      "match": "\\bmaddening touch\\b",
+      "recipe": {
+        "impact": [
+          "grasp.rose",
+          "impact.rose"
+        ]
+      }
+    },
+    {
+      "match": "\\bradiant flame\\b",
+      "recipe": {
+        "travel": [
+          "wisp.gold",
+          "bolt.gold"
+        ],
+        "impact": "impact.gold"
+      }
+    },
+    {
+      "match": "\\bverdant wisp\\b",
+      "recipe": {
+        "travel": [
+          "wisp.verdant",
+          "bolt.verdant"
+        ],
+        "impact": "impact.verdant"
+      }
+    },
+    {
+      "match": "\\bhurl flame\\b",
+      "recipe": {
+        "travel": [
+          "hurl.ember",
+          "bolt.ember"
+        ],
+        "impact": "impact.ember"
+      }
+    },
+    {
+      "match": "\\b(vortex|whirlwind)\\b",
+      "recipe": {
+        "impact": [
+          "vortex.wind",
+          "impact.steel"
+        ]
+      }
+    },
+    {
+      "match": "\\bwind swipe\\b",
+      "recipe": {
+        "travel": [
+          "gust.wind",
+          "sweep.steel"
+        ],
+        "impact": "impact.steel"
+      }
+    },
+    {
+      "match": "\\b(detect thoughts|read thoughts|telepath\\w*)\\b",
+      "recipe": {
+        "cast": [
+          "eye.rose",
+          "pulse.violet"
+        ]
+      }
+    },
+    {
+      "match": "\\b(scry\\w*|primeval awareness|detect magic)\\b",
+      "recipe": {
+        "cast": [
+          "eye.teal",
+          "glint.silver"
+        ]
+      }
+    },
     {
       "match": "\\b(grapple|shove)\\b",
       "on": "activity",
@@ -1311,13 +1878,6 @@
       }
     },
     {
-      "match": "\\bradiant flame\\b",
-      "recipe": {
-        "travel": "bolt.gold",
-        "impact": "impact.gold"
-      }
-    },
-    {
       "match": "\\b(arcane burst|force bolt|eldritch burst)\\b",
       "recipe": {
         "travel": "bolt.violet",
@@ -1325,7 +1885,7 @@
       }
     },
     {
-      "match": "\\b(hurl flame|fiery bolt)\\b",
+      "match": "\\bfiery bolt\\b",
       "recipe": {
         "travel": "bolt.ember",
         "impact": "impact.ember"
