@@ -3,14 +3,14 @@
  * Pure: it only builds HTML and says where each button goes; the Vault window does the opening, so every gate
  * (Patreon, GM-only) stays where it already is.
  */
-import { ID, L, esc } from "./catalog.mjs";
-import { freeFileUrl } from "./patron.mjs";
+import { ID, L, esc, thumbOf } from "./catalog.mjs";
+import { freeFileUrl, unlocked } from "./patron.mjs";
 import { knownIssuesCard } from "./report.mjs";
 import { updateCheckHtml, UPDATE_STYLE } from "./update-check.mjs";
 import { srdArtCard } from "./art-order.mjs";
 import { firstStepsCard, STEPS_STYLE } from "./first-steps.mjs";
 import { NEWS_STYLE } from "./news.mjs";
-import { fxCard, FX_STYLE } from "./fx.mjs";
+import { FX_STYLE } from "./fx.mjs";
 
 const SITE = "https://tavern.woodlandwilds.com";
 export const GUIDE_LINKS = [
@@ -24,13 +24,11 @@ export const TIPS = ["Toolkit.Tip.One", "Toolkit.Tip.Two", "Toolkit.Tip.Three"];
 export const CARDS = [
   { id: "forge", action: "tk-forge", icon: "fa-hammer", title: "Toolkit.Forge.Title", text: "Toolkit.Forge.Text", button: "Toolkit.Forge.Button", gm: true },
   { id: "decks", action: "tk-decks", icon: "fa-clone", title: "Toolkit.Decks.Title", text: "Toolkit.Decks.Text", button: "Toolkit.Decks.Button", gm: true },
-  { id: "import", action: "tk-import", icon: "fa-box-open", title: "Toolkit.Import.Title", text: "Toolkit.Import.Text", button: "Toolkit.Import.Button", gate: true },
+  { id: "items", action: "tk-items", icon: "fa-scroll", title: "Toolkit.Items.Title", text: "Toolkit.Items.Text", button: "Toolkit.Items.Button", gm: true },
   { id: "assign", action: "tk-assign", icon: "fa-user-group", title: "Toolkit.Assign.Title", text: "Toolkit.Assign.Text", button: "Toolkit.Assign.Button", gm: true },
   { id: "wards", action: "tk-wards", icon: "fa-book-sparkles", title: "Toolkit.Wards.Title", text: "Toolkit.Wards.Text", button: "Toolkit.Wards.Button" },
   { id: "automation", action: "tk-automation", icon: "fa-gears", title: "Toolkit.Automation.Title", text: "Toolkit.Automation.Text", button: "Toolkit.Automation.Button", gm: true },
-  { id: "coverage", action: "tk-coverage", icon: "fa-table-list", title: "Toolkit.Coverage.Title", text: "Toolkit.Coverage.Text", button: "Toolkit.Coverage.Button", gm: true },
   { id: "report", action: "tk-report", icon: "fa-bug", title: "Toolkit.Report.Title", text: "Toolkit.Report.Text", button: "Toolkit.Report.Button", gm: true },
-  { id: "scan", action: "tk-scan", icon: "fa-magnifying-glass", title: "Toolkit.Scan.Title", text: "Toolkit.Scan.Text", button: "Toolkit.Scan.Button", gm: true },
 ];
 
 /** Where a card's button goes: a Vault tab (with the Scan source), the Ward window, or the Automation check. Null for anything else. */
@@ -38,7 +36,8 @@ export function target(action) {
   switch (action) {
     case "tk-forge": return { tab: "forge" };
     case "tk-decks": return { tab: "decks" };
-    case "tk-import": return { tab: "patron" };
+    case "tk-import": return { tab: "adventures" };
+    case "tk-items": return { tab: "itemtables" };
     case "tk-scan": return { tab: "scan", source: "packs" };
     case "tk-wards": return { wards: true };
     case "tk-automation": return { automation: true };
@@ -133,12 +132,14 @@ export function deliveryChoice() { return { modes: ["download"], mode: "download
 export const packPregenIds = (actors, _slug, recorded) => (Array.isArray(recorded) ? actors.filter((a) => recorded.includes(a.id)).map((a) => a.id) : []);
 
 /** The "Adventures" library: one row per pack of the free index. Optional fields: category, description, sizeMB, order, pregens, delivery. records: the world's pack records (guide, mode); delivery: pending choices by slug. */
-export function adventuresSection({ packs = [], folders = [], busy = "", busySlug = null, lmop = false, records = {}, view } = {}) {
+export function adventuresSection({ packs = [], folders = [], busy = "", busySlug = null, lmop = false, records = {}, view, kind = "adventures", patron = {}, tiers = [] } = {}) {
   const v = cleanView(view), shown = advView(packs, folders, v);
+  const tierName = (lv) => tiers.find((t) => t.level === lv)?.title ?? L("Patron.Level", { level: lv });
   const rows = shown.map((p) => {
     const st = packState(p, folders, busySlug === p.slug ? busy : busy && !busySlug ? busy : "");
     const done = st.mode === "again" || st.mode === "update";
-    const thumb = p.files?.thumb ? `<img src="${esc(freeFileUrl(p.files.thumb))}" alt="" loading="lazy" width="96" height="96">` : "";
+    const prem = p.tier > 0, locked = prem && !unlocked(p, patron);
+    const thumb = p.files?.thumb ? `<img src="${esc(prem ? thumbOf({ ...p, premium: true }) : freeFileUrl(p.files.thumb))}" alt="" loading="lazy" width="96" height="96">` : "";
     const cat = CATEGORIES.includes(p.category) ? L(`Toolkit.Adventures.Cat.${p.category}`) : (p.category ?? "");
     const state = done ? (st.mode === "update" ? L("Toolkit.Adventures.StateUpdate") : L("Toolkit.Adventures.StateIn", { rev: p.rev })) : L("Toolkit.Adventures.StateNot");
     const size = Number.isFinite(p.sizeMB) ? L("Toolkit.Adventures.Size", { mb: p.sizeMB }) : "";
@@ -148,29 +149,39 @@ export function adventuresSection({ packs = [], folders = [], busy = "", busySlu
       <span class="ddt-vault-tk-adv-art">${thumb}</span>
       <div class="ddt-vault-tk-adv-body">
         <h4 id="ddt-tk-adv-${esc(p.slug)}">${esc(p.name)}</h4>
-        <p class="ddt-vault-tk-gate">${[cat, size, state].filter(Boolean).map(esc).join(" \u00b7 ")}</p>
+        <p class="ddt-vault-tk-gate">${[cat, size, state, locked ? L("Toolkit.Adventures.NeedsTier", { tier: tierName(p.tier) }) : ""].filter(Boolean).map(esc).join(" \u00b7 ")}</p>
         ${p.description ? `<p class="ddt-vault-tk-desc">${esc(p.description)}</p>` : ""}
         ${typeof p.notice === "string" && p.notice ? `<p class="ddt-vault-tk-notice">${esc(p.notice)}</p>` : ""}
       </div>
       <div class="ddt-vault-tk-adv-act">
-        <button type="button" data-action="tk-adv-import" data-pack="${esc(p.slug)}" aria-label="${esc(L("Toolkit.Adventures.ImportAria", { action: label, name: p.name }))}"${st.disabled ? " disabled" : ""}>${esc(label)}</button>
-        ${done ? `<button type="button" class="ddt-vault-tk-reset" data-action="tk-adv-reset" data-pack="${esc(p.slug)}" aria-label="${esc(L("Toolkit.Adventures.ResetAria", { name: p.name }))}"><i class="fa-solid fa-rotate-left" inert></i> ${esc(L("Toolkit.Adventures.Reset"))}</button>` : ""}
+        ${locked && !patron.linked ? `<button type="button" data-action="patron-link" aria-label="${esc(L("Toolkit.Adventures.LinkAria", { name: p.name }))}"><i class="fa-brands fa-patreon" inert></i> ${esc(L("Patron.Link"))}</button>`
+    : locked ? `<button type="button" disabled>${esc(L("Toolkit.Adventures.NeedsTier", { tier: tierName(p.tier) }))}</button>`
+      : `<button type="button" data-action="tk-adv-import" data-pack="${esc(p.slug)}"${prem ? ' data-premium="1"' : ""} aria-label="${esc(L("Toolkit.Adventures.ImportAria", { action: label, name: p.name }))}"${st.disabled ? " disabled" : ""}>${esc(label)}</button>`}
+        ${done && !locked ? `<button type="button" class="ddt-vault-tk-reset" data-action="tk-adv-reset" data-pack="${esc(p.slug)}" aria-label="${esc(L("Toolkit.Adventures.ResetAria", { name: p.name }))}"><i class="fa-solid fa-rotate-left" inert></i> ${esc(L("Toolkit.Adventures.Reset"))}</button>` : ""}
         ${done && rec?.guide ? `<button type="button" data-action="tk-adv-guide" data-pack="${esc(p.slug)}" aria-label="${esc(L("Toolkit.Adventures.GuideAria", { name: p.name }))}"><i class="fa-solid fa-compass" inert></i> ${esc(L("Toolkit.Adventures.OpenGuide"))}</button>` : ""}
         ${done && p.pregens ? `<button type="button" data-action="tk-assign" data-pack="${esc(p.slug)}" aria-label="${esc(L("Toolkit.Adventures.AssignAria", { name: p.name }))}">${esc(L("Toolkit.Assign.Button"))}</button>` : ""}
       </div>
     </li>`;
   }).join("");
   return `<article class="ddt-vault-tk-card ddt-vault-tk-adventures" aria-labelledby="ddt-tk-adventures">
-    <h3 id="ddt-tk-adventures"><i class="fa-solid fa-map-location-dot" inert></i> ${esc(L("Toolkit.Adventures.Title"))}</h3>
-    <p>${esc(L("Toolkit.Adventures.Text"))}</p>
+    <h3 id="ddt-tk-adventures"><i class="fa-solid ${kind === "maps" ? "fa-map" : "fa-map-location-dot"}" inert></i> ${esc(L(kind === "maps" ? "Toolkit.Maps.Title" : "Toolkit.Adventures.Title"))}</h3>
+    <p>${esc(L(kind === "maps" ? "Toolkit.Maps.Text" : "Toolkit.Adventures.Text"))}</p>
     ${lmop ? `<p class="ddt-vault-tk-gate" data-lmop><i class="fa-solid fa-circle-info" inert></i> ${esc(L("Toolkit.Adventures.LmopNote"))}</p>` : ""}
     ${packs.length ? advToolbar(v, shown.length, packs.length) : ""}
-    ${rows ? `<ul class="ddt-vault-tk-advs">${rows}</ul>` : packs.length ? `<p class="ddt-vault-tk-empty" data-empty>${esc(L("Toolkit.Adventures.NoMatch"))} <button type="button" data-action="tk-adv-clear">${esc(L("Toolkit.Adventures.Clear"))}</button></p>` : `<p class="ddt-vault-tk-gate">${esc(L("Toolkit.Adventures.Soon"))}</p>`}
+    ${rows ? `<ul class="ddt-vault-tk-advs">${rows}</ul>` : packs.length ? `<p class="ddt-vault-tk-empty" data-empty>${esc(L("Toolkit.Adventures.NoMatch"))} <button type="button" data-action="tk-adv-clear">${esc(L("Toolkit.Adventures.Clear"))}</button></p>` : `<p class="ddt-vault-tk-gate">${esc(L(kind === "maps" ? "Toolkit.Maps.Soon" : "Toolkit.Adventures.Soon"))}</p>`}
   </article>`;
 }
 
+/** A map-only pack (its index entry says kind or category "map"). */
+export const isMapPack = (p) => p?.kind === "map" || p?.category === "map";
+/** The packs of one list tab: the free index and the premium catalog together (premium rows keep their tier; a locked one offers to link Patreon). */
+export function packsFor(kind, free = [], premium = []) {
+  const all = [...free, ...premium.map((p) => ({ ...p, category: p.category ?? "premium" }))];
+  return all.filter((p) => (kind === "maps") === isMapPack(p));
+}
+
 /** firstSteps: the checklist state (GM only; left out when not given). newsHtml: the What's new strip (GM only). updates: the Update check result (GM only; left out when not given). known: Known issues matching this world. srdArt: the SRD monster art card state ({ status, canUndo }; GM only, left out when not given). fx: the spell effects card state ({ families, have, sequencer }; GM only, left out when not given). */
-export function toolkitTab({ gm, patron, adventures, known = [], updates, srdArt, firstSteps, newsHtml = "", fx }) {
+export function toolkitTab({ gm, patron, known = [], updates, srdArt, firstSteps, newsHtml = "" }) {
   const cards = CARDS.filter((c) => gm || !c.gm).map((c) => {
     const gate = c.gate ? importGate(patron) : null;
     const label = L(c.button);
@@ -184,7 +195,7 @@ export function toolkitTab({ gm, patron, adventures, known = [], updates, srdArt
   return `<section class="ddt-vault-tk">
     ${gm ? newsHtml : ""}
     <p>${esc(L("Toolkit.Intro"))}</p>
-    <div class="ddt-vault-tk-cards">${gm && firstSteps ? firstStepsCard(firstSteps) : ""}${gm ? adventuresSection(adventures) : ""}${gm ? knownIssuesCard(known) : ""}${gm && updates ? updateCheckHtml(updates) : ""}${gm && srdArt ? srdArtCard(srdArt) : ""}${gm && fx ? fxCard({ ...fx, patron }) : ""}${cards}</div>
+    <div class="ddt-vault-tk-cards">${gm && firstSteps ? firstStepsCard(firstSteps) : ""}${gm ? knownIssuesCard(known) : ""}${gm && updates ? updateCheckHtml(updates) : ""}${gm && srdArt ? srdArtCard(srdArt) : ""}${cards}</div>
     <aside class="ddt-vault-tk-guide" aria-labelledby="ddt-tk-guide">
       <h3 id="ddt-tk-guide"><i class="fa-solid fa-compass" inert></i> ${esc(L("Toolkit.Guide.Title"))}</h3>
       <p>${esc(L("Toolkit.Guide.Intro"))}</p>

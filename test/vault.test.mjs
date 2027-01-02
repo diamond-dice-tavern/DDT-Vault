@@ -134,7 +134,7 @@ test("registers the settings and the menu on init, and adds the Vault and Toolki
   const reg = [], menus = [];
   game.settings.register = (...a) => reg.push(a); game.settings.registerMenu = (...a) => menus.push(a);
   once.init();
-  assert.deepEqual(reg.map((r) => r[1]), ["folder", "live", "advView", "patron", "packs", "automationBackup", "updateNotice", "updateNoticeSeen", "claims", "artOrderBackup", "fx", "autoFx", "foeFalls", "autoDeath", "fxReady", "contentChannel"]);
+  assert.deepEqual(reg.map((r) => r[1]), ["folder", "live", "advView", "patron", "packs", "automationBackup", "updateNotice", "updateNoticeSeen", "claims", "artOrderBackup", "fx", "autoFx", "foeFalls", "autoDeath", "fxReady", "contentChannel", "navLast"]);
   assert.deepEqual([reg[15][2].scope, reg[15][2].restricted, reg[15][2].default, reg[15][2].config], ["world", true, "release", false], "the content channel is GM-only, release, and hidden on a release build");
   assert.deepEqual([reg[12][2].scope, reg[12][2].default, Object.keys(reg[12][2].choices)], ["world", "fall", ["fall", "fade", "none"]], "When a foe falls: one choice for the world, Fall by default");
   assert.equal(reg[2][2].scope, "client"); assert.equal(reg[2][2].config, false, "the Adventures search choice stays in this browser");
@@ -151,11 +151,12 @@ test("registers the settings and the menu on init, and adds the Vault and Toolki
   globalThis.document = { createElement: () => ({ addEventListener() {}, set innerHTML(h) { this.h = h; } }) };
   const actions = { querySelector: () => null, append: (b) => made.push(b) };
   hooks.renderActorDirectory(null, { querySelector: () => actions });
-  assert.equal(made.length, 2, "a Vault button and a Toolkit button");
+  assert.equal(made.length, 3, "a Vault button, a Toolkit button and an Adventures button");
   assert.match(made[0].h, /fa-vault/);
   assert.match(made[1].h, /fa-toolbox/);
+  assert.match(made[2].h, /fa-map-location-dot/);
   game.user.isGM = false; hooks.renderActorDirectory(null, { querySelector: () => actions }); game.user.isGM = true;
-  assert.equal(made.length, 2);
+  assert.equal(made.length, 3);
 });
 
 test("SRD import: copies the system's actor into the Vault folder with our art; vehicles get Rideable when it is active; long tokens keep their size", async () => {

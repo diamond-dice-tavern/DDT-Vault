@@ -45,7 +45,181 @@
         "SetOff": "{who} failed to study {ward} by 5 or more ({total}): the ward goes off. Use its power from its sheet."
       }
     },
+    "Nav": {
+      "Label": "Vault sections",
+      "Advanced": "Advanced",
+      "Report": "Report",
+      "PatreonOn": "Patreon: linked",
+      "PatreonOff": "Patreon",
+      "PatreonHint": "Open the Premium tab",
+      "Toolkit": "GM helpers: Forge, Decks, Item tables, Assign players, Wards, Automation check, Update check, Report a problem",
+      "Effects": "Find and download effects for Sequencer, and check effect coverage",
+      "Macros": "Ready macros: add one to your hotbar with one click",
+      "Scan": "Match world actors or compendiums to Vault art",
+      "Modules": "Which installed modules work with the Vault"
+    },
+    "Macros": {
+      "Intro": "Ready macros you add to your hotbar with one click. Each one only touches tokens you control or own, plays one of our effects when Sequencer and the effect are there (and works without them), and never changes a setting. Copy gives you the script to edit.",
+      "Search": "Search macros",
+      "Filter": "Macro groups",
+      "GmOnly": "Macros can only be added by the GM.",
+      "GmNote": "GM only: the script checks this before it does anything.",
+      "FxNote": "Plays one of our effects when it is downloaded; works without it.",
+      "Hotbar": "Add to hotbar",
+      "HotbarAria": "Add {name} to the hotbar",
+      "Copy": "Copy",
+      "CopyAria": "Copy the script of {name}",
+      "Script": "Show script",
+      "None": "No macro matches.",
+      "Later": "Tip: a macro you add here is a normal Foundry macro; right-click it on the hotbar to edit it.",
+      "Added": "{name} added to your hotbar (slot {slot}).",
+      "Copied": "Copied the script of {name}.",
+      "CopyBlocked": "The browser refused the copy for {name}. Open Show script and copy it by hand.",
+      "Group": {
+        "all": "All",
+        "lights": "Lights and vision",
+        "movement": "Movement",
+        "effects": "Effects",
+        "scene": "Scene",
+        "tables": "Tables and decks"
+      },
+      "Item": {
+        "torch": {
+          "Name": "Light a torch",
+          "Text": "Toggles a 20/40 ft torch light on the tokens you control, with our flame effect. Run it again to put it out."
+        },
+        "teleport": {
+          "Name": "Teleport a token to where you click",
+          "Text": "Target a token, then click a spot. It blinks out with our teleport effect and appears there."
+        },
+        "darkvision": {
+          "Name": "Toggle darkvision",
+          "Text": "Switches darkvision (60 ft) on or off for the tokens you control, and puts their old sight back."
+        },
+        "playEffect": {
+          "Name": "Play an effect on a token",
+          "Text": "Pick one of your downloaded effects; it plays once on the tokens you control, for everyone."
+        },
+        "door": {
+          "Name": "Open or close the door under the cursor",
+          "Text": "Hover a door and press the hotkey: it opens, closes, or says it is locked."
+        },
+        "encounter": {
+          "Name": "Random encounter from a deck",
+          "Text": "Draws from a Vault deck for your party's level and whispers the encounter card to the GM."
+        },
+        "itemTable": {
+          "Name": "Roll on an item table",
+          "Text": "Rolls one of your saved Item tables and posts the item to chat."
+        },
+        "markSpot": {
+          "Name": "Mark a spot",
+          "Text": "Click the map: a glowing rune and a ping show everyone where to look."
+        },
+        "shimmer": {
+          "Name": "Hide or reveal with a shimmer",
+          "Text": "Toggles the selected tokens' hidden state with a short shimmer effect."
+        },
+        "dropLight": {
+          "Name": "Drop a light where you click",
+          "Text": "Places a campfire light at a clicked spot; click near it again to remove it."
+        },
+        "shortRest": {
+          "Name": "Short rest for the party",
+          "Text": "Opens the short-rest dialog for every player character that has a token in the scene."
+        }
+      }
+    },
+    "Items": {
+      "NewName": "New item table",
+      "Yours": "Your tables",
+      "NoneSaved": "None saved yet.",
+      "Starters": "Starter tables",
+      "New": "New table",
+      "Available": "Items to add",
+      "Search": "Search items",
+      "SearchHint": "Name or type",
+      "Suggest": "Items",
+      "One": "Item",
+      "Sort": "Sort by",
+      "SortBy": {
+        "name": "Name",
+        "type": "Type",
+        "value": "Value"
+      },
+      "Type": "Type",
+      "Mine": "Include my compendiums",
+      "Count": "Showing {shown} of {total}.",
+      "SourcesSrd": "From the SRD item packs in this world.",
+      "SourcesMine": "From the SRD packs and your own Item compendiums. Nothing is downloaded.",
+      "NoMatch": "No item matches.",
+      "AddAria": "Add {name} to the table",
+      "Table": "This table",
+      "Name": "Table name",
+      "SaveAs": "Save as",
+      "Kind": {
+        "roll": "Roll table",
+        "shop": "Shop page",
+        "both": "Roll table and shop page"
+      },
+      "Die": "Rolls {formula} by weight",
+      "DropHere": "Click + or drag items here.",
+      "TextRow": "text",
+      "Unlimited": "unlimited",
+      "Col": {
+        "Item": "Item",
+        "Price": "Price (gp)",
+        "Weight": "Weight",
+        "Stock": "Stock"
+      },
+      "PriceAria": "Price of {name} in gold",
+      "WeightAria": "Chance weight of {name}",
+      "StockAria": "Stock of {name}",
+      "RemoveAria": "Remove {name} from the table",
+      "Save": "Save",
+      "Roll": "Roll once",
+      "OpenShop": "Open shop page",
+      "Delete": "Delete",
+      "DeleteTitle": "Delete {name}?",
+      "DeleteText": "This deletes the roll table and the shop page this tool made. Items are not touched.",
+      "Rolled": "Rolled {roll}: {name}",
+      "Saved": "Saved the roll table {name}.",
+      "SavedBoth": "Saved the roll table and the shop page {name}. Players can read the page.",
+      "GmOnly": "Only the GM can save item tables.",
+      "Empty": "Add at least one item first.",
+      "NotAnItem": "That is not an item.",
+      "AlreadyThere": "That item is already in the table.",
+      "Missing": "{count} items were not found in your SRD packs; they stay as text rows.",
+      "TableNote": "Made with the Diamond Dice Tavern Vault Item tables.",
+      "StarterNote": "Starter tables are a suggestion to get new GMs going: free SRD items at rough prices for levels 1-4. Change prices, add your own items or remove anything to fit your table. They are not official loot rules.",
+      "Starter": {
+        "shop": {
+          "Name": "Starter shop (recommended for levels 1-4)"
+        },
+        "apothecary": {
+          "Name": "Apothecary"
+        },
+        "loot": {
+          "Name": "Low-level loot (levels 1-4)"
+        },
+        "trinkets": {
+          "Name": "Trinkets"
+        },
+        "merchant": {
+          "Name": "Travelling merchant"
+        },
+        "scrolls": {
+          "Name": "Spell scrolls, levels 0-1"
+        }
+      }
+    },
     "Tab": {
+      "Tokens": "Tokens",
+      "Adventures": "Adventures",
+      "Maps": "Map packs",
+      "Premium": "Premium",
+      "Effects": "Effects",
+      "Macros": "Macros",
       "Browse": "Browse",
       "Scan": "Scan",
       "Modules": "Your modules",
@@ -288,6 +462,7 @@
       "Done": "Updated the art on {actors} actor(s) and {placed} placed token(s)."
     },
     "Patron": {
+      "PacksMoved": "Premium adventures and map packs are in the Adventures and Map packs tabs.",
       "Intro": "Our own creations (creatures, characters and maps we invented) are for patrons of Diamond Dice Tavern on Patreon. Everything for official books and adventures stays free in Browse.",
       "NotLinked": "Not linked to Patreon yet.",
       "NotMember": "Linked, but not a member of Diamond Dice Tavern on Patreon yet.",
@@ -658,6 +833,16 @@
       "NoPermission": "You cannot change that item."
     },
     "Toolkit": {
+      "Items": {
+        "Title": "Item tables",
+        "Text": "Build a shop list or loot table from SRD items and your own compendiums, and save it as a roll table or a shop page.",
+        "Button": "Open Item tables"
+      },
+      "Maps": {
+        "Title": "Map packs",
+        "Text": "Whole map packs, ready to play: scenes with walls, doors and lights. Free and premium packs share this list.",
+        "Soon": "No map packs are published yet. They will appear here."
+      },
       "Fx": {
         "Title": "Spell effects",
         "Text": "Rune disks, bolts and bursts for our own spells and items, played with Sequencer. Download the families you want into your data folder; items that name one in their flags play it when the power is used.",
@@ -780,6 +965,8 @@
         "Button": "Open packs"
       },
       "Adventures": {
+        "LinkAria": "Link Patreon to unlock {name}",
+        "NeedsTier": "Needs the {tier} tier",
         "Title": "Adventures",
         "Text": "Free adventures from our library, imported into this world straight from the Vault: maps, scenes, creatures, items and a journal. No Patreon needed.",
         "Soon": "No adventures are published yet. They appear here when they are.",
