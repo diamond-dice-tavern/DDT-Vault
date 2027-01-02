@@ -1312,6 +1312,47 @@
       "CopyBlocked": "The browser refused the copy.",
       "GmOnly": "Only the GM can create actors.",
       "Made": "Made {name} from the {base} base. The card is in the biography."
+    },
+    "Enc": {
+      "Tab": "Random encounter",
+      "Badge": {
+        "comfortable": "Comfortable",
+        "challenging": "Challenging",
+        "hard": "Hard",
+        "deadly": "Deadly"
+      },
+      "TargetLabel": "Aim for",
+      "Generate": "Generate encounter",
+      "Reroll": "Reroll",
+      "Swap": "Swap",
+      "Result": "Generated encounter",
+      "Numbers": "{xp} XP against a Hard line of {high} XP",
+      "Band": "Comfortable under {comfortable} XP, Challenging to {challenging}, Hard to {hard}, Deadly beyond.",
+      "PartyLine": "From your world: {size} characters, average level {level}.",
+      "NoParty": "No player characters in this world yet: set the level and size by hand.",
+      "Strength": "Party strength x{factor} (hit points, armour class, magic items worn).",
+      "Adjust": "Adjust the lines for party strength",
+      "Sources": "Creatures may come from",
+      "Srd": "The SRD creatures",
+      "FarAbove": "CR far above level {level}",
+      "FarNote": "{names} is far above the party's level {level}. It can end a fight in a round or two.",
+      "HasToken": "has a token",
+      "FewerAria": "One fewer {name}",
+      "MoreAria": "One more {name}",
+      "CountAria": "{count} {name}",
+      "SwapAria": "Swap {name} for another creature of about the same challenge",
+      "Swapped": "Swapped in {name}.",
+      "NoSwap": "No other creature of about that challenge in these sources.",
+      "CountLimit": "A group holds at most 12 creatures, 8 of one kind, and at least 1.",
+      "NothingFits": "Nothing in these sources fits that environment and budget. Tick more sources or pick another environment.",
+      "Scene": "Add to scene",
+      "Placed": "Placed {count} hidden hostile tokens near the centre of the view.",
+      "Save": "Save as Deck card",
+      "Saved": "Saved as a Deck card, and opened in the Encounter deck.",
+      "SavedName": "{setting} {n}",
+      "SavedTitle": "Saved Deck cards",
+      "Load": "Load",
+      "DeleteAria": "Delete the saved card {title}"
     }
   }
 }

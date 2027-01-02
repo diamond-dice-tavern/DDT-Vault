@@ -8,6 +8,7 @@
 import { ID, L, esc, fold, matchCreature, nameIndex, facets, filterCreatures, thumbOf, importSrd, applyArt, download, downloaded, isDownloaded, linkOf } from "./catalog.mjs";
 import { MIN_POOL, loadSourceData, composeSources, poolFor, readOff, saveOff, readArtMap, saveArtMap, keyOf, wearsDefaultArt } from "./decks-sources.mjs";
 import { PACK, NAMES, SPECIES, rng, loadIndex, makePlan, createActors } from "./forge.mjs";
+import { genPanel, savedPanel, newGen, readCards, saveCards } from "./encounter-gen.mjs";
 import { tablePanel, copySetting, removeCreature, addCreature, renameSetting, readCustoms, saveCustoms, isCustom } from "./decks-custom.mjs";
 import { minePanel, addMember, suggestCreatures } from "./decks-mine.mjs";
 import { XP_BY_CR, BUDGET, BUDGET_SOURCE, DIFFICULTIES, SETTINGS, NPC_SPECIES, NPC_ROLES, NPC_QUIRKS, NPC_MOTIVES } from "./decks-data.mjs";
@@ -177,7 +178,7 @@ export function pickPoint() {
   });
 }
 
-const snap = (p) => {
+export const snap = (p) => {
   const g = canvas.grid;
   try { const q = g.getSnappedPoint(p, { mode: CONST.GRID_SNAPPING_MODES.TOP_LEFT_CORNER ?? CONST.GRID_SNAPPING_MODES.VERTEX }); if (q) return q; } catch { /* fall through */ }
   return { x: Math.round(p.x / g.size) * g.size, y: Math.round(p.y / g.size) * g.size };
@@ -349,7 +350,7 @@ export const newDecks = () => ({
   kind: "encounter", setting: "forest", level: 3, size: 4, difficulty: "medium", seed: Math.floor(Math.random() * 2 ** 31), card: null,
   hidden: false, dropped: [], droppedScene: null, msg: "", npcCount: 3, npcLevel: 3, npcs: [], made: {},
   mine: false, mineText: "", mineSort: "cr", mineType: "", mineSug: false, mineSugIndex: 0, mineOpen: false, rows: [],
-  customs: readCustoms(), tableOpen: false,
+  customs: readCustoms(), tableOpen: false, gen: newGen(), saved: readCards(),
   onlyTokens: true, raw: null, sources: null, stale: false, off: readOff(), map: readArtMap(), art: {}, pick: null, placed: [],
 });
 
@@ -428,10 +429,10 @@ function npcPanel(s, off) {
 
 export function decksTab(s, ctx = {}) {
   const off = ctx.busy ? "disabled" : "";
-  const kinds = [["encounter", "fa-swords", "Decks.Encounter"], ["npc", "fa-user-group", "Decks.Npc"]];
+  const kinds = [["encounter", "fa-swords", "Decks.Encounter"], ["random", "fa-dice-d20", "Enc.Tab"], ["npc", "fa-user-group", "Decks.Npc"]];
   return `<section class="ddt-deck"><p>${esc(L("Decks.Intro"))}</p>
     <div role="group" aria-label="${esc(L("Decks.Kind"))}" class="ddt-deck-kinds">${kinds.map(([k, icon, label]) => `<button type="button" data-deck-kind="${k}" aria-pressed="${s.kind === k}" ${off}><i class="fa-solid ${icon}" inert></i> ${esc(L(label))}</button>`).join("")}</div>
-    ${s.kind === "npc" ? npcPanel(s, off) : encounterPanel(s, ctx, off)}
+    ${s.kind === "npc" ? npcPanel(s, off) : s.kind === "random" ? genPanel(s.gen, { ...ctx, customs: s.customs, gm: game.user?.isGM }, off) : encounterPanel(s, ctx, off)}${s.kind === "random" ? "" : savedPanel(s, off)}
     <p class="ddt-deck-msg" role="status" aria-live="polite">${esc(s.msg)}</p>
     <p class="ddt-deck-later">${esc(L("Decks.Note"))}</p></section>`;
 }
@@ -496,7 +497,7 @@ export async function decksClick(s, b, ctx) {
     s.mineSug = false;
     return it ? addFromUuid(s, it.uuid, ctx) : undefined;
   }
-  if (b.dataset.deckKind) { s.kind = b.dataset.deckKind === "npc" ? "npc" : "encounter"; s.msg = ""; return; }
+  if (b.dataset.deckKind) { s.kind = ["npc", "random"].includes(b.dataset.deckKind) ? b.dataset.deckKind : "encounter"; s.msg = ""; return; }
   const act = b.dataset.deckAct;
   if (act === "draw" || act === "redraw") {
     requireGM();
@@ -510,6 +511,13 @@ export async function decksClick(s, b, ctx) {
     s.dropped = []; s.droppedScene = null; s.placed = []; s.art = {}; s.pick = null;
     if (s.card?.source === "srd") { const shop = (ctx.list ?? []).filter((x) => !x.premium), idx = nameIndex(shop); for (const m of s.card.members) m.slug = matchCreature(shop, m.name, idx)?.slug ?? null; }
     s.msg = s.card ? "" : L("Decks.NothingFits");
+  } else if (act === "card-load") {
+    const saved = s.saved?.[Number(b.dataset.index)];
+    if (saved) { s.card = structuredClone(saved.card); s.dropped = []; s.droppedScene = null; s.placed = []; s.art = {}; s.pick = null; s.msg = ""; }
+  } else if (act === "card-delete") {
+    requireGM();
+    s.saved = (s.saved ?? []).filter((_, i) => i !== Number(b.dataset.index));
+    saveCards(s.saved);
   } else if (act === "table-duplicate") {
     requireGM();
     const made = copySetting(s.setting, s.customs ?? {});

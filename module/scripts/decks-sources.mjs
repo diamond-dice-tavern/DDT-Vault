@@ -71,8 +71,9 @@ function readEntry(e, pack) {
  * Read every source once: { world: [creature], packs: [{ id, title, ddb, srd, entries: [creature] , failed? }] }. Pack order: the GM's own
  * (world) compendiums, then other modules', then dnd5e.actors24 last. `env`: { actors, packs } (game.actors, game.packs).
  */
+export const readWorld = (actors) => [...actors].filter((a) => a.type === "npc").map(readActor);
 export async function loadSourceData({ actors, packs }) {
-  const world = [...actors].filter((a) => a.type === "npc").map(readActor);
+  const world = readWorld(actors);
   const all = [...packs];
   const infos = listActorPacks(all).sort((a, b) => (a.id === SRD_PACK) - (b.id === SRD_PACK));
   const out = [];
