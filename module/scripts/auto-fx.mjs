@@ -6,6 +6,8 @@
  *     by a feature pattern on the activity or item name (features: grapple, life drain, wild shape); a weapon by system.type.baseItem
  *     (else a weapon word in its name), a natural attack by name (bite, claw, ...); an unlisted enchantment with a save and no damage
  *     by its school (schoolShapes); else the activity's shape (area, ranged attack, heal) coloured by its first damage type.
+ *     Last, an attack or save that deals damage takes a general effect by its damage type and delivery (FALLBACK_FX), which
+ *     never stops an Automated Animations match.
  *     The recipe is an ordinary fx entry ({ cast, travel, impact, sound }, each a key or a list: the first one downloaded plays), so
  *     a key that is not published yet is skipped silently. Only the user who acted plays it; Sequencer broadcasts.
  *   - A buff or condition is an ActiveEffect: on create the active GM starts a persisted overlay on the actor's tokens (for an effect
@@ -83,6 +85,61 @@ export function shapeOf(item, activity) {
   return activity.damage?.parts?.length ? "target" : "self";
 }
 
+/**
+ * The general effect for an attack or save that deals damage and matched nothing else (Radiant Flame, Arcane Burst, Withering
+ * Touch): chosen by its primary damage type (a magic type over a physical one, as coloursOf) and how it is delivered:
+ *   melee  - a melee attack (a touch, claw or strike)       ranged - a ranged attack (a bolt)
+ *   area   - a save on an area or on several creatures      target - a save on one creature
+ * Every key is a published family (the live fx.json); a list plays its first downloaded key. It is tried last: a table match, a
+ * weapon or natural attack, a shape, the item's own flag and an Automated Animations match all come first. The Effects coverage
+ * window shows these rows as "General (by damage type)", so they can be given a dedicated effect later.
+ */
+const bolt = (c, disk = c) => ({ cast: `disk.${disk}`, travel: `bolt.${c}`, impact: `impact.${c}` });
+const hue = (c, { disk = c, burst = [`burst.${c}`] } = {}) => ({
+  melee: { impact: `impact.${c}` }, ranged: bolt(c, disk), area: { cast: `disk.${disk}`, impact: burst }, target: { cast: `disk.${disk}`, impact: `impact.${c}` },
+});
+export const FALLBACK_FX = {
+  fire: hue("ember"),
+  cold: hue("frost"),
+  necrotic: hue("grave"),
+  radiant: hue("gold"),
+  force: hue("violet"),
+  poison: hue("verdant"),
+  acid: hue("bile", { disk: "verdant", burst: ["burst.verdant"] }),
+  psychic: hue("rose", { disk: "violet", burst: ["burst.violet"] }),
+  thunder: hue("amber", { disk: "azure", burst: ["pulse.azure", "burst.azure"] }),
+  lightning: { ...hue("azure", { disk: "storm" }), ranged: { cast: "disk.storm", travel: ["lightning.storm", "lightning.azure"], impact: "impact.azure" } },
+  slashing: { melee: { travel: "slash.steel", impact: "impact.steel" }, ranged: { travel: "knife.steel", impact: "impact.steel" }, area: { travel: "sweep.steel", impact: "impact.steel" }, target: { travel: "slash.steel", impact: "impact.steel" } },
+  piercing: { melee: { travel: "thrust.steel", impact: "impact.steel" }, ranged: { travel: "arrow.steel", impact: "impact.steel" }, area: { impact: "impact.steel" }, target: { travel: "thrust.steel", impact: "impact.steel" } },
+  bludgeoning: { melee: { travel: ["smash.stone", "smash.steel"], impact: ["impact.stone", "impact.steel"] }, ranged: { travel: "stone.steel", impact: ["impact.stone", "impact.steel"] }, area: { travel: "sweep.steel", impact: ["impact.stone", "impact.steel"] }, target: { travel: ["smash.stone", "smash.steel"], impact: ["impact.stone", "impact.steel"] } },
+};
+/**
+ * How an activity is delivered, for FALLBACK_FX: "melee" | "ranged" (attacks), "area" | "target" (saves), or null. A "melee or
+ * ranged" attack (no attack type, as the SRD Mage's Arcane Burst) is ranged when the item reaches further than its reach. Pure.
+ */
+export function deliveryOf(item, activity, { thrown = false } = {}) {
+  if (activity?.type === "attack") {
+    const kind = activity.attack?.type?.value, r = item?.system?.range;
+    return thrown || kind === "ranged" || (kind !== "melee" && Number(r?.value) > (Number(r?.reach) || 5)) ? "ranged" : "melee";
+  }
+  if (activity?.type !== "save") return null;
+  const t = activity.target ?? {};
+  return t.template?.type || t.affects?.type === "space" || Number(t.affects?.count) > 1 ? "area" : "target";
+}
+/** The primary damage type of an activity (a magic type over a physical one; the item's base damage counts for an attack), or null. Pure. */
+export function primaryDamage(item, activity) {
+  const typesOf = (p) => [...(p?.types ?? [])];
+  const all = [...(activity?.damage?.parts ?? []).flatMap(typesOf), ...(activity?.type === "attack" ? typesOf(item?.system?.damage?.base) : [])].filter((t) => FALLBACK_FX[t]);
+  return all.find((t) => !PHYSICAL.includes(t)) ?? all[0] ?? null;
+}
+/** The general recipe for an attack or save with damage: { flag, source: "fallback", fallback: { damage, delivery } }, or null. Pure. */
+export function fallbackOf(item, activity, { thrown = false } = {}) {
+  const delivery = deliveryOf(item, activity, { thrown });
+  const damage = delivery && primaryDamage(item, activity);
+  const recipe = damage && FALLBACK_FX[damage][delivery];
+  return recipe ? { flag: expand(recipe, []), source: "fallback", fallback: { damage, delivery } } : null;
+}
+
 const indexes = new WeakMap();
 const indexOf = (data) => {
   let x = indexes.get(data);
@@ -95,7 +152,8 @@ const indexOf = (data) => {
 };
 
 /**
- * What to play for an item and activity: { flag, source: "spell" | "item" | "feature" | "weapon" | "natural" | "school" | "shape", shape? } (flag is an fx entry), or null. Pure.
+ * What to play for an item and activity: { flag, source: "spell" | "item" | "feature" | "weapon" | "natural" | "school" | "shape" | "fallback", shape?, fallback? } (flag is an fx entry), or null. Pure.
+ * A "fallback" recipe (FALLBACK_FX) is general: callers let Automated Animations play instead whenever it would animate the item.
  * The item's own ddt-vault fx flag is not looked at here: the caller leaves flagged items to their flag.
  */
 export function resolveRecipe(item, activity, data, opts = {}) {
@@ -135,7 +193,9 @@ function recipeOf(item, activity, data, { thrown = false } = {}) {
   const school = item.type === "spell" && schoolShape(item, activity, data);
   if (school) return { flag: expand(data.schoolShapes[school], colours), source: "school", shape: school };
   const shape = shapeOf(item, activity);
-  return shape && data.shapes?.[shape] ? { flag: expand(data.shapes[shape], colours), source: "shape", shape } : null;
+  if (shape && data.shapes?.[shape]) return { flag: expand(data.shapes[shape], colours), source: "shape", shape };
+  // Last: a general effect by damage type (FALLBACK_FX), for an attack or save that deals damage.
+  return fallbackOf(item, activity, { thrown });
 }
 
 /** The school whose recipe an unlisted spell takes (data.schoolShapes): a saving throw with no damage and no area (Charm, Hold, Command). */
@@ -299,7 +359,8 @@ export async function playAuto(activity, phase, { results, rolls } = {}, S = glo
   const ammo = attack && roll?.options?.ammunition ? activity.actor?.items?.get?.(roll.options.ammunition) : null;
   const aaOwn = aaCustomized(item, activity) && aaEnv().active;
   // Automated Animations plays it, and its timing is invisible to us: a fixed wait (missile or strike 1.2 s, area 1.6 s, within the cap) before the foe falls.
-  if (aaOwn || (mode === "fill" && aaHandles({ item, activity, ammo }))) {
+  // A general (fallback) recipe yields to Automated Animations in either mode.
+  if (aaOwn || ((mode === "fill" || r?.source === "fallback") && aaHandles({ item, activity, ammo }))) {
     claimDeaths(activity, results, [], {}, (results?.templates ?? []).length ? AA_AREA_MS : AA_MS);
     return false;
   }
@@ -975,7 +1036,8 @@ export function onAAStart(cd, S = globalThis.Sequencer) {
   const item = cd.item;
   if (!item || item.flags?.[ID]?.fx) return;
   const r = resolveRecipe(item, cd.activity, data);
-  if (r && STEPS.some((s) => asList(r.flag[s]).some(has))) cd.stopWorkflow = true;
+  // A general (fallback) recipe never stops Automated Animations.
+  if (r && r.source !== "fallback" && STEPS.some((s) => asList(r.flag[s]).some(has))) cd.stopWorkflow = true;
 }
 
 export function registerAutoFx() {

@@ -27,7 +27,7 @@ Enable **Diamond Dice Tavern Vault** in your world, then press the **Vault** or 
 
 - **413 animated tokens** for the monsters of the official books and adventures, and the SRD vehicles as long top-down tokens (oars rowing, sails stirring).
 - **Five free adventure packs**, imported from the Adventures tab with maps, scenes (walls, doors, lights), tokens and a setup guide: **Lost Mine of Phandelver** and **Dragon of Icespire Peak** (bring your own copy of the book), and our three starter one-shots for new GMs, **Dawnkeeper: The Sword Under Greywater**, **The Lamp Galleries of Copperhollow** and **The Horn of Brindlemoor Fair**, each with four ready heroes.
-- **Spell and item effects** for Sequencer and Automated Animations, with the **Effects coverage** window that shows what each attack, save, damage and heal in your world would play.
+- **Spell and item effects** for Sequencer and Automated Animations, with the **Effects coverage** window that shows what each attack, save, damage and heal in your world would play. A creature attack or save with damage that matches nothing else plays a general effect chosen by its damage type (a bolt, hit or burst in its colour), listed in coverage as **General (by damage type)**.
 - **DM Toolkit:** the Forge (describe an NPC, get an actor with a token), encounter and NPC decks, Scan for actors that match our art, the Automation check, the Update check, Compendium scan and Report a problem.
 - No account needed, and no statistics or book text: creatures and vehicles take their statistics from your own dnd5e compendiums.
 

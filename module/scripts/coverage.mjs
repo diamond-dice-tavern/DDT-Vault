@@ -51,7 +51,8 @@ export function classify(item, activity, env, { thrown = false, ammo = [] } = {}
   if (mode === "fill" && aa()) return { state: "aa", keys: [], ready: "ready" };
   if (mode !== "off") {
     const r = resolveRecipe(item, activity, env.data, { thrown });
-    if (r) return { state: "auto", source: r.source, ...keyState(r.flag, env) };
+    // A general (by damage type) recipe yields to Automated Animations, as at play time.
+    if (r && !(r.source === "fallback" && aa())) return { state: "auto", source: r.source, ...(r.fallback ? { fallback: r.fallback } : {}), ...keyState(r.flag, env) };
   }
   return aa() ? { state: "aa", keys: [], ready: "ready" } : { state: "nothing", keys: [], ready: "none" };
 }
@@ -121,7 +122,7 @@ export async function buildRows({ items = [], actors = [] }, env, { every = 25, 
   return rows;
 }
 
-export const newCoverage = () => ({ rows: null, nothing: false, actor: "*", type: "", limit: PAGE, error: "" });
+export const newCoverage = () => ({ rows: null, nothing: false, general: false, actor: "*", type: "", limit: PAGE, error: "" });
 /** A selector for the control in use (by its data attributes), so a redraw can give it focus again. Null for none. */
 export function focusSelector(el) {
   const d = el?.dataset;
@@ -132,10 +133,13 @@ export function focusSelector(el) {
   if (d.cov) return q("cov", d.cov);
   return null;
 }
-export const counts = (rows) => Object.fromEntries(STATES.map((s) => [s, rows.filter((r) => r.state === s).length]));
-/** The rows to show: filtered by "nothing only", actor ("*" all, "" world items, an actor id) and type. */
-export function filterRows(rows, { nothing = false, actor = "*", type = "" } = {}) {
-  return rows.filter((r) => (!nothing || r.state === "nothing") && (actor === "*" || r.actorId === actor) && (!type || r.itemType === type));
+/** A row playing the general effect by damage type (FALLBACK_FX in auto-fx.mjs): automatic, but waiting for a dedicated effect. */
+export const isGeneral = (r) => r.state === "auto" && r.source === "fallback";
+/** Rows per state, and general: how many of the automatic ones are general (by damage type). */
+export const counts = (rows) => ({ ...Object.fromEntries(STATES.map((s) => [s, rows.filter((r) => r.state === s).length])), general: rows.filter(isGeneral).length });
+/** The rows to show: filtered by "nothing only", "general only", actor ("*" all, "" world items, an actor id) and type. */
+export function filterRows(rows, { nothing = false, general = false, actor = "*", type = "" } = {}) {
+  return rows.filter((r) => (!nothing || r.state === "nothing") && (!general || isGeneral(r)) && (actor === "*" || r.actorId === actor) && (!type || r.itemType === type));
 }
 export const facets = (rows) => ({
   actors: [...new Map(rows.filter((r) => r.actorId).map((r) => [r.actorId, r.actorName])).entries()].sort((a, b) => a[1].localeCompare(b[1])),
@@ -143,6 +147,13 @@ export const facets = (rows) => ({
 });
 
 const TONE = { own: "ok", auto: "ok", aa: "warn", nothing: "bad" };
+/** Where an automatic row's recipe came from; a general one also says its damage type and delivery. */
+function sourceHtml(r) {
+  if (!r.source) return "";
+  if (!isGeneral(r) || !r.fallback) return ` <span class="why">${esc(L(`Coverage.Source.${r.source}`))}</span>`;
+  const how = L("Coverage.GeneralHow", { damage: L(`Coverage.Damage.${r.fallback.damage}`), delivery: L(`Coverage.Delivery.${r.fallback.delivery}`) });
+  return ` <span class="ddt-vault-auto-chip" data-tone="dim">${esc(L("Coverage.Source.fallback"))}</span> <span class="why">${esc(how)}</span>`;
+}
 const opt = (v, t, sel) => `<option value="${esc(v)}"${sel ? " selected" : ""}>${esc(t)}</option>`;
 function rowHtml(r) {
   const keys = r.keys?.length ? `<div class="why">${esc(r.keys.join(", "))}${r.state === "own" || r.state === "auto" ? ` \u00b7 ${esc(L(`Coverage.Ready.${r.ready}`))}` : ""}</div>` : "";
@@ -151,7 +162,7 @@ function rowHtml(r) {
     : `<span class="why">${esc(L(r.ddb ? "Coverage.Ddb" : "Coverage.NoEdit"))}</span>`;
   return `<tr><td>${esc(r.itemName)}${r.actorName ? `<div class="why">${esc(r.actorName)}</div>` : ""}</td>
     <td>${esc(r.kind === "effect" ? L("Coverage.Effect") : r.itemType)}</td><td>${esc(r.activityName)}</td>
-    <td><span class="ddt-vault-auto-chip" data-tone="${TONE[r.state]}">${esc(L(`Coverage.State.${r.state}`))}</span>${r.source ? ` <span class="why">${esc(L(`Coverage.Source.${r.source}`))}</span>` : ""}${keys}</td>
+    <td><span class="ddt-vault-auto-chip" data-tone="${TONE[r.state]}">${esc(L(`Coverage.State.${r.state}`))}</span>${sourceHtml(r)}${keys}</td>
     <td>${btn}</td></tr>`;
 }
 /** The window body. s: { rows, nothing, actor, type, limit }; mode: the autoFx setting. */
@@ -163,8 +174,10 @@ export function coverageHtml(s, mode = "off") {
     <p class="ddt-vault-lead">${esc(L("Coverage.Lead"))}</p>
     <p class="hint">${esc(L(`Coverage.Mode.${mode}`))}</p>
     <p role="status" aria-live="polite">${STATES.map((k) => `<span class="ddt-vault-auto-chip" data-tone="${TONE[k]}">${esc(L(`Coverage.State.${k}`))}: ${c[k]}</span>`).join(" ")}</p>
+    ${c.general ? `<p class="hint">${esc(L("Coverage.GeneralCount", { count: c.general, auto: c.auto }))}</p>` : ""}
     <div class="ddt-vault-row" role="group" aria-label="${esc(L("Coverage.Filters"))}">
       <label class="ddt-vault-check"><input type="checkbox" data-cov="nothing"${s.nothing ? " checked" : ""}> ${esc(L("Coverage.NothingOnly"))}</label>
+      <label class="ddt-vault-check"><input type="checkbox" data-cov="general"${s.general ? " checked" : ""}> ${esc(L("Coverage.GeneralOnly"))}</label>
       <label>${esc(L("Coverage.Actor"))} <select data-cov="actor">${opt("*", L("Coverage.AllActors"), s.actor === "*")}${opt("", L("Coverage.WorldItems"), s.actor === "")}${f.actors.map(([id, n]) => opt(id, n, s.actor === id)).join("")}</select></label>
       <label>${esc(L("Coverage.Type"))} <select data-cov="type">${opt("", L("Coverage.AllTypes"), !s.type)}${f.types.map((t) => opt(t, t === "effect" ? L("Coverage.Effect") : t, s.type === t)).join("")}</select></label>
       <button type="button" data-cov-act="refresh">${esc(L("Coverage.Refresh"))}</button>
@@ -183,6 +196,7 @@ export function coverageInput(s, el) {
   if (d.covAct === "more") { s.limit += PAGE; return "render"; }
   if (d.covAct === "refresh") { s.rows = null; s.error = ""; return "reload"; }
   if (d.cov === "nothing") s.nothing = !!el.checked;
+  else if (d.cov === "general") s.general = !!el.checked;
   else if (d.cov === "actor") s.actor = el.value;
   else if (d.cov === "type") s.type = el.value;
   else return null;
