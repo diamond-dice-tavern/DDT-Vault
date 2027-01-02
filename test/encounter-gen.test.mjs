@@ -63,6 +63,25 @@ test("a creature far above the party's level is flagged; one near it is not", ()
   assert.deepEqual(E.farAbove(ms, 5).map((m) => m.name), ["Ancient Dragon"]);
 });
 
+test("veteran party (GM data point): level 4 x 5 heroes at x3 reads 5,625 / 7,500 / 9,375, two CR 8s are Hard, and CR 8 is not far above a veteran level 4", () => {
+  assert.equal(E.EXPERIENCE.veteran, 3);
+  const t = E.thresholds(4, 5, E.EXPERIENCE.veteran);
+  assert.deepEqual([t.moderate, t.high, t.deadly], [5625, 7500, 9375]);
+  assert.deepEqual(E.thresholds(3, 4, E.EXPERIENCE.seasoned), { low: 900, moderate: 1350, high: 2400, deadly: 3000 });
+  const gen = E.newGen(), party = { size: 5, level: 4, pcs: [] };
+  gen.card = { hook: "h", tip: "", members: [{ name: "Troll Warchief", cr: 8, xp: 3900, count: 2 }] }; // 7,800 XP
+  gen.experience = "veteran";
+  assert.equal(E.live(gen, party).xp, 7800);
+  assert.equal(E.live(gen, party).badge.id, "hard");
+  assert.deepEqual(E.live(gen, party).flags, [], "no far-above flag for veterans at CR level + 4");
+  gen.experience = "seasoned";
+  assert.deepEqual(E.live(gen, party).flags.map((m) => m.name), ["Troll Warchief"], "seasoned parties still get the flag");
+  const ms = [{ name: "A", cr: 9, xp: 5000, count: 1 }, { name: "B", cr: 10, xp: 5900, count: 1 }];
+  assert.deepEqual(E.FAR_ABOVE_BY, { new: 2, seasoned: 2, veteran: 5 });
+  assert.deepEqual(E.farAbove(ms, 4, "veteran").map((m) => m.name), ["B"], "veteran: only above level + 5");
+  assert.deepEqual(E.farAbove(ms, 4).map((m) => m.name), ["A", "B"], "default keeps level + 2");
+});
+
 test("generate: deterministic for a seed, inside the sources, within the group limits, and it finds each target badge for a mid party", () => {
   const have = new Set(srdRows("forest").map((r) => fold(r.name)));
   const args = { env: "forest", level: 5, size: 4, have, seed: 11 };
@@ -94,14 +113,14 @@ test("generate with sources: the GM's own compendium creatures are used only whe
 
 test("the live badge follows the group: more creatures, a swap, a new party level or size all change it, with the words and the numbers", () => {
   const gen = E.newGen(), party = { size: 4, level: 5, pcs: [] };
-  gen.card = { hook: "h", tip: "", members: [{ name: "Ogre", cr: 2, xp: 450, count: 2, src: { kind: "pack", pack: "dnd5e.actors24", id: "Ogre" } }] };
+  gen.card = { hook: "h", tip: "", members: [{ name: "Ogre", cr: 2, xp: 700, count: 2, src: { kind: "pack", pack: "dnd5e.actors24", id: "Ogre" } }] };
   const lv = E.live(gen, party);
-  assert.equal(lv.xp, 900);
+  assert.equal(lv.xp, 1400);
   assert.equal(lv.badge.id, "comfortable");
   for (let i = 0; i < 6; i++) E.stepCount(gen.card, 0, 1);
   assert.equal(gen.card.members[0].count, 8);
   assert.equal(E.stepCount(gen.card, 0, 1), false, "eight of one kind at most");
-  assert.equal(E.live(gen, party).xp, 3600);
+  assert.equal(E.live(gen, party).xp, 5600);
   assert.equal(E.live(gen, party).badge.id, "challenging");
   gen.size = 2;
   assert.equal(E.live(gen, party).badge.id, "deadly", "a smaller party: the same group is deadly");
@@ -111,8 +130,8 @@ test("the live badge follows the group: more creatures, a swap, a new party leve
   const html = E.genPanel(gen, { party, rows: ROWS, ix: { enabled: true }, gm: true });
   assert.match(html, /data-badge="challenging"/);
   assert.match(html, /<strong>Challenging<\/strong>/);
-  assert.match(html, /3,600 XP against a Hard line of 4,400 XP/);
-  assert.match(html, /Comfortable under 3,000 XP, Challenging to 4,400, Hard to 5,500, Deadly beyond\./);
+  assert.match(html, /5,600 XP against a Hard line of 6,600 XP/);
+  assert.match(html, /Comfortable under 4,500 XP, Challenging to 6,600, Hard to 8,250, Deadly beyond\./);
   assert.ok(!EMOJI.test(html));
   gen.card.members.push({ name: "Young Red Dragon", cr: 10, xp: 5900, count: 1 });
   assert.match(E.genPanel(gen, { party, rows: ROWS, gm: true }), /far above the party(&#39;|')s level 5/);
@@ -210,18 +229,18 @@ test("the Decks tab has a Random encounter section with the controls and the sou
   assert.equal(s.gen.level, 20);
 });
 
-test("party experience shifts every XP line: New x0.8, Seasoned as printed, Veteran x1.25; the badge says which party it is for", () => {
-  assert.deepEqual(E.EXPERIENCE, { new: 0.8, seasoned: 1, veteran: 1.25 });
+test("party experience shifts every XP line: New x0.8, Seasoned x1.5, Veteran x3; the badge says which party it is for", () => {
+  assert.deepEqual(E.EXPERIENCE, { new: 0.8, seasoned: 1.5, veteran: 3 });
   const gen = E.newGen(), party = { size: 4, level: 5, pcs: [] };
   assert.equal(gen.experience, "seasoned", "the default");
   gen.card = { hook: "h", tip: "", members: [{ name: "Troll", cr: 5, xp: 1800, count: 2, src: { kind: "pack", pack: "dnd5e.actors24", id: "Troll" } }] }; // 3,600 XP
   const at = (experience) => { gen.experience = experience; return E.live(gen, party); };
-  assert.deepEqual(at("seasoned").thresholds, { low: 2000, moderate: 3000, high: 4400, deadly: 5500 });
+  assert.deepEqual(at("seasoned").thresholds, { low: 3000, moderate: 4500, high: 6600, deadly: 8250 });
   assert.deepEqual(at("new").thresholds, E.thresholds(5, 4, 0.8));
-  assert.deepEqual(at("veteran").thresholds, E.thresholds(5, 4, 1.25));
+  assert.deepEqual(at("veteran").thresholds, E.thresholds(5, 4, 3));
   assert.equal(at("new").badge.id, "hard", "3,600 XP is over a new party's 3,520 Hard line");
-  assert.equal(at("seasoned").badge.id, "challenging");
-  assert.equal(at("veteran").badge.id, "comfortable", "under a veteran party's 3,750 Moderate line");
+  assert.equal(at("seasoned").badge.id, "comfortable");
+  assert.equal(at("veteran").badge.id, "comfortable", "under a veteran party's 9,000 Moderate line");
   gen.experience = "veteran";
   assert.match(E.genPanel(gen, { party, rows: ROWS, gm: true }), /<strong>Comfortable<\/strong> <span>for a veteran party\.<\/span>/);
   gen.experience = "new";

@@ -19,9 +19,14 @@ import { crText } from "./decks-mine.mjs";
 
 /**
  * How experienced the table is shifts every XP line, because an experienced group focuses fire, uses its tools and handles a
- * higher CR: New tightens the 2024 budget, Seasoned is the budget as printed, Veteran loosens it. Our own rule of thumb, kept here.
+ * higher CR: New tightens the 2024 budget, Seasoned and Veteran loosen it. Our own rule of thumb, kept here.
+ * GM data point: a level 4 party of 5 veterans beat two CR 8s (7,800 XP). At Veteran x3 that party's lines are 5,625 Moderate,
+ * 7,500 Hard and 9,375 Deadly, so the fight reads Hard. Seasoned x1.5 and New x0.8 step down from it (New is forgiving).
+ * FAR_ABOVE_BY sits beside it: how many levels above the party a creature's CR may be before it is flagged. Veterans handle
+ * more, so their flag starts only above level + 5; New and Seasoned keep level + 2.
  */
-export const EXPERIENCE = { new: 0.8, seasoned: 1, veteran: 1.25 };
+export const EXPERIENCE = { new: 0.8, seasoned: 1.5, veteran: 3 };
+export const FAR_ABOVE_BY = { new: 2, seasoned: 2, veteran: 5 };
 export const DEFAULT_EXPERIENCE = "seasoned";
 /**
  * The action-economy check, per hero: the fewest enemies that will not simply be swarmed and locked down on one target, and the most
@@ -86,8 +91,8 @@ export function aimBudget(target, t) {
   return Math.round({ comfortable: t.low, challenging: (t.moderate + t.high) / 2, hard: t.high * 1.125, deadly: t.high * 1.4 }[target] ?? t.moderate);
 }
 export const xpOfMembers = (members) => members.reduce((n, m) => n + m.xp * m.count, 0);
-/** Members whose CR is more than two above the party's level. */
-export const farAbove = (members, level) => members.filter((m) => m.cr != null && m.cr > level + FAR_ABOVE);
+/** Members whose CR is more than FAR_ABOVE_BY[experience] above the party's level (two, or five for veterans). */
+export const farAbove = (members, level, experience = DEFAULT_EXPERIENCE) => members.filter((m) => m.cr != null && m.cr > level + (FAR_ABOVE_BY[experience] ?? FAR_ABOVE));
 const uuidOf = (m) => (m.src?.kind === "pack" ? `Compendium.${m.src.pack}.Actor.${m.src.id}` : m.src?.kind === "world" ? `Actor.${m.src.id}` : null);
 
 /* ---------------------------------------------------------------- sources */
@@ -187,7 +192,7 @@ export function live(gen, party) {
   const exp = EXPERIENCE[gen.experience] ? gen.experience : DEFAULT_EXPERIENCE;
   const st = strengthOf(party?.pcs, level), factor = round2((gen.adjust === false ? 1 : st.factor) * EXPERIENCE[exp]), t = thresholds(level, size, factor);
   const card = gen.card, xp = card ? xpOfMembers(card.members) : 0, rec = recommendedCount(size, exp), count = card ? countOf(card) : 0;
-  return { level, size, experience: exp, strength: st, factor, thresholds: t, xp, badge: card ? badgeOf(xp, t) : null, flags: card ? farAbove(card.members, level) : [], recommended: rec, count, swarm: card && gen.structure !== "solo" && count < rec.min ? "few" : card && count > rec.max ? "many" : null, solo: !!card && (gen.structure === "solo" || isSoloBoss(card, level)) };
+  return { level, size, experience: exp, strength: st, factor, thresholds: t, xp, badge: card ? badgeOf(xp, t) : null, flags: card ? farAbove(card.members, level, exp) : [], recommended: rec, count, swarm: card && gen.structure !== "solo" && count < rec.min ? "few" : card && count > rec.max ? "many" : null, solo: !!card && (gen.structure === "solo" || isSoloBoss(card, level)) };
 }
 
 /* ---------------------------------------------------------------- the panel */
