@@ -45,6 +45,10 @@
         "SetOff": "{who} failed to study {ward} by 5 or more ({total}): the ward goes off. Use its power from its sheet."
       }
     },
+    "GmGuide": {
+      "Link": "Guide",
+      "Start": "How to use the Vault"
+    },
     "Nav": {
       "Label": "Vault sections",
       "Advanced": "Advanced",

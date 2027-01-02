@@ -7,6 +7,7 @@ import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, nameIn
 import { registerLootPile } from "./loot-pile.mjs";
 import { moduleStatus } from "./modules.mjs";
 import { searchBoxHtml, sugKey } from "./search-box.mjs";
+import { guideLinkHtml, startLinkHtml, GUIDE_LINK_STYLE } from "./guide-links.mjs";
 import { navHtml, NAV_STYLE, cleanNav, remember, allowed } from "./nav.mjs";
 import { compIndex, INDEX_STYLE, openInfo } from "./compendium-index.mjs";
 import { LOOT_STYLE, lootTab, lootInput, lootClick, newLoot, generateLoot, ourTables, chosenTables } from "./loot.mjs";
@@ -165,11 +166,11 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const partyNow = this.state.tab === "decks" && game.user.isGM ? resolveNow(this.state.decks.gen) : null;
     if (this.state.tab === "decks" && game.user.isGM) this.state.decks.rows = await compIndex.rowsFor({ kind: "Actor", mine: (this.state.decks.kind === "random" ? this.state.decks.gen.mine : this.state.decks.mine) && ix.enabled });
     const forge = this.state.tab === "forge" ? forgeTab(this.state.forge, await prepareForge(this.state.forge, list), this.state.busy) : "";
-    root.innerHTML = `<style>${STYLE}${NAV_STYLE}${MACROS_STYLE}${EDITOR_STYLE}${INDEX_STYLE}${MINE_STYLE}${CUSTOM_STYLE}${NPCGEN_STYLE}${ENC_STYLE}${LOOT_STYLE}${ITEMS_STYLE}${NAMES_STYLE}${FORGE_STYLE}${DECKS_STYLE}${FXB_STYLE}${TOOLKIT_STYLE}</style>
+    root.innerHTML = `<style>${STYLE}${NAV_STYLE}${GUIDE_LINK_STYLE}${MACROS_STYLE}${EDITOR_STYLE}${INDEX_STYLE}${MINE_STYLE}${CUSTOM_STYLE}${NPCGEN_STYLE}${ENC_STYLE}${LOOT_STYLE}${ITEMS_STYLE}${NAMES_STYLE}${FORGE_STYLE}${DECKS_STYLE}${FXB_STYLE}${TOOLKIT_STYLE}</style>
       <header class="ddt-vault-head">${this.#headButtons()}${catalogLine(this.state.busy)}</header>
       ${navHtml({ tab: this.state.tab, gm: game.user.isGM, open: this.state.advOpen, last: readNav().adv })}
       <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "itemtables" && items ? itemTablesTab(this.state.items, items) : this.state.tab === "names" && game.user.isGM ? namesTab(this.state.names, { busy: this.state.busy }) : this.state.tab === "loot" && game.user.isGM ? lootTab(this.state.loot, await this.#lootCtx(ix)) : this.state.tab === "macros" ? this.#macrosBody() : packsTab && game.user.isGM ? adventuresSection({ packs: packsFor(this.state.tab, free?.packs, prem?.packs), tiers: prem?.tiers ?? [], patron: patronStatus(), kind: this.state.tab, folders: game.folders.contents, busy: this.state.progress, busySlug: this.state.packBusy, lmop: !!game.modules.get("ddt-lmop")?.active, records: getRecords(), view: readAdvView() }) : this.state.tab === "fx" && fxbx ? `<div class="ddt-vault-fxwrap"><p class="ddt-vault-fxbar"><button type="button" data-action="tk-coverage"><i class="fa-solid fa-table-list" inert></i> ${esc(L("Toolkit.Coverage.Button"))}</button></p>${fxbTab(this.state.fxb, fxbx)}${fx ? `<details class="ddt-vault-fxdl"><summary>${esc(L("Toolkit.Fx.Title"))}</summary><div class="ddt-vault-tk-cards">${fxCard({ ...fx, patron: patronStatus() })}</div></details>` : ""}</div>` : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { canUndoPlace: canUndoPlace(), list, busy: this.state.busy, suggest: suggestions, rows: this.state.decks.rows, ix, now: Date.now(), party: partyNow }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), known, updates, srdArt, newsHtml: currentNews(), firstSteps: game.user.isGM ? stepsState(getRecords()) : null }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
-      <p class="ddt-vault-notice">${esc(L("Notice"))}</p>`;
+      <footer class="ddt-vault-notice ddt-vault-foot"><span>${esc(L("Notice"))}</span>${startLinkHtml()}</footer>`;
     return root;
   }
 
@@ -211,7 +212,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
   /** The header's own buttons: Report a problem (GM) and the Patreon badge (opens Premium). */
   #headButtons() {
     const st = patronStatus(), on = st.linked && !st.expired && st.level >= 0;
-    return `<div class="ddt-vault-headbtns">${game.user.isGM ? `<button type="button" data-action="tk-report" title="${esc(L("Toolkit.Report.Button"))}"><i class="fa-solid fa-bug" inert></i> ${esc(L("Nav.Report"))}</button>` : ""}<button type="button" data-tab="patron" title="${esc(L("Nav.PatreonHint"))}"><i class="fa-brands fa-patreon" inert></i> ${esc(L(on ? "Nav.PatreonOn" : "Nav.PatreonOff"))}</button></div>`;
+    return `<div class="ddt-vault-headbtns">${guideLinkHtml(this.state.tab, { editor: !!this.state.macros.editor })}${game.user.isGM ? `<button type="button" data-action="tk-report" title="${esc(L("Toolkit.Report.Button"))}"><i class="fa-solid fa-bug" inert></i> ${esc(L("Nav.Report"))}</button>` : ""}<button type="button" data-tab="patron" title="${esc(L("Nav.PatreonHint"))}"><i class="fa-brands fa-patreon" inert></i> ${esc(L(on ? "Nav.PatreonOn" : "Nav.PatreonOff"))}</button></div>`;
   }
 
   /** The Macros tab: the editor (when open), My Macros, then the included library. */
