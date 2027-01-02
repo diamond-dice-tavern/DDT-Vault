@@ -1025,7 +1025,7 @@
         "Off": "Our portraits and tokens are both switched off in Configure Compendium Art.",
         "Button": "Use our art first",
         "Undo": "Undo",
-        "Open": "Open Compendium Art",
+        "Open": "Compendium Art",
         "ConfirmTitle": "Use our art first?",
         "ConfirmBody": "This changes one core world setting, the compendium art order: Diamond Dice Tavern Vault moves to just above D&D Fifth Edition. Nothing else changes. Foundry then asks to reload so every player sees it.",
         "Before": "Now:",
