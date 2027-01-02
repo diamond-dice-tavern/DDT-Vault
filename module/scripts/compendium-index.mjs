@@ -194,17 +194,35 @@ export const resetDirect = () => direct.clear();
 /* ---------------------------------------------------------------- markup */
 
 /** The sync line shown near a search box. s: the manager's status(). Buttons carry data-ix-act="resync" or "stop". */
+const syncMode = (s) => (!s.enabled ? "off" : s.syncing ? "syncing" : "idle");
+const syncText = (s, now) => {
+  if (!s.enabled) return L("Index.Off");
+  if (s.syncing) return L("Index.Syncing", { done: s.done, total: s.total });
+  return !s.at ? L("Index.Never") : s.partial ? L("Index.Partial", { age: ageLabel(s.at, now) }) : L("Index.Indexed", { age: ageLabel(s.at, now) });
+};
 export function syncBarHtml(s, now = Date.now()) {
-  if (!s.enabled) return `<p class="ddt-ix-sync" role="status" data-ix="off">${esc(L("Index.Off"))}</p>`;
-  if (s.syncing) return `<p class="ddt-ix-sync" role="status" aria-live="polite" data-ix="syncing"><i class="fa-solid fa-rotate fa-spin" inert></i> ${esc(L("Index.Syncing", { done: s.done, total: s.total }))} <button type="button" class="ddt-ix-link" data-ix-act="stop"><i class="fa-solid fa-circle-stop" inert></i> ${esc(L("Index.Stop"))}</button></p>`;
-  const age = !s.at ? L("Index.Never") : s.partial ? L("Index.Partial", { age: ageLabel(s.at, now) }) : L("Index.Indexed", { age: ageLabel(s.at, now) });
-  return `<p class="ddt-ix-sync" role="status" aria-live="polite" data-ix="idle"><span>${esc(age)}</span> <button type="button" class="ddt-ix-link" data-ix-act="resync"><i class="fa-solid fa-rotate" inert></i> ${esc(L("Index.Resync"))}</button></p>`;
+  const mode = syncMode(s), text = `<span class="ddt-ix-text">${esc(syncText(s, now))}</span>`;
+  if (mode === "off") return `<p class="ddt-ix-sync" role="status" data-ix="off">${text}</p>`;
+  if (mode === "syncing") return `<p class="ddt-ix-sync" role="status" aria-live="polite" data-ix="syncing"><i class="fa-solid fa-rotate fa-spin" inert></i> ${text} <button type="button" class="ddt-ix-link" data-ix-act="stop"><i class="fa-solid fa-circle-stop" inert></i> ${esc(L("Index.Stop"))}</button></p>`;
+  return `<p class="ddt-ix-sync" role="status" aria-live="polite" data-ix="idle">${text} <button type="button" class="ddt-ix-link" data-ix-act="resync"><i class="fa-solid fa-rotate" inert></i> ${esc(L("Index.Resync"))}</button></p>`;
 }
 
-/** Draw only the sync status lines of an open window again (progress, Stop, Resync), so nothing else in it is rebuilt. Returns how many were drawn. */
-export function refreshSyncBars(root, s, now = Date.now()) {
+/** Draw only the sync status lines of an open window again (progress, Stop, Resync), so nothing else in it is rebuilt. While a line keeps
+ *  its mode only its text changes, so the live region and a focused button stay; when the mode changes the line is swapped and focus goes
+ *  back to the button with the same data-ix-act. Returns how many were drawn. */
+export function refreshSyncBars(root, s, now = Date.now(), doc = globalThis.document) {
   let n = 0;
-  for (const el of root?.querySelectorAll?.(".ddt-ix-sync") ?? []) { el.outerHTML = syncBarHtml(s, now); n++; }
+  const mode = syncMode(s);
+  for (const el of root?.querySelectorAll?.(".ddt-ix-sync") ?? []) {
+    const span = el.dataset?.ix === mode ? el.querySelector?.(".ddt-ix-text") : null;
+    if (span) span.textContent = syncText(s, now);
+    else {
+      const act = doc?.activeElement, had = act && el.contains?.(act) ? act.dataset?.ixAct : null;
+      el.outerHTML = syncBarHtml(s, now);
+      if (had) root.querySelector?.(`.ddt-ix-sync [data-ix-act="${had}"]`)?.focus?.();
+    }
+    n++;
+  }
   return n;
 }
 /** True when a text field, text area, list or editor inside root has focus: a full redraw would take the cursor away. */

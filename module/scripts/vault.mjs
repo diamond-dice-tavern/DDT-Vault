@@ -477,7 +477,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     // Show "checking…" and "downloading…" while the live catalog is read.
     this.#unwatch ??= onCatalogPhase(() => { if (this.rendered) this.render(); });
     // The compendium index reports progress while it reads: at most twice a second, only the sync status lines are redrawn. When the
-    // sync ends the lists may have new rows, so the window draws once more, unless a text field or the editor has focus (then the next click does).
+    // sync ends the lists may have new rows, so the window draws once more, unless a text field or the editor has focus (then it happens when focus leaves).
     this.#unwatchIx ??= compIndex.onChange((st) => {
       if (!this.rendered) return;
       if (this.#ixSyncing && !st.syncing) this.#ixEnded = true;
@@ -494,6 +494,10 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     fxbMedia(root, this.state.fxb);
     if (root.dataset.wired) return;
     root.dataset.wired = "1"; // listeners sit on the window, which survives re-renders
+    // the deferred redraw after a sync ends happens as soon as focus leaves a text field
+    root.addEventListener("focusout", () => setTimeout(() => {
+      if (this.rendered && this.#ixEnded && !typingIn(this.element)) { this.#ixEnded = false; this.render(); }
+    }, 0));
     root.addEventListener("click", (e) => this.#click(e));
     root.addEventListener("input", (e) => this.#input(e));
     root.addEventListener("change", (e) => this.#input(e));
@@ -624,7 +628,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     super._onClose?.(options);
     releaseMedia(this.element);
     this.#unwatch?.(); this.#unwatch = undefined;
-    this.#unwatchIx?.(); this.#unwatchIx = undefined; clearTimeout(this.#ixTimer); this.#ixTimer = null;
+    this.#unwatchIx?.(); this.#unwatchIx = undefined; clearTimeout(this.#ixTimer); this.#ixTimer = null; this.#ixSyncing = false; this.#ixEnded = false;
   }
 
   #unwatchIx; #ixTimer; #ixSyncing; #ixEnded;

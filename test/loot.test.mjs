@@ -406,7 +406,7 @@ test("the plain pile is made observable, not owned, so players cannot drag or de
 
 const mkPile = (id, gp = 0) => {
   const items = [{ id: "i1", name: "Dagger", toObject: () => ({ _id: "i1", name: "Dagger", system: { quantity: 1 } }) }];
-  const pile = { uuid: `Actor.${id}`, flags: { "ddt-vault": { lootPile: true } }, system: { currency: { gp } }, items: { get: (i) => items.find((x) => x.id === i), contents: items }, log: [],
+  const pile = { uuid: `Actor.${id}`, testUserPermission: (u) => !pile.hidden?.includes(u.id), flags: { "ddt-vault": { lootPile: true } }, system: { currency: { gp } }, items: { get: (i) => items.find((x) => x.id === i), contents: items }, log: [],
     update: async (d) => { pile.log.push(["update", d]); await Promise.resolve(); for (const [k, v] of Object.entries(d)) pile.system.currency[k.split(".").pop()] = v; },
     deleteEmbeddedDocuments: async (_k, ids) => { pile.log.push(["delete", ids]); await Promise.resolve(); items.splice(0, items.length, ...items.filter((i) => !ids.includes(i.id))); } };
   return pile;
@@ -454,7 +454,7 @@ test("requestTake: a GM runs it at once; a player asks over the socket and reads
   assert.deepEqual(await lp.requestTake("coins", pile, taker, null, { ...deps, game: { user: { id: "gm", isGM: true } } }), { ok: true, pp: 0, gp: 3, ep: 0, sp: 0, cp: 0, text: "3 gp" });
   assert.deepEqual(await lp.requestTake("item", pile, taker, "i1", { game: { user: { id: "u6", isGM: false }, users: { activeGM: null } } }), { ok: false, reason: "nogm" });
   // player and GM clients wired through one fake socket
-  const listeners = [], playerGame = { user: { id: "u6", isGM: false }, users: { activeGM: { id: "gm" } } };
+  const listeners = [], playerGame = { user: { id: "u6", isGM: false }, users: { activeGM: { id: "gm" }, get: (id) => ({ id, isGM: id === "gm" }) } };
   const gmGame = { user: { id: "gm", isGM: true }, users: { activeGM: { id: "gm" }, get: (id) => ({ id, isGM: false }) } };
   const socket = { emit: (ch, msg) => { assert.equal(ch, lp.CHANNEL); for (const [g, d] of listeners) setTimeout(() => lp.onSocket(msg, g.user.id === "gm" ? "u6" : "gm", { ...d, game: g }), 0); } };
   listeners.push([gmGame, { ...deps, socket }], [playerGame, { socket }]);
@@ -470,4 +470,63 @@ test("the module asks for a socket and the pile sheet routes Take through reques
   const src = fs.readFileSync(new URL("../module/scripts/loot-pile.mjs", import.meta.url), "utf8");
   assert.match(src, /requestTake\("item"/); assert.match(src, /requestTake\("coins"/);
   assert.equal(get(lang, "DDTVAULT.Loot.NoGm"), "A GM must be online to take loot.");
+});
+
+/* ---- re-review findings ---- */
+const users = (gms = ["gm"]) => ({ activeGM: { id: gms[0] }, get: (id) => ({ id, isGM: gms.includes(id) }) });
+
+test("a reply that arrives after the wait is shown as the real result, once, and changes nothing twice", async () => {
+  const lp = await import("../module/scripts/loot-pile.mjs");
+  const pile = mkPile("p20"), taker = mkTaker("t20", ["u20"]);
+  const sent = [], game = { user: { id: "u20", isGM: false }, users: users() };
+  const r = await lp.requestTake("item", pile, taker, "i1", { game, socket: { emit: (_c, m) => sent.push(m) }, waitMs: 5 });
+  assert.equal(r.reason, "nogm");
+  const late = [], reply = { action: "lootTaken", args: [{ id: sent[0].args[0].id, to: "u20", result: { ok: true, name: "Dagger" } }] };
+  assert.equal(await lp.onSocket(reply, "gm", { game, onLate: (res, rec) => late.push([res, rec.who]) }), true);
+  assert.deepEqual(late, [[{ ok: true, name: "Dagger" }, "t20"]]);
+  assert.equal(await lp.onSocket(reply, "gm", { game, onLate: (res) => late.push(res) }), false, "a second copy is ignored");
+  assert.equal(late.length, 1);
+});
+
+test("a taken message only counts when a GM sent it", async () => {
+  const lp = await import("../module/scripts/loot-pile.mjs");
+  const pile = mkPile("p21"), taker = mkTaker("t21", ["u21"]);
+  const sent = [], game = { user: { id: "u21", isGM: false }, users: users(["gm"]) };
+  const p = lp.requestTake("item", pile, taker, "i1", { game, socket: { emit: (_c, m) => sent.push(m) }, waitMs: 200 });
+  const id = sent[0].args[0].id;
+  const fake = { action: "lootTaken", args: [{ id, to: "u21", result: { ok: true, name: "Gold crown" } }] };
+  assert.equal(await lp.onSocket(fake, "u99", { game }), false, "a player's fake is dropped");
+  assert.equal(await lp.onSocket(fake, "gm", { game }), true);
+  assert.equal((await p).name, "Gold crown");
+});
+
+test("a GM who is not the active GM asks the active GM, so two GMs cannot both credit the coins", async () => {
+  const lp = await import("../module/scripts/loot-pile.mjs");
+  const pile = mkPile("p22", 3), taker = mkTaker("t22", []);
+  const sent = [], game = { user: { id: "gm2", isGM: true }, users: users(["gm1", "gm2"]) };
+  const p = lp.requestTake("coins", pile, taker, null, { game, socket: { emit: (_c, m) => sent.push(m) }, waitMs: 20 });
+  assert.equal(sent.length, 1, "sent over the socket");
+  assert.equal(pile.system.currency.gp, 3, "nothing moved locally");
+  assert.equal((await p).reason, "nogm");
+});
+
+test("a player who cannot even see the pile cannot take from it", async () => {
+  const lp = await import("../module/scripts/loot-pile.mjs");
+  const pile = mkPile("p23"), taker = mkTaker("t23", ["u23"]);
+  pile.hidden = ["u23"];
+  const deps = { fromUuid: async (u) => ({ [pile.uuid]: pile, [taker.uuid]: taker })[u] };
+  const r = await lp.handleTake({ kind: "item", pile: pile.uuid, actor: taker.uuid, itemId: "i1" }, { id: "u23", isGM: false }, deps);
+  assert.equal(r.reason, "denied");
+  assert.equal(taker.made.length, 0);
+});
+
+test("a container with things inside is not taken on its own: the pile keeps it and says why", async () => {
+  const lp = await import("../module/scripts/loot-pile.mjs");
+  const items = [{ id: "bag", name: "Bag", system: {}, toObject: () => ({ _id: "bag", name: "Bag", system: {} }) }, { id: "gem", name: "Gem", system: { container: "bag" }, toObject: () => ({ _id: "gem", system: { container: "bag" } }) }];
+  const pile = { uuid: "Actor.p24", items: { get: (i) => items.find((x) => x.id === i), contents: items }, deleteEmbeddedDocuments: async () => { throw new Error("must not delete"); } };
+  const taker = mkTaker("t24", ["u24"]);
+  assert.deepEqual(await lp.takeItem(pile, taker, "bag"), { reason: "container" });
+  assert.equal(taker.made.length, 0);
+  assert.equal(lp.failKey("container", "x"), "Loot.PileContainer");
+  assert.match(JSON.parse(fs.readFileSync(new URL("../module/lang/en.json", import.meta.url), "utf8")).DDTVAULT.Loot.PileContainer, /inside/);
 });

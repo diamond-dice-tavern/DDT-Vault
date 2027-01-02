@@ -212,3 +212,27 @@ test("sync progress updates only the sync status line, and a full redraw never h
   assert.match(src, /refreshSyncBars\(/);
   assert.doesNotMatch(src, /compIndex\.onChange\(\(\) => \{ if \(this\.rendered && !this\.#ixTimer\) this\.#ixTimer = setTimeout\(\(\) => \{ this\.#ixTimer = null; if \(this\.rendered\) this\.render\(\)/, "no blind redraw twice a second");
 });
+
+test("sync progress updates the text in place: the bar, its live region and a focused button are kept", () => {
+  const mk = (mode) => { const text = { textContent: "old" }, el = { dataset: { ix: mode }, querySelector: (q) => (q === ".ddt-ix-text" ? text : null), text, outerHTML: "keep", contains: () => true }; return el; };
+  const a = mk("syncing"), b = mk("idle");
+  const root = { querySelectorAll: () => [a, b], querySelector: () => null };
+  const s = { enabled: true, syncing: true, stopped: false, partial: false, at: 0, count: 0, done: 3, total: 5 };
+  ix.refreshSyncBars(root, s, 0);
+  assert.equal(a.outerHTML, "keep", "same mode: not replaced");
+  assert.match(a.text.textContent, /3/);
+  assert.notEqual(b.outerHTML, "keep", "mode changed: replaced");
+  let focused = null;
+  const btn = { focus: () => { focused = "resync"; } };
+  const c = { ...mk("syncing"), contains: () => true }, root2 = { querySelectorAll: () => [c], querySelector: (q) => (q === '.ddt-ix-sync [data-ix-act="resync"]' ? btn : null) };
+  c.querySelector = (q) => (q === ".ddt-ix-text" ? c.text : null);
+  ix.refreshSyncBars(root2, { ...s, syncing: false, at: 5 }, 10, { activeElement: { dataset: { ixAct: "resync" } } });
+  assert.equal(focused, "resync", "focus restored after a swap");
+  assert.match(ix.syncBarHtml(s, 0), /class="ddt-ix-text"/);
+});
+
+test("the Vault window forgets the sync flags on close and redraws on blur, not on the next click", () => {
+  const src = fs.readFileSync(new URL("../module/scripts/vault.mjs", import.meta.url), "utf8");
+  assert.match(src, /_onClose[\s\S]*this\.#ixSyncing = false; this\.#ixEnded = false/);
+  assert.match(src, /addEventListener\("focusout"/);
+});

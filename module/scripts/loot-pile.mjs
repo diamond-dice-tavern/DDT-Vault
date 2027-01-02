@@ -72,6 +72,8 @@ export async function takeItem(pile, taker, itemId) {
   try {
     const item = findItem(pile, itemId);
     if (!item) return false;
+    // Things inside a container carry its id; taking only the container would strand them on an id that no longer exists.
+    if ([...(pile.items?.contents ?? pile.items ?? [])].some((i) => i.system?.container === itemId)) return { reason: "container" };
     const orig = item.toObject(), data = foundryClone(orig);
     delete data._id;
     if (data.system) delete data.system.container;
@@ -92,6 +94,9 @@ export const CHANNEL = `module.${ID}`;
 const TAKE = "lootTake", TAKEN = "lootTaken";
 const WAIT_MS = 8000;
 const pending = new Map();
+/** Requests that gave up waiting: a reply that still arrives is shown as the real result. id -> { who, kind, until }. */
+const timedOut = new Map();
+const LATE_MS = 60000;
 let seq = 0;
 
 /** The active GM's side: check the request, then run the move. req: { kind: "item"|"coins", pile, actor, itemId }. Returns { ok, ... } or { ok: false, reason }. */
@@ -103,8 +108,9 @@ export async function handleTake(req, sender, deps = {}) {
     if (!pile || !taker) return { ok: false, reason: "gone" };
     const vault = pile.getFlag?.(ID, "lootPile") ?? pile.flags?.[ID]?.lootPile;
     if (!vault) return { ok: false, reason: "invalid" };
-    if (!(sender.isGM || taker.testUserPermission?.(sender, "OWNER"))) return { ok: false, reason: "denied" };
+    if (!(sender.isGM || (taker.testUserPermission?.(sender, "OWNER") && pile.testUserPermission?.(sender, "OBSERVER")))) return { ok: false, reason: "denied" };
     const r = req.kind === "coins" ? await takeCoins(pile, taker) : await takeItem(pile, taker, String(req.itemId ?? ""));
+    if (r?.reason) return { ok: false, reason: r.reason };
     return r ? { ok: true, ...r } : { ok: false, reason: "gone" };
   } catch (e) { console.warn(`${ID} | loot take failed`, e); return { ok: false, reason: "failed" }; }
 }
@@ -112,14 +118,27 @@ export async function handleTake(req, sender, deps = {}) {
 /** A player's client asks for a take; the GM's client answers. GM clicks run here at once. Resolves { ok, ... } or { ok: false, reason }. */
 export function requestTake(kind, pile, taker, itemId, deps = {}) {
   const g = deps.game ?? globalThis.game;
-  if (g.user.isGM) return handleTake({ kind, pile: pile.uuid, actor: taker.uuid, itemId }, g.user, deps);
+  const active = g.users?.activeGM;
+  if (g.user.isGM && (!active || active.id === g.user.id)) return handleTake({ kind, pile: pile.uuid, actor: taker.uuid, itemId }, g.user, deps);
   if (!g.users?.activeGM) return Promise.resolve({ ok: false, reason: "nogm" });
   const id = `${g.user.id}-${++seq}`;
   return new Promise((resolve) => {
-    const t = setTimeout(() => { pending.delete(id); resolve({ ok: false, reason: "nogm" }); }, deps.waitMs ?? WAIT_MS);
+    const t = setTimeout(() => {
+      pending.delete(id);
+      const now = Date.now();
+      for (const [k, v] of timedOut) if (v.until < now) timedOut.delete(k);
+      timedOut.set(id, { who: taker.name, kind, until: now + LATE_MS });
+      resolve({ ok: false, reason: "nogm" });
+    }, deps.waitMs ?? WAIT_MS);
     pending.set(id, (r) => { clearTimeout(t); resolve(r); });
     (deps.socket ?? g.socket).emit(CHANNEL, { action: TAKE, args: [{ kind, pile: pile.uuid, actor: taker.uuid, itemId, id }] });
   });
+}
+
+/** The note for a reply that came after the wait ran out. */
+function lateNotice(r, rec) {
+  if (r?.ok) ui.notifications.info(rec.kind === "coins" ? L("Loot.CoinsTaken", { text: r.text }) : L("Loot.ItemTaken", { name: r.name, who: rec.who }));
+  else ui.notifications.warn(L(failKey(r?.reason, rec.kind === "coins" ? "Loot.CoinsGone" : "Loot.ItemGone")));
 }
 
 /** The socket listener. Only the active GM acts on a request; only the asking player reads the answer. */
@@ -129,9 +148,14 @@ export async function onSocket(msg, senderId, deps = {}) {
   if (msg.action === TAKEN) {
     const a = msg.args[0];
     if (!a || a.to !== g.user.id) return false;
+    if (!g.users?.get?.(senderId)?.isGM) return false; // only a GM's client answers
     const done = pending.get(a.id); pending.delete(a.id);
-    done?.(a.result);
-    return !!done;
+    if (done) { done(a.result); return true; }
+    const rec = timedOut.get(a.id);
+    if (!rec || rec.until < Date.now()) return false;
+    timedOut.delete(a.id);
+    (deps.onLate ?? lateNotice)(a.result, rec);
+    return true;
   }
   if (msg.action !== TAKE) return false;
   if (!g.user.isGM || g.users.activeGM?.id !== g.user.id) return false;
@@ -154,7 +178,7 @@ export const PILE_STYLE = `
 const takerOf = () => game.user.character ?? (game.user.isGM ? globalThis.canvas?.tokens?.controlled?.[0]?.actor : null) ?? null;
 
 /** The message for a refused take. */
-export const failKey = (reason, gone) => ({ nogm: "Loot.NoGm", denied: "Loot.Denied", failed: "Loot.TakeFailed" })[reason] ?? gone;
+export const failKey = (reason, gone) => ({ nogm: "Loot.NoGm", denied: "Loot.Denied", failed: "Loot.TakeFailed", container: "Loot.PileContainer" })[reason] ?? gone;
 
 /** The sheet class, built on Foundry's ActorSheetV2 (passed in so it can be tested without Foundry). */
 export function makePileSheet(Base) {

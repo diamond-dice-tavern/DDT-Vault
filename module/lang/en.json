@@ -1461,6 +1461,7 @@
       "NoGm": "A GM must be online to take loot.",
       "Denied": "You can only take loot for a character you own.",
       "TakeFailed": "The GM's client could not move that; nothing was taken.",
+      "PileContainer": "That container has items inside it. Take the items out first.",
       "CoinsGone": "Those coins are already gone from the pile.",
       "Dropped": "Dropped {name} near the centre of the view. Players can open it and take items from it."
     }
