@@ -97,9 +97,19 @@ export async function placeParty(actors, point, { moveExisting = true, ...deps }
     fit.push(t.a.name);
   }
   const made = docs.length ? await scene.createEmbeddedDocuments("Token", docs) : [];
-  if (moves.length) await scene.updateEmbeddedDocuments("Token", moves.map(({ _id, x, y }) => ({ _id, x, y })), { animate: false });
+  if (moves.length) await teleportTokens(scene, moves.map(({ _id, x, y }) => ({ _id, x, y })));
   last = { scene, created: made.map((t) => t.id), moved: moves.map((m) => ({ _id: m._id, x: m.from.x, y: m.from.y })) };
   return { created: made.length, moved: moves.length, skipped, placed: fit };
+}
+
+/**
+ * Move tokens to exact spots, the v14 way: a "displace" waypoint that ignores walls and terrain, so a hero is never stopped
+ * short at a wall or left where the path was cut (the old `teleport` update option is deprecated). moves: [{_id, x, y}].
+ */
+export async function teleportTokens(scene, moves) {
+  const movement = {};
+  for (const m of moves) movement[m._id] = { waypoints: [{ x: m.x, y: m.y, action: "displace", snapped: false, explicit: true, checkpoint: true }], method: "api", autoRotate: false, showRuler: false, constrainOptions: { ignoreWalls: true, ignoreCost: true } };
+  return scene.updateEmbeddedDocuments("Token", moves.map(({ _id, x, y }) => ({ _id, x, y })), { animate: false, movement });
 }
 
 /** Take back the last placement: delete the tokens it made, move the moved ones home. Returns false when there is nothing to undo. */
@@ -109,7 +119,7 @@ export async function undoPlace() {
   const live = created.filter((id) => scene.tokens.get?.(id) ?? [...scene.tokens].find((t) => t.id === id));
   if (live.length) await scene.deleteEmbeddedDocuments("Token", live);
   const there = moved.filter((m) => scene.tokens.get?.(m._id) ?? [...scene.tokens].find((t) => t.id === m._id));
-  if (there.length) await scene.updateEmbeddedDocuments("Token", there, { animate: false });
+  if (there.length) await teleportTokens(scene, there);
   return true;
 }
 export const forgetPlace = () => { last = null; };

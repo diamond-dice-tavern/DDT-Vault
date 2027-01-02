@@ -575,7 +575,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     if (t.dataset.deck != null || t.dataset.deckArt != null || t.dataset.deckSrc != null) { const r = decksInput(this.state.decks, t, e.type); if (r === "soon") this.#soon(250); else if (r) this.render(); return; }
     if (t.dataset.me != null) return this.#meInput(t);
     if (t.dataset.loot != null || t.dataset.lootTable != null) { if (lootInput(this.state.loot, t)) this.render(); return; }
-    if (t.dataset.enc != null) { if (encInput(this.state.decks.gen, t)) this.render(); return; }
+    if (t.dataset.enc != null || t.dataset.encHero != null) { if (encInput(this.state.decks.gen, t)) this.render(); return; }
     if (t.dataset.names != null) { if (namesInput(this.state.names, t)) this.render(); return; }
     if (t.dataset.macros != null) { if (e.type === "input" && macrosInput(this.state.macros, t)) this.#soon(); return; }
     if (t.dataset.it != null) { const r = itemInput(this.state.items, t, e.type); if (r === "soon") this.#soon(); else if (r) this.render(); return; }

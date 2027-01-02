@@ -162,3 +162,33 @@ test("the Place party macro calls the module API and only for the GM", async () 
   assert.match(src, /placeParty: \(g\) => placePartyFlow/);
   assert.match(src, /Hooks\.on\("userConnected"[^\n]*isGM/);
 });
+
+test("placeParty moves a hero already on the scene as a v14 displace waypoint that ignores walls, and undo moves it back the same way", async () => {
+  const scene = fakeScene([{ id: "ta", actorId: "a", x: 6, y: 11 }]);
+  const opts = [];
+  const upd = scene.updateEmbeddedDocuments;
+  scene.updateEmbeddedDocuments = async (k, ups, o) => { opts.push(o); return upd(k, ups, o); };
+  await P.placeParty([actor("a")], { x: 1000, y: 1000 }, { scene, grid: G });
+  const mv = opts.at(-1).movement.ta;
+  assert.equal(mv.waypoints.length, 1);
+  assert.deepEqual([mv.waypoints[0].x, mv.waypoints[0].y], [scene.tokens.get("ta").x, scene.tokens.get("ta").y]);
+  assert.equal(mv.waypoints[0].action, "displace");
+  assert.deepEqual(mv.constrainOptions, { ignoreWalls: true, ignoreCost: true });
+  assert.equal("teleport" in opts.at(-1), false, "the deprecated teleport option is not used");
+  assert.equal(await P.undoPlace(), true);
+  const back = opts.at(-1).movement.ta;
+  assert.deepEqual([back.waypoints[0].x, back.waypoints[0].y, back.waypoints[0].action], [6, 11, "displace"]);
+  assert.deepEqual([scene.tokens.get("ta").x, scene.tokens.get("ta").y], [6, 11]);
+});
+
+test("the window sends the Who's playing tick boxes (data-enc-hero) to encInput, and unticking a hero drops size and level", () => {
+  const src = fs.readFileSync(new URL("../module/scripts/vault.mjs", import.meta.url), "utf8");
+  assert.match(src, /t\.dataset\.enc != null \|\| t\.dataset\.encHero != null\) \{ if \(encInput/);
+  const gen = E.newGen(); gen.level = 5; gen.size = 4;
+  const box = { dataset: { encHero: "h1" }, checked: false };
+  assert.equal(E.encInput(gen, box), true);
+  assert.deepEqual(gen.off, ["h1"]);
+  assert.equal(gen.level, null); assert.equal(gen.size, null);
+  box.checked = true; E.encInput(gen, box);
+  assert.deepEqual(gen.off, []);
+});
