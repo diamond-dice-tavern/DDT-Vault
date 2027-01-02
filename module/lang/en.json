@@ -213,6 +213,46 @@
         }
       }
     },
+    "Names": {
+      "Intro": "Ten names at a time for a people or a place. Click a name to copy it, pin the ones you like, and draw ten more. Every name is built from our own syllables and words.",
+      "StyleLabel": "Style",
+      "GenderLabel": "Names",
+      "Peoples": "Peoples",
+      "Places": "Places",
+      "More": "Generate more",
+      "Pinned": "Pinned",
+      "Heading": "Names",
+      "CopyHint": "Click to copy",
+      "PinAria": "Pin {name}",
+      "UnpinAria": "Unpin {name}",
+      "Npc": "Create NPC",
+      "NpcAria": "Create a blank NPC named {name}",
+      "Copied": "Copied {name}.",
+      "CopyBlocked": "The browser refused the copy for {name}.",
+      "GmOnly": "Only the GM can create actors.",
+      "Made": "Created the NPC {name}.",
+      "Style": {
+        "human-north": "Human, northern",
+        "human-coast": "Human, coastal",
+        "human-south": "Human, southern",
+        "dwarf": "Dwarf",
+        "elf": "Elf",
+        "halfling": "Halfling",
+        "gnome": "Gnome",
+        "orc": "Half-orc and orc",
+        "tiefling": "Tiefling",
+        "dragonborn": "Dragonborn",
+        "tavern": "Tavern",
+        "village": "Village",
+        "shop": "Shop",
+        "ship": "Ship"
+      },
+      "Gender": {
+        "any": "Any",
+        "feminine": "Feminine",
+        "masculine": "Masculine"
+      }
+    },
     "Tab": {
       "Tokens": "Tokens",
       "Adventures": "Adventures",
@@ -833,6 +873,11 @@
       "NoPermission": "You cannot change that item."
     },
     "Toolkit": {
+      "Names": {
+        "Title": "Name generator",
+        "Text": "Ten names at a time for a people or a place: tavern, village, shop or ship. Copy one, pin favourites, or start an NPC.",
+        "Button": "Open the name generator"
+      },
       "Items": {
         "Title": "Item tables",
         "Text": "Build a shop list or loot table from SRD items and your own compendiums, and save it as a roll table or a shop page.",
