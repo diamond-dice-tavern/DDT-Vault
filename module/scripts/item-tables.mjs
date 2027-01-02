@@ -252,7 +252,7 @@ export function itemTablesTab(s, ctx = {}) {
           <span class="hint">${esc(L("Items.Die", { formula: formulaOf(d.rows) }))}</span></div>
         ${d.starter ? `<p class="ddt-it-note" role="note">${esc(L(STARTER_NOTE))}</p>` : ""}
         ${ro ? `<div class="ddt-it-dup"><p class="hint" role="note">${esc(L("Dup.ReadOnly"))}</p><button type="button" class="ddt-vault-primary" data-it-act="duplicate" ${off}><i class="fa-solid fa-copy" inert></i> ${esc(L("Dup.Button"))}</button><p class="hint">${esc(L("Dup.Hint"))}</p></div>` : ""}
-        ${miss ? `<p class="hint" role="status">${esc(L("Items.Missing", { count: miss }))}</p>` : ""}
+        ${miss ? `<p class="hint" role="status">${esc(L(miss === 1 ? "Items.MissingOne" : "Items.Missing", { count: miss }))}</p>` : ""}
         <ul class="ddt-it-rows">${rows || `<li class="hint">${esc(L("Items.DropHere"))}</li>`}</ul>
         <div class="ddt-vault-actions">
           <button type="button" class="ddt-vault-primary" data-it-act="save" ${ctx.gm === false || !d.rows.length || ro ? "disabled" : off}><i class="fa-solid fa-floppy-disk" inert></i> ${esc(L("Items.Save"))}</button>

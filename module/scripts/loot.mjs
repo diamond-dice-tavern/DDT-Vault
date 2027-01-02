@@ -155,6 +155,7 @@ export function rerollLootAll(s) { s.seed = (s.seed * 1664525 + 1013904223) >>> 
 export const LOOT_STYLE = `
 .ddt-vault-loot { display:flex; flex-direction:column; gap:10px; padding:14px; overflow:auto; min-height:0; }
 .ddt-loot-tables { border:1px solid var(--line); border-radius:4px; }
+.ddt-loot-dup label { display:flex; flex-direction:column; font-size:11px; color:var(--dim); gap:2px; }
 .ddt-loot-dup { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:6px; }
 .ddt-loot-tables ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; }
 .ddt-loot-card { border:1px solid var(--line); border-radius:4px; padding:10px 14px 14px; background:#1a171d; display:flex; flex-direction:column; gap:8px; }
@@ -222,7 +223,7 @@ export async function dropPile(loot, s, deps = {}) {
   const actor = await (deps.Actor ?? getDocumentClass("Actor")).create({
     name, type: "npc", img: "icons/svg/item-bag.svg", ownership: { default: OWNER },
     system: { currency: { gp, sp }, details: { cr: 0, biography: { value: `<p>${esc(L("Loot.PileBio"))}</p>` } } },
-    items: docs, flags: { [ID]: { lootPile: true } }, prototypeToken: { name, actorLink: false, disposition: 0 },
+    items: docs, flags: { [ID]: { lootPile: true }, core: { sheetClass: `${ID}.LootPileSheet` } }, prototypeToken: { name, actorLink: false, disposition: 0 },
   });
   const doc = (await actor.getTokenDocument(position)).toObject();
   const made = await scene.createEmbeddedDocuments("Token", [doc]);

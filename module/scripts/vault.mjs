@@ -4,6 +4,7 @@
  * the Vault can use in this world. Scan: find every world actor that matches our catalog and put our art on them in one go.
  */
 import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, nameIndex, matchCreature, downloaded, forgetDownloads, isDownloaded, linkOf, download, applyArt, restoreArt, importSrd, resetCatalog, retryLive, thumbOf, outdated, catalogStatus, onCatalogPhase, checkCatalogNow } from "./catalog.mjs";
+import { registerLootPile } from "./loot-pile.mjs";
 import { moduleStatus } from "./modules.mjs";
 import { searchBoxHtml, sugKey } from "./search-box.mjs";
 import { navHtml, NAV_STYLE, cleanNav, remember, allowed } from "./nav.mjs";
@@ -1093,6 +1094,7 @@ registerFx();
 registerAutoFx();
 registerWelcome();
 registerCalm();
+registerLootPile();
 registerIcons();
 registerNews();
 registerFirstSteps();

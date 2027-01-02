@@ -191,6 +191,7 @@
       "NotAnItem": "That is not an item.",
       "AlreadyThere": "That item is already in the table.",
       "Missing": "{count} items were not found in your SRD packs; they stay as text rows.",
+      "MissingOne": "{count} item was not found in your SRD packs; it stays as a text row.",
       "TableNote": "Made with the Diamond Dice Tavern Vault Item tables.",
       "StarterNote": "Starter tables are a suggestion to get new GMs going: free SRD items at rough prices for levels 1-4. Change prices, add your own items or remove anything to fit your table. They are not official loot rules.",
       "Starter": {
@@ -1418,6 +1419,14 @@
       "Given": "Gave {items} items and {gp} gp to {name}.",
       "PileName": "{container} of loot",
       "PileBio": "A pile of loot, not a creature. Drag the items and coins you want onto your character sheet.",
+      "SheetLabel": "Loot pile",
+      "PileEmpty": "Nothing left in this pile.",
+      "PileItems": "Items",
+      "PileCoins": "Coins",
+      "PileDragHint": "Drag an item onto a character sheet to take it.",
+      "TakeCoins": "Take coins",
+      "CoinsTaken": "Took {gp} gp and {sp} sp.",
+      "NoCharacter": "You have no character to take the coins.",
       "Dropped": "Dropped {name} near the centre of the view. Players can open it and take items from it."
     }
   }

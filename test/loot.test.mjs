@@ -265,3 +265,61 @@ test("Drop as loot pile with Item Piles active: the module's API makes the pile;
   await lt.dropPile(loot, lt.newLoot(), { ...deps, itemPiles: null });
   assert.equal(created.length, 2, "without the module: the plain pile");
 });
+
+test("the missing-items note is singular for one item and plural otherwise", () => {
+  const mk = (n) => { const s = it.newItemTables(); s.draft = { ...it.draftFromStarter("shop", []), rows: Array.from({ length: n }, (_, i) => ({ name: `Thing ${i}`, type: "weapon", price: 1 })) }; return it.itemTablesTab(s, { items: [], saved: [], gm: true }); };
+  assert.match(mk(1), /1 item was not found/);
+  assert.doesNotMatch(mk(1), /1 items/);
+  assert.match(mk(3), /3 items were not found/);
+});
+
+test("the Table picker label in the loot panel is styled like the other labels", () => {
+  assert.match(lt.LOOT_STYLE, /\.ddt-loot-dup label[^{]*\{[^}]*font-size:11px/);
+  assert.match(lt.LOOT_STYLE, /\.ddt-loot-dup label[^{]*\{[^}]*flex-direction:column/);
+});
+
+test("the plain loot pile uses the Loot pile sheet, chosen per actor and not as the default for NPCs", async () => {
+  const loot = lt.generateLoot(base({ seed: 4 }));
+  const created = [];
+  const scene = { createEmbeddedDocuments: async (_t, docs) => docs };
+  const Actor = { create: async (d) => { created.push(d); return { name: d.name, getTokenDocument: async (o) => ({ toObject: () => ({ ...o }) }) }; } };
+  await lt.dropPile(loot, lt.newLoot(), { user: { isGM: true }, scene, Actor, center: { x: 1, y: 2 }, itemPiles: null, fromUuid: async () => ({ toObject: () => ({ _id: "a", name: "x", system: {} }) }) });
+  assert.equal(created[0].flags.core.sheetClass, "ddt-vault.LootPileSheet");
+});
+
+test("the Loot pile sheet shows the name, picture, items and coins only: no stat block, no XP", async () => {
+  const lp = await import("../module/scripts/loot-pile.mjs");
+  const actor = { name: "Chest <of> loot", img: "icons/bag.svg", system: { currency: { gp: 12, sp: 3, cp: 0 } },
+    items: [{ id: "i1", name: "Dagger", img: "d.webp", system: { quantity: 2 } }, { id: "i2", name: "Rope", img: "r.webp", system: {} }] };
+  const html = lp.pileHtml(actor);
+  assert.match(html, /Chest &lt;of&gt; loot/); assert.match(html, /icons\/bag\.svg/);
+  assert.match(html, /class="[^"]*draggable[^"]*"[^>]*data-item-id="i1"|data-item-id="i1"[^>]*class="[^"]*draggable/);
+  assert.match(html, /Dagger/); assert.match(html, /2 \u00d7/); assert.match(html, /12 gp/); assert.match(html, /3 sp/);
+  assert.doesNotMatch(html, /Passive|\bAC\b|\bXP\b|Hit Points|Strength/i);
+  assert.equal(EMOJI.test(html), false);
+  assert.match(lp.pileHtml({ ...actor, system: { currency: {} } , items: [] }), /Nothing left/);
+});
+
+test("the Loot pile sheet class is built on the real actor sheet, keeps its drag data and is registered for NPCs without becoming the default", async () => {
+  const lp = await import("../module/scripts/loot-pile.mjs");
+  class Base { static DEFAULT_OPTIONS = { window: { controls: [] }, actions: {} }; _onDragStart() { return "inherited"; } }
+  const Sheet = lp.makePileSheet(Base);
+  assert.equal(Sheet.name, "LootPileSheet");
+  assert.equal(new Sheet()._onDragStart(), "inherited");
+  const calls = [];
+  lp.registerPileSheet({ Actor: class {}, DocumentSheetConfig: { registerSheet: (...a) => calls.push(a) }, Base });
+  assert.equal(calls.length, 1);
+  assert.deepEqual([calls[0][1], calls[0][3].types, calls[0][3].makeDefault], ["ddt-vault", ["npc"], false]);
+  assert.equal(calls[0][3].canBeDefault, false);
+});
+
+test("Take coins moves the pile's coins to the taker and empties the pile", async () => {
+  const lp = await import("../module/scripts/loot-pile.mjs");
+  const up = [];
+  const pile = { system: { currency: { gp: 12, sp: 3 } }, update: async (d) => up.push(["pile", d]) };
+  const pc = { system: { currency: { gp: 5, sp: 1 } }, update: async (d) => up.push(["pc", d]) };
+  await lp.takeCoins(pile, pc);
+  assert.deepEqual(up.find((u) => u[0] === "pc")[1], { "system.currency.gp": 17, "system.currency.sp": 4 });
+  assert.deepEqual(up.find((u) => u[0] === "pile")[1], { "system.currency.gp": 0, "system.currency.sp": 0 });
+  assert.equal(await lp.takeCoins({ system: { currency: { gp: 0, sp: 0 } }, update: async () => { throw new Error("no"); } }, pc), false);
+});
