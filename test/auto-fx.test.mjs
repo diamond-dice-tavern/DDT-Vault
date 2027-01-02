@@ -49,7 +49,7 @@ test("resolveRecipe (a): a spell by system.identifier, by its name when the iden
 });
 
 test("resolveRecipe (b): an unlisted spell falls back on its activity shape and damage colour", () => {
-  const s = spell("burning-hands");
+  const s = spell("searing-fan");
   const r = A.resolveRecipe(s, act(s, { target: { template: { type: "cone" } }, damage: { parts: [fire] } }), DATA);
   assert.equal(r.source, "shape"); assert.equal(r.shape, "cone");
   assert.deepEqual(r.flag.impact, ["cone.ember", "burst.ember"]);

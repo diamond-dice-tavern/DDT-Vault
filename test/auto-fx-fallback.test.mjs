@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { installFoundry } from "./helpers/foundry-fake.mjs";
 
 // The general effect by damage type (FALLBACK_FX): a creature attack or save with damage that matches nothing else
-// (Radiant Flame, Arcane Burst, Withering Touch) plays a bolt, a hit or a burst in its damage colour.
+// (test names Holy Lance, Arcane Spark, Grave Chill) plays a bolt, a hit or a burst in its damage colour.
 const KNOWN = ["bolt.gold", "disk.gold", "impact.gold", "bite.steel", "impact.steel", "impact.grave"].map((k) => `ddt-vault.${k}`);
 const f = installFoundry({ isGM: true, sequencer: KNOWN, settings: { "ddt-vault.fx": "on", "ddt-vault.autoFx": "ours", "ddt-vault.folder": "t", "autoanimations.disableAutoRec": false,
   "ddt-vault.fxReady": { tree: {}, durations: {}, kinds: { "bolt.gold": "projectile" } } } });
@@ -39,21 +39,21 @@ test("the table: every damage type has all four deliveries, and every key is a p
 });
 
 test("mapping: a feature attack with no pattern takes its damage type's bolt (ranged) or hit (melee)", () => {
-  const flame = feat("Radiant Flame");
+  const flame = feat("Holy Lance");
   const r = R(flame, attack(flame, ["radiant"], "ranged"));
   assert.equal(r.source, "fallback");
   assert.deepEqual(r.fallback, { damage: "radiant", delivery: "ranged" });
   assert.deepEqual([r.flag.cast, r.flag.travel, r.flag.impact], [["disk.gold"], ["bolt.gold"], ["impact.gold"]]);
   assert.ok([...(r.flag.sound ?? []), ...(r.flag.travelSound ?? [])].includes("sound.bolt-gold"), "a sound from its own keys");
-  const touch = feat("Withering Touch");
+  const touch = feat("Grave Chill");
   assert.deepEqual(R(touch, attack(touch, ["necrotic"])).flag.impact, ["impact.grave"]);
   assert.deepEqual(R(touch, attack(touch, ["necrotic"])).fallback.delivery, "melee");
-  // The SRD Mage's Arcane Burst: no attack type ("melee or ranged"), 120 ft on the item, force from the base damage.
-  const burst = { ...feat("Arcane Burst"), system: { identifier: "", range: { value: 120, reach: 5, units: "ft" }, damage: { base: { types: new Set(["force"]) } } } };
+  // The SRD Mage's Arcane Burst (named Arcane Spark here; batch 3 gives Arcane Burst its own bolt): no attack type ("melee or ranged"), 120 ft on the item, force from the base damage.
+  const burst = { ...feat("Arcane Spark"), system: { identifier: "", range: { value: 120, reach: 5, units: "ft" }, damage: { base: { types: new Set(["force"]) } } } };
   assert.deepEqual(R(burst, attack(burst, [], "")).flag.travel, ["bolt.violet"]);
   const near = { ...burst, system: { ...burst.system, range: { value: 5, reach: 5 } } };
   assert.equal(R(near, attack(near, [], "")).fallback.delivery, "melee", "no further than its reach: melee");
-  const shock = feat("Shock");
+  const shock = feat("Static Jolt");
   assert.deepEqual(R(shock, attack(shock, ["lightning"], "ranged")).flag.travel, ["lightning.storm", "lightning.azure"]);
   // A physical one swings the weapon family of its damage type.
   const spike = feat("Spiked Shell");
@@ -72,7 +72,7 @@ test("mapping: a magic damage type wins over the physical one, the item's base d
 });
 
 test("mapping: a save on one creature plays on it, on several (or a space) as a burst; an area with a template keeps its shape", () => {
-  const glare = feat("Death Glare");
+  const glare = feat("Baleful Look");
   const one = R(glare, save(glare, ["necrotic"]));
   assert.deepEqual([one.source, one.fallback.delivery, one.flag.impact], ["fallback", "target", ["impact.grave"]]);
   const roar = feat("Thunder Roar");
@@ -84,7 +84,7 @@ test("mapping: a save on one creature plays on it, on several (or a space) as a 
 });
 
 test("no fallback: no damage, a heal or utility, or no damage type the table knows", () => {
-  const visage = feat("Horrific Visage");
+  const visage = feat("Stern Visage");
   assert.equal(R(visage, save(visage, [])), null);
   assert.equal(R(visage, { ...save(visage, ["fire"]), type: "utility" }), null);
   assert.equal(R(visage, { ...save(visage, ["fire"]), type: "damage" }), null, "a damage rider (Sneak Attack) stays with its attack");
@@ -106,12 +106,12 @@ test("precedence: a specific match always beats the fallback", () => {
 test("precedence: the item's own flag wins in coverage; Automated Animations wins over a fallback in either mode, not over a real match", () => {
   const AA = (labels) => ({ active: true, AA: { AutorecManager: { getAutorecEntries: () => ({ version: 5, melee: labels.map((label) => ({ label })) }) } } });
   const env = (o = {}) => ({ mode: "ours", data: DATA, user: { id: "gm" }, known: new Set(["bolt.gold"]), has: () => false, aa: { active: false }, ...o });
-  const flame = feat("Radiant Flame");
+  const flame = feat("Holy Lance");
   const a = attack(flame, ["radiant"], "ranged");
   assert.deepEqual([C.classify(flame, a, env()).state, C.classify(flame, a, env()).source], ["auto", "fallback"]);
   assert.deepEqual(C.classify(flame, a, env()).fallback, { damage: "radiant", delivery: "ranged" });
-  assert.equal(C.classify(flame, a, env({ aa: AA(["Radiant Flame"]) })).state, "aa", "ours: AA's own match beats the general one");
-  assert.equal(C.classify(flame, a, env({ mode: "fill", aa: AA(["Radiant Flame"]) })).state, "aa");
+  assert.equal(C.classify(flame, a, env({ aa: AA(["Holy Lance"]) })).state, "aa", "ours: AA's own match beats the general one");
+  assert.equal(C.classify(flame, a, env({ mode: "fill", aa: AA(["Holy Lance"]) })).state, "aa");
   const own = { ...flame, flags: { "ddt-vault": { fx: { "*": { impact: "burst.ember" } } } } };
   assert.equal(C.classify(own, a, env()).state, "own");
   const bite = feat("Bite");
@@ -119,7 +119,7 @@ test("precedence: the item's own flag wins in coverage; Automated Animations win
 });
 
 test("play: onAAStart never stops Automated Animations for a fallback, but does for a real match", () => {
-  const flame = feat("Radiant Flame");
+  const flame = feat("Holy Lance");
   const cd = { item: flame, activity: attack(flame, ["radiant"], "ranged") };
   A.onAAStart(cd, f.sequencer.Sequencer ?? globalThis.Sequencer);
   assert.ok(!cd.stopWorkflow);
@@ -130,7 +130,7 @@ test("play: onAAStart never stops Automated Animations for a fallback, but does 
 });
 
 test("play: a fallback attack plays its bolt", async () => {
-  const flame = feat("Radiant Flame");
+  const flame = feat("Holy Lance");
   f.sequencer.record.calls.length = 0;
   f.game.user.targets = new Set([{ id: "t", center: { x: 300, y: 0 }, x: 300, y: 0, actor: { system: { attributes: { ac: { value: 10 } } } }, document: { id: "t" } }]);
   assert.equal(await A.playAuto(attack(flame, ["radiant"], "ranged"), "attack", { rolls: [{ total: 15, options: {} }] }), true);
@@ -141,12 +141,12 @@ test("play: a fallback attack plays its bolt", async () => {
 
 test("coverage: general rows are counted, labelled with damage and delivery, and filterable", () => {
   const rows = [
-    { kind: "item", state: "auto", source: "fallback", fallback: { damage: "radiant", delivery: "ranged" }, keys: ["disk.gold"], ready: "get", itemName: "Radiant Flame", itemType: "feat", activityName: "attack", actorId: "p", actorName: "Priest", uuid: "u1", editable: false, ddb: false },
+    { kind: "item", state: "auto", source: "fallback", fallback: { damage: "radiant", delivery: "ranged" }, keys: ["disk.gold"], ready: "get", itemName: "Holy Lance", itemType: "feat", activityName: "attack", actorId: "p", actorName: "Priest", uuid: "u1", editable: false, ddb: false },
     { kind: "item", state: "auto", source: "natural", keys: ["bite.steel"], ready: "get", itemName: "Bite", itemType: "feat", activityName: "attack", actorId: "w", actorName: "Wolf", uuid: "u2", editable: false, ddb: false },
     { kind: "item", state: "nothing", keys: [], ready: "none", itemName: "Swallow", itemType: "feat", activityName: "save", actorId: "w", actorName: "Wolf", uuid: "u3", editable: false, ddb: false },
   ];
   assert.deepEqual(C.counts(rows), { own: 0, auto: 2, aa: 0, nothing: 1, general: 1 });
-  assert.deepEqual(C.filterRows(rows, { general: true }).map((r) => r.itemName), ["Radiant Flame"]);
+  assert.deepEqual(C.filterRows(rows, { general: true }).map((r) => r.itemName), ["Holy Lance"]);
   const s = { ...C.newCoverage(), rows };
   const html = C.coverageHtml(s, "ours");
   assert.match(html, /General \(by damage type\): 1 of the 2 automatic rows/);

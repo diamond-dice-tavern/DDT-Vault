@@ -625,6 +625,7 @@
     },
     "vicious-mockery": {
       "impact": [
+        "jeer.rose",
         "spellbind.rose",
         "impact.rose"
       ]
@@ -670,6 +671,206 @@
     "beacon-of-hope": {
       "impact": "halo.gold",
       "noEffects": true
+    },
+    "sacred-flame": {
+      "impact": [
+        "pillar.gold",
+        "impact.gold"
+      ]
+    },
+    "shatter": {
+      "cast": "disk.azure",
+      "impact": [
+        "burst.amber",
+        "impact.amber"
+      ]
+    },
+    "thunderclap": {
+      "cast": [
+        "pulse.amber",
+        "pulse.azure"
+      ]
+    },
+    "vitriolic-sphere": {
+      "cast": "disk.verdant",
+      "travel": "bolt.bile",
+      "impact": [
+        "burst.bile",
+        "impact.bile"
+      ]
+    },
+    "acid-splash": {
+      "impact": [
+        "burst.bile",
+        "impact.bile"
+      ]
+    },
+    "acid-arrow": {
+      "cast": "disk.verdant",
+      "travel": "bolt.bile",
+      "impact": "impact.bile"
+    },
+    "color-spray": {
+      "cast": "disk.violet",
+      "impact": [
+        "cone.violet",
+        "cone.rose"
+      ]
+    },
+    "earthquake": {
+      "cast": "disk.stone",
+      "impact": [
+        "burst.stone",
+        "impact.stone"
+      ]
+    },
+    "cone-of-cold": {
+      "cast": "disk.frost",
+      "impact": [
+        "cone.frost",
+        "burst.frost"
+      ]
+    },
+    "burning-hands": {
+      "cast": "disk.ember",
+      "impact": "cone.ember"
+    },
+    "shocking-grasp": {
+      "impact": [
+        "grasp.storm",
+        "impact.azure"
+      ]
+    },
+    "chill-touch": {
+      "impact": [
+        "grasp.grave",
+        "impact.grave"
+      ]
+    },
+    "inflict-wounds": {
+      "impact": [
+        "grasp.grave",
+        "impact.grave"
+      ]
+    },
+    "ice-knife": {
+      "cast": "disk.frost",
+      "travel": [
+        "shard.frost",
+        "bolt.frost"
+      ],
+      "impact": "burst.frost"
+    },
+    "flesh-to-stone": {
+      "cast": "disk.stone",
+      "travel": "gaze.stone"
+    },
+    "eyebite": {
+      "cast": "disk.grave",
+      "travel": "gaze.rose"
+    },
+    "dissonant-whispers": {
+      "cast": "disk.violet",
+      "impact": [
+        "jeer.rose",
+        "impact.rose"
+      ]
+    },
+    "mind-spike": {
+      "cast": "disk.violet",
+      "impact": [
+        "jeer.rose",
+        "impact.rose"
+      ]
+    },
+    "counterspell": {
+      "impact": [
+        "unravel.silver",
+        "burst.silver"
+      ]
+    },
+    "dispel-magic": {
+      "cast": "disk.gold",
+      "impact": [
+        "unravel.silver",
+        "burst.silver"
+      ]
+    },
+    "remove-curse": {
+      "cast": "disk.gold",
+      "impact": [
+        "unravel.silver",
+        "burst.silver"
+      ]
+    },
+    "fear": {
+      "cast": "disk.violet",
+      "impact": [
+        "dread.shadow",
+        "pulse.grave"
+      ]
+    },
+    "banishment": {
+      "cast": "disk.gold",
+      "impact": [
+        "banish.gold",
+        "impact.gold"
+      ]
+    },
+    "dispel-evil-and-good": {
+      "cast": "disk.gold",
+      "impact": [
+        "banish.gold",
+        "impact.gold"
+      ]
+    },
+    "revivify": {
+      "cast": "disk.gold",
+      "impact": [
+        "revive.gold",
+        "rise.gold"
+      ]
+    },
+    "raise-dead": {
+      "cast": "disk.gold",
+      "impact": [
+        "revive.gold",
+        "rise.gold"
+      ]
+    },
+    "resurrection": {
+      "cast": "disk.gold",
+      "impact": [
+        "revive.gold",
+        "rise.gold"
+      ]
+    },
+    "true-resurrection": {
+      "cast": "disk.gold",
+      "impact": [
+        "revive.gold",
+        "rise.gold"
+      ]
+    },
+    "spare-the-dying": {
+      "impact": [
+        "revive.gold",
+        "rise.gold"
+      ]
+    },
+    "spiritual-weapon": {
+      "cast": "disk.gold",
+      "impact": [
+        "spirit-weapon.gold",
+        "impact.gold"
+      ]
+    },
+    "magic-jar": {
+      "cast": "disk.grave",
+      "impact": [
+        "possess.grave",
+        "impact.grave"
+      ]
     }
   },
   "items": {
@@ -732,6 +933,24 @@
         "surge.steel",
         "rise.gold"
       ]
+    },
+    "net": {
+      "travel": "net.silk"
+    },
+    "pistol": {
+      "travel": [
+        "shot.steel",
+        "arrow.steel"
+      ]
+    },
+    "musket": {
+      "travel": [
+        "shot.steel",
+        "arrow.steel"
+      ]
+    },
+    "iron-bands-of-binding": {
+      "travel": "net.silk"
     }
   },
   "features": [
@@ -803,6 +1022,333 @@
       "on": "item",
       "recipe": {
         "travel": "inspire.gold"
+      }
+    },
+    {
+      "match": "\\b(engulf|corrosive form)\\b",
+      "recipe": {
+        "impact": [
+          "engulf.bile",
+          "impact.bile"
+        ]
+      }
+    },
+    {
+      "match": "\\b(swallow|regurgitate)\\b",
+      "recipe": {
+        "impact": [
+          "swallow.steel",
+          "impact.steel"
+        ]
+      }
+    },
+    {
+      "match": "\\bconstrict\\b",
+      "recipe": {
+        "impact": [
+          "coil.steel",
+          "impact.steel"
+        ]
+      }
+    },
+    {
+      "match": "\\b(entangl\\w*|vine blight)\\b",
+      "recipe": {
+        "impact": [
+          "coil.verdant",
+          "impact.verdant"
+        ]
+      }
+    },
+    {
+      "match": "\\btrampl\\w*\\b",
+      "recipe": {
+        "impact": [
+          "trample.stone",
+          "impact.stone"
+        ]
+      }
+    },
+    {
+      "match": "\\b(sneak attack|cunning strike|brutal strike|stunning strike|colossus slayer|hunter's prey|devious strikes|empowered strike)\\b",
+      "recipe": {
+        "impact": [
+          "flourish.steel",
+          "impact.steel"
+        ]
+      }
+    },
+    {
+      "match": "\\b(withering|rotting|draining|corrupting|cursed|fiendish|restless) (touch|swipe)\\b",
+      "recipe": {
+        "impact": [
+          "grasp.grave",
+          "impact.grave"
+        ]
+      }
+    },
+    {
+      "match": "^shock$",
+      "on": "item",
+      "recipe": {
+        "impact": [
+          "grasp.storm",
+          "impact.azure"
+        ]
+      }
+    },
+    {
+      "match": "\\bparalyzing touch\\b",
+      "recipe": {
+        "impact": [
+          "grasp.frost",
+          "impact.frost"
+        ]
+      }
+    },
+    {
+      "match": "\\b(vine lash|vine staff|bog staff)\\b",
+      "recipe": {
+        "travel": [
+          "lash.verdant",
+          "slash.steel"
+        ]
+      }
+    },
+    {
+      "match": "\\b(chain|snake hair)\\b",
+      "on": "item",
+      "recipe": {
+        "travel": [
+          "lash.steel",
+          "slash.steel"
+        ]
+      }
+    },
+    {
+      "match": "\\b(web bolt|web strand)\\b",
+      "recipe": {
+        "travel": "webshot.silk"
+      }
+    },
+    {
+      "match": "^web$",
+      "on": "item",
+      "recipe": {
+        "travel": "webshot.silk"
+      }
+    },
+    {
+      "match": "\\b(net|throw bands)\\b",
+      "recipe": {
+        "travel": "net.silk"
+      }
+    },
+    {
+      "match": "\\b(acid spit|acid spray|blinding spittle)\\b",
+      "recipe": {
+        "travel": [
+          "spit.bile",
+          "bolt.bile"
+        ]
+      }
+    },
+    {
+      "match": "\\b(venomous spew|poisonous spittle|poison spit)\\b",
+      "recipe": {
+        "travel": [
+          "spit.verdant",
+          "bolt.verdant"
+        ]
+      }
+    },
+    {
+      "match": "\\b(pistol|musket)\\b",
+      "on": "item",
+      "recipe": {
+        "travel": [
+          "shot.steel",
+          "arrow.steel"
+        ]
+      }
+    },
+    {
+      "match": "\\b(thorn burst|hail of bark|needle spray)\\b",
+      "recipe": {
+        "impact": [
+          "thorns.verdant",
+          "impact.verdant"
+        ]
+      }
+    },
+    {
+      "match": "\\bpetrifying gaze\\b",
+      "recipe": {
+        "travel": "gaze.stone"
+      }
+    },
+    {
+      "match": "\\b(dreadful glare|fell glare|unnerving gaze)\\b",
+      "recipe": {
+        "travel": [
+          "gaze.shadow",
+          "beam.grave"
+        ]
+      }
+    },
+    {
+      "match": "\\b(heart sight|enthralling gaze)\\b",
+      "recipe": {
+        "travel": "gaze.rose"
+      }
+    },
+    {
+      "match": "\\b(rotting gaze|death glare)\\b",
+      "recipe": {
+        "travel": [
+          "gaze.grave",
+          "beam.grave"
+        ]
+      }
+    },
+    {
+      "match": "\\b(mockery|cacophony)\\b",
+      "recipe": {
+        "impact": [
+          "jeer.rose",
+          "impact.rose"
+        ]
+      }
+    },
+    {
+      "match": "\\b(frightful presence|unsettling visage|fear aura|moan|intimidating presence|horrific visage)\\b",
+      "recipe": {
+        "cast": [
+          "dread.shadow",
+          "pulse.grave"
+        ]
+      }
+    },
+    {
+      "match": "\\bbanish\\b",
+      "recipe": {
+        "impact": [
+          "banish.gold",
+          "impact.gold"
+        ]
+      }
+    },
+    {
+      "match": "\\bhurl through hell\\b",
+      "recipe": {
+        "impact": [
+          "banish.grave",
+          "impact.grave"
+        ]
+      }
+    },
+    {
+      "match": "\\bregeneration\\b",
+      "recipe": {
+        "cast": [
+          "regen.verdant",
+          "rise.gold"
+        ]
+      }
+    },
+    {
+      "match": "\\bpossession\\b",
+      "recipe": {
+        "impact": [
+          "possess.grave",
+          "impact.grave"
+        ]
+      }
+    },
+    {
+      "match": "\\b(sleep|repulsion|slowing|weakening|paralyzing|blinding|petrifying) breath\\b",
+      "recipe": {
+        "impact": [
+          "cone.violet",
+          "cone.rose"
+        ]
+      }
+    },
+    {
+      "match": "\\bcold gale\\b",
+      "recipe": {
+        "impact": [
+          "line.frost",
+          "impact.frost"
+        ]
+      }
+    },
+    {
+      "match": "\\b(thunderous bellow|stunning screech)\\b",
+      "recipe": {
+        "cast": [
+          "pulse.amber",
+          "pulse.azure"
+        ]
+      }
+    },
+    {
+      "match": "\\b(mind-rending roar|gibbering|horror nimbus)\\b",
+      "recipe": {
+        "cast": [
+          "pulse.rose",
+          "pulse.violet"
+        ]
+      }
+    },
+    {
+      "match": "\\b(boulder toss|rock launch|deadly leap)\\b",
+      "recipe": {
+        "impact": [
+          "burst.stone",
+          "impact.stone"
+        ]
+      }
+    },
+    {
+      "match": "\\bradiant flame\\b",
+      "recipe": {
+        "travel": "bolt.gold",
+        "impact": "impact.gold"
+      }
+    },
+    {
+      "match": "\\b(arcane burst|force bolt|eldritch burst)\\b",
+      "recipe": {
+        "travel": "bolt.violet",
+        "impact": "impact.violet"
+      }
+    },
+    {
+      "match": "\\b(hurl flame|fiery bolt)\\b",
+      "recipe": {
+        "travel": "bolt.ember",
+        "impact": "impact.ember"
+      }
+    },
+    {
+      "match": "\\bnecrotic ray\\b",
+      "recipe": {
+        "travel": "bolt.grave",
+        "impact": "impact.grave"
+      }
+    },
+    {
+      "match": "\\bpoison ray\\b",
+      "recipe": {
+        "travel": "bolt.verdant",
+        "impact": "impact.verdant"
+      }
+    },
+    {
+      "match": "\\b(storm bolt|thunderbolt|lightning strike)\\b",
+      "recipe": {
+        "travel": "lightning.storm"
       }
     }
   ],
@@ -937,6 +1483,13 @@
         "knife.steel"
       ],
       "impact": "impact.steel"
+    },
+    "lash": {
+      "travel": [
+        "lash.steel",
+        "slash.steel"
+      ],
+      "impact": "impact.steel"
     }
   },
   "weapons": {
@@ -968,7 +1521,7 @@
       "ranged": "hammer"
     },
     "quarterstaff": "smash",
-    "whip": "slash",
+    "whip": "lash",
     "trident": {
       "melee": "thrust",
       "ranged": "javelin"
@@ -1269,6 +1822,10 @@
     ],
     "exhaustion": [
       "exhaustion.stone"
+    ],
+    "petrified": [
+      "petrified.stone",
+      "incapacitated.stone"
     ]
   },
   "death": {
