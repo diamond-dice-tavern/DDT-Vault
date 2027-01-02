@@ -10,7 +10,8 @@
  *     never stops an Automated Animations match.
  *   - A spell whose damage type is chosen at the damage roll (Chromatic Orb, Sorcerous Burst, Glyph of Warding: onDamage in the
  *     table) plays on that roll (dnd5e.rollDamageV2), its {c} coloured by the chosen type and byDamage picking its keys; its attack
- *     or use plays nothing.
+ *     or use plays nothing, except an attack that misses every target (no damage roll follows): its bolt flies wide at once in
+ *     the onDamageMiss colour.
  *     The recipe is an ordinary fx entry ({ cast, travel, impact, sound }, each a key or a list: the first one downloaded plays), so
  *     a key that is not published yet is skipped silently. Only the user who acted plays it; Sequencer broadcasts.
  *   - A buff or condition is an ActiveEffect: on create the active GM starts a persisted overlay on the actor's tokens (for an effect
@@ -379,9 +380,15 @@ export async function playAuto(activity, phase, { results, rolls } = {}, S = glo
   const table = await loadAutoData();
   const roll = damage ? null : rolls?.[0];
   // A thrown weapon (dnd5e attack mode "thrown...") plays the ranged family, whatever the activity says.
-  const r = resolveRecipe(item, activity, table, { thrown: String(roll?.options?.attackMode ?? "").startsWith("thrown"), damageType: damage ? chosenDamage(rolls, table) : null });
-  // a recipe that waits for the chosen damage type plays on the damage roll only, and nothing else plays on a damage roll
-  if (!!r?.onDamage !== damage) return false;
+  let r = resolveRecipe(item, activity, table, { thrown: String(roll?.options?.attackMode ?? "").startsWith("thrown"), damageType: damage ? chosenDamage(rolls, table) : null });
+  if (r?.onDamage && attack && !damage) {
+    // an attack that misses every target has no damage roll to wait for: its bolt flies wide now, in the neutral colour
+    // (onDamageMiss, a damage type of the table; force by default), with no impact
+    const targets = [...(game.user.targets ?? [])];
+    if (!targets.length || hitTargets(roll, targets).size < targets.length) return false;
+    r = resolveRecipe(item, activity, table, { damageType: table.onDamageMiss ?? "force" });
+  } else if (!!r?.onDamage !== damage) return false;
+  // (otherwise a recipe that waits for the chosen damage type plays on the damage roll only, and nothing else plays on one)
   const ammo = attack && roll?.options?.ammunition ? activity.actor?.items?.get?.(roll.options.ammunition) : null;
   const aaOwn = aaCustomized(item, activity) && aaEnv().active;
   // Automated Animations plays it, and its timing is invisible to us: a fixed wait (missile or strike 1.2 s, area 1.6 s, within the cap) before the foe falls.

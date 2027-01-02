@@ -6,9 +6,9 @@ import { installFoundry } from "./helpers/foundry-fake.mjs";
 // Phase C batch 4: dedicated creature attacks, divination, curses and prismatic spells, items, traps and monk strikes. A
 // specific match beats the general effect by damage type; spells whose damage type is chosen at the damage roll (Chromatic
 // Orb, Sorcerous Burst, Glyph of Warding) play on that roll in the chosen colour.
-const KNOWN = ["bolt.ember", "disk.ember", "impact.ember", "bolt.frost", "disk.frost", "impact.frost", "glyph.ember"].map((k) => `ddt-vault.${k}`);
+const KNOWN = ["bolt.violet", "disk.violet", "impact.violet", "bolt.ember", "disk.ember", "impact.ember", "bolt.frost", "disk.frost", "impact.frost", "glyph.ember"].map((k) => `ddt-vault.${k}`);
 const f = installFoundry({ isGM: true, sequencer: KNOWN, settings: { "ddt-vault.fx": "on", "ddt-vault.autoFx": "ours", "ddt-vault.folder": "t",
-  "ddt-vault.fxReady": { tree: {}, durations: { "bolt.ember": 1300, "bolt.frost": 1300 }, kinds: { "bolt.ember": "projectile", "bolt.frost": "projectile" } } } });
+  "ddt-vault.fxReady": { tree: {}, durations: { "bolt.ember": 1300, "bolt.frost": 1300, "bolt.violet": 1300 }, kinds: { "bolt.ember": "projectile", "bolt.frost": "projectile", "bolt.violet": "projectile" } } } });
 const A = await import("../module/scripts/auto-fx.mjs");
 const DATA = JSON.parse(readFileSync(new URL("../module/data/auto-fx.json", import.meta.url), "utf8"));
 const LIVE = JSON.parse(readFileSync(new URL("./fixtures/fx-live.json", import.meta.url), "utf8"));
@@ -113,6 +113,30 @@ test("playAuto: an onDamage spell plays nothing on its attack, then plays on the
   // a damage roll of anything else plays nothing (its attack or use already did)
   const sword = { type: "weapon", name: "Longsword", flags: {}, system: { type: { baseItem: "longsword" } } };
   assert.equal(await A.playAuto(attack(sword, ["slashing"]), "damage", { rolls: [{ options: { type: "slashing" } }] }), false);
+});
+
+test("playAuto: an onDamage spell's attack that misses every target flies wide at once in the neutral colour, with no impact", async () => {
+  const token = (id, ac) => ({ id, center: { x: 400, y: 0 }, x: 400, y: 0, actor: { system: { attributes: { ac: { value: ac } } } }, document: { id } });
+  const orb = spell("chromatic-orb");
+  const a = attack(orb, ["acid", "cold", "fire"], "ranged");
+  f.sequencer.record.calls.length = 0;
+  f.game.user.targets = new Set([token("t", 15)]);
+  assert.equal(await A.playAuto(a, "attack", { rolls: [{ total: 8, options: {} }] }), true, "a miss plays now");
+  const dbs = JSON.stringify(f.sequencer.record.calls);
+  assert.ok(dbs.includes("ddt-vault.bolt.violet"), "the neutral (force) bolt");
+  assert.ok(!dbs.includes("ddt-vault.impact.") && !dbs.includes("bolt.ember") && !dbs.includes("bolt.frost"), "no impact, no guessed colour");
+  assert.ok(f.sequencer.record.calls.some((c) => c.missed || JSON.stringify(c).includes("missed")), "the bolt flies wide");
+  // one target hit of two: wait for the damage roll
+  f.sequencer.record.calls.length = 0;
+  f.game.user.targets = new Set([token("t", 15), token("u", 5)]);
+  assert.equal(await A.playAuto(a, "attack", { rolls: [{ total: 8, options: {} }] }), false);
+  // a fumble misses; no targets: nothing to judge, nothing plays
+  f.game.user.targets = new Set([token("t", 5)]);
+  assert.equal(await A.playAuto(a, "attack", { rolls: [{ total: 25, isFumble: true, options: {} }] }), true, "a natural 1 misses");
+  f.sequencer.record.calls.length = 0;
+  f.game.user.targets = new Set();
+  assert.equal(await A.playAuto(a, "attack", { rolls: [{ total: 1, options: {} }] }), false);
+  assert.equal(f.sequencer.record.calls.length, 0);
 });
 
 test("group C: items, traps, monk strikes and the Staff of Thunder and Lightning's powers", () => {
