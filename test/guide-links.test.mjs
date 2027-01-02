@@ -35,18 +35,29 @@ test("every main tab, every Advanced panel and every Toolkit view has a Guide li
   assert.equal(gl.anchorFor("nope"), "start");
 });
 
-test("How to use the Vault opens the start chapter in a new tab", () => {
-  const html = gl.startLinkHtml();
-  assert.match(html, /href="[^"]+guide\/#start"/);
-  assert.match(html, /target="_blank"/);
-  assert.match(html, /How to use the Vault/);
-  assert.doesNotMatch(html, EMOJI);
+test("the footer has no guide link and the Fan Content notice is unchanged", () => {
+  assert.equal(gl.startLinkHtml, undefined);
+  const src = fs.readFileSync(new URL("../module/scripts/vault.mjs", import.meta.url), "utf8");
+  const foot = src.match(/<footer[^>]*>(.*?)<\/footer>/s)[1];
+  assert.doesNotMatch(foot, /guide|startLink|<a /i);
+  assert.equal(lang.DDTVAULT.Notice,
+    "Diamond Dice Tavern Vault is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. \u00a9Wizards of the Coast LLC.");
+  assert.equal(lang.DDTVAULT.GmGuide.Start, undefined);
 });
 
-test("the window puts the Guide link in the header and the start link in the footer", () => {
+test("the footer notice spans the full width and only wraps when the window is too narrow", () => {
+  const src = fs.readFileSync(new URL("../module/scripts/vault.mjs", import.meta.url), "utf8");
+  const rule = src.match(/\.ddt-vault-notice\s*\{([^}]*)\}/)[1];
+  assert.doesNotMatch(rule, /white-space:\s*nowrap/);
+  assert.doesNotMatch(gl.GUIDE_LINK_STYLE, /ddt-vault-foot/);
+  assert.match(src, /<footer class="ddt-vault-notice">/);
+});
+
+test("the window puts the Guide link in the header, following the tab", () => {
   const src = fs.readFileSync(new URL("../module/scripts/vault.mjs", import.meta.url), "utf8");
   assert.match(src, /guideLinkHtml\(this\.state\.tab/);
-  assert.match(src, /startLinkHtml\(\)/);
+  assert.doesNotMatch(src, /startLinkHtml/);
+  assert.match(gl.guideLinkHtml("toolkit"), /guide\/#start"/);
 });
 
 test("the Guide control sits in the same toolbar container as Report and Patreon, after them, styled as a toolbar button", () => {

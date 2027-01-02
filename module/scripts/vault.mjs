@@ -7,7 +7,7 @@ import { ID, L, esc, fold, loadCatalog, filterCreatures, facets, namesOf, nameIn
 import { registerLootPile } from "./loot-pile.mjs";
 import { moduleStatus } from "./modules.mjs";
 import { searchBoxHtml, sugKey } from "./search-box.mjs";
-import { guideLinkHtml, startLinkHtml, GUIDE_LINK_STYLE } from "./guide-links.mjs";
+import { guideLinkHtml, GUIDE_LINK_STYLE } from "./guide-links.mjs";
 import { navHtml, NAV_STYLE, cleanNav, remember, allowed } from "./nav.mjs";
 import { compIndex, INDEX_STYLE, openInfo, refreshSyncBars, typingIn } from "./compendium-index.mjs";
 import { LOOT_STYLE, lootTab, lootInput, lootClick, newLoot, generateLoot, ourTables, chosenTables } from "./loot.mjs";
@@ -170,7 +170,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       <header class="ddt-vault-head">${this.#headButtons()}${catalogLine(this.state.busy)}</header>
       ${navHtml({ tab: this.state.tab, gm: game.user.isGM, open: this.state.advOpen, last: readNav().adv })}
       <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "itemtables" && items ? itemTablesTab(this.state.items, items) : this.state.tab === "names" && game.user.isGM ? namesTab(this.state.names, { busy: this.state.busy }) : this.state.tab === "loot" && game.user.isGM ? lootTab(this.state.loot, await this.#lootCtx(ix)) : this.state.tab === "macros" ? this.#macrosBody() : packsTab && game.user.isGM ? adventuresSection({ packs: packsFor(this.state.tab, free?.packs, prem?.packs), tiers: prem?.tiers ?? [], patron: patronStatus(), kind: this.state.tab, folders: game.folders.contents, busy: this.state.progress, busySlug: this.state.packBusy, lmop: !!game.modules.get("ddt-lmop")?.active, records: getRecords(), view: readAdvView() }) : this.state.tab === "fx" && fxbx ? `<div class="ddt-vault-fxwrap"><p class="ddt-vault-fxbar"><button type="button" data-action="tk-coverage"><i class="fa-solid fa-table-list" inert></i> ${esc(L("Toolkit.Coverage.Button"))}</button></p>${fxbTab(this.state.fxb, fxbx)}${fx ? `<details class="ddt-vault-fxdl"><summary>${esc(L("Toolkit.Fx.Title"))}</summary><div class="ddt-vault-tk-cards">${fxCard({ ...fx, patron: patronStatus() })}</div></details>` : ""}</div>` : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { canUndoPlace: canUndoPlace(), list, busy: this.state.busy, suggest: suggestions, rows: this.state.decks.rows, ix, now: Date.now(), party: partyNow }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), known, updates, srdArt, newsHtml: currentNews(), firstSteps: game.user.isGM ? stepsState(getRecords()) : null }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
-      <footer class="ddt-vault-notice ddt-vault-foot"><span>${esc(L("Notice"))}</span>${startLinkHtml()}</footer>`;
+      <footer class="ddt-vault-notice">${esc(L("Notice"))}</footer>`;
     return root;
   }
 
@@ -1090,7 +1090,7 @@ tr.ddt-vault-row-missing i { color:#e07a6a; }
 .ddt-vault-fxdl { margin:10px 14px 14px; }
 .ddt-vault-fxdl summary { cursor:pointer; color:var(--brass); font-size:15px; }
 .ddt-vault-packs-note { padding:0 12px 12px; }
-.ddt-vault-notice { flex:none; padding:4px 14px; border-top:1px solid var(--line); font-size:10px; line-height:1.3; color:#8f8676; }
+.ddt-vault-notice { flex:none; padding:4px 14px; border-top:1px solid var(--line); font-size:10px; line-height:1.3; letter-spacing:-0.01em; color:#8f8676; }
 @media (prefers-reduced-motion: reduce) { .ddt-vault-root * { transition:none !important; } }
 `;
 

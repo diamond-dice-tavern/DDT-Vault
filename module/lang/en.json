@@ -46,8 +46,7 @@
       }
     },
     "GmGuide": {
-      "Link": "Guide",
-      "Start": "How to use the Vault"
+      "Link": "Guide"
     },
     "Nav": {
       "Label": "Vault sections",
