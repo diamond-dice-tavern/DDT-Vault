@@ -26,7 +26,7 @@ export const startLinkHtml = () => link("start", "ddt-vault-guidelink", "fa-circ
 export const GUIDE_LINK_STYLE = `
 .ddt-vault-root a.ddt-vault-guidelink { font-size:13px; color:var(--brass); text-decoration:underline; text-underline-offset:3px; white-space:nowrap; }
 .ddt-vault-root a.ddt-vault-guidelink:hover, .ddt-vault-root a.ddt-vault-guidelink:focus-visible { color:#f0e2c2; }
-.ddt-vault-root a.ddt-vault-guidebtn { display:inline-flex; align-items:center; gap:6px; box-sizing:border-box; height:28px; padding:0 12px; background:#231f27; border:1px solid var(--brass-lo); border-radius:4px; color:var(--ink); font-size:13px; line-height:1; text-decoration:none; }
+.ddt-vault-root a.ddt-vault-guidebtn { display:inline-flex; align-items:center; gap:6px; box-sizing:border-box; height:34px; padding:0 12px; background:#231f27; border:1px solid var(--brass-lo); border-radius:4px; color:var(--ink); font-size:13px; line-height:1; text-decoration:none; }
 .ddt-vault-root a.ddt-vault-guidebtn:hover, .ddt-vault-root a.ddt-vault-guidebtn:focus-visible { border-color:var(--brass-hi); color:var(--ink); }
 .ddt-vault-foot { display:flex; justify-content:space-between; align-items:center; gap:12px; }
 `;

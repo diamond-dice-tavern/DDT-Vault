@@ -58,7 +58,7 @@ test("the Guide control sits in the same toolbar container as Report and Patreon
   assert.ok(at(/tk-report/) >= 0 && at(/data-tab="patron"/) > at(/tk-report/) && at(/guideLinkHtml\(/) > at(/data-tab="patron"/), "order Report, Patreon, Guide");
   assert.equal((src.match(/guideLinkHtml\(/g) || []).length, 1, "the old placement is gone");
   assert.match(gl.guideLinkHtml("browse"), /class="ddt-vault-guidelink ddt-vault-guidebtn"/);
-  assert.match(gl.GUIDE_LINK_STYLE, /a\.ddt-vault-guidebtn \{[^}]*height:28px[^}]*font-size:13px/);
+  assert.match(gl.GUIDE_LINK_STYLE, /a\.ddt-vault-guidebtn \{[^}]*height:34px[^}]*font-size:13px/);
 });
 
 const SIBLING = new URL("../../DiamondDiceTavern/site/src/pages/workshop/vault/guide.astro", import.meta.url);
@@ -83,4 +83,24 @@ test("every action + Undo pair sits in one shared .ddt-vault-actrow row, beside 
   assert.deepEqual(found.sort(), ["art-order.mjs", "automation.mjs", "encounter-gen.mjs", "forge.mjs", "fx-browser.mjs"]);
   const nav = fs.readFileSync(new URL("nav.mjs", dir), "utf8");
   assert.match(nav, /\.ddt-vault-actrow \{[^}]*display:flex[^}]*gap:8px/);
+});
+
+test("buttons inside an actrow size to their content, never full width; the Forge trio shares one row", () => {
+  const nav = fs.readFileSync(new URL("../module/scripts/nav.mjs", import.meta.url), "utf8");
+  const rule = nav.match(/\.ddt-vault-root \.ddt-vault-actrow > button \{([^}]*)\}/);
+  assert.ok(rule, "no actrow button rule");
+  assert.match(rule[1], /flex:0 1 auto/);
+  assert.match(rule[1], /width:auto/);
+  assert.doesNotMatch(rule[1], /(^|[ ;])width:100%/);
+  const dir = new URL("../module/scripts/", import.meta.url);
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".mjs"))) {
+    const src = fs.readFileSync(new URL(f, dir), "utf8");
+    for (const m of src.matchAll(/<div class="[^"]*ddt-vault-actrow[^"]*"[^>]*>([\s\S]*?)<\/div>/g)) {
+      for (const b of m[1].matchAll(/<button[^>]*>/g)) assert.doesNotMatch(b[0], /width:\s*100%|ddt-vault-full|\bfull\b/, `${f}: full-width button in actrow`);
+    }
+  }
+  const forge = fs.readFileSync(new URL("forge.mjs", dir), "utf8");
+  const row = forge.match(/<div class="ddt-forge-actions ddt-vault-actrow">([\s\S]*?)<\/div>/)[1];
+  for (const a of ["create", "reroll", "undo"]) assert.match(row, new RegExp(`data-forge-act="${a}"`));
+  assert.equal((row.match(/<button/g) || []).length, 3);
 });
