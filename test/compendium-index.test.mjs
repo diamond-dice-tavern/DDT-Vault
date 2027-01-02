@@ -159,3 +159,12 @@ test("the info icon opens the sheet of the uuid", async () => {
   assert.equal(await ix.openInfo("Compendium.gone", { fromUuid: async () => null }), false);
   assert.match(ix.infoButtonHtml("Compendium.a.Item.b", "Torch"), /data-ix-info="Compendium.a.Item.b"/);
 });
+
+test("the Index my compendiums setting has an onChange: on restarts indexing and redraws, off stops it and redraws", async () => {
+  const src = fs.readFileSync(new URL("../module/scripts/compendium-index.mjs", import.meta.url), "utf8");
+  assert.match(src, /register\(ID, SETTING, \{[^\n]*onChange:/, "registered with onChange");
+  const calls = [], index = { ensure: async () => { calls.push("ensure"); }, stop: () => calls.push("stop") };
+  ix.applyIndexSetting(true, { index, rerender: () => calls.push("render") });
+  ix.applyIndexSetting(false, { index, rerender: () => calls.push("render") });
+  assert.deepEqual(calls, ["ensure", "render", "stop", "render"]);
+});

@@ -217,8 +217,14 @@ export const INDEX_STYLE = `
 /** The one index of this client. */
 export const compIndex = createIndex();
 
+/** The client setting was switched: on starts (restarts) indexing, off stops a running sync; either way the open windows draw again. */
+export function applyIndexSetting(on, { index = compIndex, rerender = () => foundry.applications.instances?.get(`${ID}-vault`)?.render() } = {}) {
+  if (on) index.ensure().catch((e) => console.warn(`${ID} | index`, e)); else index.stop();
+  rerender();
+}
+
 Hooks.once("init", () => {
-  game.settings.register(ID, SETTING, { name: "DDTVAULT.Index.SettingName", hint: "DDTVAULT.Index.SettingHint", scope: "client", config: true, type: Boolean, default: true });
+  game.settings.register(ID, SETTING, { name: "DDTVAULT.Index.SettingName", hint: "DDTVAULT.Index.SettingHint", scope: "client", config: true, type: Boolean, default: true, onChange: (v) => applyIndexSetting(v !== false) });
 });
 /** The GM's client reads the packs a few seconds after the world is ready, when the browser is idle; a player's client only when a tool asks. */
 Hooks.once("ready", () => {
