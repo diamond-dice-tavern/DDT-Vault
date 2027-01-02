@@ -1391,6 +1391,7 @@
       "Placed": "Placed {count} hidden hostile tokens near the centre of the view.",
       "Save": "Save as Deck card",
       "Saved": "Saved as a Deck card, and opened in the Encounter deck.",
+      "SavedFull": "You keep the newest {max}; the oldest saved card was dropped.",
       "SavedName": "{setting} {n}",
       "SavedTitle": "Saved Deck cards",
       "Load": "Load",

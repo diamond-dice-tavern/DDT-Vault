@@ -9,7 +9,7 @@ import { ID, L, esc, fold, matchCreature, nameIndex, facets, filterCreatures, th
 import { MIN_POOL, loadSourceData, composeSources, poolFor, readOff, saveOff, readArtMap, saveArtMap, keyOf, wearsDefaultArt } from "./decks-sources.mjs";
 import { PACK, NAMES, SPECIES, rng, loadIndex, makePlan, createActors } from "./forge.mjs";
 import { genPanel, savedPanel, newGen, resetParty, readCards, saveCards } from "./encounter-gen.mjs";
-import { tablePanel, copySetting, removeCreature, addCreature, renameSetting, readCustoms, saveCustoms, isCustom } from "./decks-custom.mjs";
+import { MAX_TABLES, tablePanel, copySetting, removeCreature, addCreature, renameSetting, readCustoms, saveCustoms, isCustom } from "./decks-custom.mjs";
 import { minePanel, addMember, suggestCreatures } from "./decks-mine.mjs";
 import { XP_BY_CR, BUDGET, BUDGET_SOURCE, DIFFICULTIES, SETTINGS, NPC_SPECIES, NPC_ROLES, NPC_QUIRKS, NPC_MOTIVES } from "./decks-data.mjs";
 
@@ -521,7 +521,7 @@ export async function decksClick(s, b, ctx) {
   } else if (act === "table-duplicate") {
     requireGM();
     const made = copySetting(s.setting, s.customs ?? {});
-    if (!made) { s.msg = L("Dup.TooMany", { max: 20 }); return; }
+    if (!made) { s.msg = L("Dup.TooMany", { max: MAX_TABLES }); return; }
     s.customs = { ...s.customs, [made.id]: made.def };
     saveCustoms(s.customs);
     s.setting = made.id; s.tableOpen = true; s.card = null;

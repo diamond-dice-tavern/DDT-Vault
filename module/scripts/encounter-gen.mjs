@@ -374,9 +374,10 @@ export async function encClick(s, b, ctx = {}) {
     const card = deckCardOf(gen, ctx.party);
     s.card = card; s.dropped = []; s.droppedScene = null; s.placed = [];
     const title = `${L("Enc.SavedName", { setting: gen.settingName ?? L(`Decks.Setting.${gen.env}`), n: (s.saved?.length ?? 0) + 1 })}`;
+    const full = (s.saved?.length ?? 0) >= MAX_CARDS;
     s.saved = [{ title, card }, ...(s.saved ?? [])].slice(0, MAX_CARDS);
     saveCards(s.saved);
-    gen.msg = L("Enc.Saved");
+    gen.msg = full ? `${L("Enc.Saved")} ${L("Enc.SavedFull", { max: MAX_CARDS })}` : L("Enc.Saved");
     return true;
   }
   return false;

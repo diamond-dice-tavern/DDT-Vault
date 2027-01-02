@@ -305,3 +305,26 @@ test("per-row art controls name the creature for screen readers", () => {
   assert.match(html, /data-deck-art="Wolf"[^>]*aria-label="[^"]*Wolf/);
   assert.match(html, /data-deck-act="pick-open"[^>]*aria-label="[^"]*Zorg/);
 });
+
+test("a custom table's name is saved when the field is committed (change), never on each keystroke (input)", () => {
+  const writes = [];
+  const realSet = game.settings.set;
+  game.settings.set = async (...a) => { writes.push(a); };
+  try {
+    const s = D.newDecks();
+    s.setting = "custom:a"; s.customs = { "custom:a": { name: "Old", themes: [] } };
+    const el = (v) => ({ dataset: { deck: "tableName" }, value: v });
+    for (const v of ["N", "Ne", "New", "New n"]) assert.equal(D.decksInput(s, el(v), "input"), false);
+    assert.equal(writes.length, 0, "typing writes nothing");
+    assert.equal(D.decksInput(s, el("New name"), "change"), true);
+    assert.equal(writes.length, 1);
+    assert.equal(s.customs["custom:a"].name, "New name");
+  } finally { game.settings.set = realSet; }
+});
+
+test("the too-many-tables message uses the real limit", async () => {
+  const s = D.newDecks();
+  s.setting = "forest"; s.customs = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`custom:${i}`, { name: `t${i}`, base: "forest", tips: [], themes: [] }]));
+  await D.decksClick(s, { dataset: { deckAct: "table-duplicate" } }, { list: [] });
+  assert.match(s.msg, /at most 20 tables/);
+});

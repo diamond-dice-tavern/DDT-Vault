@@ -366,3 +366,19 @@ test("the party strength adjustment starts off (the factor is still shown), and 
   assert.equal(E.encInput(g, { dataset: { enc: "adjust" }, checked: true }), true);
   assert.equal(g.adjust, true);
 });
+
+test("saving a card when the list is full keeps the newest MAX_CARDS and says the oldest was dropped", async () => {
+  store.clear();
+  const s = D.newDecks();
+  s.saved = Array.from({ length: E.MAX_CARDS }, (_, i) => ({ title: `old ${i}`, card: { members: [] } }));
+  s.gen.card = { hook: "h", tip: "t", aim: 100, members: [{ name: "Ogre", cr: 2, xp: 450, count: 1, src: { kind: "pack", pack: "dnd5e.actors24", id: "Ogre" } }] };
+  await E.encClick(s, { dataset: { encAct: "save" } }, { ...gmDeps, party: { size: 4, level: 5, pcs: [] } });
+  assert.equal(s.saved.length, E.MAX_CARDS);
+  assert.equal(store.get("deckCards").cards.length, E.MAX_CARDS);
+  assert.match(s.gen.msg, new RegExp(`${E.MAX_CARDS}`));
+  assert.match(s.gen.msg, /oldest/);
+  assert.equal(EMOJI.test(s.gen.msg), false);
+  s.saved = [];
+  await E.encClick(s, { dataset: { encAct: "save" } }, { ...gmDeps, party: { size: 4, level: 5, pcs: [] } });
+  assert.equal(s.gen.msg, "Saved as a Deck card, and opened in the Encounter deck.", "no warning while there is room");
+});
