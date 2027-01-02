@@ -49,6 +49,18 @@ test("the window puts the Guide link in the header and the start link in the foo
   assert.match(src, /startLinkHtml\(\)/);
 });
 
+test("the Guide control sits in the same toolbar container as Report and Patreon, after them, styled as a toolbar button", () => {
+  const src = fs.readFileSync(new URL("../module/scripts/vault.mjs", import.meta.url), "utf8");
+  const m = src.match(/<div class="ddt-vault-headbtns">(.*?)<\/div>`/s);
+  assert.ok(m, "header toolbar container");
+  const row = m[1];
+  const at = (re) => row.search(re);
+  assert.ok(at(/tk-report/) >= 0 && at(/data-tab="patron"/) > at(/tk-report/) && at(/guideLinkHtml\(/) > at(/data-tab="patron"/), "order Report, Patreon, Guide");
+  assert.equal((src.match(/guideLinkHtml\(/g) || []).length, 1, "the old placement is gone");
+  assert.match(gl.guideLinkHtml("browse"), /class="ddt-vault-guidelink ddt-vault-guidebtn"/);
+  assert.match(gl.GUIDE_LINK_STYLE, /a\.ddt-vault-guidebtn \{[^}]*height:28px[^}]*font-size:13px/);
+});
+
 const SIBLING = new URL("../../DiamondDiceTavern/site/src/pages/workshop/vault/guide.astro", import.meta.url);
 test("every chapter id exists in the site's guide page", { skip: !fs.existsSync(SIBLING) && "workshop site not found beside the Vault; skipped" }, () => {
   const page = fs.readFileSync(SIBLING, "utf8");

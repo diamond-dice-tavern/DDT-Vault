@@ -209,10 +209,10 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     return this.#goTab(tk.tab);
   }
 
-  /** The header's own buttons: Report a problem (GM) and the Patreon badge (opens Premium). */
+  /** The header's own buttons, in order: Report a problem (GM), the Patreon badge (opens Premium) and the Guide link. */
   #headButtons() {
     const st = patronStatus(), on = st.linked && !st.expired && st.level >= 0;
-    return `<div class="ddt-vault-headbtns">${guideLinkHtml(this.state.tab, { editor: !!this.state.macros.editor })}${game.user.isGM ? `<button type="button" data-action="tk-report" title="${esc(L("Toolkit.Report.Button"))}"><i class="fa-solid fa-bug" inert></i> ${esc(L("Nav.Report"))}</button>` : ""}<button type="button" data-tab="patron" title="${esc(L("Nav.PatreonHint"))}"><i class="fa-brands fa-patreon" inert></i> ${esc(L(on ? "Nav.PatreonOn" : "Nav.PatreonOff"))}</button></div>`;
+    return `<div class="ddt-vault-headbtns">${game.user.isGM ? `<button type="button" data-action="tk-report" title="${esc(L("Toolkit.Report.Button"))}"><i class="fa-solid fa-bug" inert></i> ${esc(L("Nav.Report"))}</button>` : ""}<button type="button" data-tab="patron" title="${esc(L("Nav.PatreonHint"))}"><i class="fa-brands fa-patreon" inert></i> ${esc(L(on ? "Nav.PatreonOn" : "Nav.PatreonOff"))}</button>${guideLinkHtml(this.state.tab, { editor: !!this.state.macros.editor })}</div>`;
   }
 
   /** The Macros tab: the editor (when open), My Macros, then the included library. */
