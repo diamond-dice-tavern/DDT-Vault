@@ -1456,6 +1456,10 @@
       "TakeCoins": "Take coins",
       "CoinsTaken": "Took {text}.",
       "NoCharacter": "You have no character to take the coins.",
+      "NoGm": "A GM must be online to take loot.",
+      "Denied": "You can only take loot for a character you own.",
+      "TakeFailed": "The GM's client could not move that; nothing was taken.",
+      "CoinsGone": "Those coins are already gone from the pile.",
       "Dropped": "Dropped {name} near the centre of the view. Players can open it and take items from it."
     }
   }

@@ -28,25 +28,117 @@ export function pileHtml(actor) {
   </section>`;
 }
 
-/** Move all of the pile's coins (pp, gp, ep, sp, cp) onto the taker. False when there is nothing to take; else the amounts taken. */
-export async function takeCoins(pile, taker) {
-  const cur = pile.system?.currency ?? {}, have = taker.system?.currency ?? {}, took = Object.fromEntries(COINS.map((k) => [k, n(cur[k])]));
-  if (!COINS.some((k) => took[k])) return false;
-  await taker.update(Object.fromEntries(COINS.filter((k) => took[k]).map((k) => [`system.currency.${k}`, n(have[k]) + took[k]])));
-  await pile.update(Object.fromEntries(COINS.filter((k) => took[k]).map((k) => [`system.currency.${k}`, 0])));
-  return { ...took, text: COINS.filter((k) => took[k]).map((k) => `${took[k]} ${k}`).join(", ") };
+/** Items made on a D&D Beyond-linked character must be marked, or the next D&D Beyond import deletes them. Changes data in place. */
+export function markDdb(actor, data) {
+  if (actor?.flags?.ddbimporter) {
+    data.flags = { ...data.flags, ddbimporter: { ...data.flags?.ddbimporter, ignoreItemImport: true, ignoreItemUpdate: true } };
+  }
+  return data;
 }
 
-/** Move one item (the whole stack) from the pile to the taker: made on the taker first, then removed from the pile, so it is never lost
- *  and never kept in both. False when the item is gone (someone else took it first). */
+/** Takes in flight, so two at once on the same item or the same coins cannot both succeed. */
+const inflight = new Set();
+const keyOf = (pile, what) => `${pile.uuid ?? pile.id}|${what}`;
+const findItem = (pile, id) => pile.items?.get?.(id) ?? [...(pile.items?.contents ?? pile.items ?? [])].find((i) => i.id === id);
+
+/** Move all of the pile's coins (pp, gp, ep, sp, cp) onto the taker. The pile is emptied first, then the taker credited; if the credit
+ *  fails the pile gets its coins back. False when there is nothing to take; else the amounts taken. */
+export async function takeCoins(pile, taker) {
+  const key = keyOf(pile, "coins");
+  if (inflight.has(key)) return false;
+  inflight.add(key);
+  try {
+    const cur = pile.system?.currency ?? {}, took = Object.fromEntries(COINS.map((k) => [k, n(cur[k])]));
+    const paid = COINS.filter((k) => took[k]);
+    if (!paid.length) return false;
+    await pile.update(Object.fromEntries(paid.map((k) => [`system.currency.${k}`, 0])));
+    try {
+      const have = taker.system?.currency ?? {};
+      await taker.update(Object.fromEntries(paid.map((k) => [`system.currency.${k}`, n(have[k]) + took[k]])));
+    } catch (e) {
+      await pile.update(Object.fromEntries(paid.map((k) => [`system.currency.${k}`, took[k]])));
+      throw e;
+    }
+    return { ...took, text: paid.map((k) => `${took[k]} ${k}`).join(", ") };
+  } finally { inflight.delete(key); }
+}
+
+/** Move one item (the whole stack) from the pile to the taker: removed from the pile first, then made on the taker; if making it fails
+ *  the pile gets it back. False when the item is gone (someone else took it first). */
 export async function takeItem(pile, taker, itemId) {
-  const item = pile.items?.get?.(itemId) ?? [...(pile.items?.contents ?? pile.items ?? [])].find((i) => i.id === itemId);
-  if (!item) return false;
-  const data = item.toObject();
-  delete data._id;
-  await taker.createEmbeddedDocuments("Item", [data]);
-  await pile.deleteEmbeddedDocuments("Item", [itemId]);
-  return { name: item.name };
+  const key = keyOf(pile, itemId);
+  if (inflight.has(key)) return false;
+  inflight.add(key);
+  try {
+    const item = findItem(pile, itemId);
+    if (!item) return false;
+    const orig = item.toObject(), data = foundryClone(orig);
+    delete data._id;
+    if (data.system) delete data.system.container;
+    markDdb(taker, data);
+    await pile.deleteEmbeddedDocuments("Item", [itemId]);
+    try { await taker.createEmbeddedDocuments("Item", [data]); } catch (e) {
+      await pile.createEmbeddedDocuments("Item", [orig], { keepId: true });
+      throw e;
+    }
+    return { name: item.name };
+  } finally { inflight.delete(key); }
+}
+const foundryClone = (o) => JSON.parse(JSON.stringify(o));
+
+/* ---------------------------------------------------------------- taking over the module socket: the GM's client does the move */
+
+export const CHANNEL = `module.${ID}`;
+const TAKE = "lootTake", TAKEN = "lootTaken";
+const WAIT_MS = 8000;
+const pending = new Map();
+let seq = 0;
+
+/** The active GM's side: check the request, then run the move. req: { kind: "item"|"coins", pile, actor, itemId }. Returns { ok, ... } or { ok: false, reason }. */
+export async function handleTake(req, sender, deps = {}) {
+  const look = deps.fromUuid ?? ((u) => fromUuid(u));
+  try {
+    if (!sender || !req || !["item", "coins"].includes(req.kind) || typeof req.pile !== "string" || typeof req.actor !== "string") return { ok: false, reason: "invalid" };
+    const [pile, taker] = [await look(req.pile), await look(req.actor)];
+    if (!pile || !taker) return { ok: false, reason: "gone" };
+    const vault = pile.getFlag?.(ID, "lootPile") ?? pile.flags?.[ID]?.lootPile;
+    if (!vault) return { ok: false, reason: "invalid" };
+    if (!(sender.isGM || taker.testUserPermission?.(sender, "OWNER"))) return { ok: false, reason: "denied" };
+    const r = req.kind === "coins" ? await takeCoins(pile, taker) : await takeItem(pile, taker, String(req.itemId ?? ""));
+    return r ? { ok: true, ...r } : { ok: false, reason: "gone" };
+  } catch (e) { console.warn(`${ID} | loot take failed`, e); return { ok: false, reason: "failed" }; }
+}
+
+/** A player's client asks for a take; the GM's client answers. GM clicks run here at once. Resolves { ok, ... } or { ok: false, reason }. */
+export function requestTake(kind, pile, taker, itemId, deps = {}) {
+  const g = deps.game ?? globalThis.game;
+  if (g.user.isGM) return handleTake({ kind, pile: pile.uuid, actor: taker.uuid, itemId }, g.user, deps);
+  if (!g.users?.activeGM) return Promise.resolve({ ok: false, reason: "nogm" });
+  const id = `${g.user.id}-${++seq}`;
+  return new Promise((resolve) => {
+    const t = setTimeout(() => { pending.delete(id); resolve({ ok: false, reason: "nogm" }); }, deps.waitMs ?? WAIT_MS);
+    pending.set(id, (r) => { clearTimeout(t); resolve(r); });
+    (deps.socket ?? g.socket).emit(CHANNEL, { action: TAKE, args: [{ kind, pile: pile.uuid, actor: taker.uuid, itemId, id }] });
+  });
+}
+
+/** The socket listener. Only the active GM acts on a request; only the asking player reads the answer. */
+export async function onSocket(msg, senderId, deps = {}) {
+  const g = deps.game ?? globalThis.game;
+  if (!msg || !Array.isArray(msg.args)) return false;
+  if (msg.action === TAKEN) {
+    const a = msg.args[0];
+    if (!a || a.to !== g.user.id) return false;
+    const done = pending.get(a.id); pending.delete(a.id);
+    done?.(a.result);
+    return !!done;
+  }
+  if (msg.action !== TAKE) return false;
+  if (!g.user.isGM || g.users.activeGM?.id !== g.user.id) return false;
+  const req = msg.args[0], sender = g.users.get?.(senderId);
+  const result = await handleTake(req, sender, deps);
+  (deps.socket ?? g.socket).emit(CHANNEL, { action: TAKEN, args: [{ id: req?.id, to: senderId, result }] });
+  return true;
 }
 
 export const PILE_STYLE = `
@@ -61,6 +153,9 @@ export const PILE_STYLE = `
 /** Who takes: the user's own character, else (for a GM) the selected token's actor. */
 const takerOf = () => game.user.character ?? (game.user.isGM ? globalThis.canvas?.tokens?.controlled?.[0]?.actor : null) ?? null;
 
+/** The message for a refused take. */
+export const failKey = (reason, gone) => ({ nogm: "Loot.NoGm", denied: "Loot.Denied", failed: "Loot.TakeFailed" })[reason] ?? gone;
+
 /** The sheet class, built on Foundry's ActorSheetV2 (passed in so it can be tested without Foundry). */
 export function makePileSheet(Base) {
   return class LootPileSheet extends Base {
@@ -72,14 +167,16 @@ export function makePileSheet(Base) {
         takeCoins: async function takeCoinsAction() {
           const who = takerOf();
           if (!who) return ui.notifications.warn(L("Loot.NoCharacter"));
-          const r = await takeCoins(this.document, who);
-          if (r) ui.notifications.info(L("Loot.CoinsTaken", { text: r.text }));
+          const r = await requestTake("coins", this.document, who);
+          if (r.ok) ui.notifications.info(L("Loot.CoinsTaken", { text: r.text }));
+          else ui.notifications.warn(L(failKey(r.reason, "Loot.CoinsGone")));
         },
         takeItem: async function takeItemAction(_event, target) {
           const who = takerOf();
           if (!who) return ui.notifications.warn(L("Loot.NoCharacter"));
-          const r = await takeItem(this.document, who, target.dataset.itemId);
-          ui.notifications[r ? "info" : "warn"](r ? L("Loot.ItemTaken", { name: r.name, who: who.name }) : L("Loot.ItemGone"));
+          const r = await requestTake("item", this.document, who, target.dataset.itemId);
+          if (r.ok) ui.notifications.info(L("Loot.ItemTaken", { name: r.name, who: who.name }));
+          else ui.notifications.warn(L(failKey(r.reason, "Loot.ItemGone")));
         },
       },
     };
@@ -106,4 +203,7 @@ export function registerPileSheet(deps = {}) {
   });
 }
 
-export function registerLootPile() { Hooks.once("init", () => registerPileSheet()); }
+export function registerLootPile() {
+  Hooks.once("init", () => registerPileSheet());
+  Hooks.once("setup", () => { game.socket?.on?.(CHANNEL, (msg, senderId) => { onSocket(msg, senderId).catch((e) => console.warn(`${ID} | loot socket`, e)); }); });
+}

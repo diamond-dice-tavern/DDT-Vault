@@ -10,6 +10,7 @@
  */
 import { ID, L, esc } from "./catalog.mjs";
 import { rng } from "./forge.mjs";
+import { markDdb } from "./loot-pile.mjs";
 import { infoButtonHtml, syncBarHtml, includeMineHtml } from "./compendium-index.mjs";
 
 /**
@@ -194,13 +195,13 @@ export async function giveTo(loot, actor, deps = {}) {
   const { docs, gp, sp } = await lootDocs(loot, deps);
   const cur = actor.system?.currency ?? {};
   if (gp || sp) await actor.update({ "system.currency.gp": (Number(cur.gp) || 0) + gp, "system.currency.sp": (Number(cur.sp) || 0) + sp });
-  if (docs.length) await actor.createEmbeddedDocuments("Item", docs);
+  if (docs.length) await actor.createEmbeddedDocuments("Item", docs.map((d) => markDdb(actor, d)));
   return { items: docs.length, gp, sp };
 }
 
 /**
  * Drop the loot as a pile on the current scene. GM only. With the Item Piles module active the pile is made by its API (it looks after
- * who may take what); otherwise (or if that call fails) it is an actor everyone owns, so players can drag items and coins out of it,
+ * who may take what); otherwise (or if that call fails) it is an actor every player can see (observer), and Take on the sheet asks the GM client to move items and coins,
  * set to CR 0 / 0 XP with a name and biography that say it is a loot pile, with a token near the centre of the view.
  */
 export async function dropPile(loot, s, deps = {}) {
@@ -219,9 +220,9 @@ export async function dropPile(loot, s, deps = {}) {
       return { actor, token: made?.tokenUuid ? { uuid: made.tokenUuid } : null, itemPiles: true };
     } catch (e) { console.warn(`${ID} | Item Piles could not make the pile; making a plain one`, e); }
   }
-  const OWNER = globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3;
+  const OBSERVER = globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OBSERVER ?? 2;
   const actor = await (deps.Actor ?? getDocumentClass("Actor")).create({
-    name, type: "npc", img: "icons/svg/item-bag.svg", ownership: { default: OWNER },
+    name, type: "npc", img: "icons/svg/item-bag.svg", ownership: { default: OBSERVER },
     system: { currency: { gp, sp }, details: { cr: 0, biography: { value: `<p>${esc(L("Loot.PileBio"))}</p>` } } },
     items: docs, flags: { [ID]: { lootPile: true }, core: { sheetClass: `${ID}.LootPileSheet` } }, prototypeToken: { name, actorLink: false, disposition: 0 },
   });
