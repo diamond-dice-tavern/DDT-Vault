@@ -43,7 +43,7 @@ const round2 = (n) => Math.round(n * 100) / 100;
 export function readPc(a) {
   const sys = a.system ?? {};
   const magic = [...(a.items ?? [])].filter((i) => i.system?.rarity && i.system.rarity !== "common" && (i.system.equipped || i.system.attuned)).length;
-  return { name: a.name, level: Number(sys.details?.level) || 1, hp: Number(sys.attributes?.hp?.max) || 0, ac: Number(sys.attributes?.ac?.value) || 10, magic };
+  return { id: a.id, name: a.name, level: Number(sys.details?.level) || 1, hp: Number(sys.attributes?.hp?.max) || 0, ac: Number(sys.attributes?.ac?.value) || 10, magic };
 }
 /** The player characters of the world: { size, level (the average, rounded), pcs }. An empty world gives a party of 4 at level 3. */
 export function partyFrom(actors) {
@@ -193,10 +193,20 @@ export function live(gen, party) {
 /* ---------------------------------------------------------------- the panel */
 
 /** Forget a hand-set party level and size, so the panel is prefilled from the world's player characters again. */
-export const resetParty = (gen) => { gen.level = null; gen.size = null; return gen; };
-export const newGen = () => ({ env: "forest", target: "challenging", experience: DEFAULT_EXPERIENCE, structure: "group", level: null, size: null, adjust: true, world: true, srd: true, mine: false, seed: Math.floor(Math.random() * 2 ** 31), card: null, raw: null, sources: null, msg: "", placed: 0 });
+export const resetParty = (gen) => { gen.level = null; gen.size = null; gen.off = []; gen.extra = []; return gen; };
+export const newGen = () => ({ env: "forest", target: "challenging", experience: DEFAULT_EXPERIENCE, structure: "group", level: null, size: null, off: [], extra: [], adjust: true, world: true, srd: true, mine: false, seed: Math.floor(Math.random() * 2 ** 31), card: null, raw: null, sources: null, msg: "", placed: 0 });
 const n0 = (n) => new Intl.NumberFormat("en-US").format(n);
 const opt = (v, cur, label) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(label)}</option>`;
+
+/** The "Who's playing" list: a source line, a tick box per hero (name, level), an Add picker and the place-on-scene buttons. */
+export function heroesHtml(party, off = "", ctx = {}) {
+  if (!party?.roster) return `<p class="hint">${esc(L("Enc.NoParty"))}</p>`;
+  const rows = party.roster.map((h) => `<li><label class="ddt-vault-check"><input type="checkbox" data-enc-hero="${esc(h.id)}" ${h.on ? "checked" : ""} ${off}> ${esc(h.name)} <small>${esc(L("Enc.HeroLevel", { level: h.level }))}</small></label></li>`).join("");
+  const add = party.others?.length ? `<label>${esc(L("Enc.AddHero"))}<select data-enc="addHero" ${off}><option value="">${esc(L("Enc.AddPick"))}</option>${party.others.map((o) => opt(o.id, "", o.name)).join("")}</select></label>` : "";
+  const gm = ctx.gm === false ? "" : `<button type="button" data-enc-act="place-party" ${party.actors?.length ? "" : "disabled"} ${off}><i class="fa-solid fa-people-group" inert></i> ${esc(L("Party.Place"))}</button>${ctx.canUndoPlace ? ` <button type="button" data-enc-act="place-undo" ${off}><i class="fa-solid fa-rotate-left" inert></i> ${esc(L("Party.Undo"))}</button>` : ""}`;
+  return `<fieldset class="ddt-enc-heroes"><legend>${esc(L("Enc.Who"))}</legend><p class="hint">${esc(party.roster.length ? L(`Enc.Source.${party.source}`) : L("Enc.NoParty"))}</p>
+    <ul class="ddt-enc-herolist">${rows}</ul>${add}${gm}</fieldset>`;
+}
 
 /** The generator's panel. ctx: { party, rows, ix, now, customs, gm }. */
 export function genPanel(gen, ctx = {}, off = "") {
@@ -204,7 +214,7 @@ export function genPanel(gen, ctx = {}, off = "") {
   const envs = [...Object.keys(SETTINGS).map((id) => [id, L(`Decks.Setting.${id}`)]), ...Object.entries(ctx.customs ?? {}).map(([id, d]) => [id, L("Dup.MyPrefix", { name: d.name })])];
   const st = lv.strength;
   const band = `${L("Enc.Band", { comfortable: n0(lv.thresholds.moderate), challenging: n0(lv.thresholds.high), hard: n0(lv.thresholds.deadly) })}`;
-  const badge = lv.badge ? `<div class="ddt-enc-badge" data-badge="${lv.badge.id}" role="status" aria-live="polite"><i class="fa-solid ${lv.badge.icon}" inert></i> <strong>${esc(L(`Enc.Badge.${lv.badge.id}`))}</strong> <span>${esc(L("Enc.ForParty", { party: L(`Enc.PartyOf.${lv.experience}`) }))}.</span> <span>${esc(L("Enc.Numbers", { xp: n0(lv.xp), high: n0(lv.thresholds.high) }))}</span></div><p class="hint">${esc(band)}</p>
+  const badge = lv.badge ? `<div class="ddt-enc-badge" data-badge="${lv.badge.id}" role="status" aria-live="polite"><i class="fa-solid ${lv.badge.icon}" inert></i> <strong>${esc(L(`Enc.Badge.${lv.badge.id}`))}</strong> <span>${esc(L("Enc.ForParty", { party: L(`Enc.PartyOf.${lv.experience}`) }))}.</span> <span>${esc(L("Enc.Numbers", { xp: n0(lv.xp), high: n0(lv.thresholds.high) }))}</span></div><p class="hint">${esc(L("Enc.Heroes", { size: lv.size, level: lv.level }))} ${esc(band)}</p>
       <p class="ddt-enc-rec" role="status">${esc(L("Enc.Recommended", { min: lv.recommended.min, max: lv.recommended.max, size: lv.size }))}</p>
       ${lv.swarm === "few" ? `<p class="ddt-deck-warn" role="note"><i class="fa-solid fa-triangle-exclamation" inert></i> ${esc(L("Enc.Swarm", { count: lv.count, size: lv.size }))}</p>` : ""}
       ${lv.swarm === "many" ? `<p class="hint" role="note">${esc(L("Enc.TooMany", { count: lv.count, max: lv.recommended.max }))}</p>` : ""}
@@ -227,7 +237,8 @@ export function genPanel(gen, ctx = {}, off = "") {
       <label>${esc(L("Enc.ExpLabel"))}<select data-enc="experience" ${off}>${Object.keys(EXPERIENCE).map((k) => opt(k, lv.experience, L(`Enc.Exp.${k}`))).join("")}</select></label>
       <label>${esc(L("Enc.StructureLabel"))}<select data-enc="structure" ${off}>${STRUCTURES.map((k) => opt(k, gen.structure, L(`Enc.Structure.${k}`))).join("")}</select></label>
       <label>${esc(L("Enc.TargetLabel"))}<select data-enc="target" ${off}>${TARGETS.map((k) => opt(k, gen.target, L(`Enc.Badge.${k}`))).join("")}</select></label></div>
-    <p class="hint">${esc(ctx.party?.pcs?.length ? L("Enc.PartyLine", { size: ctx.party.size, level: ctx.party.level }) : L("Enc.NoParty"))} ${esc(L("Enc.Strength", { factor: st.factor }))}</p>
+    ${heroesHtml(ctx.party, off, ctx)}
+    <p class="hint">${esc(L("Enc.Strength", { factor: st.factor }))}</p>
     <label class="ddt-vault-check"><input type="checkbox" data-enc="adjust" ${gen.adjust !== false ? "checked" : ""} ${off}> ${esc(L("Enc.Adjust"))}</label>
     <fieldset class="ddt-enc-sources"><legend>${esc(L("Enc.Sources"))}</legend>
       <label class="ddt-vault-check"><input type="checkbox" data-enc="world" ${gen.world ? "checked" : ""} ${off}> ${esc(L("Decks.SourceWorld"))}</label>
@@ -245,8 +256,10 @@ export function savedPanel(s, off = "") {
 }
 
 export function encInput(gen, el) {
+  if (el.dataset.encHero) { const id = el.dataset.encHero, off = new Set(gen.off ?? []); if (el.checked) off.delete(id); else off.add(id); gen.off = [...off]; gen.level = null; gen.size = null; return true; }
   const k = el.dataset.enc;
   if (k === "level" || k === "size") { gen[k] = clamp(el.value, 1, k === "level" ? 20 : 8); return true; }
+  if (k === "addHero") { const id = String(el.value || ""); if (id && !gen.extra?.includes(id)) gen.extra = [...(gen.extra ?? []), id]; gen.off = (gen.off ?? []).filter((x) => x !== id); return !!id; }
   if (k === "env") { gen.env = String(el.value); return true; }
   if (k === "experience") { gen.experience = EXPERIENCE[el.value] ? el.value : DEFAULT_EXPERIENCE; return true; }
   if (k === "structure") { gen.structure = STRUCTURES.includes(el.value) ? el.value : "group"; return true; }
@@ -269,6 +282,7 @@ export const ENC_STYLE = `
 .ddt-enc-name { flex:1; min-width:0; display:flex; flex-direction:column; }
 .ddt-enc-name small { color:var(--dim); font-size:11px; }
 .ddt-enc-far { font-style:normal; color:#ff9c8a; }
+.ddt-enc-herolist { list-style:none; margin:0 0 6px; padding:0; display:flex; flex-wrap:wrap; gap:2px 16px; }
 .ddt-enc-sources { border:1px solid var(--line); border-radius:4px; display:flex; flex-wrap:wrap; gap:4px 16px; }
 `;
 
@@ -324,6 +338,17 @@ export async function encClick(s, b, ctx = {}) {
     gen.settingName = def?.name;
     if (gen.card && gen.card.source === "srd") for (const m of gen.card.members) m.src ??= (() => { const r = rows.find((x) => x.kind === "Actor" && x.src === "srd" && fold(x.name) === fold(m.name)); return r ? { kind: "pack", pack: r.packId, id: r.id } : undefined; })();
     gen.msg = gen.card ? "" : L("Enc.NothingFits");
+    return true;
+  }
+  if (act === "place-party") {
+    requireGM(ctx);
+    const r = await (ctx.placeParty ?? (() => null))(gen);
+    gen.msg = r ? L("Party.Done", { created: r.created, moved: r.moved }) + (r.skipped?.length ? ` ${L("Party.Skipped", { names: r.skipped.join(", ") })}` : "") : "";
+    return true;
+  }
+  if (act === "place-undo") {
+    requireGM(ctx);
+    gen.msg = (await (ctx.undoPlace ?? (() => false))()) ? L("Party.Undone") : L("Party.NothingToUndo");
     return true;
   }
   if (!gen.card) return false;

@@ -194,11 +194,11 @@ test("Save as Deck card: the Decks card shape, kept in the list, opened in the E
 test("the Decks tab has a Random encounter section with the controls and the sources; Include my compendiums is refused when indexing is off", () => {
   const s = D.newDecks();
   s.kind = "random";
-  const html = D.decksTab(s, { list: [], rows: ROWS, ix: { enabled: true, syncing: false, at: 1, count: 3 }, now: 1 + 3600e3, party: { size: 4, level: 5, pcs: [pc()] } });
+  const html = D.decksTab(s, { list: [], rows: ROWS, ix: { enabled: true, syncing: false, at: 1, count: 3 }, now: 1 + 3600e3, party: { size: 4, level: 5, pcs: [], source: "all", roster: [{ id: "a", name: "Ada", level: 5, on: true }], actors: [], others: [] } });
   for (const k of ["level", "size", "env", "target", "adjust", "world", "srd", "mine"]) assert.match(html, new RegExp(`data-enc="${k}"`));
   assert.match(html, /data-enc-act="generate"/);
   assert.match(html, /Indexed 1 h ago/);
-  assert.match(html, /From your world: 4 characters, average level 5/);
+  assert.match(html, /All player characters/); assert.match(html, /data-enc-hero="a" checked/);
   const off = D.decksTab(s, { list: [], rows: ROWS, ix: { enabled: false } });
   assert.match(off, /data-enc="mine" +disabled/);
   assert.doesNotMatch(html, /data-enc-act="scene"/, "no result yet");

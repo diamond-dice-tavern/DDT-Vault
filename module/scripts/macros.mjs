@@ -51,6 +51,17 @@ async function teleport() {
   }
 }
 
+/** Place the party: the heroes who are playing (Vault: Primary Party, users signed in, tokens here) go around the spot you click. GM only. */
+async function placeParty() {
+  if (!game.user.isGM) return ui.notifications.warn("Only the GM can place the party.");
+  const api = game.modules.get("ddt-vault")?.api;
+  if (!api?.placeParty) return ui.notifications.warn("The Diamond Dice Tavern Vault is not active.");
+  try {
+    const r = await api.placeParty();
+    if (r) ui.notifications.info(`Placed ${r.created}, moved ${r.moved}${r.skipped.length ? `, no room or kept: ${r.skipped.join(", ")}` : ""}. Undo place is in the Vault's Random encounter tab.`);
+  } catch (err) { ui.notifications.warn(err.message); }
+}
+
 /** Toggle darkvision (60 ft) on the tokens you control; run it again to put their old sight back. */
 async function darkvision() {
   const toks = canvas.tokens.controlled.filter((t) => t.document.isOwner);
@@ -205,6 +216,7 @@ export function scriptOf(fn, title) {
 export const MACROS = [
   { id: "torch", group: "lights", icon: "fa-fire", fn: torch, fx: ["ddt-vault.pulse.ember"], gm: false },
   { id: "teleport", group: "movement", icon: "fa-person-walking-arrow-right", fn: teleport, fx: ["ddt-vault.burst.violet"], gm: true },
+  { id: "placeParty", group: "movement", icon: "fa-people-group", fn: placeParty, fx: [], gm: true },
   { id: "darkvision", group: "lights", icon: "fa-eye", fn: darkvision, fx: [], gm: false },
   { id: "playEffect", group: "effects", icon: "fa-wand-sparkles", fn: playEffect, fx: [], gm: false },
   { id: "door", group: "scene", icon: "fa-door-open", fn: door, fx: [], gm: true },

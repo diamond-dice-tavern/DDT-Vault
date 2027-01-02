@@ -33,9 +33,9 @@ const tok = (over = {}) => {
 };
 const clicker = (point) => { const h = {}; return { on: (ev, fn) => { h[ev] = fn; setTimeout(() => fn({ getLocalPosition: () => point }), 0); }, off() {}, h }; };
 
-test("the library: eleven macros, each with a name, a line, a group, an icon and a script that parses", () => {
-  assert.equal(m.MACROS.length, 11);
-  assert.equal(new Set(m.MACROS.map((x) => x.id)).size, 11);
+test("the library: twelve macros, each with a name, a line, a group, an icon and a script that parses", () => {
+  assert.equal(m.MACROS.length, 12);
+  assert.equal(new Set(m.MACROS.map((x) => x.id)).size, 12);
   for (const x of m.MACROS) {
     assert.ok(get(lang, `DDTVAULT.Macros.Item.${x.id}.Name`), x.id); assert.ok(get(lang, `DDTVAULT.Macros.Item.${x.id}.Text`), x.id);
     assert.ok(m.GROUPS.includes(x.group) && x.group !== "all", x.id);
@@ -194,8 +194,8 @@ test("macrosClick: Add to hotbar and Copy report back; Copy puts the script on t
 
 test("the tab: one card per macro with Add to hotbar and Copy, filters by group and words, players are told it is GM only, no emoji", () => {
   const html = m.macrosTab(m.newMacros());
-  assert.equal([...html.matchAll(/data-action="macro-hotbar"/g)].length, 11);
-  assert.equal([...html.matchAll(/data-action="macro-copy"/g)].length, 11);
+  assert.equal([...html.matchAll(/data-action="macro-hotbar"/g)].length, 12);
+  assert.equal([...html.matchAll(/data-action="macro-copy"/g)].length, 12);
   assert.doesNotMatch(html, EMOJI);
   assert.equal(m.filterMacros(m.MACROS, { group: "lights" }).length, 3);
   assert.deepEqual(m.filterMacros(m.MACROS, { text: "torch" }).map((x) => x.id), ["torch"]);

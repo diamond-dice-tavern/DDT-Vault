@@ -145,7 +145,7 @@ test("My Macros: the list holds only macros this tool tagged and the user owns, 
   const all = [m("1", "Zed", { "ddt-vault": { myMacro: true } }), m("2", "Alpha", { "ddt-vault": { myMacro: true } }), m("3", "Included copy", { "ddt-vault": { macro: "torch" } }), m("4", "Plain", {}), m("5", "Not mine", { "ddt-vault": { myMacro: true } }, false, "u2")];
   const r = ed.splitMacros(all, { id: "u1", isGM: false });
   assert.deepEqual(r.mine.map((x) => x.name), ["Alpha", "Zed"]);
-  assert.equal(r.included.length, 11);
+  assert.equal(r.included.length, 12);
   const gm = ed.splitMacros(all, { id: "g", isGM: true });
   assert.deepEqual(gm.mine.map((x) => x.name), ["Alpha", "Zed"], "a macro the user does not own is never listed");
   const html = ed.myMacrosHtml(r.mine);

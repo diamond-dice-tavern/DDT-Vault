@@ -93,6 +93,10 @@
           "Name": "Teleport a token to where you click",
           "Text": "Target a token, then click a spot. It blinks out with our teleport effect and appears there."
         },
+        "placeParty": {
+          "Name": "Place party in this scene",
+          "Text": "Click a spot: the heroes who are playing stand around it on free squares, beside any wall. Heroes already here are moved, not copied."
+        },
         "darkvision": {
           "Name": "Toggle darkvision",
           "Text": "Switches darkvision (60 ft) on or off for the tokens you control, and puts their old sight back."
@@ -1318,6 +1322,18 @@
       "CopyBlocked": "The browser refused the copy.",
       "GmOnly": "Only the GM can create actors."
     },
+    "Party": {
+      "Place": "Place party in this scene",
+      "ConfirmText": "Place {count} heroes around the spot you click next (Escape cancels).",
+      "MoveHere": "Move heroes already here",
+      "Click": "Click where the party should stand (Escape to cancel).",
+      "None": "No heroes are ticked.",
+      "Done": "Placed {created}, moved {moved}.",
+      "Skipped": "Not placed (already here, or no room): {names}.",
+      "Undo": "Undo place",
+      "Undone": "Placement undone.",
+      "NothingToUndo": "Nothing to undo."
+    },
     "Enc": {
       "Tab": "Random encounter",
       "ExpLabel": "Party experience",
@@ -1345,7 +1361,12 @@
       "Result": "Generated encounter",
       "Numbers": "{xp} XP against a Hard line of {high} XP",
       "Band": "Comfortable under {comfortable} XP, Challenging to {challenging}, Hard to {hard}, Deadly beyond.",
-      "PartyLine": "From your world: {size} characters, average level {level}.",
+      "Who": "Who's playing",
+      "Source": { "primary": "From the primary party", "users": "Players signed in now", "scene": "Tokens on this scene", "all": "All player characters" },
+      "HeroLevel": "level {level}",
+      "AddHero": "Add ",
+      "AddPick": "Another character",
+      "Heroes": "{size} heroes, average level {level}.",
       "NoParty": "No player characters in this world yet: set the level and size by hand.",
       "Strength": "Party strength x{factor} (hit points, armour class, magic items worn).",
       "Adjust": "Adjust the lines for party strength",
