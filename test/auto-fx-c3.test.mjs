@@ -51,6 +51,7 @@ test("grips, gazes and breaths: engulf, swallow, constrict, trample, petrifying 
   assert.deepEqual(imp("Petrifying Gaze", (i) => save(i, [])).travel, ["gaze.stone"]);
   assert.deepEqual(imp("Sleep Breath", (i) => save(i, [], { template: { type: "cone" } })).impact, ["cone.violet", "cone.rose"]);
   assert.deepEqual(imp("Frightful Presence", (i) => save(i, [])).cast, ["dread.shadow", "pulse.grave"]);
+  assert.deepEqual(imp("Horrifying Visage", (i) => save(i, [])).cast, ["dread.shadow", "pulse.grave"], "the 2014 SRD Ghost's name");
 });
 
 test("spells: Sacred Flame's gold pillar, Color Spray's violet cone, Shatter's amber burst, Revivify; Vicious Mockery jeers first", () => {

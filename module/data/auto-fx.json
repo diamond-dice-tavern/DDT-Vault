@@ -1221,7 +1221,7 @@
       }
     },
     {
-      "match": "\\b(frightful presence|unsettling visage|fear aura|moan|intimidating presence|horrific visage)\\b",
+      "match": "\\b(frightful presence|unsettling visage|fear aura|moan|intimidating presence|horrific visage|horrifying visage)\\b",
       "recipe": {
         "cast": [
           "dread.shadow",
