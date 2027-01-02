@@ -197,3 +197,18 @@ test("the Index my compendiums setting has an onChange: on restarts indexing and
   ix.applyIndexSetting(false, { index, rerender: () => calls.push("render") });
   assert.deepEqual(calls, ["resume", "ensure", "render", "stop", "render"]);
 });
+
+test("sync progress updates only the sync status line, and a full redraw never happens while a field has focus", () => {
+  const bars = [{ outerHTML: "old" }, { outerHTML: "old" }];
+  const root = { querySelectorAll: (q) => (q === ".ddt-ix-sync" ? bars : []), contains: (n) => n === field || n === plain };
+  const s = { enabled: true, syncing: true, stopped: false, partial: false, at: 0, count: 0, done: 2, total: 5 };
+  assert.equal(ix.refreshSyncBars(root, s, 0), 2);
+  assert.ok(bars.every((b) => /Reading|2/.test(b.outerHTML) && b.outerHTML.includes('data-ix="syncing"')));
+  const field = { matches: (q) => /input|textarea/.test(q) }, plain = { matches: () => false };
+  assert.equal(ix.typingIn(root, { activeElement: field }), true, "a text field has focus");
+  assert.equal(ix.typingIn(root, { activeElement: plain }), false);
+  assert.equal(ix.typingIn(root, { activeElement: { matches: () => true } }), false, "focus outside the window does not count");
+  const src = fs.readFileSync(new URL("../module/scripts/vault.mjs", import.meta.url), "utf8");
+  assert.match(src, /refreshSyncBars\(/);
+  assert.doesNotMatch(src, /compIndex\.onChange\(\(\) => \{ if \(this\.rendered && !this\.#ixTimer\) this\.#ixTimer = setTimeout\(\(\) => \{ this\.#ixTimer = null; if \(this\.rendered\) this\.render\(\)/, "no blind redraw twice a second");
+});

@@ -9,7 +9,7 @@ import { moduleStatus } from "./modules.mjs";
 import { searchBoxHtml, sugKey } from "./search-box.mjs";
 import { guideLinkHtml, startLinkHtml, GUIDE_LINK_STYLE } from "./guide-links.mjs";
 import { navHtml, NAV_STYLE, cleanNav, remember, allowed } from "./nav.mjs";
-import { compIndex, INDEX_STYLE, openInfo } from "./compendium-index.mjs";
+import { compIndex, INDEX_STYLE, openInfo, refreshSyncBars, typingIn } from "./compendium-index.mjs";
 import { LOOT_STYLE, lootTab, lootInput, lootClick, newLoot, generateLoot, ourTables, chosenTables } from "./loot.mjs";
 import { ENC_STYLE, resetParty, encInput, encClick, live, bossLootRequest } from "./encounter-gen.mjs";
 import { resolveNow, placePartyFlow, undoPlace, canUndoPlace } from "./party.mjs";
@@ -476,8 +476,20 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     super._onRender?.(context, options);
     // Show "checking…" and "downloading…" while the live catalog is read.
     this.#unwatch ??= onCatalogPhase(() => { if (this.rendered) this.render(); });
-    // The compendium index reports progress while it reads; draw again at most twice a second.
-    this.#unwatchIx ??= compIndex.onChange(() => { if (this.rendered && !this.#ixTimer) this.#ixTimer = setTimeout(() => { this.#ixTimer = null; if (this.rendered) this.render(); }, 500); });
+    // The compendium index reports progress while it reads: at most twice a second, only the sync status lines are redrawn. When the
+    // sync ends the lists may have new rows, so the window draws once more, unless a text field or the editor has focus (then the next click does).
+    this.#unwatchIx ??= compIndex.onChange((st) => {
+      if (!this.rendered) return;
+      if (this.#ixSyncing && !st.syncing) this.#ixEnded = true;
+      this.#ixSyncing = st.syncing;
+      if (this.#ixTimer) return;
+      this.#ixTimer = setTimeout(() => {
+        this.#ixTimer = null;
+        if (!this.rendered) return;
+        refreshSyncBars(this.element, compIndex.status());
+        if (this.#ixEnded && !typingIn(this.element)) { this.#ixEnded = false; this.render(); }
+      }, 500);
+    });
     const root = this.element;
     fxbMedia(root, this.state.fxb);
     if (root.dataset.wired) return;
@@ -615,7 +627,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     this.#unwatchIx?.(); this.#unwatchIx = undefined; clearTimeout(this.#ixTimer); this.#ixTimer = null;
   }
 
-  #unwatchIx; #ixTimer;
+  #unwatchIx; #ixTimer; #ixSyncing; #ixEnded;
   /** The loot tab's data: the SRD items, our tables resolved against them, the GM's saved tables, and the loot drawn for the current choices. */
   async #lootCtx(ix) {
     const s = this.state, l = s.loot, items = await loadItemIndex(l.mine && ix.enabled), party = resolveNow(s.decks.gen);

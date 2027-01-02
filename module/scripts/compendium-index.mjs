@@ -201,6 +201,18 @@ export function syncBarHtml(s, now = Date.now()) {
   return `<p class="ddt-ix-sync" role="status" aria-live="polite" data-ix="idle"><span>${esc(age)}</span> <button type="button" class="ddt-ix-link" data-ix-act="resync"><i class="fa-solid fa-rotate" inert></i> ${esc(L("Index.Resync"))}</button></p>`;
 }
 
+/** Draw only the sync status lines of an open window again (progress, Stop, Resync), so nothing else in it is rebuilt. Returns how many were drawn. */
+export function refreshSyncBars(root, s, now = Date.now()) {
+  let n = 0;
+  for (const el of root?.querySelectorAll?.(".ddt-ix-sync") ?? []) { el.outerHTML = syncBarHtml(s, now); n++; }
+  return n;
+}
+/** True when a text field, text area, list or editor inside root has focus: a full redraw would take the cursor away. */
+export function typingIn(root, doc = globalThis.document) {
+  const a = doc?.activeElement;
+  return !!a && !!root?.contains?.(a) && !!a.matches?.('input:not([type="checkbox"]):not([type="radio"]):not([type="button"]), textarea, select, [contenteditable]');
+}
+
 /** The info icon at the end of a result row: opens the document sheet for its uuid. */
 export const infoButtonHtml = (uuid, name) => `<button type="button" class="ddt-ix-info" data-ix-info="${esc(uuid)}" aria-label="${esc(L("Index.InfoAria", { name }))}" title="${esc(L("Index.Info"))}"><i class="fa-solid fa-circle-info" inert></i></button>`;
 
