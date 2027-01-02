@@ -104,7 +104,8 @@ export async function handleTake(req, sender, deps = {}) {
   const look = deps.fromUuid ?? ((u) => fromUuid(u));
   try {
     if (!sender || !req || !["item", "coins"].includes(req.kind) || typeof req.pile !== "string" || typeof req.actor !== "string") return { ok: false, reason: "invalid" };
-    const [pile, taker] = [await look(req.pile), await look(req.actor)];
+    const [found, taker] = [await look(req.pile), await look(req.actor)];
+    const pile = found?.isToken && found.baseActor ? found.baseActor : found; // a token's own copy of the pile is never the one moved
     if (!pile || !taker) return { ok: false, reason: "gone" };
     const vault = pile.getFlag?.(ID, "lootPile") ?? pile.flags?.[ID]?.lootPile;
     if (!vault) return { ok: false, reason: "invalid" };
@@ -211,6 +212,14 @@ export function makePileSheet(Base) {
     async _prepareContext(options) {
       const ctx = await super._prepareContext?.(options);
       return { ...ctx, html: pileHtml(this.document) };
+    }
+
+    /** An observer's sheet is not editable, so Foundry disables every form control. The Take buttons are not edits (the GM's client moves
+     *  the loot and checks the asker), so they stay usable for anyone who can see the pile; nothing else on the sheet is a field. */
+    _toggleDisabled(disabled) {
+      super._toggleDisabled?.(disabled);
+      if (!disabled || !this.document.testUserPermission?.(game.user, "OBSERVER")) return;
+      for (const b of this.element?.querySelectorAll?.("button[data-action='takeItem'], button[data-action='takeCoins']") ?? []) b.disabled = false;
     }
 
     async _renderHTML(context) { const t = document.createElement("template"); t.innerHTML = `<style>${PILE_STYLE}</style>${context.html}`; return t.content; }

@@ -530,3 +530,43 @@ test("a container with things inside is not taken on its own: the pile keeps it 
   assert.equal(lp.failKey("container", "x"), "Loot.PileContainer");
   assert.match(JSON.parse(fs.readFileSync(new URL("../module/lang/en.json", import.meta.url), "utf8")).DDTVAULT.Loot.PileContainer, /inside/);
 });
+
+test("the plain pile is linked: the token and the Actors directory entry are the same actor", async () => {
+  const loot = lt.generateLoot(base({ seed: 4 })), created = [];
+  const Actor = { create: async (d) => { created.push(d); return { name: d.name, getTokenDocument: async (o) => ({ toObject: () => ({ ...o }) }) }; } };
+  await lt.dropPile(loot, lt.newLoot(), { user: { isGM: true }, scene: { createEmbeddedDocuments: async (_t, d) => d }, Actor, center: { x: 1, y: 2 }, itemPiles: null, fromUuid: async () => docFrom() });
+  assert.equal(created[0].prototypeToken.actorLink, true);
+});
+
+test("a take addressed to a token's copy of the pile moves from the world actor, so a second take from the directory finds it gone", async () => {
+  const lp = await import("../module/scripts/loot-pile.mjs");
+  const pile = mkPile("w1", 0), taker = mkTaker("t9", ["u1"]);
+  const tokenActor = { isToken: true, baseActor: pile, uuid: "Scene.s.Token.k.Actor.w1" };
+  const docs = { "Scene.s.Token.k.Actor.w1": tokenActor, "Actor.w1": pile, "Actor.t9": taker };
+  const deps = { fromUuid: async (u) => docs[u] ?? null }, sender = { id: "u1", isGM: false };
+  const first = await lp.handleTake({ kind: "item", pile: "Scene.s.Token.k.Actor.w1", actor: "Actor.t9", itemId: "i1" }, sender, deps);
+  assert.equal(first.ok, true);
+  assert.equal(pile.items.contents.length, 0, "the world actor lost the item");
+  const second = await lp.handleTake({ kind: "item", pile: "Actor.w1", actor: "Actor.t9", itemId: "i1" }, sender, deps);
+  assert.deepEqual([second.ok, second.reason], [false, "gone"]);
+  assert.equal(taker.made.length, 1);
+});
+
+test("an observer's pile sheet: Foundry disables every form control, the Take buttons are re-enabled and nothing else", async () => {
+  const lp = await import("../module/scripts/loot-pile.mjs");
+  const mk = (disabled = true) => ({ disabled, dataset: {} });
+  const take = [mk(), mk()], other = [mk()];
+  class Base { static DEFAULT_OPTIONS = { window: { controls: [] }, actions: {} };
+    _toggleDisabled(d) { for (const b of [...take, ...other]) b.disabled = d; } }
+  const Sheet = lp.makePileSheet(Base), s = new Sheet();
+  s.element = { querySelectorAll: (sel) => (/takeItem/.test(sel) ? take : []) };
+  globalThis.game = { user: { id: "u5" } };
+  s.document = { testUserPermission: (u, lvl) => lvl === "OBSERVER" };
+  s._toggleDisabled(true);
+  assert.deepEqual(take.map((b) => b.disabled), [false, false], "Take is usable");
+  assert.equal(other[0].disabled, true, "anything else stays disabled");
+  s.document = { testUserPermission: () => false };
+  s._toggleDisabled(true);
+  assert.deepEqual(take.map((b) => b.disabled), [true, true], "a user who cannot see the pile gets nothing");
+  delete globalThis.game;
+});

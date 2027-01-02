@@ -201,7 +201,7 @@ export async function giveTo(loot, actor, deps = {}) {
 
 /**
  * Drop the loot as a pile on the current scene. GM only. With the Item Piles module active the pile is made by its API (it looks after
- * who may take what); otherwise (or if that call fails) it is an actor every player can see (observer), and Take on the sheet asks the GM client to move items and coins,
+ * who may take what); otherwise (or if that call fails) it is an actor every player can see (observer), and the pile token is linked to the one world actor, so the token and the Actors directory show the same pile; Take on the sheet asks the GM client to move items and coins,
  * set to CR 0 / 0 XP with a name and biography that say it is a loot pile, with a token near the centre of the view.
  */
 export async function dropPile(loot, s, deps = {}) {
@@ -224,7 +224,7 @@ export async function dropPile(loot, s, deps = {}) {
   const actor = await (deps.Actor ?? getDocumentClass("Actor")).create({
     name, type: "npc", img: "icons/svg/item-bag.svg", ownership: { default: OBSERVER },
     system: { currency: { gp, sp }, details: { cr: 0, biography: { value: `<p>${esc(L("Loot.PileBio"))}</p>` } } },
-    items: docs, flags: { [ID]: { lootPile: true }, core: { sheetClass: `${ID}.LootPileSheet` } }, prototypeToken: { name, actorLink: false, disposition: 0 },
+    items: docs, flags: { [ID]: { lootPile: true }, core: { sheetClass: `${ID}.LootPileSheet` } }, prototypeToken: { name, actorLink: true, disposition: 0 },
   });
   const doc = (await actor.getTokenDocument(position)).toObject();
   const made = await scene.createEmbeddedDocuments("Token", [doc]);
