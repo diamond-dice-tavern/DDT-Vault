@@ -24,6 +24,12 @@ export const CONTAINERS = {
   chest: { draws: [4, 6], coin: 2, magic: 0, icon: "fa-box-archive" }, wagon: { draws: [8, 12], coin: 5, magic: 1, icon: "fa-truck-moving" },
   boss: { draws: [6, 8], coin: 2 * BOSS_FACTOR, magic: 0, icon: "fa-crown", boss: true },
 };
+/** Our painted pile tokens, one per container (the wagon and the Boss hoard share the double chest): a still for the actor and a looping glint video for the token. */
+export const PILE_ART = { bag: "pile", crate: "crate", chest: "chest", wagon: "double", boss: "double" };
+export const pileArt = (container) => {
+  const base = `modules/${ID}/assets/loot/${PILE_ART[container] ?? PILE_ART.chest}`;
+  return { img: `${base}.webp`, token: `${base}.webm` };
+};
 export const RICHNESS = { poor: { coin: 0.3, cap: 25, magic: 0 }, moderate: { coin: 1, cap: 120, magic: 0 }, rich: { coin: 3, cap: 600, magic: 1 }, loaded: { coin: 8, cap: 3000, magic: 2 } };
 export const OUR_TABLES = ["loot-gear", "loot-trade", "loot-potions", "trinkets"];
 /** Rarities that suit a party's level (dnd5e keys). */
@@ -213,19 +219,20 @@ export async function dropPile(loot, s, deps = {}) {
   const name = L("Loot.PileName", { container: L(`Loot.Container.${s.container}`) });
   const center = deps.center ?? { x: canvas.stage.pivot.x, y: canvas.stage.pivot.y };
   const position = { x: Math.round(center.x), y: Math.round(center.y) };
+  const art = pileArt(s.container);
   const piles = "itemPiles" in deps ? deps.itemPiles : globalThis.game?.modules?.get?.("item-piles")?.active ? globalThis.game.itempiles?.API : null;
   if (piles?.createItemPile) {
     try {
-      const made = await piles.createItemPile({ position, sceneId: scene.id, items: docs, pileActorName: name, actorOverrides: { system: { currency: { gp, sp } }, flags: { [ID]: { lootPile: true } } } });
+      const made = await piles.createItemPile({ position, sceneId: scene.id, items: docs, pileActorName: name, actorOverrides: { img: art.img, system: { currency: { gp, sp } }, flags: { [ID]: { lootPile: true } } }, tokenOverrides: { texture: { src: art.token } } });
       const actor = (await (deps.fromUuid ?? ((u) => fromUuid(u)))(made?.actorUuid)) ?? { name };
       return { actor, token: made?.tokenUuid ? { uuid: made.tokenUuid } : null, itemPiles: true };
     } catch (e) { console.warn(`${ID} | Item Piles could not make the pile; making a plain one`, e); }
   }
   const OBSERVER = globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OBSERVER ?? 2;
   const actor = await (deps.Actor ?? getDocumentClass("Actor")).create({
-    name, type: "npc", img: "icons/svg/item-bag.svg", ownership: { default: OBSERVER },
+    name, type: "npc", img: art.img, ownership: { default: OBSERVER },
     system: { currency: { gp, sp }, details: { cr: 0, biography: { value: `<p>${esc(L("Loot.PileBio"))}</p>` } } },
-    items: docs, flags: { [ID]: { lootPile: true }, core: { sheetClass: `${ID}.LootPileSheet` } }, prototypeToken: { name, actorLink: true, disposition: 0 },
+    items: docs, flags: { [ID]: { lootPile: true }, core: { sheetClass: `${ID}.LootPileSheet` } }, prototypeToken: { name, actorLink: true, disposition: 0, width: 1, height: 1, texture: { src: art.token } },
   });
   const doc = (await actor.getTokenDocument(position)).toObject();
   const made = await scene.createEmbeddedDocuments("Token", [doc]);

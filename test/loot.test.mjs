@@ -583,3 +583,31 @@ test("Boss hoard header shows the level the roll used: the party level when the 
   assert.doesNotMatch(html, /level 3/);
   assert.match(lt.lootText(loot, s), /^Boss hoard for a party of level 5\n/);
 });
+
+test("each container has our painted pile art, and the dropped pile's portrait and token use it", async () => {
+  const root = new URL("../module/", import.meta.url);
+  for (const c of Object.keys(lt.CONTAINERS)) {
+    const a = lt.pileArt(c);
+    assert.match(a.img, /^modules\/ddt-vault\/assets\/loot\/[a-z]+\.webp$/, c);
+    assert.match(a.token, /^modules\/ddt-vault\/assets\/loot\/[a-z]+\.webm$/, c);
+    for (const p of [a.img, a.token]) assert.ok(fs.existsSync(new URL(p.replace("modules/ddt-vault/", ""), root)), `${c}: ${p} ships`);
+  }
+  assert.equal(lt.pileArt("boss").img, lt.pileArt("wagon").img, "the Boss hoard and the wagon share the double chest");
+  assert.equal(lt.pileArt("nope").img, lt.pileArt("chest").img, "an unknown container falls back to the chest");
+  const loot = lt.generateLoot({ container: "boss", level: 5, seed: 3 });
+  const created = [], calls = [];
+  const Actor = { create: async (d) => { created.push(d); return { ...d, getTokenDocument: async (pos) => ({ toObject: () => ({ ...pos, texture: d.prototypeToken.texture }) }) }; } };
+  const deps = { user: { isGM: true }, scene: { id: "sc1", createEmbeddedDocuments: async (_t, d) => d }, Actor, center: { x: 1, y: 2 }, fromUuid: async () => null };
+  for (const container of ["bag", "boss"]) {
+    const s = { ...lt.newLoot(), container };
+    const r = await lt.dropPile(loot, s, { ...deps, itemPiles: null });
+    assert.equal(created.at(-1).img, lt.pileArt(container).img);
+    assert.equal(created.at(-1).prototypeToken.texture.src, lt.pileArt(container).token);
+    assert.deepEqual([created.at(-1).prototypeToken.width, created.at(-1).prototypeToken.height], [1, 1]);
+    assert.equal(r.token.texture.src, lt.pileArt(container).token);
+    assert.notEqual(created.at(-1).img, "icons/svg/item-bag.svg");
+  }
+  await lt.dropPile(loot, { ...lt.newLoot(), container: "crate" }, { ...deps, itemPiles: { createItemPile: async (o) => { calls.push(o); return {}; } } });
+  assert.equal(calls[0].actorOverrides.img, lt.pileArt("crate").img, "Item Piles gets the portrait too");
+  assert.equal(calls[0].tokenOverrides.texture.src, lt.pileArt("crate").token);
+});
