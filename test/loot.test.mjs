@@ -570,3 +570,16 @@ test("an observer's pile sheet: Foundry disables every form control, the Take bu
   assert.deepEqual(take.map((b) => b.disabled), [true, true], "a user who cannot see the pile gets nothing");
   delete globalThis.game;
 });
+
+test("Boss hoard header shows the level the roll used: the party level when the field was never typed, in the tab and in the copied text", () => {
+  globalThis.game = { user: { isGM: true }, i18n: { localize: (k) => fmt(k), format: fmt }, settings: { get: () => ({}) }, modules: new Map() };
+  const s = lt.newLoot();
+  Object.assign(s, { container: "boss", made: true, seed: 2 });
+  assert.equal(s.level, null);
+  const loot = lt.generateLoot(base({ container: "boss", level: 5, seed: 2 }));
+  const html = lt.lootTab(s, { loot, ours: ours(), saved: [], characters: [], party: { level: 5 }, gm: true });
+  assert.match(html, /value="5"/, "the field shows 5");
+  assert.match(html, /Boss hoard for a party of level 5/);
+  assert.doesNotMatch(html, /level 3/);
+  assert.match(lt.lootText(loot, s), /^Boss hoard for a party of level 5\n/);
+});

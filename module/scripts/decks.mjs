@@ -6,8 +6,8 @@
  * happens when the GM presses a button.
  */
 import { ID, L, esc, fold, matchCreature, nameIndex, facets, filterCreatures, thumbOf, importSrd, applyArt, download, downloaded, isDownloaded, linkOf } from "./catalog.mjs";
-import { MIN_POOL, loadSourceData, composeSources, poolFor, readOff, saveOff, readArtMap, saveArtMap, keyOf, wearsDefaultArt } from "./decks-sources.mjs";
-import { PACK, NAMES, SPECIES, rng, loadIndex, makePlan, createActors } from "./forge.mjs";
+import { MIN_POOL, loadSourceData, composeSources, poolFor, readOff, saveOff, readArtMap, saveArtMap, keyOf, wearsDefaultArt, defaultArt } from "./decks-sources.mjs";
+import { PACK, NAMES, SPECIES, rng, loadIndex, makePlan, createActors, rankTokens } from "./forge.mjs";
 import { genPanel, savedPanel, newGen, resetParty, readCards, saveCards } from "./encounter-gen.mjs";
 import { MAX_TABLES, tablePanel, copySetting, removeCreature, addCreature, renameSetting, readCustoms, saveCustoms, isCustom } from "./decks-custom.mjs";
 import { minePanel, addMember, suggestCreatures } from "./decks-mine.mjs";
@@ -248,11 +248,18 @@ export async function resolveMember(m, list, deps = {}) {
   delete data._id;
   data.folder = folder.id;
   data.flags = { ...data.flags, [ID]: { ...data.flags?.[ID], deck } };
+  // No art at all would show Foundry's mystery man: use its own image as the token, else our best matching catalog token, else refuse.
+  let use = c;
+  if (!c && defaultArt(data.prototypeToken?.texture?.src) && defaultArt(data.img)) {
+    const size = data.system?.traits?.size, cr = Number(data.system?.details?.cr);
+    use = rankTokens(shop, { words: [m.name], type: data.system?.details?.type?.value, size, cr: Number.isFinite(cr) ? cr : undefined })[0]?.c;
+    if (!use) throw Object.assign(new Error(L("Decks.NoArt", { name: m.name })), { code: "noArt" });
+  } else if (!c && defaultArt(data.prototypeToken?.texture?.src)) data.prototypeToken = { ...data.prototypeToken, texture: { ...data.prototypeToken?.texture, src: data.img } };
   const actor = await (deps.create ?? ((d) => Actor.create(d)))(data);
-  if (c) {
+  if (use) {
     const got = deps.isDownloaded ?? isDownloaded, dl = deps.download ?? download, hv = deps.downloaded ?? downloaded;
-    if (!got(c, await hv())) await dl(c);
-    await (deps.applyArt ?? applyArt)(c, actor, [], await hv());
+    if (!got(use, await hv())) await dl(use);
+    await (deps.applyArt ?? applyArt)(use, actor, [], await hv());
   }
   return { actor, over: null };
 }

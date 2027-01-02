@@ -392,3 +392,21 @@ test("the strength line says it is applied when the tick box is on, and that it 
   assert.match(off, new RegExp(`Party strength x${f}`));
   assert.match(off, /not applied/);
 });
+
+test("Add to scene: a creature with no art is left out and another of about the same CR takes its place; none to swap in means it is dropped", async () => {
+  const mkActor = (name) => ({ id: name, prototypeToken: { width: 1, height: 1 }, getTokenDocument: async (d) => ({ toObject: () => ({ name, ...d }) }) });
+  const created = [];
+  const scene = { id: "s1", createEmbeddedDocuments: async (_t, docs) => { created.push(...docs); return docs.map((d, i) => ({ id: `t${i}`, ...d })); } };
+  const resolve = async (m) => { if (m.name === "Pirate Captain") throw Object.assign(new Error("no art"), { code: "noArt" }); return { actor: mkActor(m.name), over: null }; };
+  const deps = { user: { isGM: true }, scene, center: { x: 0, y: 0 }, grid: 100, snap: (p) => p, resolve };
+  const mk = (sources) => ({ seed: 3, sources, card: { xp: 900, members: [{ name: "Pirate Captain", cr: 2, xp: 450, count: 2 }, { name: "Goblin Warrior", cr: 0.25, xp: 50, count: 1 }] } });
+  const gen = mk({ creatures: [{ name: "Ogre", cr: 2, xp: 450, origin: { kind: "pack", pack: "p", id: "o" } }, { name: "Pirate Captain", cr: 2, xp: 450, origin: { kind: "pack", pack: "p", id: "pc" } }] });
+  const made = await E.placeOnScene(gen, [], deps);
+  assert.deepEqual(created.map((t) => t.name).sort(), ["Goblin Warrior", "Ogre", "Ogre"]);
+  assert.equal(made.length, 3);
+  created.length = 0;
+  const lone = mk({ creatures: [] });
+  const m2 = await E.placeOnScene(lone, [], deps);
+  assert.deepEqual(created.map((t) => t.name), ["Goblin Warrior"]);
+  assert.equal(m2.length, 1);
+});

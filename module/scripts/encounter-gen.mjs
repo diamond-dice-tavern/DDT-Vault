@@ -318,7 +318,18 @@ export async function placeOnScene(gen, list, deps = {}) {
   const center = deps.center ?? { x: canvas.stage.pivot.x, y: canvas.stage.pivot.y }, grid = deps.grid ?? canvas.grid.size;
   const origin = (deps.snap ?? snap)(center);
   const actors = new Map();
-  for (const m of gen.card.members) actors.set(m.name, await (deps.resolve ?? ((x) => resolveMember({ ...x, slug: x.slug }, list)))(m));
+  // A creature with neither its own art nor a catalog token would be placed as the mystery man: another of about the same CR
+  // takes its place (never one already refused), and when there is none it is left out.
+  const bad = new Set(), members = gen.card.members;
+  for (let m = members.find((x) => !actors.has(x.name)); m; m = members.find((x) => !actors.has(x.name))) {
+    try { actors.set(m.name, await (deps.resolve ?? ((x) => resolveMember({ ...x, slug: x.slug }, list)))(m)); } catch (e) {
+      if (e?.code !== "noArt") throw e;
+      bad.add(fold(m.name));
+      const at = members.indexOf(m), from = { creatures: (gen.sources?.creatures ?? []).filter((c) => !bad.has(fold(c.name))) };
+      if (bad.size > 6 || !swapMember(gen.card, at, from, (gen.seed ?? 1) + bad.size)) members.splice(at, 1);
+    }
+  }
+  if (!members.length) throw new Error(L("Decks.NoCard"));
   const flat = gen.card.members.flatMap((m) => Array.from({ length: m.count }, () => actors.get(m.name)));
   const sizes = flat.map(({ actor: a }) => ({ w: Math.max(1, Math.round(a.prototypeToken?.width ?? 1)), h: Math.max(1, Math.round(a.prototypeToken?.height ?? 1)) }));
   const pts = placePoints(clusterLayout(sizes, gen.seed ?? 1), origin, grid);

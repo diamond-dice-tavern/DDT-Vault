@@ -75,20 +75,21 @@ export function generateLoot({ container = "chest", richness = "moderate", level
     const top = signatureRarity(lv), sig = magic.filter((r) => r.rarity === top && MAGIC_TYPES.includes(r.type)), r = at("sig");
     const row = sig.length ? sig[Math.floor(r() * sig.length)] : null;
     if (row) lines.push({ key: "sig", kind: "magic", signature: true, name: row.name, qty: 1, unit: valueOf(row), value: valueOf(row), uuid: row.uuid ?? null, img: row.img ?? "", table: L("Loot.MagicTable"), rarity: row.rarity, rough: !(row.price > 0) });
-    return { lines, total: round2(lines.reduce((n2, x) => n2 + x.value, 0)) };
+    return { lines, total: round2(lines.reduce((n2, x) => n2 + x.value, 0)), level: lv };
   }
   const wanted = rich.magic + c.magic, pool = magic.filter((r) => raritiesFor(lv).includes(r.rarity) && MAGIC_TYPES.includes(r.type));
   for (let j = 0; j < wanted && pool.length; j++) {
     const key = `g${j}`, r = at(key), row = pool[Math.floor(r() * pool.length)];
     lines.push({ key, kind: "magic", name: row.name, qty: 1, unit: valueOf(row), value: valueOf(row), uuid: row.uuid ?? null, img: row.img ?? "", table: L("Loot.MagicTable"), rarity: row.rarity, rough: !(row.price > 0) });
   }
-  return { lines, total: round2(lines.reduce((n2, x) => n2 + x.value, 0)) };
+  return { lines, total: round2(lines.reduce((n2, x) => n2 + x.value, 0)), level: lv };
 }
 
-const headOf = (s) => (CONTAINERS[s.container]?.boss ? L("Loot.BossHead", { level: clamp(s.level ?? 3, 1, 20) }) : `${L(`Loot.Container.${s.container}`)}, ${L(`Loot.Richness.${s.richness}`).toLowerCase()}`);
+/** The header names the level the roll used (loot.level), so it always matches the Party level field. */
+const headOf = (s, loot) => (CONTAINERS[s.container]?.boss ? L("Loot.BossHead", { level: clamp(loot?.level ?? s.level ?? 3, 1, 20) }) : `${L(`Loot.Container.${s.container}`)}, ${L(`Loot.Richness.${s.richness}`).toLowerCase()}`);
 /** The loot as plain text for the clipboard. */
 export function lootText(loot, s) {
-  const head = headOf(s);
+  const head = headOf(s, loot);
   const body = loot.lines.map((x) => (x.kind === "coins" ? x.text : `${x.qty > 1 ? `${x.qty} x ` : ""}${x.name}`)).join("\n");
   return `${head}\n${body}\n${L("Loot.Total", { value: new Intl.NumberFormat("en-US").format(loot.total) })}`;
 }
@@ -130,7 +131,7 @@ export function lootTab(s, ctx = {}) {
     <fieldset class="ddt-loot-tables"><legend>${esc(L("Loot.Tables"))}</legend><ul>${ours}${mine}</ul>${dup}
       ${includeMineHtml({ checked: s.mine, enabled: ixOn, attr: 'data-loot="mine"', label: L("Items.Mine") })}${ctx.ix ? syncBarHtml(ctx.ix, ctx.now) : ""}
       <p class="hint">${esc(L("Loot.ReadOnly"))}. ${esc(L("Dup.Hint"))}</p></fieldset>
-    ${loot ? `<article class="ddt-loot-card" aria-label="${esc(L("Loot.Result"))}"><h3><i class="fa-solid ${CONTAINERS[s.container].icon}" inert></i> ${esc(headOf(s))}</h3>
+    ${loot ? `<article class="ddt-loot-card" aria-label="${esc(L("Loot.Result"))}"><h3><i class="fa-solid ${CONTAINERS[s.container].icon}" inert></i> ${esc(headOf(s, loot))}</h3>
       <ul class="ddt-loot-rows">${rows}</ul><p class="ddt-loot-total" role="status"><strong>${esc(L("Loot.Total", { value: n0(loot.total) }))}</strong></p>
       <div class="ddt-vault-actions"><button type="button" data-loot-act="copy" ${off}><i class="fa-solid fa-copy" inert></i> ${esc(L("Loot.Copy"))}</button>
         ${ctx.gm === false ? "" : `<label>${esc(L("Loot.GiveTo"))}<select data-loot="giveTo">${opt("selected", s.giveTo, L("Loot.Selected"))}${(ctx.characters ?? []).map((a) => opt(a.id, s.giveTo, a.name)).join("")}</select></label>

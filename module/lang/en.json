@@ -726,6 +726,7 @@
       "ApplyNamed": "Apply our art to {name}",
       "Applied": "Our art is on {name}; the previous art is kept, and the choice is remembered.",
       "NoActor": "{name}: the actor or compendium entry is gone. Rescan the sources and draw again.",
+      "NoArt": "{name} has no art and we have no token to suit it, so it was left out.",
       "NpcCount": "Cards",
       "NpcLevel": "NPC level",
       "NpcDraw": "Draw cards",

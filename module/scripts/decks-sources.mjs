@@ -48,7 +48,7 @@ export function readDetails(d) {
   return { type: lower(typeof t === "string" ? t : t?.value), subtype: typeof t === "object" ? String(t?.subtype ?? "") : "", cr: crNum(d?.cr), habitats };
 }
 
-const defaultArt = (src) => !src || /^icons\//.test(src) || /mystery-man/.test(src);
+export const defaultArt = (src) => !src || /^icons\//.test(src) || /mystery-man/.test(src);
 /** Whether a world actor still wears Foundry's default token art (ours may then be put on its placed tokens). */
 export const wearsDefaultArt = (a) => defaultArt(a.prototypeToken?.texture?.src);
 

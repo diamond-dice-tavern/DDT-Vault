@@ -526,3 +526,32 @@ test("sources list: keeps open/closed across re-renders and hides sources with n
   D.decksInput(s, { dataset: { deckOpen: "sources" }, open: false }, "toggle");
   assert.doesNotMatch(D.decksTab(s, { list: cat }), /<details[^>]*\sopen\s*>/);
 });
+
+// ---- creatures with no art ---------------------------------------------------------------------------------------
+const bare = (name, { img = null, token = null } = {}) => ({ collection: "w.bare", title: "Bare", locked: true, metadata: { type: "Actor", packageType: "world" }, async getDocument() { return { type: "npc", name, update() { throw new Error("read-only"); }, toObject: () => ({ _id: "b1", name, type: "npc", img, prototypeToken: { texture: { src: token } }, flags: {}, system: { details: { type: { value: "humanoid" }, cr: 2 }, traits: { size: "med" } } }) }; } });
+const bareMember = (name) => ({ name, count: 1, cr: 2, src: { kind: "pack", pack: "w.bare", id: "b1" } });
+
+test("drop: a compendium creature with no art at all gets our best matching catalog token, not the mystery man", async () => {
+  const deps = fakeDeps();
+  globalThis.game.packs = new Map([["w.bare", bare("Pirate Captain")]]);
+  globalThis.game.actors = { get: () => undefined, find: () => undefined };
+  const r = await D.resolveMember(bareMember("Pirate Captain"), cat, deps);
+  assert.equal(deps.made.length, 1);
+  assert.equal(deps.arts.length, 1, "our art was applied");
+  const slug = deps.arts[0][0], c = cat.find((x) => x.slug === slug);
+  assert.ok(c && c.type === "humanoid", "a free humanoid token");
+  assert.equal(r.actor.id, deps.arts[0][1]);
+});
+
+test("drop: a creature with no art and no catalog token to suit says so (code noArt) and nothing is created; its own image counts as art", async () => {
+  const deps = fakeDeps();
+  globalThis.game.actors = { get: () => undefined, find: () => undefined };
+  globalThis.game.packs = new Map([["w.bare", bare("Pirate Captain")]]);
+  await assert.rejects(() => D.resolveMember(bareMember("Pirate Captain"), [], deps), (e) => e.code === "noArt" && /Pirate Captain/.test(e.message));
+  assert.equal(deps.made.length, 0);
+  globalThis.game.packs = new Map([["w.bare", bare("Pirate Captain", { img: "own.webp" })]]);
+  await D.resolveMember(bareMember("Pirate Captain"), [], deps);
+  assert.equal(deps.made.length, 1);
+  assert.equal(deps.made[0].prototypeToken.texture.src, "own.webp", "its own image becomes the token");
+  assert.deepEqual(deps.arts, []);
+});
