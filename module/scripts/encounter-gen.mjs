@@ -190,7 +190,7 @@ export function soloBoss({ env, def = null, aim, sources, seed }) {
 export function live(gen, party) {
   const level = clamp(gen.level ?? party?.level ?? 3, 1, 20), size = clamp(gen.size ?? party?.size ?? 4, 1, 8);
   const exp = EXPERIENCE[gen.experience] ? gen.experience : DEFAULT_EXPERIENCE;
-  const st = strengthOf(party?.pcs, level), factor = round2((gen.adjust === false ? 1 : st.factor) * EXPERIENCE[exp]), t = thresholds(level, size, factor);
+  const st = strengthOf(party?.pcs, level), factor = round2((gen.adjust ? st.factor : 1) * EXPERIENCE[exp]), t = thresholds(level, size, factor);
   const card = gen.card, xp = card ? xpOfMembers(card.members) : 0, rec = recommendedCount(size, exp), count = card ? countOf(card) : 0;
   return { level, size, experience: exp, strength: st, factor, thresholds: t, xp, badge: card ? badgeOf(xp, t) : null, flags: card ? farAbove(card.members, level, exp) : [], recommended: rec, count, swarm: card && gen.structure !== "solo" && count < rec.min ? "few" : card && count > rec.max ? "many" : null, solo: !!card && (gen.structure === "solo" || isSoloBoss(card, level)) };
 }
@@ -199,7 +199,7 @@ export function live(gen, party) {
 
 /** Forget a hand-set party level and size, so the panel is prefilled from the world's player characters again. */
 export const resetParty = (gen) => { gen.level = null; gen.size = null; gen.off = []; gen.extra = []; return gen; };
-export const newGen = () => ({ env: "forest", target: "challenging", experience: DEFAULT_EXPERIENCE, structure: "group", level: null, size: null, off: [], extra: [], adjust: true, world: true, srd: true, mine: false, seed: Math.floor(Math.random() * 2 ** 31), card: null, raw: null, sources: null, msg: "", placed: 0 });
+export const newGen = () => ({ env: "forest", target: "challenging", experience: DEFAULT_EXPERIENCE, structure: "group", level: null, size: null, off: [], extra: [], adjust: false, world: true, srd: true, mine: false, seed: Math.floor(Math.random() * 2 ** 31), card: null, raw: null, sources: null, msg: "", placed: 0 });
 const n0 = (n) => new Intl.NumberFormat("en-US").format(n);
 const opt = (v, cur, label) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(label)}</option>`;
 
@@ -244,7 +244,7 @@ export function genPanel(gen, ctx = {}, off = "") {
       <label>${esc(L("Enc.TargetLabel"))}<select data-enc="target" ${off}>${TARGETS.map((k) => opt(k, gen.target, L(`Enc.Badge.${k}`))).join("")}</select></label></div>
     ${heroesHtml(ctx.party, off, ctx)}
     <p class="hint">${esc(L("Enc.Strength", { factor: st.factor }))}</p>
-    <label class="ddt-vault-check"><input type="checkbox" data-enc="adjust" ${gen.adjust !== false ? "checked" : ""} ${off}> ${esc(L("Enc.Adjust"))}</label>
+    <label class="ddt-vault-check"><input type="checkbox" data-enc="adjust" ${gen.adjust ? "checked" : ""} ${off}> ${esc(L("Enc.Adjust"))}</label>
     <fieldset class="ddt-enc-sources"><legend>${esc(L("Enc.Sources"))}</legend>
       <label class="ddt-vault-check"><input type="checkbox" data-enc="world" ${gen.world ? "checked" : ""} ${off}> ${esc(L("Decks.SourceWorld"))}</label>
       <label class="ddt-vault-check"><input type="checkbox" data-enc="srd" ${gen.srd ? "checked" : ""} ${off}> ${esc(L("Enc.Srd"))}</label>

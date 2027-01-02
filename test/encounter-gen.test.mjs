@@ -350,3 +350,19 @@ test("a hand-set party level and size reset to the world's party when the random
   assert.match(src, /#goTab\(tab\) \{[^}]*resetParty\(s\.decks\.gen\)/s, "changing tab resets it");
   assert.match(src, /const pre = \(a\) => \{ resetParty\(a\.state\.decks\.gen\)/, "reopening the window resets it");
 });
+
+test("the party strength adjustment starts off (the factor is still shown), and ticking it applies it", () => {
+  const g = E.newGen();
+  assert.equal(g.adjust, false);
+  const party = { level: 5, size: 4, pcs: Array.from({ length: 4 }, () => ({ hp: 400, ac: 30, magic: 10 })) };
+  const st = E.strengthOf(party.pcs, 5);
+  assert.ok(st.factor > 1, "a strong party");
+  const off = E.live(g, party), on = E.live({ ...g, adjust: true }, party);
+  assert.equal(off.factor, E.EXPERIENCE[off.experience], "no strength in the lines while off");
+  assert.equal(off.strength.factor, st.factor, "the computed factor is still reported");
+  assert.ok(on.factor > off.factor, "ticked, the lines stretch");
+  assert.doesNotMatch(E.genPanel(g, { party }), /data-enc="adjust" checked/);
+  assert.match(E.genPanel({ ...g, adjust: true }, { party }), /data-enc="adjust" checked/);
+  assert.equal(E.encInput(g, { dataset: { enc: "adjust" }, checked: true }), true);
+  assert.equal(g.adjust, true);
+});
