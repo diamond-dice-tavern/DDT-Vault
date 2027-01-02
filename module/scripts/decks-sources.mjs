@@ -145,7 +145,7 @@ export function poolFor(theme, sources, { onlyTokens = false } = {}) {
     const cur = curated.get(c.key);
     if (cur == null && !ruleMatches(theme.match, c)) continue;
     if (onlyTokens && !c.ours) continue;
-    rows.push([c.name, c.cr, (cur ?? 2) * (c.ours ? TOKEN_WEIGHT : 1), { src: c.origin, slug: c.ours?.slug ?? null, chosen: !!c.chosen, wears: !!c.wears }]);
+    rows.push([c.name, c.cr, (cur ?? 2) * (c.ours ? TOKEN_WEIGHT : 1), { src: c.origin, slug: c.ours?.slug ?? null, chosen: !!c.chosen, wears: !!c.wears, legendary: !!c.legendary }]);
   }
   return rows;
 }

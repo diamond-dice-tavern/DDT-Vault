@@ -16,7 +16,7 @@ export const MAX_AGE = 24 * 3600e3;
 export const THROTTLE_MS = 30;
 export const SRD_ITEM_PACKS = ["dnd5e.equipment24", "dnd5e.items", "dnd5e.tradegoods"];
 export const SRD_ACTOR_PACK = "dnd5e.actors24";
-export const FIELDS = ["img", "type", "system.price", "system.weight", "system.rarity", "system.details.cr", "system.details.type.value", "system.details.type.subtype", "system.details.habitat.value", "system.details.environment"];
+export const FIELDS = ["img", "type", "system.price", "system.weight", "system.rarity", "system.details.cr", "system.details.type.value", "system.details.type.subtype", "system.details.habitat.value", "system.details.environment", "system.resources.legact.max"];
 const GP = { cp: 0.01, sp: 0.1, ep: 0.5, gp: 1, pp: 10 };
 
 export const isSrdPack = (id) => SRD_ITEM_PACKS.includes(id) || id === SRD_ACTOR_PACK;
@@ -37,7 +37,7 @@ export function rowFromEntry(entry, pack) {
   const row = { uuid, id, kind, name: String(entry.name ?? ""), type: String(entry.type ?? ""), img: entry.img || "", src: isSrdPack(pack.collection) ? "srd" : "mine", packId: pack.collection, pack: pack.title ?? pack.collection };
   if (kind === "Actor") {
     const d = readDetails(entry.system?.details);
-    return { ...row, cr: d.cr, ctype: d.type, subtype: d.subtype, habitats: d.habitats, price: 0, weight: 0, rarity: "" };
+    return { ...row, legendary: Number(entry.system?.resources?.legact?.max) > 0, cr: d.cr, ctype: d.type, subtype: d.subtype, habitats: d.habitats, price: 0, weight: 0, rarity: "" };
   }
   return { ...row, type: row.type || "loot", img: row.img || "icons/svg/item-bag.svg", price: priceGp(entry.system), weight: weightOf(entry.system), rarity: String(entry.system?.rarity ?? ""), cr: null, ctype: "", subtype: "", habitats: [] };
 }

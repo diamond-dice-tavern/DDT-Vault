@@ -209,3 +209,110 @@ test("the Decks tab has a Random encounter section with the controls and the sou
   E.encInput(s.gen, { dataset: { enc: "level" }, value: "40" });
   assert.equal(s.gen.level, 20);
 });
+
+test("party experience shifts every XP line: New x0.8, Seasoned as printed, Veteran x1.25; the badge says which party it is for", () => {
+  assert.deepEqual(E.EXPERIENCE, { new: 0.8, seasoned: 1, veteran: 1.25 });
+  const gen = E.newGen(), party = { size: 4, level: 5, pcs: [] };
+  assert.equal(gen.experience, "seasoned", "the default");
+  gen.card = { hook: "h", tip: "", members: [{ name: "Troll", cr: 5, xp: 1800, count: 2, src: { kind: "pack", pack: "dnd5e.actors24", id: "Troll" } }] }; // 3,600 XP
+  const at = (experience) => { gen.experience = experience; return E.live(gen, party); };
+  assert.deepEqual(at("seasoned").thresholds, { low: 2000, moderate: 3000, high: 4400, deadly: 5500 });
+  assert.deepEqual(at("new").thresholds, E.thresholds(5, 4, 0.8));
+  assert.deepEqual(at("veteran").thresholds, E.thresholds(5, 4, 1.25));
+  assert.equal(at("new").badge.id, "hard", "3,600 XP is over a new party's 3,520 Hard line");
+  assert.equal(at("seasoned").badge.id, "challenging");
+  assert.equal(at("veteran").badge.id, "comfortable", "under a veteran party's 3,750 Moderate line");
+  gen.experience = "veteran";
+  assert.match(E.genPanel(gen, { party, rows: ROWS, gm: true }), /<strong>Comfortable<\/strong> <span>for a veteran party\.<\/span>/);
+  gen.experience = "new";
+  assert.match(E.genPanel(gen, { party, rows: ROWS, gm: true }), /<strong>Hard<\/strong> <span>for a new party\.<\/span>/);
+  assert.equal(E.encInput(gen, { dataset: { enc: "experience" }, value: "veteran" }), true);
+  assert.equal(gen.experience, "veteran");
+  E.encInput(gen, { dataset: { enc: "experience" }, value: "nonsense" });
+  assert.equal(gen.experience, "seasoned");
+});
+
+test("recommended enemy count: half the party up to one per hero (New), three quarters up to hero plus two (Seasoned), one each up to hero plus four (Veteran)", () => {
+  assert.deepEqual(E.recommendedCount(4, "new"), { min: 2, max: 4 });
+  assert.deepEqual(E.recommendedCount(4, "seasoned"), { min: 3, max: 6 });
+  assert.deepEqual(E.recommendedCount(4, "veteran"), { min: 4, max: 8 });
+  assert.deepEqual(E.recommendedCount(1, "new"), { min: 1, max: 1 });
+  assert.deepEqual(E.recommendedCount(8, "veteran"), { min: 8, max: 12 }, "a group holds at most 12");
+  const mins = ["new", "seasoned", "veteran"].map((e) => E.recommendedCount(5, e).min);
+  assert.ok(mins[0] < mins[1] && mins[1] <= mins[2], "the minimum rises with experience");
+});
+
+test("the swarm warning: shown for a lone creature or far fewer enemies than heroes, with what to do; not when the count fits; the range is written under the badge", () => {
+  const party = { size: 4, level: 5, pcs: [] }, gen = E.newGen();
+  const member = (count) => ({ name: "Troll", cr: 5, xp: 1800, count, src: { kind: "pack", pack: "dnd5e.actors24", id: "Troll" } });
+  gen.card = { hook: "h", tip: "", members: [member(1)] };
+  const html = E.genPanel(gen, { party, rows: ROWS, gm: true });
+  assert.match(html, /Recommended: 3-6 enemies for 4 heroes\./);
+  assert.match(html, /Only 1 enemies for 4 heroes: they will likely be swarmed and locked down on one target\. Add minions, split the budget across more creatures, or use a creature with legendary or lair actions\./);
+  assert.equal(E.live(gen, party).swarm, "few");
+  gen.card.members = [member(3)];
+  assert.equal(E.live(gen, party).swarm, null);
+  assert.doesNotMatch(E.genPanel(gen, { party, rows: ROWS, gm: true }), /swarmed/);
+  gen.card.members = [member(8)];
+  assert.equal(E.live(gen, party).swarm, "many");
+  gen.card.members = [member(2)];
+  gen.experience = "veteran";
+  assert.equal(E.live(gen, party).swarm, "few", "a veteran party needs more enemies");
+  gen.experience = "new";
+  assert.equal(E.live(gen, party).swarm, null, "two is enough for a new party of four");
+});
+
+test("generate prefers a spread that meets the recommended count over one big creature", () => {
+  const have = new Set(srdRows("forest").map((r) => fold(r.name)));
+  let met = 0, total = 0;
+  for (let seed = 1; seed <= 25; seed++) {
+    const c = E.generate({ env: "forest", level: 5, size: 4, have, seed, target: "challenging", experience: "veteran" });
+    if (!c) continue;
+    total++;
+    if (E.countOf(c) >= E.recommendedCount(4, "veteran").min) met++;
+  }
+  assert.ok(total > 15 && met / total >= 0.7, `${met} of ${total} met the count`);
+});
+
+test("Solo boss: one creature, creatures with legendary actions favoured and said so; the boss loot link shows only for a solo boss", () => {
+  const legend = (name, cr) => ({ kind: "Actor", id: name.replace(/\W/g, ""), uuid: `Compendium.dnd5e.actors24.Actor.${name.replace(/\W/g, "")}`, name, cr, ctype: "dragon", subtype: "", habitats: [], src: "srd", packId: "dnd5e.actors24", pack: "SRD", img: "x.webp", legendary: true });
+  const rows = [...srdRows("forest").filter((r) => r.name !== "Young Green Dragon" && r.name !== "Ancient Green Dragon"), legend("Young Green Dragon", 8), legend("Ancient Green Dragon", 22)].map((r) => ({ ...r, cr: r.name === "Owlbear" ? 3 : r.cr }));
+  const sources = E.sourcesFor(E.rawFromIndex(rows), { world: true, srd: true, mine: false });
+  const have = new Set(rows.map((r) => fold(r.name)));
+  const party = { size: 4, level: 6, pcs: [] };
+  let dragons = 0, runs = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const c = E.generate({ env: "forest", level: 6, size: 4, target: "hard", sources, have, seed, structure: "solo" });
+    if (!c) continue;
+    runs++;
+    assert.equal(E.countOf(c), 1, "a single creature");
+    assert.equal(c.solo, true);
+    if (/Dragon/.test(c.members[0].name)) dragons++;
+  }
+  assert.ok(runs >= 15);
+  const plain = E.sourcesFor(E.rawFromIndex(rows.map((r) => ({ ...r, legendary: false }))), { world: true, srd: true, mine: false });
+  let plainDragons = 0;
+  for (let seed = 1; seed <= 20; seed++) { const c = E.generate({ env: "forest", level: 6, size: 4, target: "hard", sources: plain, have, seed, structure: "solo" }); if (c && /Dragon/.test(c.members[0].name)) plainDragons++; }
+  assert.ok(dragons > plainDragons + 2, `legendary creatures favoured: ${dragons} of ${runs}, against ${plainDragons} without the flag`);
+  const gen = E.newGen();
+  gen.structure = "solo";
+  gen.card = E.generate({ env: "forest", level: 6, size: 4, target: "hard", sources, have, seed: 2, structure: "solo" });
+  const html = E.genPanel(gen, { party, rows, gm: true });
+  assert.match(html, /Solo boss: creatures with legendary actions are favoured/);
+  assert.match(html, /data-enc-act="boss-loot"/);
+  assert.match(html, /Preview boss loot/);
+  assert.doesNotMatch(html, /swarmed/, "a solo boss was asked for, so no swarm warning");
+  // a group encounter: no link
+  const grp = E.newGen();
+  grp.card = { hook: "h", tip: "", members: [{ name: "Wolf", cr: 0.25, xp: 50, count: 4 }] };
+  assert.doesNotMatch(E.genPanel(grp, { party, rows, gm: true }), /boss-loot/);
+  // a rolled encounter that happens to be one creature at or above the party's level also shows it
+  grp.card = { hook: "h", tip: "", members: [{ name: "Young Green Dragon", cr: 8, xp: 3900, count: 1 }] };
+  assert.match(E.genPanel(grp, { party, rows, gm: true }), /data-enc-act="boss-loot"/);
+  grp.card = { hook: "h", tip: "", members: [{ name: "Wolf", cr: 0.25, xp: 50, count: 1 }] };
+  assert.doesNotMatch(E.genPanel(grp, { party, rows, gm: true }), /boss-loot/, "a lone wolf is not a boss");
+  // the link asks for the loot preview at the party's level
+  assert.deepEqual(E.bossLootRequest(E.live(gen, party)), { container: "boss", level: 6, made: true, rolls: {} });
+  assert.equal(E.encInput(gen, { dataset: { enc: "structure" }, value: "group" }), true);
+  assert.equal(gen.structure, "group");
+});

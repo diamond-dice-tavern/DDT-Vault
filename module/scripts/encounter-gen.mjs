@@ -10,16 +10,30 @@
  */
 import { ID, L, esc, fold } from "./catalog.mjs";
 import { BUDGET, SETTINGS } from "./decks-data.mjs";
-import { composeSources } from "./decks-sources.mjs";
+import { composeSources, poolFor } from "./decks-sources.mjs";
+import { XP_BY_CR } from "./decks-data.mjs";
 import { LADDER, nearestCr, rng } from "./forge.mjs";
 import { infoButtonHtml, syncBarHtml, includeMineHtml } from "./compendium-index.mjs";
 import { drawEncounter, resolveMember, clusterLayout, placePoints, snap } from "./decks.mjs";
 import { crText } from "./decks-mine.mjs";
 
+/**
+ * How experienced the table is shifts every XP line, because an experienced group focuses fire, uses its tools and handles a
+ * higher CR: New tightens the 2024 budget, Seasoned is the budget as printed, Veteran loosens it. Our own rule of thumb, kept here.
+ */
+export const EXPERIENCE = { new: 0.8, seasoned: 1, veteran: 1.25 };
+export const DEFAULT_EXPERIENCE = "seasoned";
+/**
+ * The action-economy check, per hero: the fewest enemies that will not simply be swarmed and locked down on one target, and the most
+ * before the table drags. Fewest: half the party (New), three quarters (Seasoned), one each (Veteran). Most: one per hero plus minions
+ * (0, 2 or 4 extra). A group holds at most 12.
+ */
+export const COUNT_RULE = { new: { min: 0.5, extra: 0 }, seasoned: { min: 0.75, extra: 2 }, veteran: { min: 1, extra: 4 } };
+export const STRUCTURES = ["group", "solo"];
 export const TARGETS = ["comfortable", "challenging", "hard", "deadly"];
 export const BADGES = { comfortable: { icon: "fa-circle-check", rank: 0 }, challenging: { icon: "fa-triangle-exclamation", rank: 1 }, hard: { icon: "fa-circle-exclamation", rank: 2 }, deadly: { icon: "fa-skull", rank: 3 } };
 export const STRENGTH = [0.75, 1.35];
-export const TRIES = 14, FAR_ABOVE = 2, MAX_CARDS = 20;
+export const TRIES = 24, FAR_ABOVE = 2, MAX_CARDS = 20;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v)) || lo));
 const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -83,7 +97,7 @@ export function rawFromIndex(rows, world = []) {
   const packs = new Map();
   for (const r of rows.filter((x) => x.kind === "Actor")) {
     if (!packs.has(r.packId)) packs.set(r.packId, { id: r.packId, title: r.pack, ddb: false, srd: r.src === "srd", entries: [] });
-    packs.get(r.packId).entries.push({ name: r.name, type: r.ctype, subtype: r.subtype ?? "", cr: r.cr, habitats: r.habitats ?? [], img: r.img, origin: { kind: "pack", pack: r.packId, id: r.id, ddb: false }, art: "pack" });
+    packs.get(r.packId).entries.push({ name: r.name, type: r.ctype, subtype: r.subtype ?? "", cr: r.cr, habitats: r.habitats ?? [], img: r.img, origin: { kind: "pack", pack: r.packId, id: r.id, ddb: false }, art: "pack", legendary: !!r.legendary });
   }
   return { world, packs: [...packs.values()] };
 }
@@ -98,16 +112,20 @@ export function sourcesFor(raw, gen, list = []) {
 /* ---------------------------------------------------------------- drawing */
 
 /** A whole encounter for a target, trying a few seeds for one whose badge matches it. Returns the card, or null when nothing fits. */
-export function generate({ env, def = null, level, size, target = "challenging", factor = 1, sources = null, have = null, seed = 1, onlyTokens = false }) {
-  const t = thresholds(level, size, factor), aim = aimBudget(target, t);
+export function generate({ env, def = null, level, size, target = "challenging", factor = 1, sources = null, have = null, seed = 1, onlyTokens = false, structure = "group", experience = DEFAULT_EXPERIENCE }) {
+  const t = thresholds(level, size, factor), aim = aimBudget(target, t), rec = recommendedCount(size, experience);
+  if (structure === "solo") {
+    for (let i = 0; i < 6; i++) { const solo = soloBoss({ env, def, aim: Math.round(aim * (1 - i * 0.08)), sources, seed: (Number(seed) + i * 7919) >>> 0 }); if (solo) return { ...solo, seed: Number(seed) >>> 0, aim }; }
+  }
   let best = null;
   for (let i = 0; i < TRIES; i++) {
     const s = (Number(seed) + i * 7919) >>> 0;
     const card = drawEncounter({ setting: env, level, size, difficulty: "medium", seed: s, have, sources, onlyTokens, def, budget: aim });
     if (!card) continue;
-    const miss = Math.abs(badgeOf(card.xp, t).rank - BADGES[target].rank);
-    if (!best || miss < best.miss) best = { card: { ...card, seed: s, aim }, miss };
-    if (!miss) break;
+    // A spread that meets the recommended count beats one big creature: the badge comes first, then how far short of the count it falls.
+    const miss = Math.abs(badgeOf(card.xp, t).rank - BADGES[target].rank), short = Math.max(0, rec.min - countOf(card));
+    if (!best || miss < best.miss || (miss === best.miss && short < best.short)) best = { card: { ...card, seed: s, aim }, miss, short };
+    if (!miss && !short) break;
   }
   return best?.card ?? null;
 }
@@ -136,17 +154,45 @@ export function stepCount(card, index, delta) {
   return true;
 }
 
+/** The recommended number of enemies for a party: { min, max }. */
+export function recommendedCount(size, experience = DEFAULT_EXPERIENCE) {
+  const n = clamp(size, 1, 8), rule = COUNT_RULE[experience] ?? COUNT_RULE[DEFAULT_EXPERIENCE];
+  const min = Math.max(1, Math.ceil(n * rule.min)), max = Math.min(12, Math.max(min, n + rule.extra));
+  return { min, max };
+}
+export const countOf = (card) => card.members.reduce((n, m) => n + m.count, 0);
+/** A solo boss: one creature, at or above the party's level. */
+export const isSoloBoss = (card, level) => !!card && countOf(card) === 1 && card.members[0].cr >= level;
+/** The request that opens the boss loot preview for a party's level. */
+export const bossLootRequest = (lv) => ({ container: "boss", level: lv.level, made: true, rolls: {} });
+
+/** One creature for a solo boss: from the environment's themes, near the budget, legendary-action creatures first. Returns a card or null. */
+export function soloBoss({ env, def = null, aim, sources, seed }) {
+  const S = def ?? SETTINGS[env];
+  if (!S || !sources?.creatures?.length) return null;
+  const pool = S.themes.flatMap((t) => poolFor(t, sources).map((r) => ({ t, r }))).map(({ t, r }) => ({ t, name: r[0], cr: r[1], w: r[2], xp: XP_BY_CR[r[1]] ?? 0, extra: r[3] }));
+  const fits = pool.filter((p) => p.xp > 0 && p.xp <= aim && p.xp >= aim * 0.5);
+  if (!fits.length) return null;
+  const weight = (p) => p.w * (p.extra?.legendary ? 6 : 1) * (p.xp / aim);
+  const total = fits.reduce((n, p) => n + weight(p), 0), r = rng(Number(seed) >>> 0);
+  let at = r() * total, pick = fits.at(-1);
+  for (const p of fits) { at -= weight(p); if (at < 0) { pick = p; break; } }
+  const tips = S.tips;
+  return { setting: env, theme: pick.t.id, hook: pick.t.hook, tip: tips[Math.floor(r() * tips.length)], budget: aim, xp: pick.xp, fill: pick.xp / aim, members: [{ name: pick.name, cr: pick.cr, xp: pick.xp, count: 1, ...pick.extra }], source: "sources", solo: true, legendaryFound: fits.some((p) => p.extra?.legendary) };
+}
+
 /** The live numbers for a card: thresholds, badge, flags. level/size: the overrides or the party. */
 export function live(gen, party) {
   const level = clamp(gen.level ?? party?.level ?? 3, 1, 20), size = clamp(gen.size ?? party?.size ?? 4, 1, 8);
-  const st = strengthOf(party?.pcs, level), factor = gen.adjust === false ? 1 : st.factor, t = thresholds(level, size, factor);
-  const card = gen.card, xp = card ? xpOfMembers(card.members) : 0;
-  return { level, size, strength: st, factor, thresholds: t, xp, badge: card ? badgeOf(xp, t) : null, flags: card ? farAbove(card.members, level) : [] };
+  const exp = EXPERIENCE[gen.experience] ? gen.experience : DEFAULT_EXPERIENCE;
+  const st = strengthOf(party?.pcs, level), factor = round2((gen.adjust === false ? 1 : st.factor) * EXPERIENCE[exp]), t = thresholds(level, size, factor);
+  const card = gen.card, xp = card ? xpOfMembers(card.members) : 0, rec = recommendedCount(size, exp), count = card ? countOf(card) : 0;
+  return { level, size, experience: exp, strength: st, factor, thresholds: t, xp, badge: card ? badgeOf(xp, t) : null, flags: card ? farAbove(card.members, level) : [], recommended: rec, count, swarm: card && gen.structure !== "solo" && count < rec.min ? "few" : card && count > rec.max ? "many" : null, solo: !!card && (gen.structure === "solo" || isSoloBoss(card, level)) };
 }
 
 /* ---------------------------------------------------------------- the panel */
 
-export const newGen = () => ({ env: "forest", target: "challenging", level: null, size: null, adjust: true, world: true, srd: true, mine: false, seed: Math.floor(Math.random() * 2 ** 31), card: null, raw: null, sources: null, msg: "", placed: 0 });
+export const newGen = () => ({ env: "forest", target: "challenging", experience: DEFAULT_EXPERIENCE, structure: "group", level: null, size: null, adjust: true, world: true, srd: true, mine: false, seed: Math.floor(Math.random() * 2 ** 31), card: null, raw: null, sources: null, msg: "", placed: 0 });
 const n0 = (n) => new Intl.NumberFormat("en-US").format(n);
 const opt = (v, cur, label) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(label)}</option>`;
 
@@ -156,7 +202,11 @@ export function genPanel(gen, ctx = {}, off = "") {
   const envs = [...Object.keys(SETTINGS).map((id) => [id, L(`Decks.Setting.${id}`)]), ...Object.entries(ctx.customs ?? {}).map(([id, d]) => [id, L("Dup.MyPrefix", { name: d.name })])];
   const st = lv.strength;
   const band = `${L("Enc.Band", { comfortable: n0(lv.thresholds.moderate), challenging: n0(lv.thresholds.high), hard: n0(lv.thresholds.deadly) })}`;
-  const badge = lv.badge ? `<div class="ddt-enc-badge" data-badge="${lv.badge.id}" role="status" aria-live="polite"><i class="fa-solid ${lv.badge.icon}" inert></i> <strong>${esc(L(`Enc.Badge.${lv.badge.id}`))}</strong> <span>${esc(L("Enc.Numbers", { xp: n0(lv.xp), high: n0(lv.thresholds.high) }))}</span></div><p class="hint">${esc(band)}</p>` : "";
+  const badge = lv.badge ? `<div class="ddt-enc-badge" data-badge="${lv.badge.id}" role="status" aria-live="polite"><i class="fa-solid ${lv.badge.icon}" inert></i> <strong>${esc(L(`Enc.Badge.${lv.badge.id}`))}</strong> <span>${esc(L("Enc.ForParty", { party: L(`Enc.PartyOf.${lv.experience}`) }))}.</span> <span>${esc(L("Enc.Numbers", { xp: n0(lv.xp), high: n0(lv.thresholds.high) }))}</span></div><p class="hint">${esc(band)}</p>
+      <p class="ddt-enc-rec" role="status">${esc(L("Enc.Recommended", { min: lv.recommended.min, max: lv.recommended.max, size: lv.size }))}</p>
+      ${lv.swarm === "few" ? `<p class="ddt-deck-warn" role="note"><i class="fa-solid fa-triangle-exclamation" inert></i> ${esc(L("Enc.Swarm", { count: lv.count, size: lv.size }))}</p>` : ""}
+      ${lv.swarm === "many" ? `<p class="hint" role="note">${esc(L("Enc.TooMany", { count: lv.count, max: lv.recommended.max }))}</p>` : ""}
+      ${lv.solo ? `<p class="hint">${esc(L(c?.legendaryFound === false ? "Enc.SoloNoLegendary" : "Enc.SoloNote"))} <button type="button" class="ddt-ix-link" data-enc-act="boss-loot"><i class="fa-solid fa-crown" inert></i> ${esc(L("Enc.BossLoot"))}</button></p>` : ""}` : "";
   const rows = c ? c.members.map((m, i) => { const u = uuidOf(m); return `<li class="ddt-enc-row"><span class="ddt-enc-count"><button type="button" data-enc-act="minus" data-i="${i}" aria-label="${esc(L("Enc.FewerAria", { name: m.name }))}" ${off}><i class="fa-solid fa-minus" inert></i></button><b aria-label="${esc(L("Enc.CountAria", { count: m.count, name: m.name }))}">${m.count}</b><button type="button" data-enc-act="plus" data-i="${i}" aria-label="${esc(L("Enc.MoreAria", { name: m.name }))}" ${off}><i class="fa-solid fa-plus" inert></i></button></span>
       <span class="ddt-enc-name">${esc(m.name)}<small>CR ${esc(crText(m.cr))} \u00b7 ${n0(m.xp)} XP${m.slug ? ` \u00b7 ${esc(L("Enc.HasToken"))}` : ""}${lv.flags.includes(m) ? ` \u00b7 <em class="ddt-enc-far">${esc(L("Enc.FarAbove", { level: lv.level }))}</em>` : ""}</small></span>
       ${u ? infoButtonHtml(u, m.name) : ""}<button type="button" data-enc-act="swap" data-i="${i}" aria-label="${esc(L("Enc.SwapAria", { name: m.name }))}" ${off}><i class="fa-solid fa-shuffle" inert></i> ${esc(L("Enc.Swap"))}</button></li>`; }).join("") : "";
@@ -172,6 +222,8 @@ export function genPanel(gen, ctx = {}, off = "") {
       <label>${esc(L("Decks.Level"))}<input type="number" min="1" max="20" data-enc="level" value="${lv.level}" ${off}></label>
       <label>${esc(L("Decks.Size"))}<input type="number" min="1" max="8" data-enc="size" value="${lv.size}" ${off}></label>
       <label>${esc(L("Decks.SettingLabel"))}<select data-enc="env" ${off}>${envs.map(([id, label]) => opt(id, gen.env, label)).join("")}</select></label>
+      <label>${esc(L("Enc.ExpLabel"))}<select data-enc="experience" ${off}>${Object.keys(EXPERIENCE).map((k) => opt(k, lv.experience, L(`Enc.Exp.${k}`))).join("")}</select></label>
+      <label>${esc(L("Enc.StructureLabel"))}<select data-enc="structure" ${off}>${STRUCTURES.map((k) => opt(k, gen.structure, L(`Enc.Structure.${k}`))).join("")}</select></label>
       <label>${esc(L("Enc.TargetLabel"))}<select data-enc="target" ${off}>${TARGETS.map((k) => opt(k, gen.target, L(`Enc.Badge.${k}`))).join("")}</select></label></div>
     <p class="hint">${esc(ctx.party?.pcs?.length ? L("Enc.PartyLine", { size: ctx.party.size, level: ctx.party.level }) : L("Enc.NoParty"))} ${esc(L("Enc.Strength", { factor: st.factor }))}</p>
     <label class="ddt-vault-check"><input type="checkbox" data-enc="adjust" ${gen.adjust !== false ? "checked" : ""} ${off}> ${esc(L("Enc.Adjust"))}</label>
@@ -194,6 +246,8 @@ export function encInput(gen, el) {
   const k = el.dataset.enc;
   if (k === "level" || k === "size") { gen[k] = clamp(el.value, 1, k === "level" ? 20 : 8); return true; }
   if (k === "env") { gen.env = String(el.value); return true; }
+  if (k === "experience") { gen.experience = EXPERIENCE[el.value] ? el.value : DEFAULT_EXPERIENCE; return true; }
+  if (k === "structure") { gen.structure = STRUCTURES.includes(el.value) ? el.value : "group"; return true; }
   if (k === "target") { gen.target = TARGETS.includes(el.value) ? el.value : "challenging"; return true; }
   if (["adjust", "world", "srd", "mine"].includes(k)) { gen[k] = !!el.checked; return true; }
   return false;
@@ -264,7 +318,7 @@ export async function encClick(s, b, ctx = {}) {
     gen.sources = sourcesFor(gen.raw, gen, ctx.list ?? []);
     const have = new Set(rows.filter((r) => r.kind === "Actor" && r.src === "srd").map((r) => fold(r.name)));
     const def = gen.env?.startsWith("custom:") ? s.customs?.[gen.env] : null;
-    gen.card = generate({ env: def ? gen.env : SETTINGS[gen.env] ? gen.env : "forest", def, level: lv.level, size: lv.size, target: gen.target, factor: lv.factor, sources: gen.sources, have, seed: gen.seed });
+    gen.card = generate({ env: def ? gen.env : SETTINGS[gen.env] ? gen.env : "forest", def, level: lv.level, size: lv.size, target: gen.target, factor: lv.factor, sources: gen.sources, have, seed: gen.seed, structure: gen.structure, experience: lv.experience });
     gen.settingName = def?.name;
     if (gen.card && gen.card.source === "srd") for (const m of gen.card.members) m.src ??= (() => { const r = rows.find((x) => x.kind === "Actor" && x.src === "srd" && fold(x.name) === fold(m.name)); return r ? { kind: "pack", pack: r.packId, id: r.id } : undefined; })();
     gen.msg = gen.card ? "" : L("Enc.NothingFits");
