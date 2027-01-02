@@ -1258,6 +1258,60 @@
         "noxp": "{name} has no challenge rating we can budget, so it was not added.",
         "full": "{table} is full."
       }
+    },
+    "Npc": {
+      "Card": {
+        "Title": "NPC generator",
+        "Text": "A person for the party to meet: name, trade, looks, manner, what they want, a GM-only secret and a rumour. Reroll any line, or make an actor.",
+        "Button": "Open the NPC generator"
+      },
+      "Intro": "Pick a people, a role and an attitude, or leave them on Any. Reroll a line, pin the ones you like, copy the card, or make an actor with it in the biography. The secret stays in the GM-only part.",
+      "People": "People",
+      "Names": "Names",
+      "RoleLabel": "Role",
+      "AttitudeLabel": "Attitude",
+      "LevelLabel": "Level (for the actor)",
+      "All": "New NPC",
+      "Copy": "Copy as text",
+      "Create": "Create actor",
+      "GmOnlyTag": "GM only",
+      "Line": {
+        "role": "Role",
+        "appearance": "Appearance",
+        "personality": "Personality",
+        "voice": "Voice and manner",
+        "motive": "Wants",
+        "secret": "Secret",
+        "rumour": "Rumour",
+        "name": "Name"
+      },
+      "Role": {
+        "innkeeper": "Innkeeper",
+        "merchant": "Merchant",
+        "guard": "Guard",
+        "priest": "Priest",
+        "smuggler": "Smuggler",
+        "scout": "Scout",
+        "mage": "Mage",
+        "noble": "Noble",
+        "farmer": "Farmer",
+        "sailor": "Sailor",
+        "healer": "Healer",
+        "bandit": "Bandit leader"
+      },
+      "Attitude": {
+        "friendly": "Friendly",
+        "neutral": "Neutral",
+        "wary": "Wary",
+        "hostile": "Hostile"
+      },
+      "PinAria": "Pin the {line} line",
+      "UnpinAria": "Unpin the {line} line",
+      "RerollAria": "Reroll the {line} line",
+      "Copied": "Copied the card.",
+      "CopyBlocked": "The browser refused the copy.",
+      "GmOnly": "Only the GM can create actors.",
+      "Made": "Made {name} from the {base} base. The card is in the biography."
     }
   }
 }

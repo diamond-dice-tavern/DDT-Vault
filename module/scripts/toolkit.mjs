@@ -26,6 +26,7 @@ export const CARDS = [
   { id: "decks", action: "tk-decks", icon: "fa-clone", title: "Toolkit.Decks.Title", text: "Toolkit.Decks.Text", button: "Toolkit.Decks.Button", gm: true },
   { id: "items", action: "tk-items", icon: "fa-scroll", title: "Toolkit.Items.Title", text: "Toolkit.Items.Text", button: "Toolkit.Items.Button", gm: true },
   { id: "names", action: "tk-names", icon: "fa-signature", title: "Toolkit.Names.Title", text: "Toolkit.Names.Text", button: "Toolkit.Names.Button", gm: true },
+  { id: "npcs", action: "tk-npcs", icon: "fa-user-tie", title: "Npc.Card.Title", text: "Npc.Card.Text", button: "Npc.Card.Button", gm: true },
   { id: "assign", action: "tk-assign", icon: "fa-user-group", title: "Toolkit.Assign.Title", text: "Toolkit.Assign.Text", button: "Toolkit.Assign.Button", gm: true },
   { id: "wards", action: "tk-wards", icon: "fa-book-sparkles", title: "Toolkit.Wards.Title", text: "Toolkit.Wards.Text", button: "Toolkit.Wards.Button" },
   { id: "automation", action: "tk-automation", icon: "fa-gears", title: "Toolkit.Automation.Title", text: "Toolkit.Automation.Text", button: "Toolkit.Automation.Button", gm: true },
@@ -40,6 +41,7 @@ export function target(action) {
     case "tk-import": return { tab: "adventures" };
     case "tk-items": return { tab: "itemtables" };
     case "tk-names": return { tab: "names" };
+    case "tk-npcs": return { tab: "npcgen" };
     case "tk-scan": return { tab: "scan", source: "packs" };
     case "tk-wards": return { wards: true };
     case "tk-automation": return { automation: true };
