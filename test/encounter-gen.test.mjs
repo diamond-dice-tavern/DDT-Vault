@@ -382,3 +382,13 @@ test("saving a card when the list is full keeps the newest MAX_CARDS and says th
   await E.encClick(s, { dataset: { encAct: "save" } }, { ...gmDeps, party: { size: 4, level: 5, pcs: [] } });
   assert.equal(s.gen.msg, "Saved as a Deck card, and opened in the Encounter deck.", "no warning while there is room");
 });
+
+test("the strength line says it is applied when the tick box is on, and that it is not when off", () => {
+  const party = { level: 5, size: 4, pcs: Array.from({ length: 4 }, () => ({ hp: 400, ac: 30, magic: 10 })) };
+  const f = E.strengthOf(party.pcs, 5).factor;
+  const on = E.genPanel({ ...E.newGen(), adjust: true }, { party }), off = E.genPanel(E.newGen(), { party });
+  assert.match(on, new RegExp(`Party strength x${f}, applied`));
+  assert.doesNotMatch(off, /, applied/);
+  assert.match(off, new RegExp(`Party strength x${f}`));
+  assert.match(off, /not applied/);
+});

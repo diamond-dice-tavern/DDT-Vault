@@ -243,7 +243,7 @@ export function genPanel(gen, ctx = {}, off = "") {
       <label>${esc(L("Enc.StructureLabel"))}<select data-enc="structure" ${off}>${STRUCTURES.map((k) => opt(k, gen.structure, L(`Enc.Structure.${k}`))).join("")}</select></label>
       <label>${esc(L("Enc.TargetLabel"))}<select data-enc="target" ${off}>${TARGETS.map((k) => opt(k, gen.target, L(`Enc.Badge.${k}`))).join("")}</select></label></div>
     ${heroesHtml(ctx.party, off, ctx)}
-    <p class="hint">${esc(L("Enc.Strength", { factor: st.factor }))}</p>
+    <p class="hint">${esc(L(gen.adjust ? "Enc.StrengthApplied" : "Enc.Strength", { factor: st.factor }))}</p>
     <label class="ddt-vault-check"><input type="checkbox" data-enc="adjust" ${gen.adjust ? "checked" : ""} ${off}> ${esc(L("Enc.Adjust"))}</label>
     <fieldset class="ddt-enc-sources"><legend>${esc(L("Enc.Sources"))}</legend>
       <label class="ddt-vault-check"><input type="checkbox" data-enc="world" ${gen.world ? "checked" : ""} ${off}> ${esc(L("Decks.SourceWorld"))}</label>
