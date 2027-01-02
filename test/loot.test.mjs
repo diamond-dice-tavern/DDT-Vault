@@ -133,7 +133,7 @@ test("Boss hoard scaling: about twice a loaded chest's coin, a higher cap for ge
     assert.ok(ratio > 1.9 && ratio < 2.1, `${richness} ratio ${ratio}`);
   }
   assert.ok(avg({ container: "boss", richness: "poor" }) * 10 < avg({ container: "boss", richness: "loaded" }), "richness scales the boss hoard");
-  assert.ok(lt.generateLoot(base({ container: "boss", seed: 2 })).lines.filter((l) => l.kind === "item").length >= 6);
+  assert.ok(lt.generateLoot(base({ container: "boss", richness: "loaded", seed: 2 })).lines.filter((l) => l.kind === "item" || l.kind === "text").length >= 6);
   // the cap for gems and art is doubled
   const dear = [{ id: "dear", name: "Dear", rows: [{ name: "Big gem", type: "loot", price: 5000, weight: 1 }] }];
   assert.equal(lt.generateLoot(base({ tables: dear, container: "chest", richness: "loaded" })).lines.some((l) => l.name === "Big gem"), false, "5000 is over the loaded cap of 3000");

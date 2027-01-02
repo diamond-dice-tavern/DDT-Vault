@@ -231,3 +231,22 @@ test("the table window uses the shared index: info icon per row, a sync line, an
   assert.doesNotMatch(off, /data-it="mine" checked/);
   assert.ok(!EMOJI.test(on) && !EMOJI.test(off));
 });
+
+test("dnd5e 6.1.2 names: Crossbow Bolt / Bolts resolve, and gems and trade goods that are not installed stay intended text rows, not misses", () => {
+  const one = (name, type = "consumable") => it.indexRow(entry(name, type, 1), "dnd5e.equipment24", "srd", "SRD");
+  for (const name of ["Crossbow Bolt", "Bolt", "Bolts", "Crossbow Bolts"]) {
+    for (const id of ["shop", "merchant"]) {
+      const d = it.draftFromStarter(id, [one(name)]);
+      assert.ok(d.rows.find((r) => r.name === name)?.uuid, `${id}: ${name} resolves`);
+    }
+  }
+  for (const id of ["loot", "loot-trade"]) {
+    const d = it.draftFromStarter(id, []);
+    assert.equal(d.rows.filter((r) => !r.uuid && r.type !== "text").some((r) => /Azurite|Jade|Salt|Silver/.test(r.name)), false, `${id}: gems and goods are never counted as missing`);
+    assert.equal(d.rows.find((r) => r.name === "Azurite").type, "text", `${id}: a gem that is not installed is a text row`);
+    assert.equal(d.rows.find((r) => r.name === "Azurite").price, 10, "its price is kept");
+  }
+  assert.equal(it.draftFromStarter("loot-trade", []).rows.every((r) => r.type === "text"), true);
+  // a gem that is installed still points at the item
+  assert.ok(it.draftFromStarter("loot-trade", [one("Azurite", "loot")]).rows.find((r) => r.name === "Azurite").uuid);
+});

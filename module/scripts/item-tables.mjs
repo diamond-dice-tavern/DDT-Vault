@@ -145,12 +145,14 @@ export function draftFromTable(t) {
 /* ---------------------------------------------------------------- the starter tables (names only; SRD items) */
 
 const I = (name, price, weight = 1, qty = null, alt = []) => ({ name, price, weight, qty, alt });
+/** A gem or trade good: an intended text row (name, price) unless the GM's SRD packs happen to hold it; never counted as missing. */
+const G = (name, price, weight = 1, qty = null, alt = []) => ({ ...I(name, price, weight, qty, alt), soft: true });
 const T = (name) => ({ name, text: true, price: 0 });
 export const STARTER_NOTE = "Items.StarterNote";
 export const STARTERS = [
   { id: "shop", kind: "shop", rows: [
     I("Dagger", 2), I("Handaxe", 5), I("Mace", 5), I("Quarterstaff", 0.2), I("Spear", 1), I("Shortsword", 10), I("Longsword", 15), I("Rapier", 25), I("Shortbow", 25), I("Light Crossbow", 25, 1, 3),
-    I("Arrows", 1, 1, null, ["Arrow (20)", "Arrows (20)"]), I("Crossbow Bolts", 1, 1, null, ["Crossbow Bolts (20)", "Bolt (20)", "Bolts (20)"]),
+    I("Arrows", 1, 1, null, ["Arrow", "Arrow (20)", "Arrows (20)"]), I("Crossbow Bolts", 1, 1, null, ["Crossbow Bolt", "Crossbow Bolts (20)", "Bolt", "Bolts", "Bolt (20)", "Bolts (20)"]),
     I("Padded Armor", 5, 1, 2, ["Padded"]), I("Leather Armor", 10, 1, 3, ["Leather"]), I("Studded Leather Armor", 45, 1, 2, ["Studded Leather"]), I("Chain Shirt", 50, 1, 2), I("Shield", 10, 1, 4),
     I("Explorer's Pack", 10), I("Dungeoneer's Pack", 12), I("Backpack", 2), I("Bedroll", 1), I("Rope", 1, 1, null, ["Rope, Hempen (50 feet)", "Hempen Rope (50 feet)"]), I("Torch", 0.01), I("Rations", 0.5, 1, null, ["Rations (1 day)"]), I("Waterskin", 0.2), I("Tinderbox", 0.5),
     I("Potion of Healing", 50, 1, 5),
@@ -161,7 +163,7 @@ export const STARTERS = [
   ] },
   { id: "loot", kind: "roll", rows: [
     T("A pouch of 2d6 silver pieces"), T("A pouch of 3d6 gold pieces"), T("A pouch of 4d6 gold pieces and a small brass key"),
-    I("Azurite", 10, 2), I("Turquoise", 10, 2), I("Tiger Eye", 10, 2), I("Potion of Healing", 50, 3), I("Potion of Climbing", 180, 1), I("Potion of Animal Friendship", 100, 1), I("Spell Scroll (Cantrip)", 25, 2, null, ["Spell Scroll, Cantrip"]),
+    G("Azurite", 10, 2), G("Turquoise", 10, 2), G("Tiger Eye", 10, 2), I("Potion of Healing", 50, 3), I("Potion of Climbing", 180, 1), I("Potion of Animal Friendship", 100, 1), I("Spell Scroll (Cantrip)", 25, 2, null, ["Spell Scroll, Cantrip"]),
     I("Ammunition, +1", 100, 1, null, ["Ammunition +1", "Arrow, +1", "Arrows, +1"]), I("Dagger", 2, 2), I("Rations", 0.5, 2, null, ["Rations (1 day)"]), I("Healer's Kit", 5, 1),
   ] },
   { id: "trinkets", kind: "roll", rows: [
@@ -177,8 +179,8 @@ export const STARTERS = [
     I("Rope", 1, 3, null, ["Rope, Hempen (50 feet)", "Hempen Rope (50 feet)"]), I("Torch", 0.01, 3), I("Rations", 0.5, 3, null, ["Rations (1 day)"]), I("Waterskin", 0.2, 2), I("Bedroll", 1, 2), I("Healer's Kit", 5, 2), I("Thieves' Tools", 25, 1), I("Crowbar", 2, 2), I("Lantern, Hooded", 5, 1, null, ["Hooded Lantern"]), I("Climber's Kit", 25, 1),
   ] },
   { id: "loot-trade", kind: "roll", rows: [
-    I("Salt", 0.05, 3, null, ["Salt (1 lb.)"]), I("Flour", 0.02, 3, null, ["Flour (1 lb.)"]), I("Iron", 0.1, 2, null, ["Iron (1 lb.)"]), I("Copper", 0.5, 2, null, ["Copper (1 lb.)"]), I("Silver", 5, 1, null, ["Silver (1 lb.)"]), I("Saffron", 15, 1, null, ["Saffron (1 lb.)"]),
-    I("Azurite", 10, 2), I("Turquoise", 10, 2), I("Tiger Eye", 10, 2), I("Obsidian", 10, 2), I("Malachite", 10, 1), I("Moonstone", 50, 1), I("Onyx", 50, 1), I("Citrine", 50, 1), I("Carnelian", 50, 1), I("Jade", 100, 1), I("Garnet", 100, 1), I("Pearl", 100, 1), I("Amethyst", 100, 1),
+    G("Salt", 0.05, 3, null, ["Salt (1 lb.)"]), G("Flour", 0.02, 3, null, ["Flour (1 lb.)"]), G("Iron", 0.1, 2, null, ["Iron (1 lb.)"]), G("Copper", 0.5, 2, null, ["Copper (1 lb.)"]), G("Silver", 5, 1, null, ["Silver (1 lb.)"]), G("Saffron", 15, 1, null, ["Saffron (1 lb.)"]),
+    G("Azurite", 10, 2), G("Turquoise", 10, 2), G("Tiger Eye", 10, 2), G("Obsidian", 10, 2), G("Malachite", 10, 1), G("Moonstone", 50, 1), G("Onyx", 50, 1), G("Citrine", 50, 1), G("Carnelian", 50, 1), G("Jade", 100, 1), G("Garnet", 100, 1), G("Pearl", 100, 1), G("Amethyst", 100, 1),
   ] },
   { id: "loot-potions", kind: "roll", rows: [
     I("Potion of Healing", 50, 4), I("Potion of Greater Healing", 150, 1), I("Potion of Climbing", 180, 1), I("Potion of Animal Friendship", 100, 1), I("Antitoxin", 50, 2), I("Holy Water", 25, 2, null, ["Holy Water (flask)"]), I("Acid", 25, 2, null, ["Acid (vial)"]), I("Alchemist's Fire", 50, 2, null, ["Alchemist's Fire (flask)"]),
@@ -203,6 +205,7 @@ export function draftFromStarter(id, list) {
   const rows = starterRows(s).map((r) => {
     if (r.text) return rowOf({ name: r.name, type: "text", price: 0, weight: 1 });
     const hit = findByName(srd, r);
+    if (!hit && r.soft) return rowOf({ name: r.name, type: "text", price: r.price, weight: r.weight });
     return rowOf({ uuid: hit?.uuid ?? null, name: hit?.name ?? r.name, img: hit?.img, type: hit?.type ?? "loot", price: r.price, weight: r.weight, qty: r.qty });
   });
   return { id: null, name: L(`Items.Starter.${id}.Name`), kind: s.kind, rows, starter: id, readonly: true };
