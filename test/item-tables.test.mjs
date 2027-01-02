@@ -154,7 +154,7 @@ test("saved tables: only ours, by name", () => {
 });
 
 test("starter tables: six, SRD names only, the Starter shop carries the disclaimer, rows point at installed SRD items and keep a text row when one is missing", () => {
-  assert.deepEqual(it.STARTERS.map((s) => s.id), ["shop", "apothecary", "loot", "trinkets", "merchant", "scrolls"]);
+  assert.deepEqual(it.STARTERS.map((s) => s.id), ["shop", "apothecary", "loot", "trinkets", "merchant", "loot-gear", "loot-trade", "loot-potions", "scrolls"]);
   assert.equal(get(lang, "DDTVAULT.Items.Starter.shop.Name"), "Starter shop (recommended for levels 1-4)");
   assert.match(get(lang, "DDTVAULT.Items.StarterNote"), /free SRD items at rough prices for levels 1-4/);
   assert.match(get(lang, "DDTVAULT.Items.StarterNote"), /not official loot rules/);
@@ -189,7 +189,7 @@ test("the window: two lists, sort and filter controls, the Include my compendium
   assert.match(html, /role="combobox"/);
   assert.match(html, /not official loot rules/);
   assert.match(html, /Mine &lt;b&gt;/);
-  assert.equal([...html.matchAll(/data-it-act="starter"/g)].length, 6);
+  assert.equal([...html.matchAll(/data-it-act="starter"/g)].length, 9);
   assert.doesNotMatch(html, EMOJI);
   assert.match(it.itemTablesTab(s, { items: SRD, gm: false }), /data-it-act="save"[^>]*disabled/, "a player cannot save");
   s.mine = true;

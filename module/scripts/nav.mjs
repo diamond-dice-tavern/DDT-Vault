@@ -24,7 +24,7 @@ export const ADVANCED = [
   { id: "modules", icon: "fa-puzzle-piece", label: "Tab.Modules", text: "Nav.Modules", gm: false },
 ];
 /** Views that sit inside one Advanced entry (not a tab or menu entry of their own). */
-export const SUBVIEWS = { forge: "toolkit", decks: "toolkit", itemtables: "toolkit", names: "toolkit", npcgen: "toolkit" };
+export const SUBVIEWS = { forge: "toolkit", decks: "toolkit", itemtables: "toolkit", names: "toolkit", loot: "toolkit" };
 
 const visible = (list, gm) => list.filter((t) => gm || !t.gm);
 export const mainTabs = (gm) => visible(MAIN_TABS, gm);

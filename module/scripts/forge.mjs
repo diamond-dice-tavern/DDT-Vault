@@ -9,6 +9,7 @@
  * v1 makes NPCs and creatures only. Items, spells and player characters are left for later: dnd5e's own advancement
  * already builds player characters well, and quick items and spell picks need their own tables.
  */
+import { rollNpc, clearNpc, rollOptionsHtml, rollOption, npcPreviewHtml, copyCard, applyCard } from "./npc-gen.mjs";
 import { ID, L, esc, fold, matchCreature, nameIndex, downloaded, download, isDownloaded, applyArt, thumbOf } from "./catalog.mjs";
 
 export const PACK = "dnd5e.actors24";
@@ -298,7 +299,7 @@ export function makePlan(f, list, index) {
     words: [parsed.flavourWord, parsed.creature, parsed.role, parsed.species, base.name].filter(Boolean),
     type: base.type, size, cr,
   });
-  return { parsed, base, candidates, cr, size, tokens, target, identity: makeIdentity(parsed, f.seed, base), label: name };
+  return { parsed, base, candidates, cr, size, tokens, target, identity: f.identity ? { ...f.identity } : makeIdentity(parsed, f.seed, base), label: name };
 }
 
 // ---------------------------------------------------------------- building actors
@@ -431,7 +432,7 @@ export async function createActors(f, plan, list, { choose = null, track = null 
 
 // ---------------------------------------------------------------- the tab
 
-export const newForge = () => ({ text: "", over: {}, seed: Math.floor(Math.random() * 2 ** 31), pick: null, last: [], msg: "", shown: "" });
+export const newForge = () => ({ text: "", over: {}, seed: Math.floor(Math.random() * 2 ** 31), pick: null, last: [], msg: "", shown: "", rnd: {}, npc: null, identity: null });
 
 /** Everything the tab needs for one render (loads the compendium index). */
 export async function prepareForge(f, list) {
@@ -459,8 +460,9 @@ export function forgeTab(f, prep, busy) {
       : `<p class="ddt-forge-warn">${esc(L("Forge.NoToken"))}</p>`}</fieldset>` : "";
   return `<section class="ddt-forge"><p>${esc(L("Forge.Intro"))}</p>
     <div class="ddt-forge-ask"><input type="text" data-forge="text" aria-label="${esc(L("Forge.Tab"))}: ${esc(L("Forge.Placeholder"))}" value="${esc(f.text)}" placeholder="${esc(L("Forge.Placeholder"))}" ${off}>
-      <button type="button" data-forge-act="preview" ${off}><i class="fa-solid fa-eye" inert></i> ${esc(L("Forge.PreviewButton"))}</button></div>
-    ${chips}${noBase}${toks}
+      <button type="button" data-forge-act="preview" ${off}><i class="fa-solid fa-eye" inert></i> ${esc(L("Forge.PreviewButton"))}</button>
+      <button type="button" data-forge-act="random" ${off}><i class="fa-solid fa-dice" inert></i> ${esc(L("Npc.Roll"))}</button></div>
+    ${rollOptionsHtml(f, off)}${npcPreviewHtml(f, off)}${chips}${noBase}${toks}
     <div class="ddt-forge-actions">
       <button type="button" class="ddt-vault-primary" data-forge-act="create" ${plan?.base ? off : "disabled"}><i class="fa-solid fa-hammer" inert></i> ${esc(L("Forge.Create"))}</button>
       <button type="button" data-forge-act="reroll" ${plan?.base ? off : "disabled"}><i class="fa-solid fa-dice" inert></i> ${esc(L("Forge.Reroll"))}</button>
@@ -475,8 +477,9 @@ export function forgeInput(f, el, type) {
   const key = el.dataset.forge;
   // Typing only stores the text (the window is not re-rendered on blur, which would swallow a click on a button);
   // Preview, Enter and Create read it from the state.
-  if (key === "text") { if (type === "input" && el.value !== f.text) { f.text = el.value; f.over = {}; f.pick = null; } return false; }
+  if (key === "text") { if (type === "input" && el.value !== f.text) { f.text = el.value; f.over = {}; f.pick = null; clearNpc(f); } return false; }
   if (type !== "change") return false;
+  if (key?.startsWith("rnd-")) return rollOption(f, key, el.value) && false;
   f.over[key] = key === "cr" ? parseCrText(el.value) : el.value;
   if (key === "base") f.pick = null;
   return true;
@@ -501,18 +504,21 @@ export async function forgeClick(f, b, list) {
   if (b.dataset.forgePick) { f.pick = b.dataset.forgePick; return; }
   const act = b.dataset.forgeAct;
   if (act === "preview") { f.msg = ""; return; }
+  if (act === "random") { rollNpc(f); return; }
+  if (act === "npc-copy") { if (f.npc) await copyCard(f); return; }
   if (act === "undo") { const n = await undo(f); f.msg = L("Forge.Undone", { count: n }); return; }
   const index = await loadIndex();
-  if (act === "reroll" && !f.last.length) { f.seed = Math.floor(Math.random() * 2 ** 31); f.msg = ""; return; } // nothing made yet: a new seed only changes the preview name
+  if (act === "reroll" && !f.last.length) { if (f.npc) rollNpc(f); else f.seed = Math.floor(Math.random() * 2 ** 31); f.msg = ""; return; } // nothing made yet: a new seed only changes the preview name
   if (act === "create" || act === "reroll") {
     // The new set is made first and tracked as it goes; the old set is removed only once the new one is complete.
     const prev = act === "reroll" ? f.last : [], fresh = [];
     let done = false;
     try {
-      if (act === "reroll") f.seed = Math.floor(Math.random() * 2 ** 31);
+      if (act === "reroll") { if (f.npc) rollNpc(f); else f.seed = Math.floor(Math.random() * 2 ** 31); }
       const plan = makePlan(f, list, index);
       if (!plan.base) { f.msg = L("Forge.NoBase"); done = true; return; }
       const { actors, warnings, token } = await createActors(f, plan, list, { choose: f.pick, track: fresh });
+      if (f.npc && actors[0]) await applyCard(actors[0], f.npc);
       if (prev.length) { f.last = prev; await undo(f); }
       f.last = fresh; done = true;
       // The next Create gets new names (the set just made keeps its seeds in its flags); Re-roll still replaces it.
@@ -534,5 +540,6 @@ export const FORGE_STYLE = `
 .ddt-forge-grid .ddt-forge-pick[aria-pressed="true"] { border-color:#f0d08c !important; background:#2b2620 !important; }
 .ddt-forge-grid .ddt-forge-pick img { width:96px; height:96px; object-fit:contain; }
 .ddt-forge-actions { display:flex; gap:8px; }
+.ddt-forge-npc ul { margin:0; }
 .ddt-forge-warn { color:#e8b86a; margin:0; } .ddt-forge-msg { margin:0; }
 `;

@@ -171,6 +171,19 @@ export const STARTERS = [
     "A tiny pewter frog with a garnet eye", "A lock of grey hair tied with a ribbon", "A map of a town's sewers, drawn from memory", "A dried mushroom that glows faintly in the dark", "A pair of dice that both land on three",
   ].map(T) },
   { id: "merchant", kind: "roll", merge: ["shop", "apothecary"], rows: [] },
+  { id: "loot-gear", kind: "roll", rows: [
+    I("Dagger", 2, 3), I("Handaxe", 5, 2), I("Spear", 1, 2), I("Shortsword", 10, 2), I("Rapier", 25, 1), I("Warhammer", 15, 1), I("Shortbow", 25, 1), I("Light Crossbow", 25, 1), I("Longbow", 50, 1),
+    I("Leather Armor", 10, 2, null, ["Leather"]), I("Studded Leather Armor", 45, 1, null, ["Studded Leather"]), I("Chain Shirt", 50, 1), I("Shield", 10, 2),
+    I("Rope", 1, 3, null, ["Rope, Hempen (50 feet)", "Hempen Rope (50 feet)"]), I("Torch", 0.01, 3), I("Rations", 0.5, 3, null, ["Rations (1 day)"]), I("Waterskin", 0.2, 2), I("Bedroll", 1, 2), I("Healer's Kit", 5, 2), I("Thieves' Tools", 25, 1), I("Crowbar", 2, 2), I("Lantern, Hooded", 5, 1, null, ["Hooded Lantern"]), I("Climber's Kit", 25, 1),
+  ] },
+  { id: "loot-trade", kind: "roll", rows: [
+    I("Salt", 0.05, 3, null, ["Salt (1 lb.)"]), I("Flour", 0.02, 3, null, ["Flour (1 lb.)"]), I("Iron", 0.1, 2, null, ["Iron (1 lb.)"]), I("Copper", 0.5, 2, null, ["Copper (1 lb.)"]), I("Silver", 5, 1, null, ["Silver (1 lb.)"]), I("Saffron", 15, 1, null, ["Saffron (1 lb.)"]),
+    I("Azurite", 10, 2), I("Turquoise", 10, 2), I("Tiger Eye", 10, 2), I("Obsidian", 10, 2), I("Malachite", 10, 1), I("Moonstone", 50, 1), I("Onyx", 50, 1), I("Citrine", 50, 1), I("Carnelian", 50, 1), I("Jade", 100, 1), I("Garnet", 100, 1), I("Pearl", 100, 1), I("Amethyst", 100, 1),
+  ] },
+  { id: "loot-potions", kind: "roll", rows: [
+    I("Potion of Healing", 50, 4), I("Potion of Greater Healing", 150, 1), I("Potion of Climbing", 180, 1), I("Potion of Animal Friendship", 100, 1), I("Antitoxin", 50, 2), I("Holy Water", 25, 2, null, ["Holy Water (flask)"]), I("Acid", 25, 2, null, ["Acid (vial)"]), I("Alchemist's Fire", 50, 2, null, ["Alchemist's Fire (flask)"]),
+    I("Spell Scroll (Cantrip)", 25, 3, null, ["Spell Scroll, Cantrip"]), I("Spell Scroll (1st Level)", 75, 2, null, ["Spell Scroll, 1st Level"]),
+  ] },
   { id: "scrolls", kind: "both", rows: [I("Spell Scroll (Cantrip)", 25, 3, 4, ["Spell Scroll, Cantrip"]), I("Spell Scroll (1st Level)", 75, 2, 3, ["Spell Scroll, 1st Level"])] },
 ];
 export const starterById = (id) => STARTERS.find((s) => s.id === id);

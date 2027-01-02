@@ -8,9 +8,10 @@ import { moduleStatus } from "./modules.mjs";
 import { searchBoxHtml, sugKey } from "./search-box.mjs";
 import { navHtml, NAV_STYLE, cleanNav, remember, allowed } from "./nav.mjs";
 import { compIndex, INDEX_STYLE, openInfo } from "./compendium-index.mjs";
-import { ENC_STYLE, encInput, encClick, partyFrom } from "./encounter-gen.mjs";
+import { LOOT_STYLE, lootTab, lootInput, lootClick, newLoot, generateLoot, ourTables, chosenTables } from "./loot.mjs";
+import { ENC_STYLE, encInput, encClick, partyFrom, live, bossLootRequest } from "./encounter-gen.mjs";
 import { readWorld } from "./decks-sources.mjs";
-import { NPCGEN_STYLE, npcGenTab, npcGenInput, npcGenClick, newNpcGen } from "./npc-gen.mjs";
+import { NPCGEN_STYLE } from "./npc-gen.mjs";
 import { CUSTOM_STYLE } from "./decks-custom.mjs";
 import { MINE_STYLE, suggestCreatures } from "./decks-mine.mjs";
 import { NAMES_STYLE, namesTab, namesInput, namesClick, newNames } from "./names.mjs";
@@ -48,7 +49,7 @@ const SIZE_KEYS = { tiny: "Tiny", sm: "Small", med: "Medium", lg: "Large", huge:
 const cr = (v) => (v == null ? "" : v === 0.125 ? "1/8" : v === 0.25 ? "1/4" : v === 0.5 ? "1/2" : String(v));
 const sizeLabel = (s) => (SIZE_KEYS[s] ? L(`Size.${SIZE_KEYS[s]}`) : s ?? "");
 const REDUCED = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-const FOCUS_KEYS = ["data-adv", "data-adv-chip", "data-focus", "data-filter", "data-pick", "data-tab", "data-action", "data-apply", "data-restore", "data-scan-tick", "data-forge", "data-forge-act", "data-forge-pick", "data-deck", "data-deck-act", "data-deck-kind", "data-enc", "data-enc-act", "data-npg", "data-npg-act", "data-source", "data-comp-pack", "data-delivery", "data-fxb", "data-fxb-focus"];
+const FOCUS_KEYS = ["data-adv", "data-adv-chip", "data-focus", "data-filter", "data-pick", "data-tab", "data-action", "data-apply", "data-restore", "data-scan-tick", "data-forge", "data-forge-act", "data-forge-pick", "data-deck", "data-deck-act", "data-deck-kind", "data-enc", "data-enc-act", "data-loot", "data-loot-act", "data-loot-table", "data-source", "data-comp-pack", "data-delivery", "data-fxb", "data-fxb-focus"];
 const thumb = (c) => thumbOf(c);
 
 /**
@@ -140,7 +141,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     position: { width: 1120, height: 760 },
   };
 
-  state = { tab: "browse", text: "", book: "", adventure: "", type: "", size: "", inWorld: false, slug: null, actorText: "", busy: false, scan: null, ticked: new Set(), progress: "", sugOpen: false, sugIndex: 0, premKind: "all", forge: newForge(), decks: newDecks(), fxb: newFxb(), macros: { ...newMacros(), editor: null, snap: null }, names: newNames(), npcgen: newNpcGen(), items: newItemTables(), advOpen: false, itemIndex: null };
+  state = { tab: "browse", text: "", book: "", adventure: "", type: "", size: "", inWorld: false, slug: null, actorText: "", busy: false, scan: null, ticked: new Set(), progress: "", sugOpen: false, sugIndex: 0, premKind: "all", forge: newForge(), decks: newDecks(), fxb: newFxb(), macros: { ...newMacros(), editor: null, snap: null }, names: newNames(), loot: newLoot(), lootResult: null, items: newItemTables(), advOpen: false, itemIndex: null };
   /** The search suggestions on screen, in order (picked by index). */
   #sugg = [];
 
@@ -162,10 +163,10 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const partyNow = this.state.tab === "decks" && game.user.isGM ? partyFrom(game.actors.contents) : null;
     if (this.state.tab === "decks" && game.user.isGM) this.state.decks.rows = await compIndex.rowsFor({ kind: "Actor", mine: (this.state.decks.kind === "random" ? this.state.decks.gen.mine : this.state.decks.mine) && ix.enabled });
     const forge = this.state.tab === "forge" ? forgeTab(this.state.forge, await prepareForge(this.state.forge, list), this.state.busy) : "";
-    root.innerHTML = `<style>${STYLE}${NAV_STYLE}${MACROS_STYLE}${EDITOR_STYLE}${INDEX_STYLE}${MINE_STYLE}${CUSTOM_STYLE}${NPCGEN_STYLE}${ENC_STYLE}${ITEMS_STYLE}${NAMES_STYLE}${FORGE_STYLE}${DECKS_STYLE}${FXB_STYLE}${TOOLKIT_STYLE}</style>
+    root.innerHTML = `<style>${STYLE}${NAV_STYLE}${MACROS_STYLE}${EDITOR_STYLE}${INDEX_STYLE}${MINE_STYLE}${CUSTOM_STYLE}${NPCGEN_STYLE}${ENC_STYLE}${LOOT_STYLE}${ITEMS_STYLE}${NAMES_STYLE}${FORGE_STYLE}${DECKS_STYLE}${FXB_STYLE}${TOOLKIT_STYLE}</style>
       <header class="ddt-vault-head">${this.#headButtons()}${catalogLine(this.state.busy)}</header>
       ${navHtml({ tab: this.state.tab, gm: game.user.isGM, open: this.state.advOpen, last: readNav().adv })}
-      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "itemtables" && items ? itemTablesTab(this.state.items, items) : this.state.tab === "names" && game.user.isGM ? namesTab(this.state.names, { busy: this.state.busy }) : this.state.tab === "npcgen" && game.user.isGM ? npcGenTab(this.state.npcgen, { busy: this.state.busy }) : this.state.tab === "macros" ? this.#macrosBody() : packsTab && game.user.isGM ? adventuresSection({ packs: packsFor(this.state.tab, free?.packs, prem?.packs), tiers: prem?.tiers ?? [], patron: patronStatus(), kind: this.state.tab, folders: game.folders.contents, busy: this.state.progress, busySlug: this.state.packBusy, lmop: !!game.modules.get("ddt-lmop")?.active, records: getRecords(), view: readAdvView() }) : this.state.tab === "fx" && fxbx ? `<div class="ddt-vault-fxwrap"><p class="ddt-vault-fxbar"><button type="button" data-action="tk-coverage"><i class="fa-solid fa-table-list" inert></i> ${esc(L("Toolkit.Coverage.Button"))}</button></p>${fxbTab(this.state.fxb, fxbx)}${fx ? `<details class="ddt-vault-fxdl"><summary>${esc(L("Toolkit.Fx.Title"))}</summary><div class="ddt-vault-tk-cards">${fxCard({ ...fx, patron: patronStatus() })}</div></details>` : ""}</div>` : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy, suggest: suggestions, rows: this.state.decks.rows, ix, now: Date.now(), party: partyNow }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), known, updates, srdArt, newsHtml: currentNews(), firstSteps: game.user.isGM ? stepsState(getRecords()) : null }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
+      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "itemtables" && items ? itemTablesTab(this.state.items, items) : this.state.tab === "names" && game.user.isGM ? namesTab(this.state.names, { busy: this.state.busy }) : this.state.tab === "loot" && game.user.isGM ? lootTab(this.state.loot, await this.#lootCtx(ix)) : this.state.tab === "macros" ? this.#macrosBody() : packsTab && game.user.isGM ? adventuresSection({ packs: packsFor(this.state.tab, free?.packs, prem?.packs), tiers: prem?.tiers ?? [], patron: patronStatus(), kind: this.state.tab, folders: game.folders.contents, busy: this.state.progress, busySlug: this.state.packBusy, lmop: !!game.modules.get("ddt-lmop")?.active, records: getRecords(), view: readAdvView() }) : this.state.tab === "fx" && fxbx ? `<div class="ddt-vault-fxwrap"><p class="ddt-vault-fxbar"><button type="button" data-action="tk-coverage"><i class="fa-solid fa-table-list" inert></i> ${esc(L("Toolkit.Coverage.Button"))}</button></p>${fxbTab(this.state.fxb, fxbx)}${fx ? `<details class="ddt-vault-fxdl"><summary>${esc(L("Toolkit.Fx.Title"))}</summary><div class="ddt-vault-tk-cards">${fxCard({ ...fx, patron: patronStatus() })}</div></details>` : ""}</div>` : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy, suggest: suggestions, rows: this.state.decks.rows, ix, now: Date.now(), party: partyNow }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), known, updates, srdArt, newsHtml: currentNews(), firstSteps: game.user.isGM ? stepsState(getRecords()) : null }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
       <p class="ddt-vault-notice">${esc(L("Notice"))}</p>`;
     return root;
   }
@@ -570,8 +571,8 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     if (t.dataset.fxb != null) { const r = fxbInput(this.state.fxb, t, e.type); if (r === "soon") this.#soon(); else if (r) this.render(); return; }
     if (t.dataset.deck != null || t.dataset.deckArt != null || t.dataset.deckSrc != null) { const r = decksInput(this.state.decks, t, e.type); if (r === "soon") this.#soon(250); else if (r) this.render(); return; }
     if (t.dataset.me != null) return this.#meInput(t);
+    if (t.dataset.loot != null || t.dataset.lootTable != null) { if (lootInput(this.state.loot, t)) this.render(); return; }
     if (t.dataset.enc != null) { if (encInput(this.state.decks.gen, t)) this.render(); return; }
-    if (t.dataset.npg != null) { if (npcGenInput(this.state.npcgen, t)) this.render(); return; }
     if (t.dataset.names != null) { if (namesInput(this.state.names, t)) this.render(); return; }
     if (t.dataset.macros != null) { if (e.type === "input" && macrosInput(this.state.macros, t)) this.#soon(); return; }
     if (t.dataset.it != null) { const r = itemInput(this.state.items, t, e.type); if (r === "soon") this.#soon(); else if (r) this.render(); return; }
@@ -612,6 +613,15 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
   }
 
   #unwatchIx; #ixTimer;
+  /** The loot tab's data: the SRD items, our tables resolved against them, the GM's saved tables, and the loot drawn for the current choices. */
+  async #lootCtx(ix) {
+    const s = this.state, l = s.loot, items = await loadItemIndex(l.mine && ix.enabled), party = partyFrom(game.actors.contents);
+    const ours = ourTables(items.filter((i) => i.src === "srd"), draftFromStarter);
+    const saved = savedTables().map((t) => ({ id: t.id, name: t.name, draft: draftFromTable(game.tables.get(t.id)) }));
+    const level = l.level ?? party.level;
+    s.lootResult = l.made ? generateLoot({ container: l.container, richness: l.richness, level, tables: chosenTables(l, ours, saved), mine: items.filter((i) => i.src === "mine"), magic: items.filter((i) => i.rarity && (i.src === "srd" || l.mine)), seed: l.seed, rolls: l.rolls }) : null;
+    return { loot: s.lootResult, ours, saved, characters: game.actors.contents.filter((a) => a.type === "character").map((a) => ({ id: a.id, name: a.name })), party, ix, now: Date.now(), gm: game.user.isGM, busy: s.busy };
+  }
   /** The sync line and info icons of the shared compendium index. */
   #ixClick(b) {
     if (b.dataset.ixInfo) return openInfo(b.dataset.ixInfo).then((ok) => { if (!ok) ui.notifications.warn(L("Index.NotFound")); });
@@ -636,10 +646,23 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       this.state.advOpen = !this.state.advOpen;
       return this.render().then(() => { if (this.state.advOpen) this.element?.querySelector(".ddt-vault-advmenu [aria-checked=true], .ddt-vault-advmenu button")?.focus(); });
     }
+    if (b.dataset.lootAct === "duplicate") {
+      const items = await loadItemIndex(false), d = draftFromStarter(b.dataset.id, items);
+      if (d) { this.state.items.draft = duplicateDraft(d); this.state.items.msg = L("Dup.Made", { name: this.state.items.draft.name }); }
+      return this.#goTab("itemtables");
+    }
+    if (b.dataset.lootAct != null) {
+      const l = this.state.loot, giveActor = l.giveTo === "selected" ? canvas.tokens?.controlled?.[0]?.actor : game.actors.get(l.giveTo);
+      return this.#busy(async () => { try { await lootClick(l, b, { loot: this.state.lootResult, giveActor }); } catch (err) { l.msg = err.message; } });
+    }
+    if (b.dataset.encAct === "boss-loot") {
+      const lv = live(this.state.decks.gen, partyFrom(game.actors.contents));
+      Object.assign(this.state.loot, bossLootRequest(lv));
+      return this.#goTab("loot");
+    }
     if (b.dataset.encAct != null) {
       return this.#busy(async () => encClick(this.state.decks, b, { list: await loadCatalog(), rows: this.state.decks.rows, party: partyFrom(game.actors.contents), world: readWorld(game.actors.contents) }));
     }
-    if (b.dataset.npgAct != null) { return this.#busy(async () => { await npcGenClick(this.state.npcgen, b, { list: await loadCatalog() }); }); }
     if (b.dataset.namesAct != null) { if (await namesClick(this.state.names, b)) this.render(); return; }
     if (b.dataset.ixAct != null || b.dataset.ixInfo != null) return this.#ixClick(b);
     if (b.dataset.itAct != null || b.dataset.itSuggest != null) return this.#itemsClick(b);

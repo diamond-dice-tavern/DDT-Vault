@@ -1,11 +1,10 @@
 /**
- * Advanced > Toolkit > NPC generator: a small card for a person the party meets - name, role, appearance, personality, voice, what they
- * want, a GM-only secret and a rumour about them. Options: people, names (any, feminine, masculine), role and attitude. Reroll one line
- * or all of them, pin lines you like, copy the card as text, or (GM) make an actor through the Forge on a fitting SRD base with the
- * card written into the biography and the secret in its GM-only part.
+ * The Forge's "Roll a random NPC" button: a card for a person the party meets - name, role, appearance, personality, voice, what they
+ * want, a GM-only secret and a rumour - from options (people, names, role, attitude, level). The roll fills the Forge's normal preview,
+ * so Create, Re-roll and Undo work as they always do; the card goes into the biography with the secret in its GM-only part.
  *
  * Every word below is our own, drawn by a seeded random generator, so the same seed gives the same card. Names come from names.mjs.
- * Everything above the "Foundry side" line is pure.
+ * The pure card logic comes first; the Forge wiring is below it.
  */
 import { L, esc } from "./catalog.mjs";
 import { rng } from "./forge.mjs";
@@ -97,117 +96,76 @@ export function biographyHtml(card, extra = "") {
 /** The Forge's request for a card: the species word and the role word that pick the SRD base. */
 export const forgeText = (card) => `${card.species} ${FORGE_WORD[card.role]} level ${card.opts.level}`;
 
-/* ---------------------------------------------------------------- the window */
+/* ---------------------------------------------------------------- the Forge's "Roll a random NPC" button */
 
-export const newNpcGen = () => ({ style: "human-north", gender: "any", role: "any", attitude: "any", level: 3, seed: Math.floor(Math.random() * 2 ** 31), rolls: {}, pinned: {}, locked: {}, msg: "" });
-export const currentCard = (s) => buildCard(s, s.seed, s.rolls);
-/** One line a new draw (a pinned line cannot be rerolled). */
-export function rerollLine(s, key) {
-  if (!LINES.includes(key) || s.pinned[key]) return false;
-  s.rolls[key] = (s.rolls[key] ?? 0) + 1;
-  return true;
+/** The options of the random button (kept on the Forge state), made safe. */
+export const newRnd = () => cleanOpts({});
+
+/**
+ * Roll a random NPC into the Forge's own state: the request text (so the normal preview finds the SRD base, level and token), the
+ * card, and the identity the Forge will use when it creates the actor. Create, Re-roll and Undo then work as they always do.
+ * seed: for tests; otherwise random.
+ */
+export function rollNpc(f, seed = Math.floor(Math.random() * 2 ** 31)) {
+  f.rnd = cleanOpts(f.rnd ?? {});
+  const card = buildCard(f.rnd, seed);
+  Object.assign(f, { npc: card, text: forgeText(card), over: {}, pick: null, seed, identity: { name: card.lines.name, quirk: card.lines.personality, motive: card.lines.motive }, msg: "" });
+  return card;
 }
-/** Reroll all: a fresh seed for every line; pinned lines keep the text they were pinned with. */
-export function rerollAll(s) {
-  s.seed = (s.seed * 1664525 + 1013904223) >>> 0;
-  s.rolls = {};
-}
-/** Pin or unpin a line: a pinned line keeps its text through rerolls. Pinning the role also fixes the role option. */
-export function togglePin(s, key) {
-  if (!LINES.includes(key)) return false;
-  if (s.pinned[key]) { delete s.pinned[key]; delete s.locked[key]; return true; }
-  const card = cardWith(s);
-  s.pinned[key] = true; s.locked[key] = card.lines[key];
-  if (key === "role") s.role = card.role;
-  return true;
-}
+/** Forget the card (the text was typed over). */
+export function clearNpc(f) { f.npc = null; f.identity = null; }
 
 const opt = (v, cur, label) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(label)}</option>`;
-export function npcGenTab(s, { gm = true, busy = false } = {}) {
-  const card = cardWith(s), off = busy ? "disabled" : "", l = card.lines;
-  const row = (k) => `<li class="ddt-npg-line"><span class="ddt-npg-key">${esc(L(`Npc.Line.${k}`))}${k === "secret" ? ` <em class="ddt-npg-gm">${esc(L("Npc.GmOnlyTag"))}</em>` : ""}</span><span class="ddt-npg-text">${esc(l[k])}</span>
-    <button type="button" data-npg-act="pin" data-line="${k}" aria-pressed="${!!s.pinned[k]}" aria-label="${esc(L(s.pinned[k] ? "Npc.UnpinAria" : "Npc.PinAria", { line: L(`Npc.Line.${k}`) }))}"><i class="fa-solid fa-thumbtack" inert></i></button>
-    <button type="button" data-npg-act="line" data-line="${k}" ${s.pinned[k] ? "disabled" : off} aria-label="${esc(L("Npc.RerollAria", { line: L(`Npc.Line.${k}`) }))}"><i class="fa-solid fa-dice" inert></i></button></li>`;
-  return `<section class="ddt-vault-npg">
-    <p>${esc(L("Npc.Intro"))}</p>
-    <div class="ddt-it-head"><label>${esc(L("Npc.People"))}<select data-npg="style">${PEOPLES.map((k) => opt(k, s.style, L(`Names.Style.${k}`))).join("")}</select></label>
-      <label>${esc(L("Npc.Names"))}<select data-npg="gender">${GENDERS.map((k) => opt(k, s.gender, L(`Names.Gender.${k}`))).join("")}</select></label>
-      <label>${esc(L("Npc.RoleLabel"))}<select data-npg="role">${opt("any", s.role, L("Filter.Any"))}${ROLES.map((k) => opt(k, s.role, L(`Npc.Role.${k}`))).join("")}</select></label>
-      <label>${esc(L("Npc.AttitudeLabel"))}<select data-npg="attitude">${opt("any", s.attitude, L("Filter.Any"))}${ATTITUDES.map((k) => opt(k, s.attitude, L(`Npc.Attitude.${k}`))).join("")}</select></label>
-      <label>${esc(L("Npc.LevelLabel"))}<input type="number" min="1" max="20" data-npg="level" value="${s.level}"></label>
-      <button type="button" class="ddt-vault-primary" data-npg-act="all" ${off}><i class="fa-solid fa-dice" inert></i> ${esc(L("Npc.All"))}</button></div>
-    <article class="ddt-npg-card" aria-label="${esc(l.name)}"><h3>${esc(l.name)}</h3><ul class="ddt-npg-lines">${LINES.filter((k) => k !== "name").map(row).join("")}</ul>
-      <div class="ddt-vault-actions"><button type="button" data-npg-act="copy" ${off}><i class="fa-solid fa-copy" inert></i> ${esc(L("Npc.Copy"))}</button>
-        ${gm ? `<button type="button" class="ddt-vault-primary" data-npg-act="create" ${off}><i class="fa-solid fa-user-plus" inert></i> ${esc(L("Npc.Create"))}</button>` : ""}</div></article>
-    <p class="hint" role="status" aria-live="polite">${esc(s.msg)}</p></section>`;
+/** The random button's options (people, names, role, attitude, level) as a closed details next to the text box. */
+export function rollOptionsHtml(f, off = "") {
+  const o = cleanOpts(f.rnd ?? {});
+  return `<details class="ddt-forge-rnd"><summary>${esc(L("Npc.Options"))}</summary><div class="ddt-forge-chips">
+    <label>${esc(L("Npc.People"))}<select data-forge="rnd-style" ${off}>${PEOPLES.map((k) => opt(k, o.style, L(`Names.Style.${k}`))).join("")}</select></label>
+    <label>${esc(L("Npc.Names"))}<select data-forge="rnd-gender" ${off}>${GENDERS.map((k) => opt(k, o.gender, L(`Names.Gender.${k}`))).join("")}</select></label>
+    <label>${esc(L("Npc.RoleLabel"))}<select data-forge="rnd-role" ${off}>${opt("any", o.role, L("Filter.Any"))}${ROLES.map((k) => opt(k, o.role, L(`Npc.Role.${k}`))).join("")}</select></label>
+    <label>${esc(L("Npc.AttitudeLabel"))}<select data-forge="rnd-attitude" ${off}>${opt("any", o.attitude, L("Filter.Any"))}${ATTITUDES.map((k) => opt(k, o.attitude, L(`Npc.Attitude.${k}`))).join("")}</select></label>
+    <label>${esc(L("Npc.LevelLabel"))}<input type="number" min="1" max="20" data-forge="rnd-level" value="${o.level}" ${off}></label></div></details>`;
 }
-
-/** The card with pinned lines kept as they were when "reroll all" was pressed. */
-export function cardWith(s) {
-  const c = currentCard(s);
-  for (const [k, v] of Object.entries(s.locked ?? {})) if (s.pinned[k]) c.lines[k] = v;
-  return c;
-}
-
-export function npcGenInput(s, el) {
-  const k = el.dataset.npg;
+/** A change in one of those options. */
+export function rollOption(f, key, value) {
+  const k = String(key).replace(/^rnd-/, "");
   if (!["style", "gender", "role", "attitude", "level"].includes(k)) return false;
-  s[k] = cleanOpts({ ...s, [k]: el.value })[k];
-  if (k === "level") return true;
-  s.rolls = {}; s.locked = {}; s.pinned = {};
+  f.rnd = cleanOpts({ ...(f.rnd ?? {}), [k]: value });
   return true;
+}
+
+/** The card as it shows in the Forge preview: every line, the secret tagged GM only, and where the text goes. */
+export function npcPreviewHtml(f, off = "") {
+  const c = f.npc;
+  if (!c) return "";
+  const l = c.lines, row = (k) => `<li><span class="ddt-npg-key">${esc(L(`Npc.Line.${k}`))}${k === "secret" ? ` <em class="ddt-npg-gm">${esc(L("Npc.GmOnlyTag"))}</em>` : ""}</span> <span>${esc(l[k])}</span></li>`;
+  return `<fieldset class="ddt-forge-npc"><legend>${esc(L("Npc.Title"))}: ${esc(l.name)}</legend>
+    <ul class="ddt-npg-lines">${["role", "appearance", "personality", "voice", "motive", "rumour", "secret"].map(row).join("")}</ul>
+    <p class="hint">${esc(L("Npc.BioNote"))}</p>
+    <button type="button" data-forge-act="npc-copy" ${off}><i class="fa-solid fa-copy" inert></i> ${esc(L("Npc.Copy"))}</button></fieldset>`;
 }
 
 export const NPCGEN_STYLE = `
-.ddt-vault-npg { display:flex; flex-direction:column; gap:10px; padding:14px; overflow:auto; min-height:0; }
-.ddt-npg-card { border:1px solid var(--line); border-radius:4px; padding:10px 14px 14px; background:#1a171d; display:flex; flex-direction:column; gap:8px; }
-.ddt-npg-card h3 { margin:0; border:0; font-size:20px; color:#f0e2c2; }
-.ddt-npg-lines { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
-.ddt-npg-line { display:grid; grid-template-columns:120px minmax(0,1fr) auto auto; gap:8px; align-items:center; }
-.ddt-npg-key { color:var(--brass); font-size:13px; }
+.ddt-npg-lines { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; }
+.ddt-npg-key { color:var(--brass); font-size:13px; margin-right:6px; }
 .ddt-npg-gm { font-style:normal; font-size:11px; color:#e8b86a; border:1px solid #6b4f24; border-radius:9px; padding:0 6px; margin-left:4px; }
-.ddt-vault-root .ddt-npg-line button { height:26px; padding:0 8px; }
-.ddt-vault-root .ddt-npg-line button[aria-pressed="true"] { border-color:var(--brass); color:var(--brass-hi); }
+.ddt-forge-rnd { flex-basis:100%; }
 `;
 
 /* ---------------------------------------------------------------- Foundry side */
 
-/** A click in the tab. Returns true when the window should draw again. deps (tests): { copy, user, plan, createActors, loadIndex, list }. */
-export async function npcGenClick(s, b, deps = {}) {
-  const act = b.dataset.npgAct, key = b.dataset.line;
-  if (act === "all") { rerollAll(s); s.msg = ""; return true; }
-  if (act === "line") { rerollLine(s, key); return true; }
-  if (act === "pin") { togglePin(s, key); return true; }
-  if (act === "copy") {
-    const ok = await (deps.copy ?? ((t) => game.clipboard.copyPlainText(t).then(() => true, () => false)))(cardText(cardWith(s)));
-    s.msg = L(ok ? "Npc.Copied" : "Npc.CopyBlocked");
-    return true;
-  }
-  if (act === "create") {
-    if (!(deps.user ?? game.user).isGM) { s.msg = L("Npc.GmOnly"); return true; }
-    const r = await createNpcActor(s, deps);
-    s.msg = [L("Npc.Made", { name: r.actor.name, base: r.base }), ...r.warnings].join(" ");
-    return true;
-  }
-  return false;
+/** Copy the card as text. deps (tests): { copy }. Returns whether it worked. */
+export async function copyCard(f, deps = {}) {
+  const ok = await (deps.copy ?? ((t) => game.clipboard.copyPlainText(t).then(() => true, () => false)))(cardText(f.npc));
+  f.msg = L(ok ? "Npc.Copied" : "Npc.CopyBlocked");
+  return ok;
 }
-
 /**
- * Make the actor: the Forge copies a fitting SRD base (the role word picks it), scales it to the level, names it, and puts on the
- * best free token; then the card replaces the public part of the biography, with the secret in the GM-only section beside the Forge's notes.
+ * After the Forge made the actor: the card replaces the public part of the biography, and its secret goes in the GM-only section
+ * beside the Forge's notes and the SRD attribution, which stay.
  */
-export async function createNpcActor(s, deps = {}) {
-  if (!(deps.user ?? game.user).isGM) throw new Error(L("Npc.GmOnly"));
-  const forge = deps.forge ?? await import("./forge.mjs");
-  const card = cardWith(s), l = card.lines;
-  const f = { text: forgeText(card), over: {}, seed: s.seed, pick: null, last: [], msg: "", shown: "", identity: { name: l.name, quirk: l.personality, motive: l.motive } };
-  const list = deps.list ?? await (await import("./catalog.mjs")).loadCatalog();
-  const plan = forge.makePlan(f, list, await (deps.loadIndex ?? forge.loadIndex)());
-  if (!plan.base) throw new Error(L("Forge.NoBase"));
-  const { actors, warnings } = await (deps.createActors ?? forge.createActors)(f, plan, list);
-  const actor = actors[0];
+export async function applyCard(actor, card) {
   const old = actor.system?.details?.biography?.value ?? "";
-  const extra = /<section class="secret">([\s\S]*)<\/section>/.exec(old)?.[1] ?? "";
-  await actor.update({ "system.details.biography.value": biographyHtml(card, extra.replace(/^<h4>[\s\S]*?<\/h4>/, "")), [`flags.${"ddt-vault"}.npcGen`]: { role: card.role, seed: s.seed } });
-  return { actor, warnings, base: plan.base.name };
+  const extra = (/<section class="secret">([\s\S]*)<\/section>/.exec(old)?.[1] ?? "").replace(/^<h4>[\s\S]*?<\/h4>/, "");
+  await actor.update({ "system.details.biography.value": biographyHtml(card, extra), "flags.ddt-vault.npcGen": { role: card.role, seed: card.seed } });
 }

@@ -8,6 +8,7 @@ const fmt = (k, d = {}) => Object.entries(d).reduce((t, [a, b]) => t.replaceAll(
 globalThis.Hooks = { on() {}, once() {} };
 globalThis.foundry = { utils: { getRoute: (p) => `/${p}`, setProperty() {}, getProperty() {} }, applications: { instances: new Map(), api: { ApplicationV2: class {} } } };
 globalThis.game = { user: { isGM: true }, i18n: { localize: (k) => fmt(k), format: fmt }, settings: { get: () => ({}) }, modules: new Map() };
+game.packs = new Map();
 const ng = await import("../module/scripts/npc-gen.mjs");
 const forge = await import("../module/scripts/forge.mjs");
 const nm = await import("../module/scripts/names.mjs");
@@ -42,24 +43,6 @@ test("options are used: people set the name and species, gender the given name, 
   assert.deepEqual(ng.cleanOpts({ style: "nope", gender: "x", role: "y", attitude: "z", level: 99 }), { style: "human-north", gender: "any", role: "any", attitude: "any", level: 20 });
 });
 
-test("reroll one line changes only that line; reroll all changes them; a pinned line keeps its text through both", () => {
-  const s = ng.newNpcGen();
-  Object.assign(s, { role: "guard", attitude: "wary", seed: 5 });
-  const before = ng.cardWith(s).lines;
-  assert.equal(ng.rerollLine(s, "voice"), true);
-  const one = ng.cardWith(s).lines;
-  assert.notEqual(one.voice, before.voice);
-  for (const k of ng.LINES.filter((x) => x !== "voice")) assert.equal(one[k], before[k], k);
-  ng.togglePin(s, "motive");
-  assert.equal(s.pinned.motive, true);
-  assert.equal(ng.rerollLine(s, "motive"), false, "a pinned line is not rerolled");
-  const pinnedText = ng.cardWith(s).lines.motive;
-  for (let i = 0; i < 5; i++) { ng.rerollAll(s); assert.equal(ng.cardWith(s).lines.motive, pinnedText); }
-  assert.notDeepEqual(ng.cardWith(s).lines.name, before.name);
-  ng.togglePin(s, "motive");
-  assert.equal(s.pinned.motive, undefined);
-});
-
 test("copy as text and the biography: the secret is marked GM only and sits in the secret section alone", () => {
   const c = ng.buildCard({ role: "innkeeper" }, 2);
   const t = ng.cardText(c);
@@ -86,49 +69,70 @@ test("every role finds a real SRD base through the Forge (Commoner, Guard, Noble
   assert.equal(b("noble"), "Noble");
 });
 
-test("Create actor is GM only; it goes through the Forge with the card's name, and the card replaces the biography with the Forge's notes kept in the secret part", async () => {
-  const s = ng.newNpcGen();
-  Object.assign(s, { role: "guard", style: "dwarf", seed: 9 });
-  await assert.rejects(ng.createNpcActor(s, { user: { isGM: false } }), /Only the GM/);
-  assert.equal(await ng.npcGenClick(s, { dataset: { npgAct: "create" } }, { user: { isGM: false } }), true);
-  assert.match(s.msg, /Only the GM/);
-  const updates = [], asked = [];
-  const actor = { name: "Forged", system: { details: { biography: { value: '<p>q</p><section class="secret"><h4>Forge notes</h4><p>SRD attribution here</p></section>' } } }, update: async (u) => { updates.push(u); } };
-  const deps = { user: { isGM: true }, list: [], loadIndex: async () => [{ id: "g", name: "Guard", cr: 0.125, type: "humanoid", size: "med" }], createActors: async (f, plan) => { asked.push({ f, plan }); return { actors: [actor], warnings: ["token missing"] }; } };
-  const r = await ng.createNpcActor(s, deps);
-  const card = ng.cardWith(s);
-  assert.equal(asked[0].f.text, "dwarf guard level 3");
-  assert.equal(asked[0].f.identity.name, card.lines.name);
-  assert.equal(asked[0].plan.base.name, "Guard");
+
+test("Roll a random NPC fills the Forge's own state: request text, card and identity, so the normal preview finds the base", () => {
+  const f = forge.newForge();
+  f.rnd = { style: "dwarf", role: "guard" };
+  const card = ng.rollNpc(f, 9);
+  assert.equal(f.text, "dwarf guard level 3");
+  assert.equal(f.npc, card);
+  assert.equal(f.identity.name, card.lines.name);
+  assert.equal(f.identity.quirk, card.lines.personality);
+  assert.equal(f.seed, 9);
+  assert.deepEqual(ng.rollNpc(forge.newForge(), 9).lines, ng.rollNpc(forge.newForge(), 9).lines, "same seed, same card");
+  const index = [{ id: "g", name: "Guard", cr: 0.125, type: "humanoid", size: "med" }];
+  const plan = forge.makePlan(f, [], index);
+  assert.equal(plan.base.name, "Guard");
+  assert.equal(plan.identity.name, card.lines.name, "the preview shows the card's name");
+});
+
+test("the Forge tab has the button, the options and the card with the secret tagged GM only; typing over the text drops the card", async () => {
+  const f = forge.newForge();
+  const blank = forge.forgeTab(f, { index: [], plan: null }, false);
+  assert.match(blank, /data-forge-act="random"/);
+  assert.match(blank, /Roll a random NPC/);
+  for (const k of ["rnd-style", "rnd-gender", "rnd-role", "rnd-attitude", "rnd-level"]) assert.match(blank, new RegExp(`data-forge="${k}"`));
+  assert.doesNotMatch(blank, /ddt-forge-npc/);
+  await forge.forgeClick(f, { dataset: { forgeAct: "random" } }, []);
+  assert.ok(f.npc);
+  const html = forge.forgeTab(f, { index: [], plan: null }, false);
+  assert.match(html, /ddt-forge-npc/);
+  assert.match(html, /GM only/);
+  assert.match(html, /data-forge-act="npc-copy"/);
+  assert.ok(!EMOJI.test(html));
+  forge.forgeInput(f, { dataset: { forge: "rnd-role" }, value: "priest" }, "change");
+  assert.equal(f.rnd.role, "priest");
+  await forge.forgeClick(f, { dataset: { forgeAct: "random" } }, []);
+  assert.equal(f.npc.role, "priest");
+  assert.match(f.text, /priest level/);
+  const first = f.npc.lines.name;
+  let changed = false;
+  for (let i = 0; i < 5 && !changed; i++) { await forge.forgeClick(f, { dataset: { forgeAct: "reroll" } }, []); changed = f.npc.lines.name !== first; }
+  assert.ok(changed, "Re-roll with nothing made yet rolls a new NPC");
+  forge.forgeInput(f, { dataset: { forge: "text" }, value: "a nervous halfling smuggler" }, "input");
+  assert.equal(f.npc, null);
+  assert.equal(f.identity, null);
+});
+
+test("copy as text and Create: the card goes in the biography, the Forge's notes and attribution stay in the secret part", async () => {
+  const f = forge.newForge();
+  ng.rollNpc(f, 3);
+  const copied = [];
+  assert.equal(await ng.copyCard(f, { copy: async (t) => { copied.push(t); return true; } }), true);
+  assert.ok(copied[0].includes("(GM only)"));
+  const updates = [];
+  const actor = { system: { details: { biography: { value: '<p>q</p><section class="secret"><h4>Forge notes</h4><p>SRD attribution here</p></section>' } } }, update: async (u) => { updates.push(u); } };
+  await ng.applyCard(actor, f.npc);
   const bio = updates[0]["system.details.biography.value"];
-  assert.ok(bio.includes(card.lines.appearance));
-  assert.ok(bio.includes("SRD attribution here"), "the Forge's attribution stays");
-  assert.ok(bio.indexOf(card.lines.secret) > bio.indexOf('<section class="secret">'));
-  assert.deepEqual(r.warnings, ["token missing"]);
-  const s2 = ng.newNpcGen();
-  await assert.rejects(ng.createNpcActor({ ...s2, role: "any" }, { ...deps, loadIndex: async () => [] }), /./, "no base means an error, no actor");
+  assert.ok(bio.includes(f.npc.lines.appearance) && bio.includes("SRD attribution here"));
+  assert.ok(bio.indexOf(f.npc.lines.secret) > bio.indexOf('<section class="secret">'));
+  assert.ok(!bio.slice(0, bio.indexOf('<section class="secret">')).includes(f.npc.lines.secret));
+  assert.equal(updates[0]["flags.ddt-vault.npcGen"].seed, 3);
 });
 
-test("the tab: options, a card with a reroll and pin for each line, the secret tagged GM only, Copy, Create for the GM only; no emoji", () => {
-  const s = ng.newNpcGen();
-  const gm = ng.npcGenTab(s, { gm: true }), pl = ng.npcGenTab(s, { gm: false });
-  for (const k of ["style", "gender", "role", "attitude", "level"]) assert.match(gm, new RegExp(`data-npg="${k}"`));
-  for (const k of ["personality", "voice", "motive", "secret", "rumour", "appearance", "role"]) assert.match(gm, new RegExp(`data-npg-act="line" data-line="${k}"`));
-  assert.match(gm, /data-npg-act="create"/);
-  assert.doesNotMatch(pl, /data-npg-act="create"/);
-  assert.match(gm, /GM only/);
-  assert.ok(!EMOJI.test(gm));
-  assert.equal(ng.npcGenInput(s, { dataset: { npg: "role" }, value: "priest" }), true);
-  assert.equal(s.role, "priest");
-  assert.equal(ng.npcGenInput(s, { dataset: { npg: "role" }, value: "nonsense" }), true);
-  assert.equal(s.role, "any");
-});
-
-test("the Toolkit has a card for it, and it opens the tab", async () => {
-  const tk = await import("../module/scripts/toolkit.mjs");
-  assert.deepEqual(tk.target("tk-npcs"), { tab: "npcgen" });
-  assert.ok(tk.CARDS.find((c) => c.id === "npcs" && c.gm));
-  const nav = await import("../module/scripts/nav.mjs");
-  assert.equal(nav.advancedOf("npcgen"), "toolkit");
-  assert.equal(nav.allowed("npcgen", false), false);
+test("there is no separate NPC generator in the Toolkit or the navigation", async () => {
+  const tk = await import("../module/scripts/toolkit.mjs"), nav = await import("../module/scripts/nav.mjs");
+  assert.equal(tk.target("tk-npcs"), null);
+  assert.ok(!tk.CARDS.some((c) => c.id === "npcs"));
+  assert.equal(nav.advancedOf("npcgen"), null);
 });

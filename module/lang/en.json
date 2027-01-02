@@ -211,6 +211,15 @@
         },
         "scrolls": {
           "Name": "Spell scrolls, levels 0-1"
+        },
+        "loot-gear": {
+          "Name": "Loot: gear and supplies"
+        },
+        "loot-trade": {
+          "Name": "Loot: trade goods and gems"
+        },
+        "loot-potions": {
+          "Name": "Loot: potions, scrolls and remedies"
         }
       }
     },
@@ -1260,20 +1269,16 @@
       }
     },
     "Npc": {
-      "Card": {
-        "Title": "NPC generator",
-        "Text": "A person for the party to meet: name, trade, looks, manner, what they want, a GM-only secret and a rumour. Reroll any line, or make an actor.",
-        "Button": "Open the NPC generator"
-      },
-      "Intro": "Pick a people, a role and an attitude, or leave them on Any. Reroll a line, pin the ones you like, copy the card, or make an actor with it in the biography. The secret stays in the GM-only part.",
+      "Roll": "Roll a random NPC",
+      "Options": "Random NPC options",
+      "Title": "Random NPC",
+      "BioNote": "Create puts this card in the biography. The secret stays in the GM-only part.",
       "People": "People",
       "Names": "Names",
       "RoleLabel": "Role",
       "AttitudeLabel": "Attitude",
       "LevelLabel": "Level (for the actor)",
-      "All": "New NPC",
       "Copy": "Copy as text",
-      "Create": "Create actor",
       "GmOnlyTag": "GM only",
       "Line": {
         "role": "Role",
@@ -1310,11 +1315,22 @@
       "RerollAria": "Reroll the {line} line",
       "Copied": "Copied the card.",
       "CopyBlocked": "The browser refused the copy.",
-      "GmOnly": "Only the GM can create actors.",
-      "Made": "Made {name} from the {base} base. The card is in the biography."
+      "GmOnly": "Only the GM can create actors."
     },
     "Enc": {
       "Tab": "Random encounter",
+      "ExpLabel": "Party experience",
+      "Exp": { "new": "New to the game", "seasoned": "Seasoned", "veteran": "Veteran" },
+      "PartyOf": { "new": "a new party", "seasoned": "a seasoned party", "veteran": "a veteran party" },
+      "ForParty": "for {party}",
+      "StructureLabel": "Shape",
+      "Structure": { "group": "A group", "solo": "Solo boss" },
+      "Recommended": "Recommended: {min}-{max} enemies for {size} heroes.",
+      "Swarm": "Only {count} enemies for {size} heroes: they will likely be swarmed and locked down on one target. Add minions, split the budget across more creatures, or use a creature with legendary or lair actions.",
+      "TooMany": "{count} enemies is more than the {max} recommended, and the fight may drag.",
+      "SoloNote": "Solo boss: creatures with legendary actions are favoured, so the boss can act more than once a round.",
+      "SoloNoLegendary": "Solo boss: none of these creatures has legendary actions, so the party may lock it down. Consider minions or lair actions.",
+      "BossLoot": "Preview boss loot",
       "Badge": {
         "comfortable": "Comfortable",
         "challenging": "Challenging",
@@ -1353,6 +1369,54 @@
       "SavedTitle": "Saved Deck cards",
       "Load": "Load",
       "DeleteAria": "Delete the saved card {title}"
+    },
+    "Loot": {
+      "Card": {
+        "Title": "Loot generator",
+        "Text": "Fill a bag, crate, chest or wagon, poor to loaded, from our ready-made tables and your own. Give it to a character or drop it as a pile.",
+        "Button": "Open the loot generator"
+      },
+      "Intro": "Pick a container and how rich it is. Coins scale with the party's level; rich and loaded containers hold a magic item that suits it. Reroll all of it or one line.",
+      "ContainerLabel": "Container",
+      "RichnessLabel": "Richness",
+      "Container": {
+        "bag": "Bag",
+        "crate": "Crate",
+        "chest": "Chest",
+        "wagon": "Wagon",
+        "boss": "Boss hoard"
+      },
+      "Richness": {
+        "poor": "Poor",
+        "moderate": "Moderate",
+        "rich": "Rich",
+        "loaded": "Loaded"
+      },
+      "Make": "Fill it",
+      "Again": "Fill it again",
+      "Tables": "Draw from",
+      "ReadOnly": "ready-made, read only",
+      "Coins": "Coins",
+      "MineTable": "My compendiums",
+      "MagicTable": "Magic items",
+      "Magic": "Magic item",
+      "Signature": "Signature item",
+      "BossHead": "Boss hoard for a party of level {level}",
+      "Result": "Loot",
+      "Total": "Total value about {value} gp",
+      "RerollAria": "Reroll {name}",
+      "Copy": "Copy as text",
+      "Copied": "Copied the loot.",
+      "CopyBlocked": "The browser refused the copy.",
+      "GiveTo": "Give to",
+      "Selected": "The selected token",
+      "Give": "Give",
+      "Pile": "Drop as loot pile",
+      "GmOnly": "Only the GM can hand out loot.",
+      "NoActor": "Select a token, or choose a character to give it to.",
+      "Given": "Gave {items} items and {gp} gp to {name}.",
+      "PileName": "{container} of loot",
+      "Dropped": "Dropped {name} near the centre of the view. Players can open it."
     }
   }
 }

@@ -33,7 +33,7 @@ test("every toolkit string exists in en.json", () => {
 
 test("toolkitTab: ten cards with a button each, links open in a new tab safely, GM-only cards hidden for players", () => {
   const html = tk.toolkitTab({ gm: true, patron: { linked: true, level: 1, expired: false } });
-  for (const a of ["tk-forge", "tk-decks", "tk-items", "tk-names", "tk-npcs", "tk-assign", "tk-wards", "tk-automation", "tk-report"]) assert.match(html, new RegExp(`data-action="${a}"`));
+  for (const a of ["tk-forge", "tk-decks", "tk-items", "tk-names", "tk-loot", "tk-assign", "tk-wards", "tk-automation", "tk-report"]) assert.match(html, new RegExp(`data-action="${a}"`));
   assert.equal([...html.matchAll(/<article/g)].length, 9, "nine tool cards (adventures, effects, scan and the pack import moved out)");
   for (const a of ["tk-import", "tk-scan", "tk-coverage", "tk-adv-import"]) assert.doesNotMatch(html, new RegExp(`data-action="${a}"`), `${a} moved`);
   assert.match(html, /target="_blank" rel="noopener"/);

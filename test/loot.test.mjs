@@ -1,0 +1,231 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+const lang = JSON.parse(fs.readFileSync(new URL("../module/lang/en.json", import.meta.url), "utf8"));
+const get = (o, k) => k.split(".").reduce((v, p) => v?.[p], o);
+const fmt = (k, d = {}) => Object.entries(d).reduce((t, [a, b]) => t.replaceAll(`{${a}}`, b), get(lang, k) ?? k);
+globalThis.Hooks = { on() {}, once() {} };
+globalThis.foundry = { utils: { getRoute: (p) => `/${p}`, setProperty() {}, getProperty() {} }, applications: { instances: new Map(), api: { ApplicationV2: class {} } } };
+globalThis.game = { user: { isGM: true }, i18n: { localize: (k) => fmt(k), format: fmt }, settings: { get: () => ({}) }, modules: new Map() };
+const lt = await import("../module/scripts/loot.mjs");
+const it = await import("../module/scripts/item-tables.mjs");
+const EMOJI = /\p{Extended_Pictographic}/u;
+
+const item = (name, type, price, extra = {}) => ({ uuid: `Compendium.dnd5e.items.Item.${name.replace(/\W/g, "")}`, name, type, price, weight: 1, rarity: "", img: "i.webp", src: "srd", pack: "SRD", ...extra });
+const ITEMS = [item("Dagger", "weapon", 2), item("Shortsword", "weapon", 10), item("Chain Shirt", "equipment", 50), item("Potion of Healing", "consumable", 50), item("Torch", "loot", 0.01), item("Rations", "loot", 0.5), item("Jade", "loot", 100), item("Pearl", "loot", 100), item("Amber", "loot", 100),
+  item("Potion of Climbing", "consumable", 180, { rarity: "common" }),
+  item("Cloak of Protection", "equipment", 0, { rarity: "uncommon" }), item("+1 Weapon", "weapon", 0, { rarity: "uncommon" }), item("Ring of Spell Storing", "equipment", 0, { rarity: "rare" }), item("Boots of Speed", "equipment", 0, { rarity: "rare" }), item("Amulet of Health", "equipment", 0, { rarity: "rare" }),
+  item("Belt of Giant Strength", "equipment", 0, { rarity: "veryRare" }), item("Robe of the Archmagi", "equipment", 0, { rarity: "legendary" }), item("Vorpal Sword", "weapon", 0, { rarity: "legendary" }), item("Cloak of Invisibility", "equipment", 0, { rarity: "legendary" })];
+const MINE = [item("Moonblade Copy", "weapon", 90, { src: "mine", pack: "Mine" }), item("Guild Lockbox", "container", 20, { src: "mine", pack: "Mine" })];
+const ours = () => lt.ourTables(ITEMS, it.draftFromStarter);
+const base = (o = {}) => ({ container: "chest", richness: "moderate", level: 3, tables: ours(), mine: [], magic: ITEMS.filter((i) => i.rarity), seed: 5, ...o });
+const coins = (o) => lt.generateLoot(base(o)).lines[0].value;
+const magicOf = (o) => lt.generateLoot(base(o)).lines.filter((l) => l.kind === "magic");
+
+test("the same seed gives the same loot; another seed another; the total is the sum of the lines", () => {
+  const a = lt.generateLoot(base()), b = lt.generateLoot(base()), c = lt.generateLoot(base({ seed: 6 }));
+  assert.deepEqual(a, b);
+  assert.notDeepEqual(a.lines, c.lines);
+  assert.equal(a.total, Math.round(a.lines.reduce((n, x) => n + x.value, 0) * 100) / 100);
+  assert.equal(a.lines[0].kind, "coins");
+});
+
+test("coins scale with the container, the richness and the party's level", () => {
+  assert.ok(coins({ container: "wagon" }) > coins({ container: "chest" }));
+  assert.ok(coins({ container: "chest" }) > coins({ container: "crate" }));
+  assert.ok(coins({ container: "crate" }) > coins({ container: "bag" }));
+  assert.ok(coins({ richness: "loaded" }) > coins({ richness: "rich" }));
+  assert.ok(coins({ richness: "rich" }) > coins({ richness: "moderate" }));
+  assert.ok(coins({ richness: "moderate" }) > coins({ richness: "poor" }));
+  assert.ok(coins({ level: 15 }) > coins({ level: 2 }) * 4);
+});
+
+test("how many lines: a bag holds fewer than a wagon", () => {
+  const n = (container) => lt.generateLoot(base({ container, seed: 3 })).lines.filter((l) => l.kind !== "coins" && l.kind !== "magic").length;
+  assert.ok(n("bag") <= 3 && n("crate") >= 3 && n("chest") >= 4 && n("wagon") >= 8);
+});
+
+test("magic items: none when poor or moderate; one when rich, two when loaded, one more from a wagon; rarity follows the party's level", () => {
+  assert.equal(magicOf({ richness: "poor" }).length, 0);
+  assert.equal(magicOf({ richness: "moderate" }).length, 0);
+  assert.equal(magicOf({ richness: "rich" }).length, 1);
+  assert.equal(magicOf({ richness: "loaded" }).length, 2);
+  assert.equal(magicOf({ richness: "rich", container: "wagon" }).length, 2);
+  for (let seed = 1; seed <= 20; seed++) {
+    assert.ok(magicOf({ richness: "loaded", level: 3, seed }).every((m) => ["common", "uncommon"].includes(m.rarity)), "level 3");
+    assert.ok(magicOf({ richness: "loaded", level: 8, seed }).every((m) => ["uncommon", "rare"].includes(m.rarity)), "level 8");
+    assert.ok(magicOf({ richness: "loaded", level: 12, seed }).every((m) => ["rare", "veryRare"].includes(m.rarity)), "level 12");
+    assert.ok(magicOf({ richness: "loaded", level: 18, seed }).every((m) => ["veryRare", "legendary"].includes(m.rarity)), "level 18");
+  }
+  assert.deepEqual(lt.raritiesFor(1), ["common", "uncommon"]);
+  const m = magicOf({ richness: "rich" })[0];
+  assert.equal(m.rough, true, "no price on the sheet: a rough value is shown");
+  assert.equal(m.value, lt.ROUGH[m.rarity]);
+});
+
+test("a poor container holds nothing dear: no item is priced above the richness cap", () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    for (const l of lt.generateLoot(base({ richness: "poor", seed })).lines.filter((x) => x.kind === "item")) assert.ok(l.unit <= lt.RICHNESS.poor.cap, `${l.name} ${l.unit}`);
+    for (const l of lt.generateLoot(base({ richness: "moderate", seed })).lines.filter((x) => x.kind === "item")) assert.ok(l.unit <= lt.RICHNESS.moderate.cap, `${l.name} ${l.unit}`);
+  }
+});
+
+test("the chosen tables decide where lines come from; the GM's compendiums only when given", () => {
+  const only = lt.ourTables(ITEMS, it.draftFromStarter).filter((t) => t.id === "loot-potions");
+  const names = new Set(lt.generateLoot(base({ tables: only })).lines.filter((l) => l.kind === "item").map((l) => l.table));
+  assert.deepEqual([...names], [only[0].name]);
+  const seen = new Set();
+  for (let seed = 1; seed <= 40; seed++) for (const l of lt.generateLoot(base({ tables: only, mine: MINE, seed, container: "wagon" })).lines) if (l.kind === "item") seen.add(l.name);
+  assert.ok(seen.has("Guild Lockbox") || seen.has("Moonblade Copy"), "my compendiums add rows when supplied");
+  assert.equal(lt.generateLoot(base({ tables: [], mine: [], magic: [], richness: "poor" })).lines.length, 1, "only coins when no table can give anything");
+  const s = lt.newLoot();
+  const saved = [{ id: "t1", name: "Mine", draft: { rows: [{ name: "Rope", price: 1, weight: 1, type: "loot" }] } }];
+  assert.deepEqual(lt.chosenTables(s, ours(), saved).map((t) => t.id).sort(), ["loot-gear", "loot-potions", "loot-trade", "trinkets"], "ours by default, the GM's own only when ticked");
+  s.tables.t1 = true; s.tables["loot-gear"] = false;
+  assert.deepEqual(lt.chosenTables(s, ours(), saved).map((t) => t.id).sort(), ["loot-potions", "loot-trade", "t1", "trinkets"]);
+});
+
+test("our tables: free SRD names, read only, and no coin pouches (coins are their own line)", () => {
+  const t = ours();
+  assert.deepEqual(t.map((x) => x.id), lt.OUR_TABLES);
+  assert.ok(t.find((x) => x.id === "loot-potions").rows.some((r) => r.uuid === ITEMS[3].uuid), "rows point at the installed SRD item");
+  assert.ok(!t.flatMap((x) => x.rows).some((r) => /pouch|pieces/i.test(r.name)));
+  const d = it.draftFromStarter("loot-gear", ITEMS);
+  assert.equal(d.readonly, true);
+  assert.equal(it.duplicateDraft(d).readonly, false, "Duplicate to customise gives an editable copy");
+});
+
+test("reroll one line changes only that line; reroll all changes everything", () => {
+  const s = lt.newLoot();
+  Object.assign(s, { container: "chest", richness: "rich", seed: 9, made: true });
+  const gen = () => lt.generateLoot(base({ container: s.container, richness: s.richness, seed: s.seed, rolls: s.rolls }));
+  const a = gen();
+  lt.rerollLootLine(s, "m1");
+  const b = gen();
+  assert.equal(b.lines.length, a.lines.length);
+  for (const [i, l] of a.lines.entries()) if (l.key !== "m1") assert.deepEqual(b.lines[i], l, l.key);
+  lt.rerollLootAll(s);
+  assert.notDeepEqual(gen().lines.map((l) => l.name), a.lines.map((l) => l.name));
+  assert.deepEqual(s.rolls, {});
+});
+
+test("Boss hoard: one signature item a tier above the usual rarity for the level, free SRD only", () => {
+  assert.equal(lt.signatureRarity(3), "rare", "usual is common to uncommon");
+  assert.equal(lt.signatureRarity(8), "veryRare");
+  assert.equal(lt.signatureRarity(12), "legendary");
+  assert.equal(lt.signatureRarity(18), "legendary", "capped: artifacts are not free SRD");
+  for (const [level, rarity] of [[3, "rare"], [8, "veryRare"], [12, "legendary"], [18, "legendary"]]) for (let seed = 1; seed <= 10; seed++) {
+    const sig = lt.generateLoot(base({ container: "boss", level, seed })).lines.filter((l) => l.signature);
+    assert.equal(sig.length, 1, `level ${level}`);
+    assert.equal(sig[0].rarity, rarity);
+    assert.equal(sig[0].kind, "magic");
+    assert.ok(ITEMS.some((i) => i.uuid === sig[0].uuid), "from the free SRD list given");
+  }
+  assert.equal(lt.generateLoot(base({ container: "boss", level: 3 })).lines.filter((l) => l.kind === "magic").length, 1, "only the signature item");
+});
+
+test("Boss hoard scaling: about twice a loaded chest's coin, a higher cap for gems and art, the richness choice ignored", () => {
+  assert.equal(lt.BOSS_FACTOR, 2);
+  const avg = (o) => { let n = 0; for (let seed = 1; seed <= 200; seed++) n += coins({ ...o, seed }); return n / 200; };
+  const ratio = avg({ container: "boss" }) / avg({ container: "chest", richness: "loaded" });
+  assert.ok(ratio > 1.9 && ratio < 2.1, `ratio ${ratio}`);
+  assert.equal(coins({ container: "boss", richness: "poor" }), coins({ container: "boss", richness: "loaded" }), "richness is ignored");
+  assert.ok(lt.generateLoot(base({ container: "boss", seed: 2 })).lines.filter((l) => l.kind === "item").length >= 6);
+  // the cap for gems and art is doubled
+  const dear = [{ id: "dear", name: "Dear", rows: [{ name: "Big gem", type: "loot", price: 5000, weight: 1 }] }];
+  assert.equal(lt.generateLoot(base({ tables: dear, container: "chest", richness: "loaded" })).lines.some((l) => l.name === "Big gem"), false, "5000 is over the loaded cap of 3000");
+  assert.equal(lt.generateLoot(base({ tables: dear, container: "boss" })).lines.some((l) => l.name === "Big gem"), true, "but within the boss cap of 6000");
+});
+
+test("Boss hoard preview: the list with rarity and value, the total, a reroll for the whole hoard and for one line, a read-only ready table with Duplicate, and Give / Drop", () => {
+  const s = lt.newLoot();
+  Object.assign(s, { container: "boss", level: 8, made: true, seed: 2 });
+  const loot = lt.generateLoot(base({ container: "boss", level: 8, seed: 2 }));
+  const html = lt.lootTab(s, { loot, ours: ours(), saved: [], characters: [], party: { level: 8 }, gm: true });
+  assert.match(html, /Boss hoard for a party of level 8/);
+  assert.match(html, /Signature item \u00b7 veryRare/);
+  assert.match(html, /Total value about/);
+  assert.match(html, /data-loot-act="line" data-key="sig"/);
+  assert.match(html, /data-loot-act="all"/);
+  assert.match(html, /Duplicate to customise/);
+  assert.match(html, /Duplicate a table to add your own items/);
+  assert.match(html, /data-loot-act="give"/);
+  assert.match(html, /data-loot-act="pile"/);
+  assert.match(html, /<option value="boss" selected>Boss hoard/);
+  assert.match(html, /data-loot="richness" disabled/);
+  assert.ok(!EMOJI.test(html));
+  lt.rerollLootLine(s, "sig");
+  const again = lt.generateLoot(base({ container: "boss", level: 8, seed: 2, rolls: s.rolls }));
+  for (const [i, l] of loot.lines.entries()) if (l.key !== "sig") assert.deepEqual(again.lines[i], l, l.key);
+  assert.match(lt.lootText(loot, s), /^Boss hoard for a party of level 8\n/);
+});
+
+test("copy as text and the window: read-only tables with Duplicate to customise and the hint, lines with info and reroll, GM-only buttons; Include my compendiums refused when indexing is off", async () => {
+  const s = lt.newLoot();
+  Object.assign(s, { made: true, richness: "loaded", seed: 2 });
+  const loot = lt.generateLoot(base({ richness: "loaded", seed: 2 }));
+  const ctx = { loot, ours: ours(), saved: [{ id: "t1", name: "My table" }], characters: [{ id: "a1", name: "Torvi" }], party: { level: 3 }, ix: { enabled: true, syncing: false, at: 1, count: 5 }, now: 1 + 3 * 3600e3, gm: true };
+  const html = lt.lootTab(s, ctx);
+  assert.match(html, /data-loot-act="duplicate" data-id="loot-gear"/);
+  assert.match(html, /ready-made, read only/);
+  assert.match(html, /data-ix-info="Compendium\./);
+  assert.match(html, /data-loot-act="line" data-key="coins"/);
+  assert.match(html, /Indexed 3 h ago/);
+  assert.match(html, /<option value="a1"/);
+  assert.doesNotMatch(lt.lootTab(s, { ...ctx, gm: false }), /data-loot-act="give"|data-loot-act="pile"/);
+  assert.match(lt.lootTab(s, { ...ctx, ix: { enabled: false } }), /data-loot="mine" +disabled/);
+  assert.ok(!EMOJI.test(html));
+  const copied = [];
+  await lt.lootClick(s, { dataset: { lootAct: "copy" } }, { loot, copy: async (t) => { copied.push(t); return true; } });
+  assert.match(copied[0], /^Chest, loaded\n/);
+  assert.match(s.msg, /Copied/);
+  assert.equal(lt.lootInput(s, { dataset: { loot: "richness" }, value: "poor" }), true);
+  assert.equal(s.richness, "poor");
+  assert.equal(lt.lootInput(s, { dataset: { lootTable: "loot-gear" }, checked: false }), true);
+  assert.equal(s.tables["loot-gear"], false);
+  assert.equal(lt.lootInput(s, { dataset: { loot: "container" }, value: "boss" }), true);
+  assert.equal(s.container, "boss");
+});
+
+test("Give to: GM only; coins go on the sheet and items are made with their quantity", async () => {
+  const loot = lt.generateLoot(base({ richness: "loaded", seed: 4 }));
+  const made = [], updates = [];
+  const actor = { name: "Torvi", system: { currency: { gp: 10, sp: 2 } }, update: async (u) => { updates.push(u); }, createEmbeddedDocuments: async (_t, docs) => { made.push(...docs); return docs; } };
+  const deps = { user: { isGM: true }, fromUuid: async (u) => ({ toObject: () => ({ _id: "x", name: u, type: "loot", system: { quantity: 1 } }) }) };
+  await assert.rejects(lt.giveTo(loot, actor, { ...deps, user: { isGM: false } }), /Only the GM/);
+  await assert.rejects(lt.giveTo(loot, null, deps), /Select a token/);
+  const r = await lt.giveTo(loot, actor, deps);
+  const c = loot.lines[0];
+  assert.equal(updates[0]["system.currency.gp"], 10 + c.gp);
+  assert.equal(updates[0]["system.currency.sp"], 2 + c.sp);
+  assert.equal(r.items, loot.lines.filter((l) => l.uuid).length);
+  assert.ok(made.every((d) => d._id === undefined && d.system.quantity >= 1));
+});
+
+test("Drop as loot pile: GM only, needs a scene, makes an observable actor with the items and a token near the view centre", async () => {
+  const loot = lt.generateLoot(base({ seed: 4 }));
+  const created = [], tokens = [];
+  const scene = { createEmbeddedDocuments: async (_t, docs) => { tokens.push(...docs); return docs; } };
+  const Actor = { create: async (d) => { created.push(d); return { name: d.name, getTokenDocument: async (o) => ({ toObject: () => ({ name: d.name, ...o }) }) }; } };
+  const deps = { user: { isGM: true }, scene, Actor, center: { x: 1234.4, y: 800 }, fromUuid: async () => ({ toObject: () => ({ _id: "a", name: "x", system: {} }) }) };
+  const s = lt.newLoot();
+  await assert.rejects(lt.dropPile(loot, s, { ...deps, user: { isGM: false } }), /Only the GM/);
+  await assert.rejects(lt.dropPile(loot, s, { ...deps, scene: null, center: undefined }), /./);
+  const r = await lt.dropPile(loot, s, deps);
+  assert.equal(created[0].ownership.default, 2, "players may open it");
+  assert.equal(created[0].flags["ddt-vault"].lootPile, true);
+  assert.equal(created[0].system.currency.gp, loot.lines[0].gp);
+  assert.equal(created[0].items.length, loot.lines.filter((l) => l.uuid).length);
+  assert.deepEqual([tokens[0].x, tokens[0].y], [1234, 800]);
+  assert.equal(r.actor.name, "Chest of loot");
+  await assert.rejects(lt.lootClick(s, { dataset: { lootAct: "pile" } }, { ...deps, loot, user: { isGM: false } }), /Only the GM/);
+});
+
+test("the Toolkit has a card for it, and it opens the tab", async () => {
+  const tk = await import("../module/scripts/toolkit.mjs"), nav = await import("../module/scripts/nav.mjs");
+  assert.deepEqual(tk.target("tk-loot"), { tab: "loot" });
+  assert.ok(tk.CARDS.find((c) => c.id === "loot" && c.gm));
+  assert.equal(nav.advancedOf("loot"), "toolkit");
+  assert.equal(nav.allowed("loot", false), false);
+});
