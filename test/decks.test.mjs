@@ -194,7 +194,7 @@ test("the deck tab: GM only controls, labels on every input, a status line, no s
   assert.doesNotMatch(html, /<script|onclick=/i);
   const fields = [...html.matchAll(/<(input|select)\b/g)].length;
   assert.ok(fields >= 4);
-  assert.ok([...html.matchAll(/<label>/g)].length >= fields, "every field sits in a label");
+  assert.ok([...html.matchAll(/<label\b/g)].length >= fields, "every field sits in a label");
 });
 
 test("the deck tab shows a drawn card with the budget source, a hook, a tip and the action buttons", () => {

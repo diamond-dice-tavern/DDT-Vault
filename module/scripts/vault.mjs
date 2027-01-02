@@ -8,6 +8,7 @@ import { moduleStatus } from "./modules.mjs";
 import { searchBoxHtml, sugKey } from "./search-box.mjs";
 import { navHtml, NAV_STYLE, cleanNav, remember, allowed } from "./nav.mjs";
 import { compIndex, INDEX_STYLE, openInfo } from "./compendium-index.mjs";
+import { MINE_STYLE, suggestCreatures } from "./decks-mine.mjs";
 import { NAMES_STYLE, namesTab, namesInput, namesClick, newNames } from "./names.mjs";
 import { EDITOR_STYLE, editorHtml, myMacrosHtml, problemsHtml, splitMacros, newEditor, editorFor, checkScript, completions, applyCompletion, compHtml, gutterHtml, worldSnapshot, saveMine, deleteMine, testScript } from "./macro-editor.mjs";
 import { MACROS_STYLE, MACROS, macrosTab, macrosClick, macrosInput, newMacros, encounterHtml } from "./macros.mjs";
@@ -23,7 +24,7 @@ import { registerAutoFx } from "./auto-fx.mjs";
 import { registerFx, registerFxSettings, fxView, fxCard, getFamily, getAllFx, autoFx, copyText, bindPreviews, loadFx } from "./fx.mjs";
 import { registerWelcome, registerClaimSetting } from "./welcome.mjs";
 import { fxbTab, fxbContext, fxbMedia, bindTilePreviews, releaseMedia, fxbInput, carryTyping, fxbKey, fxbClick, fxbPick, newFxb, FXB_STYLE } from "./fx-browser.mjs";
-import { decksTab, decksInput, decksClick, newDecks, drawEncounter, SETTING_IDS, DECKS_STYLE } from "./decks.mjs";
+import { decksTab, decksInput, decksClick, addFromUuid, newDecks, drawEncounter, SETTING_IDS, DECKS_STYLE } from "./decks.mjs";
 import { AutomationWindow, BACKUP_KEY } from "./automation.mjs";
 import { CoverageWindow } from "./coverage.mjs";
 import { ReportWindow, installCapture, loadKnownIssues, knownIssuesFor } from "./report.mjs";
@@ -153,11 +154,13 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     const root = document.createElement("div");
     // ddt-vault-main: only this window's root is held to the window's height; Report, Automation and Wards share ddt-vault-root and must scroll.
     root.className = "ddt-vault-root ddt-vault-main";
+    const ix = compIndex.status();
+    if (this.state.tab === "decks" && game.user.isGM) this.state.decks.rows = await compIndex.rowsFor({ kind: "Actor", mine: this.state.decks.mine && ix.enabled });
     const forge = this.state.tab === "forge" ? forgeTab(this.state.forge, await prepareForge(this.state.forge, list), this.state.busy) : "";
-    root.innerHTML = `<style>${STYLE}${NAV_STYLE}${MACROS_STYLE}${EDITOR_STYLE}${INDEX_STYLE}${ITEMS_STYLE}${NAMES_STYLE}${FORGE_STYLE}${DECKS_STYLE}${FXB_STYLE}${TOOLKIT_STYLE}</style>
+    root.innerHTML = `<style>${STYLE}${NAV_STYLE}${MACROS_STYLE}${EDITOR_STYLE}${INDEX_STYLE}${MINE_STYLE}${ITEMS_STYLE}${NAMES_STYLE}${FORGE_STYLE}${DECKS_STYLE}${FXB_STYLE}${TOOLKIT_STYLE}</style>
       <header class="ddt-vault-head">${this.#headButtons()}${catalogLine(this.state.busy)}</header>
       ${navHtml({ tab: this.state.tab, gm: game.user.isGM, open: this.state.advOpen, last: readNav().adv })}
-      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "itemtables" && items ? itemTablesTab(this.state.items, items) : this.state.tab === "names" && game.user.isGM ? namesTab(this.state.names, { busy: this.state.busy }) : this.state.tab === "macros" ? this.#macrosBody() : packsTab && game.user.isGM ? adventuresSection({ packs: packsFor(this.state.tab, free?.packs, prem?.packs), tiers: prem?.tiers ?? [], patron: patronStatus(), kind: this.state.tab, folders: game.folders.contents, busy: this.state.progress, busySlug: this.state.packBusy, lmop: !!game.modules.get("ddt-lmop")?.active, records: getRecords(), view: readAdvView() }) : this.state.tab === "fx" && fxbx ? `<div class="ddt-vault-fxwrap"><p class="ddt-vault-fxbar"><button type="button" data-action="tk-coverage"><i class="fa-solid fa-table-list" inert></i> ${esc(L("Toolkit.Coverage.Button"))}</button></p>${fxbTab(this.state.fxb, fxbx)}${fx ? `<details class="ddt-vault-fxdl"><summary>${esc(L("Toolkit.Fx.Title"))}</summary><div class="ddt-vault-tk-cards">${fxCard({ ...fx, patron: patronStatus() })}</div></details>` : ""}</div>` : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy, suggest: suggestions }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), known, updates, srdArt, newsHtml: currentNews(), firstSteps: game.user.isGM ? stepsState(getRecords()) : null }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
+      <div class="ddt-vault-body">${this.state.tab === "forge" ? forge : this.state.tab === "itemtables" && items ? itemTablesTab(this.state.items, items) : this.state.tab === "names" && game.user.isGM ? namesTab(this.state.names, { busy: this.state.busy }) : this.state.tab === "macros" ? this.#macrosBody() : packsTab && game.user.isGM ? adventuresSection({ packs: packsFor(this.state.tab, free?.packs, prem?.packs), tiers: prem?.tiers ?? [], patron: patronStatus(), kind: this.state.tab, folders: game.folders.contents, busy: this.state.progress, busySlug: this.state.packBusy, lmop: !!game.modules.get("ddt-lmop")?.active, records: getRecords(), view: readAdvView() }) : this.state.tab === "fx" && fxbx ? `<div class="ddt-vault-fxwrap"><p class="ddt-vault-fxbar"><button type="button" data-action="tk-coverage"><i class="fa-solid fa-table-list" inert></i> ${esc(L("Toolkit.Coverage.Button"))}</button></p>${fxbTab(this.state.fxb, fxbx)}${fx ? `<details class="ddt-vault-fxdl"><summary>${esc(L("Toolkit.Fx.Title"))}</summary><div class="ddt-vault-tk-cards">${fxCard({ ...fx, patron: patronStatus() })}</div></details>` : ""}</div>` : this.state.tab === "decks" && game.user.isGM ? decksTab(this.state.decks, { list, busy: this.state.busy, suggest: suggestions, rows: this.state.decks.rows, ix, now: Date.now() }) : this.state.tab === "toolkit" ? toolkitTab({ gm: game.user.isGM, patron: patronStatus(), known, updates, srdArt, newsHtml: currentNews(), firstSteps: game.user.isGM ? stepsState(getRecords()) : null }) : this.state.tab === "browse" ? this.#browse(list, have) : this.state.tab === "scan" ? this.#scan(list) : this.state.tab === "patron" ? this.#patron(prem, have) : this.#modules()}</div>
       <p class="ddt-vault-notice">${esc(L("Notice"))}</p>`;
     return root;
   }
@@ -492,7 +495,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
   }
 
   /** Up and Down move through the suggestions, Enter picks one, Escape closes the list (and not the window). */
-  #key(e) {
+  async #key(e) {
     if (this.state.advOpen) {
       const items = [...this.element.querySelectorAll(".ddt-vault-advmenu button")];
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); this.state.advOpen = false; return this.render().then(() => this.element?.querySelector(".ddt-vault-advbtn")?.focus()); }
@@ -511,6 +514,15 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
       e.preventDefault(); if (r === "close") e.stopPropagation();
       if (r.pick != null) { const it = suggestItems(list, this.state.items.text)[0].items[r.pick]; this.state.items.sugOpen = false; return this.#addItem(it.uuid); }
       return this.render().then(() => this.element?.querySelector("#ddt-it-q")?.focus());
+    }
+    if (e.target.dataset?.deck === "mineText") {
+      const d = this.state.decks, n = suggestCreatures(d.rows ?? [], d.mineText)[0]?.items.length ?? 0;
+      const st = { get sugOpen() { return d.mineSug; }, set sugOpen(v) { d.mineSug = v; }, get sugIndex() { return d.mineSugIndex; }, set sugIndex(v) { d.mineSugIndex = v; } };
+      const r = sugKey(st, e.key, n);
+      if (!r) return;
+      e.preventDefault(); if (r === "close") e.stopPropagation();
+      if (r.pick != null) { const it = suggestCreatures(d.rows ?? [], d.mineText)[0].items[r.pick]; d.mineSug = false; addFromUuid(d, it.uuid, { list: await loadCatalog() }); return this.render().then(() => this.element?.querySelector('input[data-deck="mineText"]')?.focus()); }
+      return this.render().then(() => this.element?.querySelector('input[data-deck="mineText"]')?.focus());
     }
     if (e.target.dataset?.fxb === "text") {
       const r = fxbKey(this.state.fxb, e, this.state.fxb.n);
@@ -630,7 +642,7 @@ export class VaultApp extends foundry.applications.api.ApplicationV2 {
     }
     if (b.dataset.size != null) { this.state.size = b.dataset.size; return this.render(); }
     if (b.dataset.forgeAct != null || b.dataset.forgePick != null) return this.#busy(async () => forgeClick(this.state.forge, b, await loadCatalog()));
-    if (b.dataset.deckAct != null || b.dataset.deckKind != null) {
+    if (b.dataset.deckAct != null || b.dataset.deckKind != null || b.dataset.deckSuggest != null) {
       return this.#busy(async () => decksClick(this.state.decks, b, { list: await loadCatalog(), app: this, suggest: suggestions }))
         .then(() => { if (this.state.decks.pick) this.element?.querySelector('input[data-deck="pickText"]')?.focus(); });
     }

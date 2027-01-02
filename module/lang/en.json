@@ -1214,6 +1214,25 @@
       "AgeDay": "{n} d ago",
       "Info": "Read more about this", "NotFound": "That entry could not be opened. Its compendium may have been removed.",
       "InfoAria": "Open the sheet of {name}"
+    },
+    "DeckMine": {
+      "Title": "Creatures from my compendiums",
+      "Hook": "A group you picked yourself.",
+      "Search": "Search creatures",
+      "SearchHint": "Name or creature type",
+      "Suggest": "Creatures",
+      "One": "Creature",
+      "SortBy": {
+        "cr": "Challenge rating",
+        "type": "Creature type",
+        "name": "Name"
+      },
+      "Add": "Add to card",
+      "AddAria": "Add {name} to the encounter card",
+      "NoMatch": "No creature matches.",
+      "Added": "Added {name} to the card.",
+      "Full": "The card is full: a group holds at most {max} creatures.",
+      "NoXp": "{name} has no challenge rating we can budget, so it was not added."
     }
   }
 }

@@ -8,6 +8,7 @@
 import { ID, L, esc, fold, matchCreature, nameIndex, facets, filterCreatures, thumbOf, importSrd, applyArt, download, downloaded, isDownloaded, linkOf } from "./catalog.mjs";
 import { MIN_POOL, loadSourceData, composeSources, poolFor, readOff, saveOff, readArtMap, saveArtMap, keyOf, wearsDefaultArt } from "./decks-sources.mjs";
 import { PACK, NAMES, SPECIES, rng, loadIndex, makePlan, createActors } from "./forge.mjs";
+import { minePanel, addMember, suggestCreatures } from "./decks-mine.mjs";
 import { XP_BY_CR, BUDGET, BUDGET_SOURCE, DIFFICULTIES, SETTINGS, NPC_SPECIES, NPC_ROLES, NPC_QUIRKS, NPC_MOTIVES } from "./decks-data.mjs";
 
 export const SETTING_IDS = Object.keys(SETTINGS);
@@ -346,6 +347,7 @@ export async function addToCombat(s) {
 export const newDecks = () => ({
   kind: "encounter", setting: "forest", level: 3, size: 4, difficulty: "medium", seed: Math.floor(Math.random() * 2 ** 31), card: null,
   hidden: false, dropped: [], droppedScene: null, msg: "", npcCount: 3, npcLevel: 3, npcs: [], made: {},
+  mine: false, mineText: "", mineSort: "cr", mineType: "", mineSug: false, mineSugIndex: 0, mineOpen: false, rows: [],
   onlyTokens: true, raw: null, sources: null, stale: false, off: readOff(), map: readArtMap(), art: {}, pick: null, placed: [],
 });
 
@@ -391,8 +393,8 @@ function encounterPanel(s, ctx, off) {
       <h3 id="ddt-deck-title">${esc(L(`Decks.Setting.${c.setting}`))}: ${esc(L("Decks.Spent", { xp: c.xp, budget: c.budget }))}</h3>
       <p class="ddt-deck-hook"><em>${esc(c.hook)}</em></p>
       <ul class="ddt-deck-members">${c.members.map((m) => `<li>${art(m)}<span>${esc(m.count > 1 ? `${m.count} × ${m.name}` : m.name)}${artControl(m)}<small> ${esc(L("Decks.CrXp", { cr: m.cr === 0.125 ? "1/8" : m.cr === 0.25 ? "1/4" : m.cr === 0.5 ? "1/2" : m.cr, xp: m.xp }))}</small></span></li>`).join("")}</ul>
-      <p class="ddt-deck-tip"><i class="fa-solid fa-mountain" inert></i> ${esc(c.tip)}</p>
-      ${c.fill < 0.6 ? `<p class="ddt-deck-warn">${esc(L("Decks.Light"))}</p>` : ""}
+      ${c.tip ? `<p class="ddt-deck-tip"><i class="fa-solid fa-mountain" inert></i> ${esc(c.tip)}</p>` : ""}
+      ${c.fill < 0.6 && c.theme !== "custom" ? `<p class="ddt-deck-warn">${esc(L("Decks.Light"))}</p>` : ""}
       ${c.note === "NoTokens" ? `<p class="ddt-deck-warn">${esc(L("Decks.NoTokens"))}</p>` : ""}
     </article>
     <div class="ddt-deck-actions">
@@ -400,7 +402,7 @@ function encounterPanel(s, ctx, off) {
       <label class="ddt-deck-check"><input type="checkbox" data-deck="hidden" ${s.hidden ? "checked" : ""} ${off}> ${esc(L("Decks.Hidden"))}</label>
       <button type="button" data-deck-act="combat" ${s.dropped.length ? off : "disabled"}><i class="fa-solid fa-swords" inert></i> ${esc(L("Decks.Combat"))}</button>
     </div>${picker}${placed}` : "";
-  return `${controls}${sourcesBox}
+  return `${controls}${sourcesBox}${minePanel(s, ctx, off)}
     <div class="ddt-deck-actions">
       <button type="button" class="${c ? "" : "ddt-vault-primary"}" data-deck-act="draw" ${off}><i class="fa-solid fa-clone" inert></i> ${esc(L("Decks.Draw"))}</button>
       <button type="button" data-deck-act="redraw" ${c ? off : "disabled"}><i class="fa-solid fa-dice" inert></i> ${esc(L("Decks.Redraw"))}</button>
@@ -435,9 +437,13 @@ export function decksTab(s, ctx = {}) {
 /** A change in a control. Returns true when the window should re-render. */
 export function decksInput(s, el, type) {
   // Typing in the picker's search: keep the text and ask for a re-render after a pause ("soon"), not on every key.
-  if (type === "input") { if (el.dataset.deck === "pickText" && s.pick) { s.pick.text = String(el.value ?? ""); return "soon"; } return false; }
+  if (type === "input") {
+    if (el.dataset.deck === "pickText" && s.pick) { s.pick.text = String(el.value ?? ""); return "soon"; }
+    if (el.dataset.deck === "mineText") { s.mineText = String(el.value ?? ""); s.mineSug = true; s.mineSugIndex = 0; return "soon"; }
+    return false;
+  }
   // The sources list was opened or closed: remember it, no re-render needed.
-  if (type === "toggle") { if (el.dataset.deckOpen === "sources") s.srcOpen = !!el.open; return false; }
+  if (type === "toggle") { if (el.dataset.deckOpen === "sources") s.srcOpen = !!el.open; if (el.dataset.deckOpen === "mine") s.mineOpen = !!el.open; return false; }
   if (type !== "change") return false;
   if (el.dataset.deckArt != null) { s.art ??= {}; s.art[el.dataset.deckArt] = { ...s.art[el.dataset.deckArt], use: el.checked }; return true; }
   if (el.dataset.deck === "pickText" && s.pick) { s.pick.text = String(el.value ?? ""); return true; }
@@ -450,6 +456,9 @@ export function decksInput(s, el, type) {
   }
   const key = el.dataset.deck;
   if (key === "hidden") s.hidden = el.checked;
+  else if (key === "mine") s.mine = el.checked;
+  else if (key === "mineSort") s.mineSort = ["cr", "type", "name"].includes(el.value) ? el.value : "cr";
+  else if (key === "mineType") s.mineType = String(el.value ?? "");
   else if (key === "onlyTokens") s.onlyTokens = el.checked;
   else if (key === "setting") s.setting = SETTINGS[el.value] ? el.value : s.setting;
   else if (key === "difficulty") s.difficulty = DIFFICULTIES[el.value] ? el.value : s.difficulty;
@@ -468,8 +477,22 @@ async function sourcesFor(s, list) {
   return s.sources;
 }
 
+/** Add the creature of an index row (by uuid) to the card, and say what happened. */
+export function addFromUuid(s, uuid, ctx = {}) {
+  const row = (s.rows ?? []).find((r) => r.uuid === uuid);
+  if (!row) { s.msg = L("DeckMine.NoMatch"); return "gone"; }
+  const r = addMember(s, row, ctx.list ?? [], budgetFor(s.level, s.size, s.difficulty));
+  s.msg = r === "added" ? L("DeckMine.Added", { name: row.name }) : L(r === "full" ? "DeckMine.Full" : "DeckMine.NoXp", { name: row.name, max: MAX_GROUP });
+  return r;
+}
+
 /** A click in the tab. `ctx`: { list, app } (app is minimised while the GM picks a point on the scene). */
 export async function decksClick(s, b, ctx) {
+  if (b.dataset.deckSuggest != null) {
+    const it = suggestCreatures(s.rows ?? [], s.mineText)[0]?.items[Number(b.dataset.deckSuggest)];
+    s.mineSug = false;
+    return it ? addFromUuid(s, it.uuid, ctx) : undefined;
+  }
   if (b.dataset.deckKind) { s.kind = b.dataset.deckKind === "npc" ? "npc" : "encounter"; s.msg = ""; return; }
   const act = b.dataset.deckAct;
   if (act === "draw" || act === "redraw") {
@@ -482,6 +505,9 @@ export async function decksClick(s, b, ctx) {
     s.dropped = []; s.droppedScene = null; s.placed = []; s.art = {}; s.pick = null;
     if (s.card?.source === "srd") { const shop = (ctx.list ?? []).filter((x) => !x.premium), idx = nameIndex(shop); for (const m of s.card.members) m.slug = matchCreature(shop, m.name, idx)?.slug ?? null; }
     s.msg = s.card ? "" : L("Decks.NothingFits");
+  } else if (act === "mine-add") {
+    requireGM();
+    addFromUuid(s, b.dataset.uuid, ctx);
   } else if (act === "pick-open") {
     s.pick = { name: b.dataset.name, target: b.dataset.target === "placed" ? "placed" : "card", text: b.dataset.name };
   } else if (act === "pick-close") {
