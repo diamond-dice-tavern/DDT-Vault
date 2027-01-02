@@ -19,7 +19,7 @@ async function torch() {
   for (const t of toks) {
     const doc = t.document;
     if (doc.getFlag("ddt-vault", "torch")) {
-      await doc.update({ light: doc.getFlag("ddt-vault", "torchPrev") ?? { bright: 0, dim: 0 }, "flags.ddt-vault.-=torch": null, "flags.ddt-vault.-=torchPrev": null });
+      await doc.update({ light: doc.getFlag("ddt-vault", "torchPrev") ?? { bright: 0, dim: 0 }, "flags.ddt-vault.torch": new foundry.data.operators.ForcedDeletion(), "flags.ddt-vault.torchPrev": new foundry.data.operators.ForcedDeletion() });
     } else {
       if (has("ddt-vault.pulse.ember")) new globalThis.Sequence().effect().file("ddt-vault.pulse.ember").atLocation(t).scaleToObject(2).play();
       await doc.update({ light: { bright: 20, dim: 40, color: "#ff9a3c", alpha: 0.25, animation: { type: "torch", speed: 3, intensity: 3 } }, "flags.ddt-vault.torch": true, "flags.ddt-vault.torchPrev": foundry.utils.deepClone(doc._source.light) });
@@ -59,7 +59,7 @@ async function darkvision() {
     const doc = t.document;
     if (doc.getFlag("ddt-vault", "darkvision")) {
       const prev = doc.getFlag("ddt-vault", "darkvisionPrev") ?? { visionMode: "basic", range: 0 };
-      await doc.update({ "sight.visionMode": prev.visionMode, "sight.range": prev.range, "flags.ddt-vault.-=darkvision": null, "flags.ddt-vault.-=darkvisionPrev": null });
+      await doc.update({ "sight.visionMode": prev.visionMode, "sight.range": prev.range, "flags.ddt-vault.darkvision": new foundry.data.operators.ForcedDeletion(), "flags.ddt-vault.darkvisionPrev": new foundry.data.operators.ForcedDeletion() });
     } else {
       const prev = { visionMode: doc._source.sight.visionMode, range: doc._source.sight.range };
       await doc.update({ "sight.enabled": true, "sight.visionMode": "darkvision", "sight.range": 60, "flags.ddt-vault.darkvision": true, "flags.ddt-vault.darkvisionPrev": prev });

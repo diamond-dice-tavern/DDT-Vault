@@ -13,19 +13,22 @@ const EMOJI = /\p{Extended_Pictographic}/u;
 const AsyncFunction = Object.getPrototypeOf(async function f() {}).constructor;
 const L = (k, d) => fmt(`DDTVAULT.${k}`, d);
 
+/** Stand-in for foundry.data.operators.ForcedDeletion (v14: the "-=key: null" syntax is deprecated). */
+class ForcedDeletion {}
+
 /** Run one macro's script with fake globals; returns what it did. */
 async function run(id, env = {}) {
   const macro = m.MACROS.find((x) => x.id === id);
   const log = { warn: [], info: [], updates: [] };
   const ui = { notifications: { warn: (t) => log.warn.push(t), info: (t) => log.info.push(t) } };
   const e = { game: { user: { isGM: true, targets: new Set() }, modules: new Map(), users: [], actors: [], tables: [], ...env.game }, canvas: { tokens: { controlled: [] }, grid: { size: 100, getSnappedPoint: (p) => p }, ...env.canvas },
-    foundry: { utils: { deepClone: (o) => JSON.parse(JSON.stringify(o)) }, applications: { api: { DialogV2: env.dialog ?? { prompt: async () => null } } } }, CONST: { WALL_DOOR_STATES: { CLOSED: 0, OPEN: 1, LOCKED: 2 }, GRID_SNAPPING_MODES: { CENTER: 1 } }, ChatMessage: { create: async (d) => log.chat = d }, document: { addEventListener() {}, removeEventListener() {} } };
+    foundry: { data: { operators: { ForcedDeletion } }, utils: { deepClone: (o) => JSON.parse(JSON.stringify(o)) }, applications: { api: { DialogV2: env.dialog ?? { prompt: async () => null } } } }, CONST: { WALL_DOOR_STATES: { CLOSED: 0, OPEN: 1, LOCKED: 2 }, GRID_SNAPPING_MODES: { CENTER: 1 } }, ChatMessage: { create: async (d) => log.chat = d }, document: { addEventListener() {}, removeEventListener() {} } };
   await new AsyncFunction("game", "canvas", "ui", "foundry", "CONST", "ChatMessage", "document", m.commandOf(macro))(e.game, e.canvas, ui, e.foundry, e.CONST, e.ChatMessage, e.document);
   return log;
 }
 const tok = (over = {}) => {
   const flags = {}, updates = [];
-  const doc = { isOwner: true, hidden: false, _source: { light: { bright: 0, dim: 0 }, sight: { visionMode: "basic", range: 0, enabled: false } }, getFlag: (_m, k) => flags[k], update: async (d, o) => { updates.push([d, o]); for (const [k, v] of Object.entries(d)) { if (k.startsWith("flags.ddt-vault.-=")) delete flags[k.slice(18)]; else if (k.startsWith("flags.ddt-vault.")) flags[k.slice(16)] = v; } if ("hidden" in d) doc.hidden = d.hidden; }, ...over.doc };
+  const doc = { isOwner: true, hidden: false, _source: { light: { bright: 0, dim: 0 }, sight: { visionMode: "basic", range: 0, enabled: false } }, getFlag: (_m, k) => flags[k], update: async (d, o) => { updates.push([d, o]); for (const [k, v] of Object.entries(d)) { if (v instanceof ForcedDeletion) delete flags[k.slice(16)]; else if (k.startsWith("flags.ddt-vault.")) flags[k.slice(16)] = v; } if ("hidden" in d) doc.hidden = d.hidden; }, ...over.doc };
   return { document: doc, updates, flags, w: 100, h: 100, center: { x: 50, y: 50 }, actor: over.actor };
 };
 const clicker = (point) => { const h = {}; return { on: (ev, fn) => { h[ev] = fn; setTimeout(() => fn({ getLocalPosition: () => point }), 0); }, off() {}, h }; };
@@ -206,4 +209,16 @@ test("the encounter card is escaped", () => {
   const html = m.encounterHtml({ theme: "<b>x</b>", hook: "h", members: [{ name: "Wolf <i>", cr: 0.25, count: 2 }], xp: 100, budget: 200, tip: "t" });
   assert.doesNotMatch(html, /<b>x|<i>/);
   assert.match(html, /2 x Wolf &lt;i&gt;/);
+});
+
+test("torch and darkvision remove their flags with ForcedDeletion, never the deprecated -= keys", async () => {
+  for (const id of ["torch", "darkvision"]) {
+    const t = tok();
+    await run(id, { canvas: { tokens: { controlled: [t] } } });
+    await run(id, { canvas: { tokens: { controlled: [t] } } });
+    const off = t.updates[1][0];
+    assert.equal(Object.keys(off).some((k) => k.includes("-=")), false, `${id} uses no -= key`);
+    assert.ok(Object.values(off).some((v) => v instanceof ForcedDeletion), `${id} uses ForcedDeletion`);
+    assert.deepEqual(t.flags, {}, `${id} flags are gone`);
+  }
 });
