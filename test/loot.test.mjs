@@ -293,7 +293,8 @@ test("the Loot pile sheet shows the name, picture, items and coins only: no stat
     items: [{ id: "i1", name: "Dagger", img: "d.webp", system: { quantity: 2 } }, { id: "i2", name: "Rope", img: "r.webp", system: {} }] };
   const html = lp.pileHtml(actor);
   assert.match(html, /Chest &lt;of&gt; loot/); assert.match(html, /icons\/bag\.svg/);
-  assert.match(html, /class="[^"]*draggable[^"]*"[^>]*data-item-id="i1"|data-item-id="i1"[^>]*class="[^"]*draggable/);
+  assert.match(html, /data-action="takeItem" data-item-id="i1"/);
+  assert.doesNotMatch(html, /draggable/, "dragging copies; the rows are not draggable");
   assert.match(html, /Dagger/); assert.match(html, /2 \u00d7/); assert.match(html, /12 gp/); assert.match(html, /3 sp/);
   assert.doesNotMatch(html, /Passive|\bAC\b|\bXP\b|Hit Points|Strength/i);
   assert.equal(EMOJI.test(html), false);
@@ -318,8 +319,43 @@ test("Take coins moves the pile's coins to the taker and empties the pile", asyn
   const up = [];
   const pile = { system: { currency: { gp: 12, sp: 3 } }, update: async (d) => up.push(["pile", d]) };
   const pc = { system: { currency: { gp: 5, sp: 1 } }, update: async (d) => up.push(["pc", d]) };
-  await lp.takeCoins(pile, pc);
+  const r = await lp.takeCoins(pile, pc);
   assert.deepEqual(up.find((u) => u[0] === "pc")[1], { "system.currency.gp": 17, "system.currency.sp": 4 });
   assert.deepEqual(up.find((u) => u[0] === "pile")[1], { "system.currency.gp": 0, "system.currency.sp": 0 });
+  assert.equal(r.text, "12 gp, 3 sp");
   assert.equal(await lp.takeCoins({ system: { currency: { gp: 0, sp: 0 } }, update: async () => { throw new Error("no"); } }, pc), false);
+});
+
+test("the pile shows and moves all five coins", async () => {
+  const lp = await import("../module/scripts/loot-pile.mjs");
+  const cur = { pp: 1, gp: 2, ep: 3, sp: 4, cp: 5 };
+  const html = lp.pileHtml({ name: "P", img: "x", system: { currency: cur }, items: [] });
+  assert.match(html, /1 pp, 2 gp, 3 ep, 4 sp, 5 cp/);
+  const up = [];
+  const pile = { system: { currency: cur }, update: async (d) => up.push(["pile", d]) }, pc = { system: { currency: { pp: 10, cp: 1 } }, update: async (d) => up.push(["pc", d]) };
+  await lp.takeCoins(pile, pc);
+  assert.deepEqual(up[0][1], { "system.currency.pp": 11, "system.currency.gp": 2, "system.currency.ep": 3, "system.currency.sp": 4, "system.currency.cp": 6 });
+  assert.deepEqual(Object.values(up[1][1]), [0, 0, 0, 0, 0]);
+  assert.equal(await lp.takeCoins({ system: { currency: { cp: 0 } }, update: async () => { throw new Error("no"); } }, pc), false);
+});
+
+test("taking an item from the pile is a move: it is made on the taker and removed from the pile; a second take finds it gone", async () => {
+  const lp = await import("../module/scripts/loot-pile.mjs");
+  const made = [], gone = [], items = [{ id: "i1", name: "Dagger", toObject: () => ({ _id: "i1", name: "Dagger", system: { quantity: 2 } }) }];
+  const pile = { items: { get: (id) => items.find((i) => i.id === id), contents: items }, deleteEmbeddedDocuments: async (_k, ids) => { gone.push(...ids); items.splice(0, items.length, ...items.filter((i) => !ids.includes(i.id))); } };
+  const pc = { createEmbeddedDocuments: async (_k, d) => made.push(...d) };
+  assert.deepEqual(await lp.takeItem(pile, pc, "i1"), { name: "Dagger" });
+  assert.deepEqual(made, [{ name: "Dagger", system: { quantity: 2 } }], "the whole stack, without the old id");
+  assert.deepEqual(gone, ["i1"]);
+  assert.equal(await lp.takeItem(pile, pc, "i1"), false);
+  assert.equal(made.length, 1, "not made twice");
+});
+
+test("the pile window is titled with the pile's name only", async () => {
+  const lp = await import("../module/scripts/loot-pile.mjs");
+  class Base { static DEFAULT_OPTIONS = { window: { controls: [] }, actions: {} }; get title() { return `Non-Player Character: ${this.document.name}`; } }
+  const Sheet = lp.makePileSheet(Base), s = new Sheet();
+  s.document = { name: "Chest of loot" };
+  assert.equal(s.title, "Chest of loot");
+  assert.ok(typeof Sheet.DEFAULT_OPTIONS.actions.takeItem === "function");
 });
