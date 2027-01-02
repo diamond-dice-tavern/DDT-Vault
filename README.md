@@ -2,7 +2,7 @@
 
 [![Downloads](https://img.shields.io/github/downloads/diamond-dice-tavern/DDT-Vault/total?label=downloads)](https://github.com/diamond-dice-tavern/DDT-Vault/releases) [![Latest version downloads](https://img.shields.io/github/downloads/diamond-dice-tavern/DDT-Vault/latest/total?label=latest%20version)](https://github.com/diamond-dice-tavern/DDT-Vault/releases/latest)
 
-**Free animated tokens for Foundry VTT** (v14, dnd5e): a Foundry token browser with 413 animated tokens for the official D&D monsters and SRD vehicles, 533 spell and item effects, and five free adventure packs you import in one click. Find a creature, watch it move, put it on your actors or drop the whole adventure into your world. Everything for official books and adventures is free.
+**Free animated tokens for Foundry VTT** (v14, dnd5e): a Foundry token browser with 413 animated tokens for the official D&D monsters and SRD vehicles, 248 spell and item effects with 371 sounds, and five free adventure packs you import in one click. Find a creature, watch it move, put it on your actors or drop the whole adventure into your world. Everything for official books and adventures is free.
 
 <p align="center">
   <img src="docs/readme/vault-demo.gif" alt="Opening the Vault from the Actors tab, browsing the animated tokens, filtering to dragons and importing a free adventure from the Toolkit" width="100%">
