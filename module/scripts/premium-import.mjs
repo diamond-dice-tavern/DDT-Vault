@@ -687,6 +687,18 @@ export async function whenSceneDrawn(scene, fn, { wait = 30000 } = {}) {
   return fn();
 }
 
+/**
+ * The level ids a level shows when it is viewed (v14 Level#isVisible reads viewedLevel.visibility.levels). By elevation, never by
+ * list order: a level sees only levels with a lower elevation.bottom (ties: the earlier in the list is the lower one). The base level
+ * (first, carries the map) sees nothing, and levels sunk below the base (cellars, pits) are not shown from above: they are entered
+ * through a changeLevel region. Same rule as the workshop scene builder.
+ */
+export function levelsSeen(defs, i) {
+  if (i === 0) return [];
+  const at = (k) => defs[k].elevation?.bottom ?? 0, base = at(0);
+  return defs.map((_, k) => k).filter((k) => k !== i && (at(k) < at(i) || (at(k) === at(i) && k < i)) && !(at(k) < base && at(i) >= base)).map((k) => defs[k]._id);
+}
+
 async function makeScene(def, ctx) {
   const { pack, folder, paths, actorOf, dispositionFor, pages = {}, keep = false, seed = false, prev, written } = ctx, source = `scene:${def.key}`, bg = paths[def.background];
   const tag = { [ID]: { pack, source } };
@@ -698,7 +710,7 @@ async function makeScene(def, ctx) {
   const defs = def.levels ?? [], levelIds = defs.map((l) => l._id);
   const levelData = (l, i) => ({ _id: l._id, name: l.name, elevation: { bottom: l.elevation.bottom, top: l.elevation.top }, flags: tag,
     background: { src: i === 0 ? bg : (l.background ? paths[l.background] ?? null : null), color: "#000000" }, textures: { fit: "fill" },
-    ...(i > 0 ? { visibility: { levels: levelIds.slice(0, i) } } : {}) });
+    ...(i > 0 ? { visibility: { levels: levelsSeen(defs, i) } } : {}) });
   if (!scene) {
     scene = await Scene.create({ ...fields, flags: tag, levels: defs.length ? defs.map(levelData)
       : [{ _id: FLOOR_LEVEL, name: "Level", background: { src: bg, color: "#000000" }, textures: { fit: "fill" } }] });

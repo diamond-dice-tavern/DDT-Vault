@@ -2113,3 +2113,18 @@ test("owner: a borrowed item links to its shared sibling without moving it (the 
   assert.equal(book.folder, folder);
   assert.equal(book.system.activities.a.spell.uuid, `Item.${world.items.find((i) => i.name === "Staff").id}`);
 });
+
+test("level visibility is by elevation: a cellar listed last is not seen from the ground and sees nothing; ordered floors are unchanged", async () => {
+  const src = fs.readFileSync(new URL("../module/scripts/premium-import.mjs", import.meta.url), "utf8");
+  assert.match(src, /visibility: \{ levels: levelsSeen\(defs, i\) \}/);
+  const { levelsSeen } = await import("../module/scripts/premium-import.mjs");
+  const L = (id, bottom) => ({ _id: id, elevation: { bottom, top: bottom + 10 } });
+  const inn = [L("g", 0), L("u1", 10), L("u2", 20), L("cellar", -10)];
+  assert.deepEqual(levelsSeen(inn, 0), []);
+  assert.deepEqual(levelsSeen(inn, 1), ["g"]);
+  assert.deepEqual(levelsSeen(inn, 2), ["g", "u1"]);
+  assert.deepEqual(levelsSeen(inn, 3), [], "the cellar sees nothing above it");
+  const tower = [L("g", 0), L("a", 10), L("b", 20)];
+  assert.deepEqual([1, 2].map((i) => levelsSeen(tower, i)), [["g"], ["g", "a"]], "an ordered building is as before");
+  assert.deepEqual(levelsSeen([L("g", 0), L("x", 0)], 1), ["g"], "ties: list order");
+});
