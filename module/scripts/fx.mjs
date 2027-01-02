@@ -441,13 +441,33 @@ export async function playFx(activity, results, S = globalThis.Sequencer) {
  * until it ends (default yes); opts.missed: a Set of target tokens the attack missed (their impacts are dropped, their bolts fly wide);
  * opts.onSteps(steps, durations): what will play, before the files are cached; opts.onRun(): the moment it starts playing.
  */
+/**
+ * Is this a registered Sequencer entry, by its full name or as a dot-delimited parent ("ddt-vault.arrow.steel" over its ".05ft" children)?
+ * Never by a partial segment: Sequencer's entryExists also matches "ddt-vault.sound.flask-ember" to "...flask-ember-15ft", warns that this
+ * will be removed, and playing such a name picks a random child. Reads Sequencer.Database.flattenedEntries (cached per list); without it,
+ * falls back to entryExists.
+ */
+const exactCache = new WeakMap();
+export function entryExact(S, path) {
+  const db = S?.Database, list = db?.flattenedEntries;
+  if (!Array.isArray(list)) return !!db?.entryExists?.(path);
+  let c = exactCache.get(list);
+  if (!c || c.n !== list.length) {
+    const set = new Set();
+    for (const e of list) { const p = String(e).split("."); for (let i = 1; i <= p.length; i++) set.add(p.slice(0, i).join(".")); }
+    c = { n: list.length, set };
+    exactCache.set(list, c);
+  }
+  return c.set.has(path);
+}
+
 export async function playFlag(flag, activity, results, S = globalThis.Sequencer, opts = {}) {
   // Sequence is a global of Sequencer (there is no Sequencer.Sequence).
   const Seq = globalThis.Sequence ?? S?.Sequence;
   if (!flag || !Seq || !S?.Database?.entryExists) return false;
   const mode = game.settings.get(ID, "fx");
   if (mode === "off") return false;
-  const has = (k) => S.Database.entryExists(`${NAMESPACE}.${k}`);
+  const has = (k) => entryExact(S, `${NAMESPACE}.${k}`);
   const known = knownKeys(flag, has);
   const src = activity.actor?.getActiveTokens?.()?.[0] ?? null;
   const grid = globalThis.canvas?.scene?.grid;

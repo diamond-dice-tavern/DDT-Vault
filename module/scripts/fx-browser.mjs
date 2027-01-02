@@ -4,7 +4,7 @@
  * Everything above the "Foundry side" line is pure and tested without Foundry.
  */
 import { ID, L, esc, fold } from "./catalog.mjs";
-import { KINDS, NAMESPACE, AA_OPTOUT, stateOf, localPath, fxView, getFamily, plan, run, knownKeys, rangedKeys } from "./fx.mjs";
+import { KINDS, NAMESPACE, AA_OPTOUT, stateOf, localPath, fxView, getFamily, plan, run, knownKeys, rangedKeys, entryExact } from "./fx.mjs";
 import { unlocked } from "./patron.mjs";
 
 /** Colour -> damage types, so "fire" finds the ember families. */
@@ -401,7 +401,7 @@ export async function playOnCanvas(c, x, distance, S = globalThis.Sequencer) {
   const mode = game.settings.get(ID, "fx");
   if (mode === "off") return !!ui.notifications.warn(L("FxB.FxOff")) && false;
   const flag = canvasFlag(c, x.list);
-  const known = knownKeys(flag, (k) => S.Database.entryExists(`${NAMESPACE}.${k}`));
+  const known = knownKeys(flag, (k) => entryExact(S, `${NAMESPACE}.${k}`));
   const src = canvas.tokens?.controlled?.[0] ?? null;
   let targets = [...(game.user.targets ?? [])];
   if (!src && c.kind !== "sound") return !!ui.notifications.warn(L("FxB.NeedToken")) && false;

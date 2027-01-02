@@ -140,7 +140,7 @@ export function fakeSequencerDatabase(known = []) {
   });
   const db = {
     entries: {}, privateModules: [], flattenedEntries: [...known], flattenedEntriesAdvanced: [], inverseFlattenedEntries: new Map(),
-    registered: [],
+    registered: [], partial: [],
     registerEntries(name, tree, isPrivate = false, override = false) {
       if (name.includes(".")) throw new Error("Sequencer | Database | registerEntries | module name must not contain periods");
       db.registered.push([name, tree, isPrivate, override]);
@@ -151,7 +151,10 @@ export function fakeSequencerDatabase(known = []) {
     entryExists(s) {
       if (typeof s !== "string" || !s.trim()) throw new Error("Sequencer | Database | entryExists | inString must be a non-empty string");
       s = s.trim().replace(/\[[0-9]+]$/, "");
-      return db.flattenedEntries.some((k) => k.startsWith(s));
+      const match = db.flattenedEntries.find((k) => k.startsWith(s));
+      // sequencer 4.3.2 sequencer-database.js entryExists: a match that is neither the key nor a dot-delimited child is a "partial segment prefix" (warned, to be removed).
+      if (match && match !== s && !match.startsWith(`${s}.`)) db.partial.push(s);
+      return !!match;
     },
     getEntry(s, { softFail = false } = {}) {
       if (!db.entryExists(s)) { if (softFail) return false; throw new Error(`Sequencer | Database | getEntry | Could not find ${s} in database`); }

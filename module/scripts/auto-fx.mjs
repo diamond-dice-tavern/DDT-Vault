@@ -16,7 +16,7 @@
  * Everything above the "Foundry side" line is pure and tested without Foundry.
  */
 import { ID, loadCatalog } from "./catalog.mjs";
-import { NAMESPACE, playFlag, preloadSteps, alignSound, run, soundKey, landingMs } from "./fx.mjs";
+import { NAMESPACE, playFlag, preloadSteps, alignSound, run, soundKey, landingMs, entryExact } from "./fx.mjs";
 
 const asList = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 const PHYSICAL = ["slashing", "piercing", "bludgeoning"];
@@ -107,8 +107,10 @@ function recipeOf(item, activity, data, { thrown = false } = {}) {
   const { colours, tint } = coloursOf(item, activity, data);
   const idx = indexOf(data);
   if (item.type === "spell") {
-    const r = data.spells?.[slug(item.identifier ?? item.system?.identifier)] ?? data.spells?.[slug(item.system?.identifier)] ?? data.spells?.[slug(item.name)];
-    if (r) return { flag: expand(r, colours), source: "spell" };
+    const found = data.spells?.[slug(item.identifier ?? item.system?.identifier)] ?? data.spells?.[slug(item.system?.identifier)] ?? data.spells?.[slug(item.name)];
+    // noEffects: only when the activity applies no effect of its own (else the effect's mark shows it).
+    const r = found?.noEffects && activity.effects?.length ? null : found;
+    if (r) { const { noEffects: _n, ...steps } = r; return { flag: expand(steps, colours), source: "spell" }; }
   } else {
     const byItem = data.items?.[slug(item.identifier || item.system?.identifier)] ?? data.items?.[slug(item.name)];
     if (byItem) return { flag: expand(byItem, colours), source: "item" };
@@ -280,7 +282,7 @@ export async function loadAutoData() {
   return loading;
 }
 const autoMode = () => { try { return game.settings.get(ID, "autoFx") ?? "off"; } catch { return "off"; } };
-const hasKey = (S) => (k) => !!S?.Database?.entryExists?.(`${NAMESPACE}.${k}`);
+const hasKey = (S) => (k) => entryExact(S, `${NAMESPACE}.${k}`);
 const warn = (what) => (e) => console.warn(`${ID} | auto effect ${what} failed`, e);
 
 /** Play what the table has for a used activity (phase "use", not an attack) or a rolled attack (phase "attack", with its rolls). False when nothing played. */
@@ -713,15 +715,44 @@ function sceneIdsOf(effect) {
 }
 
 /** Start the persisted overlay for an effect on its actor's tokens that have none yet (active GM only). False when nothing started. */
-export async function startMark(effect, S = globalThis.Sequencer) {
+export async function startMark(effect, S = globalThis.Sequencer, { quiet = false } = {}) {
   if (!game.user?.isActiveGM || !effect?.uuid) return false;
   const ce = canon(effect), name = markName(ce.uuid);
   if (pending.has(name)) return false;
-  const p = { cancel: false };
+  const p = { cancel: false, seq: ++pendingSeq, key: null };
   pending.set(name, p);
-  try { return await beginMark(effect, ce, name, p, S); } catch (e) { warn("mark")(e); return false; } finally { pending.delete(name); }
+  try { return await beginMark(effect, ce, name, p, S, quiet); } catch (e) { warn("mark")(e); return false; } finally { pending.delete(name); }
 }
-async function beginMark(effect, ce, name, p, S) {
+let pendingSeq = 0;
+/** The key an effect's overlay draws: the first of its keys that is downloaded. Null for none (or a disabled effect). */
+const drawnKey = (effect, table, S, opts) => markFor(effect, table, opts)?.find(hasKey(S)) ?? null;
+/**
+ * One mark per key per actor: another live effect of the same owner that draws the same key and whose overlay is up, or is being
+ * started ahead of this one (seq), carries it for both (a ring's Invisible and the core status). Null when none does.
+ */
+function carrierOf(ce, key, table, S, seq = Infinity) {
+  const em = S?.EffectManager;
+  for (const e of effectsOf(ownerOf(ce))) {
+    const c = canon(e);
+    if (!c?.uuid || c.uuid === ce.uuid) continue;
+    const n = markName(c.uuid), other = pending.get(n);
+    if (other) { if (other.seq < seq && other.key === key) return c; continue; }
+    if (em?.getEffects?.({ name: n })?.length && drawnKey(c, table, S) === key) return c;
+  }
+  return null;
+}
+/** The effect that takes over a mark when the one drawing it ends: a live effect of the same owner asking for the same key, with no overlay of its own. */
+function heirOf(ce, key, table, S) {
+  if (!key || !table) return null;
+  const em = S?.EffectManager;
+  for (const e of effectsOf(ownerOf(ce))) {
+    const c = canon(e);
+    if (!c?.uuid || c.uuid === ce.uuid || pending.has(markName(c.uuid)) || em?.getEffects?.({ name: markName(c.uuid) })?.length) continue;
+    if (drawnKey(c, table, S) === key && !mirrorPlan(c, table)) return c;
+  }
+  return null;
+}
+async function beginMark(effect, ce, name, p, S, quiet = false) {
   const mode = autoMode();
   if (mode === "off") return false;
   const table = await loadAutoData();
@@ -732,12 +763,14 @@ async function beginMark(effect, ce, name, p, S) {
   if (!Seq || !S?.Database?.entryExists) return false;
   const key = mir && !mir.shimmer ? undefined : keys?.find(hasKey(S)); // a Duplicate is its copy alone: three shimmers would stack
   if (!key && !mir) return false;
+  p.key = mir ? null : key;
+  if (!mir && carrierOf(ce, key, table, S, p.seq)) return false;
   if (aaCustomized(effect) && aaEnv().active) return false;
   if (mode === "fill" && aaHandles({ effect })) return false;
   const em = S.EffectManager;
   const tokens = (ownerOf(ce)?.getActiveTokens?.() ?? []).filter((t) => !em?.getEffects?.({ name, object: t })?.length);
   if (!tokens.length || p.cancel) return false;
-  const snd = key ? soundOf(key) : null;
+  const snd = key && !quiet ? soundOf(key) : null;
   // Both files in the cache first, so the sound and the overlay start together (a persisted overlay cannot be chained like a swing).
   await preloadSteps([...(key ? [{ db: key }] : []), ...(snd && hasKey(S)(snd) ? [{ db: snd }] : [])], S);
   if (p.cancel) return false;
@@ -824,9 +857,20 @@ export async function endMark(uuid, S = globalThis.Sequencer, effect) {
   if (p) p.cancel = true;
   try {
     const did = await endNamed(markName(uuid), effect, S);
-    if (did) offCue(effect, S);
+    if (did) {
+      // Another effect still asks for this mark: it carries it on, quietly (no off-cue, no on-cue).
+      const heir = effect && data ? heirOf(effect, drawnKey(effect, data, S, { any: true }), data, S) : null;
+      if (heir) await startMark(heir, S, { quiet: true }); else offCue(effect, S);
+    }
     return did || !!p;
   } catch (e) { warn("end")(e); return false; }
+}
+/** deleteItem: the marks of the effects the item carried (an enchanted weapon, a Rage feat) end with it; Foundry fires no deleteActiveEffect for them. Returns how many ended. */
+export async function onDeleteItem(item, S = globalThis.Sequencer) {
+  if (!game.user?.isActiveGM) return 0;
+  let n = 0;
+  for (const e of item?.effects ?? []) if (await endMark(canon(e)?.uuid, S, canon(e))) n++;
+  return n;
 }
 /** The overlay's off-cue (sound.mark-off-<colour>), played once when it ends. Never loops; skipped when not published. */
 function offCue(effect, S) {
@@ -889,10 +933,15 @@ export async function sweepMarks(S = globalThis.Sequencer, { start = true } = {}
   if (!present) return out;
   const mode = autoMode();
   const table = mode === "off" ? null : await loadAutoData();
+  const kept = new Set();
   for (const name of present) {
     let eff;
     try { eff = globalThis.fromUuidSync?.(name.slice(AUTO.length + 2)); } catch { /* unresolved: treated as gone */ }
-    if (eff && table && markFor(eff, table)) continue;
+    if (eff && table && markFor(eff, table)) {
+      const c = canon(eff), key = mirrorPlan(c, table) ? null : drawnKey(c, table, S);
+      const group = key && `${ownerOf(c)?.uuid}|${key}`;
+      if (!group || !kept.has(group)) { if (group) kept.add(group); continue; } // the first of a key on an actor stays; later copies go
+    }
     try { await endOnce(em, { name }); out.ended++; } catch (e) { warn("sweep")(e); }
   }
   if (start && table) {
@@ -941,6 +990,7 @@ export function registerAutoFx() {
   });
   Hooks.on("createActiveEffect", (effect) => { if (game.user?.isActiveGM) onCreateEffect(effect).catch(warn("mark")); });
   Hooks.on("deleteActiveEffect", (effect) => { onDeleteEffect(effect); });
+  Hooks.on("deleteItem", (item) => { onDeleteItem(item).catch(warn("end")); });
   Hooks.on("updateActiveEffect", (effect, changes) => { onUpdateEffect(effect, changes).catch(warn("mark")); });
   // A token placed with a status already on its actor (its canvas object exists a moment later).
   Hooks.on("createToken", (doc) => {

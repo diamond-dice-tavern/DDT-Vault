@@ -7,7 +7,7 @@
 import { ID, L, esc } from "./catalog.mjs";
 import { resolveRecipe, aaHandles, aaCustomized, markFor, isMirror, slug, loadAutoData } from "./auto-fx.mjs";
 import { keyOf } from "./fx-browser.mjs";
-import { loadFx } from "./fx.mjs";
+import { loadFx, entryExact } from "./fx.mjs";
 import { AUTOMATION_STYLE } from "./automation.mjs";
 
 export const PAGE = 40;
@@ -202,7 +202,7 @@ export async function coverageEnv() {
   try { off = game.settings.get("autoanimations", "killAllAnim") === "off"; } catch { /* AA absent */ }
   return {
     mode, data, user: game.user, known: new Set((list ?? []).map(keyOf)),
-    has: (k) => !!S?.Database?.entryExists?.(`${ID}.${k}`),
+    has: (k) => entryExact(S, `${ID}.${k}`),
     aa: { AA: globalThis.AutomatedAnimations, active: !!game.modules?.get("autoanimations")?.active, disabled, off, memo: {} },
   };
 }

@@ -359,9 +359,9 @@ test("vault.mjs registers the auto effects hooks next to the others", () => {
 
 test("the mapping table is well formed: every key is family.colour, steps are known, weapon families and natural families exist", () => {
   const key = /^[a-z0-9-]+\.(?:[a-z0-9-]|\{c\})+$/;
-  const steps = new Set(["arrive", "cast", "travel", "impact", "after", "sound", "scale", "transfer", "transferImpact"]);
+  const steps = new Set(["arrive", "cast", "travel", "impact", "after", "sound", "scale", "transfer", "transferImpact", "noEffects"]);
   const recipes = [...Object.values(DATA.spells), ...Object.values(DATA.families), ...Object.values(DATA.shapes)];
-  for (const r of recipes) for (const [st, v] of Object.entries(r)) { assert.ok(steps.has(st), st); if (st === "arrive") { for (const k of [].concat(v.fx, v.sound)) assert.match(k, key, k); } else if (st !== "scale") for (const k of [].concat(v)) assert.match(k, key, k); }
+  for (const r of recipes) for (const [st, v] of Object.entries(r)) { assert.ok(steps.has(st), st); if (st === "arrive") { for (const k of [].concat(v.fx, v.sound)) assert.match(k, key, k); } else if (st === "noEffects") assert.equal(v, true); else if (st !== "scale") for (const k of [].concat(v)) assert.match(k, key, k); }
   for (const v of Object.values(DATA.weapons)) for (const fam of typeof v === "string" ? [v] : Object.values(v)) assert.ok(DATA.families[fam], fam);
   for (const n of DATA.natural) { assert.ok(DATA.families[n.family], n.family); new RegExp(n.match, "i"); }
   for (const v of [...Object.values(DATA.buffs), ...Object.values(DATA.conditions)]) for (const k of v) assert.match(k, key, k);
