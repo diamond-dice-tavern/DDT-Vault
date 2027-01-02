@@ -261,7 +261,7 @@ export async function addToHotbar(m, deps = {}) {
 export async function macrosClick(s, b, deps = {}) {
   if (b.dataset.macroGroup) { s.group = GROUPS.includes(b.dataset.macroGroup) ? b.dataset.macroGroup : "all"; return true; }
   const m = MACROS.find((x) => x.id === b.dataset.macro);
-  if (!m) return false;
+  if (!m || b.dataset.action === "me-clone") return false;
   const notify = deps.notify ?? ui.notifications;
   if (b.dataset.action === "macro-hotbar") {
     try {
@@ -287,6 +287,7 @@ export function macrosTab(s, { gm = true } = {}) {
   if (!gm) return `<section class="ddt-vault-macros"><p class="hint">${esc(L("Macros.GmOnly"))}</p></section>`;
   const shown = filterMacros(MACROS, s);
   return `<section class="ddt-vault-macros">
+    <h3 class="ddt-vault-included">${esc(L("Macros.Included"))}</h3>
     <p>${esc(L("Macros.Intro"))}</p>
     <div class="ddt-vault-tk-bar">
       <input type="search" data-macros="text" data-focus="macros" value="${esc(s.text)}" placeholder="${esc(L("Macros.Search"))}" aria-label="${esc(L("Macros.Search"))}" autocomplete="off">
@@ -297,7 +298,8 @@ export function macrosTab(s, { gm = true } = {}) {
       <p>${esc(L(`Macros.Item.${m.id}.Text`))}</p>
       ${m.gm ? `<p class="hint">${esc(L("Macros.GmNote"))}</p>` : ""}${m.fx.length ? `<p class="hint">${esc(L("Macros.FxNote"))}</p>` : ""}
       <div class="ddt-vault-actions"><button type="button" data-action="macro-hotbar" data-macro="${m.id}" aria-label="${esc(L("Macros.HotbarAria", { name: L(`Macros.Item.${m.id}.Name`) }))}"><i class="fa-solid fa-plus" inert></i> ${esc(L("Macros.Hotbar"))}</button>
-      <button type="button" data-action="macro-copy" data-macro="${m.id}" aria-label="${esc(L("Macros.CopyAria", { name: L(`Macros.Item.${m.id}.Name`) }))}"><i class="fa-solid fa-copy" inert></i> ${esc(L("Macros.Copy"))}</button></div>
+      <button type="button" data-action="macro-copy" data-macro="${m.id}" aria-label="${esc(L("Macros.CopyAria", { name: L(`Macros.Item.${m.id}.Name`) }))}"><i class="fa-solid fa-copy" inert></i> ${esc(L("Macros.Copy"))}</button>
+      <button type="button" data-action="me-clone" data-macro="${m.id}" aria-label="${esc(L("MacroEd.CloneAria", { name: L(`Macros.Item.${m.id}.Name`) }))}"><i class="fa-solid fa-clone" inert></i> ${esc(L("MacroEd.Clone"))}</button></div>
       <details><summary>${esc(L("Macros.Script"))}</summary><pre>${esc(commandOf(m))}</pre></details></li>`).join("")}</ul>` : `<p class="hint" data-empty>${esc(L("Macros.None"))}</p>`}
     <p class="hint">${esc(L("Macros.Later"))}</p>
   </section>`;
