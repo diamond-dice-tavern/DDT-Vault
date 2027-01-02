@@ -257,7 +257,7 @@ export function fxbTab(s, x) {
     </aside>
     <div class="ddt-fxb-main">
       <p class="ddt-fxb-msg" role="status" aria-live="polite">${esc(s.msg)}</p>
-      ${s.undo ? btn("undo", "undo", L("FxB.Undo"), { icon: "fa-rotate-left" }) : ""}
+      ${s.undo ? `<div class="ddt-vault-actrow">${btn("undo", "undo", L("FxB.Undo"), { icon: "fa-rotate-left" })}</div>` : ""}
       ${player(s, x)}${attachPanel(s, x)}
       <p class="hint">${esc(L("FxB.Count", { shown: Math.min(shown.length, s.limit), total: shown.length }))}</p>
       ${shown.length ? `<ul class="ddt-fxb-grid" aria-label="${esc(L("FxB.Results"))}">${shown.slice(0, s.limit).map((c) => tile(c, x)).join("")}</ul>` : `<p class="hint" data-empty>${esc(L("FxB.Empty"))}</p>`}

@@ -66,3 +66,21 @@ test("every chapter id exists in the site's guide page", { skip: !fs.existsSync(
   const page = fs.readFileSync(SIBLING, "utf8");
   for (const id of gl.GUIDE_ANCHORS) assert.match(page, new RegExp(`<h2 id="${id}"`), `guide.astro lacks id="${id}"`);
 });
+
+test("every action + Undo pair sits in one shared .ddt-vault-actrow row, beside its action", () => {
+  const dir = new URL("../module/scripts/", import.meta.url);
+  const found = [];
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".mjs"))) {
+    const lines = fs.readFileSync(new URL(f, dir), "utf8").split("\n");
+    lines.forEach((ln, i) => {
+      if (!/<button[^>]*(data-action|data-forge-act|data-enc-act)="(tk-art-undo|undo|place-undo)"|btn\("undo"/.test(ln)) return;
+      const ctx = lines.slice(Math.max(0, i - 6), i + 1).join("\n");
+      assert.match(ctx, /ddt-vault-actrow/, `${f}:${i + 1} Undo is not in an actrow`);
+      found.push(f);
+      if (f !== "fx-browser.mjs") assert.match(lines.slice(Math.max(0, i - 6), i).join("\n") + ln.slice(0, ln.indexOf("data-") ), /<button/, `${f}:${i + 1} Undo has no action button before it in the row`);
+    });
+  }
+  assert.deepEqual(found.sort(), ["art-order.mjs", "automation.mjs", "encounter-gen.mjs", "forge.mjs", "fx-browser.mjs"]);
+  const nav = fs.readFileSync(new URL("nav.mjs", dir), "utf8");
+  assert.match(nav, /\.ddt-vault-actrow \{[^}]*display:flex[^}]*gap:8px/);
+});

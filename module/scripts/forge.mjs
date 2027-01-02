@@ -463,7 +463,7 @@ export function forgeTab(f, prep, busy) {
       <button type="button" data-forge-act="preview" ${off}><i class="fa-solid fa-eye" inert></i> ${esc(L("Forge.PreviewButton"))}</button>
       <button type="button" data-forge-act="random" ${off}><i class="fa-solid fa-dice" inert></i> ${esc(L("Npc.Roll"))}</button></div>
     ${rollOptionsHtml(f, off)}${npcPreviewHtml(f, off)}${chips}${noBase}${toks}
-    <div class="ddt-forge-actions">
+    <div class="ddt-forge-actions ddt-vault-actrow">
       <button type="button" class="ddt-vault-primary" data-forge-act="create" ${plan?.base ? off : "disabled"}><i class="fa-solid fa-hammer" inert></i> ${esc(L("Forge.Create"))}</button>
       <button type="button" data-forge-act="reroll" ${plan?.base ? off : "disabled"}><i class="fa-solid fa-dice" inert></i> ${esc(L("Forge.Reroll"))}</button>
       <button type="button" data-forge-act="undo" ${f.last.length ? off : "disabled"}><i class="fa-solid fa-rotate-left" inert></i> ${esc(L("Forge.Undo", { count: f.last.length }))}</button>

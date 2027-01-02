@@ -142,8 +142,8 @@ test("the flow: GM only, confirm can cancel, the click can cancel, Escape and no
   assert.match(gen.msg, /undone/i);
   const html = E.genPanel(gen, { party: { roster: [{ id: "a", name: "a", level: 1, on: true }], actors: [1], source: "all", others: [] }, canUndoPlace: true });
   assert.match(html, /data-enc-act="place-party"/); assert.match(html, /data-enc-act="place-undo"/);
-  assert.match(html, /<div class="ddt-enc-placerow"><button[^>]*place-party[^>]*>.*?<\/button><button[^>]*place-undo[^>]*>.*?<\/button><\/div>/s);
-  assert.ok(html.indexOf("data-enc=\"addHero\"") < 0 || html.indexOf("addHero") < html.indexOf("ddt-enc-placerow"));
+  assert.match(html, /<div class="ddt-vault-actrow"><button[^>]*place-party[^>]*>.*?<\/button><button[^>]*place-undo[^>]*>.*?<\/button><\/div>/s);
+  assert.ok(html.indexOf("data-enc=\"addHero\"") < 0 || html.indexOf("addHero") < html.indexOf("ddt-vault-actrow"));
   assert.doesNotMatch(E.genPanel(gen, { party: { roster: [{ id: "a", name: "a", level: 1, on: true }], actors: [1], source: "all", others: [] } }), /place-undo/);
   assert.doesNotMatch(E.genPanel(gen, { party: { roster: [], actors: [], source: "all", others: [] }, gm: false }), /place-party/);
 });

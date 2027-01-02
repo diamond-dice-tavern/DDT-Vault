@@ -67,7 +67,7 @@ export function srdArtCard({ status, canUndo = false } = {}) {
     <p class="ddt-vault-tk-gate" role="status" data-gate="${st === "first" ? "Ready" : st}"><i class="fa-solid ${icon}" inert></i> ${esc(L(`Toolkit.SrdArt.State.${st}`))}</p>
     ${status?.off ? `<p class="ddt-vault-tk-gate">${esc(L("Toolkit.SrdArt.Off"))}</p>` : ""}
     <p>${esc(L("Toolkit.SrdArt.Text"))}</p>
-    <div class="ddt-vault-tk-row">
+    <div class="ddt-vault-tk-row ddt-vault-actrow">
       ${st === "behind" ? `<button type="button" data-action="tk-art-first">${esc(L("Toolkit.SrdArt.Button"))}</button>` : ""}
       ${canUndo ? `<button type="button" data-action="tk-art-undo"><i class="fa-solid fa-rotate-left" inert></i> ${esc(L("Toolkit.SrdArt.Undo"))}</button>` : ""}
       <button type="button" data-action="tk-art-config">${esc(L("Toolkit.SrdArt.Open"))}</button>

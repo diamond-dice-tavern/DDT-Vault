@@ -156,7 +156,7 @@ export function automationHtml(preset, modRows, setRows, canUndo) {
     <table><caption class="ddt-vault-sr">${esc(L("Automation.Modules"))}</caption><thead>${head("Module", "RoleHead", "Version", "Status")}</thead><tbody>${mods}</tbody></table>
     <h3>${esc(L("Automation.Settings"))}</h3>
     <table><caption class="ddt-vault-sr">${esc(L("Automation.Settings"))}</caption><thead>${head("Setting", "Yours", "Recommended", "Status")}</thead><tbody>${sets}</tbody></table>
-    <div class="ddt-vault-row" role="group" aria-label="${esc(L("Automation.Actions"))}">
+    <div class="ddt-vault-row ddt-vault-actrow" role="group" aria-label="${esc(L("Automation.Actions"))}">
       <button type="button" data-action="export">${esc(L("Automation.Export"))}</button>
       <button type="button" class="ddt-vault-primary" data-action="apply" ${n ? "" : "disabled"}>${esc(L("Automation.Apply", { count: n }))}</button>
       <button type="button" data-action="undo" ${canUndo ? "" : "disabled"}>${esc(L("Automation.Undo"))}</button>

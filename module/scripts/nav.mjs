@@ -77,6 +77,8 @@ export const NAV_STYLE = `
 .ddt-vault-advmenu button[aria-checked="true"] { background:#2b2430; }
 .ddt-vault-advmenu button:hover, .ddt-vault-advmenu button:focus-visible { background:#2b2430; }
 .ddt-vault-advmenu button[data-last] b::after { content:" *"; color:var(--brass); }
+.ddt-vault-actrow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.ddt-vault-root .ddt-vault-actrow button { height:34px; margin-top:0; }
 .ddt-vault-headbtns { display:flex; gap:6px; margin-right:auto; }
 .ddt-vault-root .ddt-vault-headbtns button { height:28px; font-size:13px; }
 `;
