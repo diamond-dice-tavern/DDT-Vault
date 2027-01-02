@@ -195,7 +195,7 @@
       "StarterNote": "Starter tables are a suggestion to get new GMs going: free SRD items at rough prices for levels 1-4. Change prices, add your own items or remove anything to fit your table. They are not official loot rules.",
       "Starter": {
         "shop": {
-          "Name": "Starter shop (recommended for levels 1-4)"
+          "Name": "Starter shop (levels 1-4)"
         },
         "apothecary": {
           "Name": "Apothecary"
@@ -1396,6 +1396,7 @@
       "Again": "Fill it again",
       "Tables": "Draw from",
       "ReadOnly": "ready-made, read only",
+      "DupPick": "Table",
       "Coins": "Coins",
       "MineTable": "My compendiums",
       "MagicTable": "Magic items",

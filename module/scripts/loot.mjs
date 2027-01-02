@@ -112,7 +112,10 @@ const n0 = (n) => new Intl.NumberFormat("en-US").format(n);
 /** ctx: { loot (the result), ours, saved, characters: [{ id, name }], party: { level }, ix, now, gm, busy }. */
 export function lootTab(s, ctx = {}) {
   const off = ctx.busy ? "disabled" : "", loot = ctx.loot, ixOn = ctx.ix?.enabled !== false, lv = clamp(s.level ?? ctx.party?.level ?? 3, 1, 20);
-  const ours = (ctx.ours ?? []).map((t) => `<li><label class="ddt-vault-check"><input type="checkbox" data-loot-table="${esc(t.id)}" ${s.tables[t.id] !== false ? "checked" : ""}> ${esc(t.name)}</label> <span class="hint">${esc(L("Loot.ReadOnly"))}</span> <button type="button" class="ddt-ix-link" data-loot-act="duplicate" data-id="${esc(t.id)}" ${off}><i class="fa-solid fa-copy" inert></i> ${esc(L("Dup.Button"))}</button></li>`).join("");
+  const ours = (ctx.ours ?? []).map((t) => `<li><label class="ddt-vault-check"><input type="checkbox" data-loot-table="${esc(t.id)}" ${s.tables[t.id] !== false ? "checked" : ""}> ${esc(t.name)}</label></li>`).join("");
+  const dupId = (ctx.ours ?? []).some((t) => t.id === s.dupPick) ? s.dupPick : ctx.ours?.[0]?.id;
+  const dup = dupId ? `<div class="ddt-loot-dup"><label>${esc(L("Loot.DupPick"))}<select data-loot="dupPick">${(ctx.ours ?? []).map((t) => opt(t.id, dupId, t.name)).join("")}</select></label>
+      <button type="button" class="ddt-ix-link" data-loot-act="duplicate" data-id="${esc(dupId)}" ${off}><i class="fa-solid fa-copy" inert></i> ${esc(L("Dup.Button"))}</button></div>` : "";
   const mine = (ctx.saved ?? []).map((t) => `<li><label class="ddt-vault-check"><input type="checkbox" data-loot-table="${esc(t.id)}" ${s.tables[t.id] === true ? "checked" : ""}> ${esc(t.name)}</label></li>`).join("");
   const rows = loot ? loot.lines.map((x) => `<li class="ddt-loot-row" data-kind="${x.kind}"><span class="ddt-loot-name">${esc(x.kind === "coins" ? x.text : `${x.qty > 1 ? `${x.qty} \u00d7 ` : ""}${x.name}`)}<small>${esc(x.kind === "coins" ? x.name : x.kind === "magic" ? `${x.signature ? L("Loot.Signature") : L("Loot.Magic")}${x.rarity ? ` \u00b7 ${x.rarity}` : ""}` : x.table)}</small></span>
       <span class="ddt-it-price">${esc(`${x.rough ? "~" : ""}${n0(x.value)} gp`)}</span>${x.uuid ? infoButtonHtml(x.uuid, x.name) : ""}
@@ -123,9 +126,9 @@ export function lootTab(s, ctx = {}) {
       <label>${esc(L("Loot.RichnessLabel"))}<select data-loot="richness" >${Object.keys(RICHNESS).map((k) => opt(k, s.richness, L(`Loot.Richness.${k}`))).join("")}</select></label>
       <label>${esc(L("Decks.Level"))}<input type="number" min="1" max="20" data-loot="level" value="${lv}"></label>
       <button type="button" class="ddt-vault-primary" data-loot-act="all" ${off}><i class="fa-solid fa-dice" inert></i> ${esc(L(loot ? "Loot.Again" : "Loot.Make"))}</button></div>
-    <fieldset class="ddt-loot-tables"><legend>${esc(L("Loot.Tables"))}</legend><ul>${ours}${mine}</ul>
+    <fieldset class="ddt-loot-tables"><legend>${esc(L("Loot.Tables"))}</legend><ul>${ours}${mine}</ul>${dup}
       ${includeMineHtml({ checked: s.mine, enabled: ixOn, attr: 'data-loot="mine"', label: L("Items.Mine") })}${ctx.ix ? syncBarHtml(ctx.ix, ctx.now) : ""}
-      <p class="hint">${esc(L("Dup.Hint"))}</p></fieldset>
+      <p class="hint">${esc(L("Loot.ReadOnly"))}. ${esc(L("Dup.Hint"))}</p></fieldset>
     ${loot ? `<article class="ddt-loot-card" aria-label="${esc(L("Loot.Result"))}"><h3><i class="fa-solid ${CONTAINERS[s.container].icon}" inert></i> ${esc(headOf(s))}</h3>
       <ul class="ddt-loot-rows">${rows}</ul><p class="ddt-loot-total" role="status"><strong>${esc(L("Loot.Total", { value: n0(loot.total) }))}</strong></p>
       <div class="ddt-vault-actions"><button type="button" data-loot-act="copy" ${off}><i class="fa-solid fa-copy" inert></i> ${esc(L("Loot.Copy"))}</button>
@@ -142,6 +145,7 @@ export function lootInput(s, el) {
   if (k === "richness") { s.richness = RICHNESS[el.value] ? el.value : "moderate"; s.rolls = {}; return true; }
   if (k === "level") { s.level = clamp(el.value, 1, 20); s.rolls = {}; return true; }
   if (k === "mine") { s.mine = !!el.checked; s.rolls = {}; return true; }
+  if (k === "dupPick") { s.dupPick = String(el.value); return true; }
   if (k === "giveTo") { s.giveTo = String(el.value); return true; }
   return false;
 }
@@ -151,6 +155,7 @@ export function rerollLootAll(s) { s.seed = (s.seed * 1664525 + 1013904223) >>> 
 export const LOOT_STYLE = `
 .ddt-vault-loot { display:flex; flex-direction:column; gap:10px; padding:14px; overflow:auto; min-height:0; }
 .ddt-loot-tables { border:1px solid var(--line); border-radius:4px; }
+.ddt-loot-dup { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:6px; }
 .ddt-loot-tables ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; }
 .ddt-loot-card { border:1px solid var(--line); border-radius:4px; padding:10px 14px 14px; background:#1a171d; display:flex; flex-direction:column; gap:8px; }
 .ddt-loot-card h3 { margin:0; border:0; font-size:19px; color:#f0e2c2; }

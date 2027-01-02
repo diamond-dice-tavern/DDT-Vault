@@ -169,8 +169,12 @@ test("copy as text and the window: read-only tables with Duplicate to customise 
   const loot = lt.generateLoot(base({ richness: "loaded", seed: 2 }));
   const ctx = { loot, ours: ours(), saved: [{ id: "t1", name: "My table" }], characters: [{ id: "a1", name: "Torvi" }], party: { level: 3 }, ix: { enabled: true, syncing: false, at: 1, count: 5 }, now: 1 + 3 * 3600e3, gm: true };
   const html = lt.lootTab(s, ctx);
+  assert.equal(html.match(/data-loot-act="duplicate"/g).length, 1, "one Duplicate to customise control for the whole list");
   assert.match(html, /data-loot-act="duplicate" data-id="loot-gear"/);
-  assert.match(html, /ready-made, read only/);
+  assert.match(html, /<select data-loot="dupPick">/);
+  assert.equal(html.match(/ready-made, read only/g).length, 1, "the read-only note once, not per row");
+  assert.equal(lt.lootInput(s, { dataset: { loot: "dupPick" }, value: "loot-trade" }), true);
+  assert.match(lt.lootTab(s, ctx), /data-loot-act="duplicate" data-id="loot-trade"/);
   assert.match(html, /data-ix-info="Compendium\./);
   assert.match(html, /data-loot-act="line" data-key="coins"/);
   assert.match(html, /Indexed 3 h ago/);

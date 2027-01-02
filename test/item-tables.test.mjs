@@ -155,7 +155,7 @@ test("saved tables: only ours, by name", () => {
 
 test("starter tables: six, SRD names only, the Starter shop carries the disclaimer, rows point at installed SRD items and keep a text row when one is missing", () => {
   assert.deepEqual(it.STARTERS.map((s) => s.id), ["shop", "apothecary", "loot", "trinkets", "merchant", "loot-gear", "loot-trade", "loot-potions", "scrolls"]);
-  assert.equal(get(lang, "DDTVAULT.Items.Starter.shop.Name"), "Starter shop (recommended for levels 1-4)");
+  assert.equal(get(lang, "DDTVAULT.Items.Starter.shop.Name"), "Starter shop (levels 1-4)");
   assert.match(get(lang, "DDTVAULT.Items.StarterNote"), /free SRD items at rough prices for levels 1-4/);
   assert.match(get(lang, "DDTVAULT.Items.StarterNote"), /not official loot rules/);
   const d = it.draftFromStarter("shop", SRD);
